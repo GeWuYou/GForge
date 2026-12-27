@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Eye, Layers } from 'lucide-react'
 import type { AnchorRole, BiomeSpec, RampStop } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
+import { AppSelect } from '@/components/AppSelect'
 import { useI18n } from '@/locales'
 import { applyVisionFilter, synthesizeBiomeRamps, type VisionFilterMode } from './colorMath'
 
@@ -41,6 +42,10 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
   const [snap2, setSnap2] = useState<BiomeSpec | null>(null)
   const [viewMode, setViewMode] = useState<ActiveViewMode>('live')
   const [holdingBaseline, setHoldingBaseline] = useState(false)
+  const [pinnedBaseline, setPinnedBaseline] = useState(false)
+  const pressStartRef = useRef<number>(0)
+
+  const showingBaseline = Boolean(baselineBiome && (holdingBaseline || pinnedBaseline))
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -86,11 +91,11 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
   }, [snap1, snap2, baselineBiome])
 
   const displayedBiome = useMemo(() => {
-    if (holdingBaseline && baselineBiome) return baselineBiome
+    if (showingBaseline && baselineBiome) return baselineBiome
     if (viewMode === 'snap1' && snap1) return snap1
     if (viewMode === 'snap2' && snap2) return snap2
     return biome
-  }, [holdingBaseline, baselineBiome, viewMode, snap1, snap2, biome])
+  }, [showingBaseline, baselineBiome, viewMode, snap1, snap2, biome])
 
   const colors = useMemo(() => {
     const ramps = synthesizeBiomeRamps(displayedBiome)
@@ -124,7 +129,7 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
   }, [displayedBiome, vision])
 
   const activeModeLabel =
-    holdingBaseline && baselineBiome
+    showingBaseline && baselineBiome
       ? t.palette.compareBaseline
       : viewMode === 'snap1'
         ? t.palette.compareSnap1
@@ -144,24 +149,36 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
     <div className="space-y-3">
       {/* Vision Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--app-fg-muted)]">
             <Eye className="h-3.5 w-3.5" />
             {t.palette.visionTitle}
           </span>
-          {VISION_MODES.map((mode) => (
-            <AppButton
-              key={mode}
-              size="sm"
-              variant={vision === mode ? 'primary' : 'secondary'}
-              onClick={() => setVision(mode)}
-            >
-              {visionLabels[mode]}
-            </AppButton>
-          ))}
+          <AppSelect
+            value={vision}
+            onValueChange={(val) => setVision(val as VisionFilterMode)}
+            ariaLabel={t.palette.visionTitle}
+            className="h-8 w-40 text-xs sm:hidden"
+            options={VISION_MODES.map((mode) => ({
+              value: mode,
+              label: visionLabels[mode],
+            }))}
+          />
+          <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+            {VISION_MODES.map((mode) => (
+              <AppButton
+                key={mode}
+                size="sm"
+                variant={vision === mode ? 'primary' : 'secondary'}
+                onClick={() => setVision(mode)}
+              >
+                {visionLabels[mode]}
+              </AppButton>
+            ))}
+          </div>
         </div>
 
-        <AppBadge tone={holdingBaseline ? 'warning' : viewMode === 'live' ? 'success' : 'primary'}>
+        <AppBadge tone={showingBaseline ? 'warning' : viewMode === 'live' ? 'success' : 'primary'}>
           <Layers className="h-3 w-3" />
           <span>{activeModeLabel}</span>
         </AppBadge>
@@ -385,8 +402,11 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
         <div className="flex flex-wrap items-center gap-1.5">
           <AppButton
             size="sm"
-            variant={viewMode === 'live' && !holdingBaseline ? 'primary' : 'secondary'}
-            onClick={() => setViewMode('live')}
+            variant={viewMode === 'live' && !showingBaseline ? 'primary' : 'secondary'}
+            onClick={() => {
+              setPinnedBaseline(false)
+              setViewMode('live')
+            }}
           >
             {t.palette.compareLive}
           </AppButton>
@@ -436,15 +456,27 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
           </span>
           <AppButton
             size="sm"
-            variant={holdingBaseline ? 'primary' : 'secondary'}
+            variant={showingBaseline ? 'primary' : 'secondary'}
+            aria-pressed={pinnedBaseline}
             disabled={!baselineBiome}
-            onMouseDown={() => baselineBiome && setHoldingBaseline(true)}
-            onMouseUp={() => setHoldingBaseline(false)}
-            onMouseLeave={() => setHoldingBaseline(false)}
-            onTouchStart={() => baselineBiome && setHoldingBaseline(true)}
-            onTouchEnd={() => setHoldingBaseline(false)}
+            onPointerDown={() => {
+              if (!baselineBiome) return
+              pressStartRef.current = Date.now()
+              setHoldingBaseline(true)
+            }}
+            onPointerUp={() => setHoldingBaseline(false)}
+            onPointerLeave={() => setHoldingBaseline(false)}
+            onPointerCancel={() => setHoldingBaseline(false)}
+            onClick={() => {
+              if (!baselineBiome) return
+              const elapsed = Date.now() - pressStartRef.current
+              if (pressStartRef.current === 0 || elapsed < 350) {
+                setPinnedBaseline((prev) => !prev)
+              }
+              pressStartRef.current = 0
+            }}
           >
-            {t.palette.holdBaseline}
+            {pinnedBaseline ? t.palette.baselinePinned : t.palette.holdBaseline}
           </AppButton>
         </div>
       </div>

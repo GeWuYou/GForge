@@ -165,3 +165,89 @@ func TestWriteExportsAndDeterministicProvenance(t *testing.T) {
 		t.Fatalf("SOURCE.md was not deterministic across repeated exports")
 	}
 }
+
+func TestWorkspaceConfigMinimalAndMultiDomainPaths(t *testing.T) {
+	t.Run("minimal v1 config", func(t *testing.T) {
+		root := t.TempDir()
+		minimal := `schemaVersion = 1
+
+[project]
+id = "minimal-ws"
+name = "Minimal Workspace"
+engine = "godot4"
+
+[paths]
+palettes = ".gforge/palettes"
+exports = "exports/gforge"
+references = ".gforge/references"
+`
+		if err := os.WriteFile(filepath.Join(root, ConfigFileName), []byte(minimal), 0o600); err != nil {
+			t.Fatalf("write minimal gforge.toml: %v", err)
+		}
+		cfg, err := LoadConfig(root)
+		if err != nil {
+			t.Fatalf("LoadConfig(minimal) failed: %v", err)
+		}
+		if cfg.Paths.Palettes != ".gforge/palettes" || cfg.Paths.UIChrome != "" || cfg.Paths.Trailers != "" {
+			t.Fatalf("unexpected minimal paths: %+v", cfg.Paths)
+		}
+	})
+
+	t.Run("extended multi-domain v1 config", func(t *testing.T) {
+		root := t.TempDir()
+		extended := `schemaVersion = 1
+
+[project]
+id = "multi-domain-ws"
+name = "Multi-Domain Workspace"
+engine = "gframework"
+
+[paths]
+palettes = ".gforge/palettes"
+exports = "exports/gforge"
+references = ".gforge/references"
+uiChrome = ".gforge/ui-chrome"
+sprites = ".gforge/sprites"
+audio = ".gforge/audio"
+portraits = ".gforge/portraits"
+trailers = ".gforge/trailers"
+`
+		if err := os.WriteFile(filepath.Join(root, ConfigFileName), []byte(extended), 0o600); err != nil {
+			t.Fatalf("write extended gforge.toml: %v", err)
+		}
+		cfg, err := LoadConfig(root)
+		if err != nil {
+			t.Fatalf("LoadConfig(extended) failed: %v", err)
+		}
+		if cfg.Paths.UIChrome != ".gforge/ui-chrome" ||
+			cfg.Paths.Sprites != ".gforge/sprites" ||
+			cfg.Paths.Audio != ".gforge/audio" ||
+			cfg.Paths.Portraits != ".gforge/portraits" ||
+			cfg.Paths.Trailers != ".gforge/trailers" {
+			t.Fatalf("unexpected multi-domain paths: %+v", cfg.Paths)
+		}
+	})
+
+	t.Run("rejects unknown path key", func(t *testing.T) {
+		root := t.TempDir()
+		bad := `schemaVersion = 1
+
+[project]
+id = "bad-ws"
+name = "Bad Workspace"
+engine = "generic"
+
+[paths]
+palettes = ".gforge/palettes"
+exports = "exports/gforge"
+references = ".gforge/references"
+unknownDomain = ".gforge/unknown"
+`
+		if err := os.WriteFile(filepath.Join(root, ConfigFileName), []byte(bad), 0o600); err != nil {
+			t.Fatalf("write bad gforge.toml: %v", err)
+		}
+		if _, err := LoadConfig(root); !errors.Is(err, domain.ErrSchemaValidation) {
+			t.Fatalf("expected ErrSchemaValidation for unknown path key, got %v", err)
+		}
+	})
+}

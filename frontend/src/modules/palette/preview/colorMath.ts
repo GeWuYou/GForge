@@ -12,9 +12,27 @@ export const ANCHOR_ROLES: readonly AnchorRole[] = [
   'uiText',
 ] as const
 
-interface LinearRgb {
+export const STYLE_PROFILES = [
+  'high-key-stylized',
+  'balanced-stylized',
+  'low-key-atmospheric',
+] as const
+
+export interface SrgbColor {
   r: number
   g: number
+  b: number
+}
+
+export interface LinearRgb {
+  r: number
+  g: number
+  b: number
+}
+
+export interface OklabColor {
+  l: number
+  a: number
   b: number
 }
 
@@ -22,14 +40,137 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-function srgbChannelToLinear(c: number): number {
+export function srgbChannelToLinear(c: number): number {
   const v = clamp(c, 0, 1)
   return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
 }
 
-function linearChannelToSrgb(c: number): number {
+export function linearChannelToSrgb(c: number): number {
   const v = clamp(c, 0, 1)
   return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055
+}
+
+export function srgbToLinearRgb(c: SrgbColor): LinearRgb {
+  return {
+    r: srgbChannelToLinear(c.r),
+    g: srgbChannelToLinear(c.g),
+    b: srgbChannelToLinear(c.b),
+  }
+}
+
+export function linearRgbToSrgb(c: LinearRgb): SrgbColor {
+  return {
+    r: clamp(linearChannelToSrgb(c.r), 0, 1),
+    g: clamp(linearChannelToSrgb(c.g), 0, 1),
+    b: clamp(linearChannelToSrgb(c.b), 0, 1),
+  }
+}
+
+export function linearRgbToOklab(c: LinearRgb): OklabColor {
+  const l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b
+  const m = 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b
+  const s = 0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b
+
+  const lRoot = Math.cbrt(l)
+  const mRoot = Math.cbrt(m)
+  const sRoot = Math.cbrt(s)
+
+  return {
+    l: 0.2104542553 * lRoot + 0.793617785 * mRoot - 0.0040720468 * sRoot,
+    a: 1.9779984951 * lRoot - 2.428592205 * mRoot + 0.4505937099 * sRoot,
+    b: 0.0259040371 * lRoot + 0.7827717662 * mRoot - 0.808675766 * sRoot,
+  }
+}
+
+export function oklabDistance(a: OklabColor, b: OklabColor): number {
+  const dl = a.l - b.l
+  const da = a.a - b.a
+  const db = a.b - b.b
+  return Math.sqrt(dl * dl + da * da + db * db)
+}
+
+function apcaLuminance(c: SrgbColor): number {
+  let y =
+    0.2126729 * Math.pow(clamp(c.r, 0, 1), 2.4) +
+    0.7151522 * Math.pow(clamp(c.g, 0, 1), 2.4) +
+    0.072175 * Math.pow(clamp(c.b, 0, 1), 2.4)
+  if (y < 0.022) {
+    y += Math.pow(0.022 - y, 1.414)
+  }
+  return y
+}
+
+export function apcaLc(text: SrgbColor, bg: SrgbColor): number {
+  const yTxt = apcaLuminance(text)
+  const yBg = apcaLuminance(bg)
+  if (Math.abs(yBg - yTxt) < 0.0005) {
+    return 0
+  }
+  if (yBg > yTxt) {
+    const sapc = (Math.pow(yBg, 0.56) - Math.pow(yTxt, 0.57)) * 1.14
+    if (sapc < 0.1) return 0
+    return (sapc - 0.027) * 100
+  }
+  const sapc = (Math.pow(yBg, 0.65) - Math.pow(yTxt, 0.62)) * 1.14
+  if (sapc > -0.1) return 0
+  return (sapc + 0.027) * 100
+}
+
+function relativeLuminance(c: SrgbColor): number {
+  return (
+    0.2126 * srgbChannelToLinear(c.r) +
+    0.7152 * srgbChannelToLinear(c.g) +
+    0.0722 * srgbChannelToLinear(c.b)
+  )
+}
+
+export function wcagContrast(fg: SrgbColor, bg: SrgbColor): number {
+  let l1 = relativeLuminance(fg)
+  let l2 = relativeLuminance(bg)
+  if (l1 < l2) {
+    const tmp = l1
+    l1 = l2
+    l2 = tmp
+  }
+  return (l1 + 0.05) / (l2 + 0.05)
+}
+
+export function oklchToSrgb(l: number, c: number, hDeg: number): SrgbColor {
+  const clampedL = clamp(l, 0, 1)
+  if (clampedL <= 0) return { r: 0, g: 0, b: 0 }
+  if (clampedL >= 1) return { r: 1, g: 1, b: 1 }
+
+  const clampedC = Math.max(0, c)
+  const wrappedH = ((hDeg % 360) + 360) % 360
+
+  const direct = oklchToLinearRgbRaw(clampedL, clampedC, wrappedH)
+  if (inSrgbGamutStrict(direct)) {
+    return linearRgbToSrgb(direct)
+  }
+
+  let lo = 0
+  let hi = clampedC
+  for (let i = 0; i < 24; i += 1) {
+    const mid = (lo + hi) * 0.5
+    if (inSrgbGamutStrict(oklchToLinearRgbRaw(clampedL, mid, wrappedH))) {
+      lo = mid
+    } else {
+      hi = mid
+    }
+  }
+  return linearRgbToSrgb(oklchToLinearRgbRaw(clampedL, lo, wrappedH))
+}
+
+function inSrgbGamutStrict(rgb: LinearRgb): boolean {
+  const eps = 1e-6
+  return (
+    rgb.r >= -eps &&
+    rgb.r <= 1 + eps &&
+    rgb.g >= -eps &&
+    rgb.g <= 1 + eps &&
+    rgb.b >= -eps &&
+    rgb.b <= 1 + eps
+  )
 }
 
 export function oklchToLinearRgbRaw(l: number, c: number, hDeg: number): LinearRgb {
@@ -218,8 +359,10 @@ export function synthesizeRamp(
 }
 
 export function synthesizeBiomeRamps(biome: BiomeSpec): Record<AnchorRole, RampStop[]> {
-  const cool = biome.lut.shadowCoolShift ?? 18
-  const warm = biome.lut.highlightWarmShift ?? 14
+  const rawCool = biome.lut.shadowCoolShift ?? 0.14
+  const rawWarm = biome.lut.highlightWarmShift ?? 0.12
+  const cool = rawCool <= 1 ? rawCool * 120 : rawCool
+  const warm = rawWarm <= 1 ? rawWarm * 120 : rawWarm
   return {
     ground: synthesizeRamp(biome.anchors.ground, cool, warm),
     foliage: synthesizeRamp(biome.anchors.foliage, cool, warm),
@@ -228,6 +371,36 @@ export function synthesizeBiomeRamps(biome: BiomeSpec): Record<AnchorRole, RampS
     hazard: synthesizeRamp(biome.anchors.hazard, cool, warm),
     uiSurface: synthesizeRamp(biome.anchors.uiSurface, cool, warm),
     uiText: synthesizeRamp(biome.anchors.uiText, cool, warm),
+  }
+}
+
+export function createBlankBiome(id: string, name: string): BiomeSpec {
+  return {
+    id,
+    name,
+    anchors: {
+      ground: { l: 0.36, c: 0.045, h: 240, rampStops: 5 },
+      foliage: { l: 0.44, c: 0.095, h: 155, rampStops: 5 },
+      structural: { l: 0.48, c: 0.032, h: 255, rampStops: 5 },
+      interactive: { l: 0.82, c: 0.15, h: 205, rampStops: 5 },
+      hazard: { l: 0.65, c: 0.21, h: 32, rampStops: 5 },
+      uiSurface: { l: 0.19, c: 0.025, h: 258, rampStops: 5 },
+      uiText: { l: 0.94, c: 0.012, h: 90, rampStops: 3 },
+    },
+    atmosphere: {
+      keyLight: '#fff3d4',
+      shadowTint: '#1f2944',
+      fogColor: '#8ba4c4',
+      rimColor: '#8ee4ff',
+      biomeStrength: 0.55,
+    },
+    lut: {
+      size: 32,
+      contrast: 1.05,
+      saturation: 1.02,
+      shadowCoolShift: 0.14,
+      highlightWarmShift: 0.12,
+    },
   }
 }
 
@@ -241,9 +414,9 @@ export function buildDefaultSamplePalette(id: string, name: string): BiomeThemeS
       groundRatio: 0.55,
       structuralRatio: 0.25,
       accentMaxRatio: 0.12,
-      minFigureGroundDeltaL: 0.22,
+      minFigureGroundDeltaL: 0.18,
       minUiTextApcaLc: 60,
-      minCvdSeparationDeltaE: 14,
+      minCvdSeparationDeltaE: 0.08,
     },
     biomes: [
       {
@@ -251,10 +424,10 @@ export function buildDefaultSamplePalette(id: string, name: string): BiomeThemeS
         name: 'Sunlit Highland',
         anchors: {
           ground: { l: 0.44, c: 0.055, h: 112, rampStops: 5 },
-          foliage: { l: 0.52, c: 0.115, h: 146, rampStops: 5 },
+          foliage: { l: 0.46, c: 0.115, h: 146, rampStops: 5 },
           structural: { l: 0.37, c: 0.032, h: 252, rampStops: 5 },
           interactive: { l: 0.78, c: 0.15, h: 202, rampStops: 5 },
-          hazard: { l: 0.64, c: 0.22, h: 28, rampStops: 5 },
+          hazard: { l: 0.66, c: 0.22, h: 28, rampStops: 5 },
           uiSurface: { l: 0.21, c: 0.025, h: 256, rampStops: 5 },
           uiText: { l: 0.93, c: 0.014, h: 95, rampStops: 3 },
         },
@@ -269,8 +442,8 @@ export function buildDefaultSamplePalette(id: string, name: string): BiomeThemeS
           size: 32,
           contrast: 1.04,
           saturation: 1.02,
-          shadowCoolShift: 18,
-          highlightWarmShift: 14,
+          shadowCoolShift: 0.14,
+          highlightWarmShift: 0.12,
         },
       },
       {
@@ -296,8 +469,8 @@ export function buildDefaultSamplePalette(id: string, name: string): BiomeThemeS
           size: 32,
           contrast: 1.08,
           saturation: 1.0,
-          shadowCoolShift: 20,
-          highlightWarmShift: 12,
+          shadowCoolShift: 0.16,
+          highlightWarmShift: 0.1,
         },
       },
     ],

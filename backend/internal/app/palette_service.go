@@ -320,13 +320,23 @@ func (a *App) SavePaletteFeedback(ctx context.Context, slugOrPath, paletteID str
 		return palette.Feedback{}, err
 	}
 	notesJSON, _ := json.Marshal(fb.BiomeNotes)
-	_, _ = a.store.UpsertFeedback(ctx, store.FeedbackRecord{
-		WorkspaceSlug:  ws.Slug,
-		PaletteID:      paletteID,
-		Status:         fb.Status,
-		Notes:          fb.Notes,
-		BiomeNotesJSON: string(notesJSON),
-	})
+	if a.store != nil {
+		_, _ = a.store.UpsertFeedback(ctx, store.FeedbackRecord{
+			WorkspaceSlug:  ws.Slug,
+			PaletteID:      paletteID,
+			Status:         fb.Status,
+			Notes:          fb.Notes,
+			BiomeNotesJSON: string(notesJSON),
+		})
+		_, _ = a.store.UpsertAssetFeedback(ctx, store.AssetFeedbackRecord{
+			WorkspaceSlug: ws.Slug,
+			Domain:        "palette",
+			TargetID:      paletteID,
+			Status:        fb.Status,
+			Notes:         fb.Notes,
+			DetailJSON:    string(notesJSON),
+		})
+	}
 	a.PublishTopics(ctx, realtime.TopicPalette)
 	return fb, nil
 }
@@ -351,6 +361,15 @@ func (a *App) recordAudit(ctx context.Context, slug string, report palette.Audit
 	_, _ = a.store.RecordAuditRun(ctx, store.AuditRunRecord{
 		WorkspaceSlug: slug,
 		PaletteID:     report.PaletteID,
+		Passed:        report.Passed,
+		PassCount:     report.PassCount,
+		FailCount:     report.FailCount,
+		ReportJSON:    string(raw),
+	})
+	_, _ = a.store.RecordAssetAuditRun(ctx, store.AssetAuditRunRecord{
+		WorkspaceSlug: slug,
+		Domain:        "palette",
+		TargetID:      report.PaletteID,
 		Passed:        report.Passed,
 		PassCount:     report.PassCount,
 		FailCount:     report.FailCount,

@@ -57,13 +57,15 @@ export function AnchorControls({ biome, onAnchorChange }: AnchorControlsProps) {
                     : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg)] hover:bg-[var(--app-surface-hover)]',
                 )}
               >
-                <span className="truncate text-xs font-medium">{t.palette.anchorNames[role]}</span>
-                <span className="flex shrink-0 items-center gap-0.5">
+                <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                  {t.palette.anchorNames[role]}
+                </span>
+                <span className="flex h-4 w-20 shrink-0 overflow-hidden rounded-xs border border-[var(--app-border)] sm:w-24">
                   {roleRamp.map((stop) => (
                     <span
                       key={stop.index}
                       title={stop.hex}
-                      className="h-4 w-4 rounded-xs border border-[var(--app-border)]"
+                      className="h-full flex-1"
                       style={{ backgroundColor: stop.hex }}
                     />
                   ))}
@@ -144,7 +146,7 @@ export function AnchorControls({ biome, onAnchorChange }: AnchorControlsProps) {
           </div>
 
           {/* Live Hex Strip for Active Ramp */}
-          <div className="grid grid-cols-5 gap-1 pt-1">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(58px,1fr))] gap-1 pt-1">
             {currentRamp.map((stop) => (
               <div key={stop.index} className="space-y-0.5 text-center">
                 <div

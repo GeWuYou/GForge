@@ -1,15 +1,35 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Link, NavLink } from 'react-router-dom'
-import { Activity, ArrowUpCircle, Palette, X } from 'lucide-react'
+import { Activity, ArrowUpCircle, Check, Moon, Palette, Sun, X } from 'lucide-react'
+import type { WorkspaceSummary } from '@/api/client'
+import { useAppStore, type AccentPreset } from '@/app/store'
 import { BrandMark } from '@/components/branding/BrandMark'
 import { cn } from '@/components/cn'
-import { useI18n } from '@/locales'
+import { useI18n, type Locale } from '@/locales'
+import { WorkspaceSwitcher } from './WorkspaceSwitcher'
+
+const ACCENT_SWATCHES: readonly { id: AccentPreset; swatchToken: string }[] = [
+  { id: 'cobalt', swatchToken: 'var(--app-swatch-cobalt)' },
+  { id: 'sakura', swatchToken: 'var(--app-swatch-sakura)' },
+  { id: 'astral', swatchToken: 'var(--app-swatch-astral)' },
+  { id: 'emerald', swatchToken: 'var(--app-swatch-emerald)' },
+]
+
+const LOCALE_OPTIONS: readonly { value: Locale; label: string }[] = [
+  { value: 'zh-CN', label: '简体中文' },
+  { value: 'en', label: 'English' },
+]
 
 export interface AppShellMobileDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   pathname: string
   paletteHref: string
+  workspaces: readonly WorkspaceSummary[]
+  activeSlug: string
+  onWorkspaceSelect: (slug: string) => void
+  onRegisterWorkspace: () => void
+  onManageWorkspaces: () => void
   displayVersion: string
   hasUpdate: boolean
   latestTag?: string
@@ -21,12 +41,22 @@ export function AppShellMobileDrawer({
   onOpenChange,
   pathname,
   paletteHref,
+  workspaces,
+  activeSlug,
+  onWorkspaceSelect,
+  onRegisterWorkspace,
+  onManageWorkspaces,
   displayVersion,
   hasUpdate,
   latestTag,
   onOpenUpdateModal,
 }: AppShellMobileDrawerProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const theme = useAppStore((s) => s.theme)
+  const setTheme = useAppStore((s) => s.setTheme)
+  const accent = useAppStore((s) => s.accent)
+  const setAccent = useAppStore((s) => s.setAccent)
+  const setLocale = useAppStore((s) => s.setLocale)
 
   const close = () => onOpenChange(false)
 
@@ -38,7 +68,7 @@ export function AppShellMobileDrawer({
           <Dialog.Title className="sr-only">{t.nav.mainNavigation}</Dialog.Title>
           <Dialog.Description className="sr-only">{t.app.tagline}</Dialog.Description>
 
-          <div className="flex h-[var(--app-header-h)] items-center justify-between border-b border-[var(--app-border)] px-4">
+          <div className="flex h-[var(--app-header-h)] shrink-0 items-center justify-between border-b border-[var(--app-border)] px-4">
             <Link
               to="/"
               onClick={close}
@@ -63,36 +93,144 @@ export function AppShellMobileDrawer({
             </Dialog.Close>
           </div>
 
-          <nav className="flex-1 space-y-1.5 p-3">
-            <NavLink
-              to="/doctor"
-              onClick={close}
-              data-active={pathname === '/' || pathname.startsWith('/doctor') ? 'true' : 'false'}
-              className={cn(
-                'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
-                !(pathname === '/' || pathname.startsWith('/doctor')) &&
-                  'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
-              )}
-            >
-              <Activity className="h-4 w-4 shrink-0" />
-              <span>{t.nav.doctor}</span>
-            </NavLink>
-            <NavLink
-              to={paletteHref}
-              onClick={close}
-              data-active={pathname.startsWith('/w/') ? 'true' : 'false'}
-              className={cn(
-                'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
-                !pathname.startsWith('/w/') &&
-                  'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
-              )}
-            >
-              <Palette className="h-4 w-4 shrink-0" />
-              <span>{t.nav.palette}</span>
-            </NavLink>
-          </nav>
+          <div className="shrink-0 border-b border-[var(--app-border)] p-3">
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              activeSlug={activeSlug}
+              triggerTestId="mobile-workspace-switcher"
+              onSelect={(slug) => {
+                close()
+                onWorkspaceSelect(slug)
+              }}
+              onRegister={() => {
+                close()
+                onRegisterWorkspace()
+              }}
+              onManageAll={() => {
+                close()
+                onManageWorkspaces()
+              }}
+            />
+          </div>
 
-          <div className="border-t border-[var(--app-border)] p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <nav className="space-y-1.5 p-3">
+              <NavLink
+                to="/doctor"
+                onClick={close}
+                data-active={pathname === '/' || pathname.startsWith('/doctor') ? 'true' : 'false'}
+                className={cn(
+                  'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
+                  !(pathname === '/' || pathname.startsWith('/doctor')) &&
+                    'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
+                )}
+              >
+                <Activity className="h-4 w-4 shrink-0" />
+                <span>{t.nav.doctor}</span>
+              </NavLink>
+              <NavLink
+                to={paletteHref}
+                onClick={close}
+                data-active={pathname.startsWith('/w/') ? 'true' : 'false'}
+                className={cn(
+                  'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
+                  !pathname.startsWith('/w/') &&
+                    'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
+                )}
+              >
+                <Palette className="h-4 w-4 shrink-0" />
+                <span>{t.nav.palette}</span>
+              </NavLink>
+            </nav>
+
+            {/* Compact Appearance & Locale Controls for Mobile */}
+            <div className="space-y-3 border-t border-[var(--app-border)] p-3">
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-[var(--app-fg-muted)]">
+                  {t.appearance.title}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTheme('light')}
+                    aria-pressed={theme === 'light'}
+                    className={cn(
+                      'flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-medium transition-colors',
+                      theme === 'light'
+                        ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)]',
+                    )}
+                  >
+                    <Sun className="h-3.5 w-3.5" />
+                    <span>{t.appearance.light}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    aria-pressed={theme === 'dark'}
+                    className={cn(
+                      'flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-medium transition-colors',
+                      theme === 'dark'
+                        ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)]',
+                    )}
+                  >
+                    <Moon className="h-3.5 w-3.5" />
+                    <span>{t.appearance.dark}</span>
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  {ACCENT_SWATCHES.map((sw) => {
+                    const active = accent === sw.id
+                    return (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        onClick={() => setAccent(sw.id)}
+                        aria-label={t.appearance.presets[sw.id]}
+                        aria-pressed={active}
+                        className={cn(
+                          'flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 text-[var(--app-on-primary)] transition-transform',
+                          active
+                            ? 'scale-105 border-[var(--app-fg)]'
+                            : 'border-transparent hover:scale-105',
+                        )}
+                        style={{ backgroundColor: sw.swatchToken }}
+                      >
+                        {active ? <Check className="h-3.5 w-3.5" /> : null}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-[var(--app-fg-muted)]">
+                  {t.nav.languageToggle}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {LOCALE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setLocale(opt.value)}
+                      aria-pressed={locale === opt.value}
+                      className={cn(
+                        'cursor-pointer rounded-lg border py-1.5 text-xs font-medium transition-colors',
+                        locale === opt.value
+                          ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
+                          : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)]',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="shrink-0 border-t border-[var(--app-border)] p-3">
             <button
               type="button"
               onClick={() => {

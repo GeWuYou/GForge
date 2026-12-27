@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -21,6 +21,7 @@ import {
   AppDialogTitle,
 } from '@/components/AppDialog'
 import { AppScrollArea } from '@/components/AppScrollArea'
+import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
 export interface CommandPaletteProps {
@@ -43,6 +44,7 @@ export function CommandPalette({ workspaces, paletteHref }: CommandPaletteProps)
   const showToast = useAppStore((s) => s.showToast)
 
   const [query, setQuery] = useState('')
+  const [activeIndex, setActiveIndex] = useState(0)
 
   const commands = useMemo(() => {
     const navItems = [
@@ -132,10 +134,34 @@ export function CommandPalette({ workspaces, paletteHref }: CommandPaletteProps)
     )
   }, [commands, query])
 
+  useEffect(() => {
+    setActiveIndex(0)
+  }, [query, open])
+
+  const clampedIndex = filtered.length > 0 ? Math.min(activeIndex, filtered.length - 1) : 0
+
   const runItem = (fn: () => void) => {
     setOpen(false)
     setQuery('')
+    setActiveIndex(0)
     fn()
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (filtered.length === 0) return
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActiveIndex((prev) => (prev + 1) % filtered.length)
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActiveIndex((prev) => (prev - 1 + filtered.length) % filtered.length)
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      const selected = filtered[clampedIndex]
+      if (selected) {
+        runItem(selected.run)
+      }
+    }
   }
 
   return (
@@ -156,26 +182,37 @@ export function CommandPalette({ workspaces, paletteHref }: CommandPaletteProps)
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
             placeholder={t.command.placeholder}
             autoFocus
             className="h-9 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] pr-3 pl-9 text-sm text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
           />
         </div>
         <AppScrollArea className="mt-3 max-h-72">
-          <div className="space-y-1 pr-1">
+          <div className="space-y-1 pr-1" role="listbox" aria-label={t.command.title}>
             {filtered.length === 0 ? (
               <div className="py-8 text-center text-xs text-[var(--app-fg-muted)]">
                 {t.command.empty}
               </div>
             ) : (
-              filtered.map((item) => {
+              filtered.map((item, idx) => {
                 const Icon = item.icon
+                const isSelected = idx === clampedIndex
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    data-active={isSelected ? 'true' : 'false'}
+                    onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => runItem(item.run)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm text-[var(--app-fg)] transition-colors hover:bg-[var(--app-primary-soft)] hover:text-[var(--app-primary-text)]"
+                    className={cn(
+                      'flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+                      isSelected
+                        ? 'bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
+                        : 'text-[var(--app-fg)] hover:bg-[var(--app-primary-soft)] hover:text-[var(--app-primary-text)]',
+                    )}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <Icon className="h-4 w-4 shrink-0 text-[var(--app-fg-muted)]" />

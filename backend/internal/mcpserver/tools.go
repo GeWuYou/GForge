@@ -11,7 +11,7 @@ import (
 	"github.com/GeWuYou/GForge/internal/app"
 )
 
-func (s *Server) allTools() []toolDefinition {
+func (s *Server) allTools(ctx context.Context) []toolDefinition {
 	ro := &toolAnnotations{ReadOnlyHint: boolPtr(true), DestructiveHint: boolPtr(false), IdempotentHint: boolPtr(true)}
 	rw := &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(false), IdempotentHint: boolPtr(true)}
 	del := &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(true), IdempotentHint: boolPtr(true)}
@@ -105,7 +105,8 @@ func (s *Server) allTools() []toolDefinition {
 			Annotations: rw,
 		},
 	}
-	return append(core, paletteTools(ro, rw)...)
+	builtIn := append(core, paletteTools(ro, rw)...)
+	return append(builtIn, s.pluginTools(ctx, builtIn)...)
 }
 
 func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.RawMessage) toolCallResult {
@@ -126,6 +127,9 @@ func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.Raw
 		return fn(ctx, rawArgs)
 	}
 	if res, handled := s.dispatchPaletteTool(ctx, name, rawArgs); handled {
+		return res
+	}
+	if res, handled := s.dispatchPluginTool(ctx, name, rawArgs); handled {
 		return res
 	}
 	return errResult(fmt.Errorf("unknown tool: %s", name))

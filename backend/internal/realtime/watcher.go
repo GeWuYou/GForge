@@ -207,14 +207,9 @@ func addWorkspaceWatches(fsw *fsnotify.Watcher, root string) error {
 	if err := fsw.Add(root); err != nil {
 		return err
 	}
-	optionalDirs := []string{
-		filepath.Join(root, "art"),
-		filepath.Join(root, "art", "palettes"),
-		filepath.Join(root, ".local"),
-		filepath.Join(root, ".local", "gforge"),
-		filepath.Join(root, ".local", "gforge", "feedback"),
-	}
-	for _, dir := range optionalDirs {
+	spec := resolveWatchSpec(root)
+	for _, rel := range spec.watchDirs {
+		dir := filepath.Join(root, filepath.FromSlash(rel))
 		if info, err := os.Stat(dir); err == nil && info.IsDir() {
 			_ = fsw.Add(dir)
 		}
@@ -247,6 +242,9 @@ func (w *HybridWatcher) handleNativeEvent(fsw *fsnotify.Watcher, root string, ev
 	if ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Remove|fsnotify.Rename) == 0 {
 		return
 	}
+	if ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Rename) != 0 && isWorkspaceConfigPath(root, ev.Name) {
+		_ = addWorkspaceWatches(fsw, root)
+	}
 	if ev.Op&fsnotify.Create != 0 {
 		maybeWatchSubdir(fsw, root, ev.Name)
 	}
@@ -255,17 +253,26 @@ func (w *HybridWatcher) handleNativeEvent(fsw *fsnotify.Watcher, root string, ev
 	}
 }
 
+func isWorkspaceConfigPath(root, changedPath string) bool {
+	rel, err := filepath.Rel(root, changedPath)
+	if err != nil {
+		return false
+	}
+	return filepath.ToSlash(filepath.Clean(rel)) == "gforge.toml"
+}
+
 func maybeWatchSubdir(fsw *fsnotify.Watcher, root, changedPath string) {
 	rel, err := filepath.Rel(root, changedPath)
 	if err != nil {
 		return
 	}
-	rel = filepath.ToSlash(rel)
-	switch rel {
-	case "art", "art/palettes", ".local", ".local/gforge", ".local/gforge/feedback":
-		if info, err := os.Stat(changedPath); err == nil && info.IsDir() {
-			_ = fsw.Add(changedPath)
-		}
+	rel = filepath.ToSlash(filepath.Clean(rel))
+	spec := resolveWatchSpec(root)
+	if !spec.hasWatchDir(rel) {
+		return
+	}
+	if info, err := os.Stat(changedPath); err == nil && info.IsDir() {
+		_ = addWorkspaceWatches(fsw, root)
 	}
 }
 
@@ -301,8 +308,10 @@ func snapshotWorkspace(root string) map[string]fileStamp {
 	}
 
 	recordFile(filepath.Join(root, "gforge.toml"))
-	scanJSONDir(filepath.Join(root, "art", "palettes"), recordFile)
-	scanJSONDir(filepath.Join(root, ".local", "gforge", "feedback"), recordFile)
+	spec := resolveWatchSpec(root)
+	for _, rel := range spec.scanDirs() {
+		scanJSONDir(filepath.Join(root, filepath.FromSlash(rel)), recordFile)
+	}
 	return snap
 }
 
@@ -356,19 +365,7 @@ func classifyWorkspacePath(root, targetPath string) (Topic, bool) {
 		return "", false
 	}
 	rel = filepath.ToSlash(filepath.Clean(rel))
-	if rel == "gforge.toml" {
-		return TopicWorkspace, true
-	}
-	if !strings.HasSuffix(strings.ToLower(rel), ".json") {
-		return "", false
-	}
-	if strings.HasPrefix(rel, "art/palettes/") && !strings.Contains(strings.TrimPrefix(rel, "art/palettes/"), "/") {
-		return TopicPalette, true
-	}
-	if strings.HasPrefix(rel, ".local/gforge/feedback/") && !strings.Contains(strings.TrimPrefix(rel, ".local/gforge/feedback/"), "/") {
-		return TopicPalette, true
-	}
-	return "", false
+	return resolveWatchSpec(root).classifyRelPath(rel)
 }
 
 // isDrvFSOr9p detects WSL DrvFS (/mnt/<drive>/...) and 9p mounts on Linux where

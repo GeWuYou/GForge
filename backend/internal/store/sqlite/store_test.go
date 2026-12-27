@@ -164,3 +164,131 @@ func TestSQLiteStoreFileWALAndMigrationIdempotency(t *testing.T) {
 		t.Fatalf("expected persisted workspace after reopen, got %+v err=%v", ws, err)
 	}
 }
+
+func TestSQLiteStoreMultiDomainAssetsMigration003(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatalf("Open(:memory:) failed: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	var migrationCount int
+	if err := st.db.QueryRowContext(
+		ctx,
+		`SELECT COUNT(1) FROM schema_migrations WHERE version = '003_multidomain_assets.sql'`,
+	).Scan(&migrationCount); err != nil {
+		t.Fatalf("query schema_migrations: %v", err)
+	}
+	if migrationCount != 1 {
+		t.Fatalf("expected migration 003_multidomain_assets.sql to be recorded, got %d", migrationCount)
+	}
+
+	if _, err := st.UpsertWorkspace(ctx, store.WorkspaceRecord{
+		Slug:   "multi-game",
+		Name:   "Multi Game",
+		Path:   "/tmp/multi-game",
+		Engine: "godot4",
+	}); err != nil {
+		t.Fatalf("UpsertWorkspace failed: %v", err)
+	}
+
+	// Missing asset feedback returns ErrNotFound.
+	if _, err := st.GetAssetFeedback(ctx, "multi-game", "sprites", "hero"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for missing asset feedback, got %v", err)
+	}
+
+	// Upsert & update asset feedback across multiple domains.
+	fb1, err := st.UpsertAssetFeedback(ctx, store.AssetFeedbackRecord{
+		WorkspaceSlug: "multi-game",
+		Domain:        "palette",
+		TargetID:      "overworld",
+		Status:        "revise",
+		Notes:         "Increase shadow contrast",
+		DetailJSON:    `[{"biomeId":"meadow","status":"revise"}]`,
+	})
+	if err != nil || fb1.Status != "revise" {
+		t.Fatalf("UpsertAssetFeedback #1 failed: %+v err=%v", fb1, err)
+	}
+	fbUpdated, err := st.UpsertAssetFeedback(ctx, store.AssetFeedbackRecord{
+		WorkspaceSlug: "multi-game",
+		Domain:        "palette",
+		TargetID:      "overworld",
+		Status:        "approved",
+		Notes:         "Looks clean now",
+		DetailJSON:    `[{"biomeId":"meadow","status":"approved"}]`,
+	})
+	if err != nil || fbUpdated.Status != "approved" {
+		t.Fatalf("UpsertAssetFeedback update failed: %+v err=%v", fbUpdated, err)
+	}
+	if _, err := st.UpsertAssetFeedback(ctx, store.AssetFeedbackRecord{
+		WorkspaceSlug: "multi-game",
+		Domain:        "audio",
+		TargetID:      "sword-swing",
+		Status:        "approved",
+		Notes:         "Crisp transient",
+		DetailJSON:    `{"lufs":-14.2}`,
+	}); err != nil {
+		t.Fatalf("UpsertAssetFeedback audio failed: %v", err)
+	}
+
+	gotAudio, err := st.GetAssetFeedback(ctx, "multi-game", "audio", "sword-swing")
+	if err != nil || gotAudio.Notes != "Crisp transient" {
+		t.Fatalf("GetAssetFeedback audio failed: %+v err=%v", gotAudio, err)
+	}
+	allFB, err := st.ListAssetFeedback(ctx, "multi-game", "", 20)
+	if err != nil || len(allFB) != 2 {
+		t.Fatalf("ListAssetFeedback(all) = %d err=%v, want 2", len(allFB), err)
+	}
+	audioOnly, err := st.ListAssetFeedback(ctx, "multi-game", "audio", 20)
+	if err != nil || len(audioOnly) != 1 || audioOnly[0].TargetID != "sword-swing" {
+		t.Fatalf("ListAssetFeedback(audio) = %+v err=%v", audioOnly, err)
+	}
+
+	// Record & query multi-domain audit runs.
+	run1, err := st.RecordAssetAuditRun(ctx, store.AssetAuditRunRecord{
+		WorkspaceSlug: "multi-game",
+		Domain:        "palette",
+		TargetID:      "overworld",
+		Passed:        false,
+		PassCount:     10,
+		FailCount:     2,
+		ReportJSON:    `{"passed":false}`,
+	})
+	if err != nil || run1.ID == "" {
+		t.Fatalf("RecordAssetAuditRun #1 failed: %+v err=%v", run1, err)
+	}
+	run2, err := st.RecordAssetAuditRun(ctx, store.AssetAuditRunRecord{
+		WorkspaceSlug: "multi-game",
+		Domain:        "uiChrome",
+		TargetID:      "hud-frame",
+		Passed:        true,
+		PassCount:     5,
+		FailCount:     0,
+		ReportJSON:    `{"passed":true}`,
+	})
+	if err != nil || run2.ID == "" {
+		t.Fatalf("RecordAssetAuditRun #2 failed: %+v err=%v", run2, err)
+	}
+
+	allRuns, err := st.ListAssetAuditRuns(ctx, "multi-game", "", "", 20)
+	if err != nil || len(allRuns) != 2 {
+		t.Fatalf("ListAssetAuditRuns(all) = %d err=%v, want 2", len(allRuns), err)
+	}
+	uiRuns, err := st.ListAssetAuditRuns(ctx, "multi-game", "uiChrome", "hud-frame", 20)
+	if err != nil || len(uiRuns) != 1 || !uiRuns[0].Passed || uiRuns[0].PassCount != 5 {
+		t.Fatalf("ListAssetAuditRuns(uiChrome/hud-frame) = %+v err=%v", uiRuns, err)
+	}
+
+	// Deleting workspace cascades to multi-domain tables.
+	if err := st.DeleteWorkspace(ctx, "multi-game"); err != nil {
+		t.Fatalf("DeleteWorkspace failed: %v", err)
+	}
+	if _, err := st.GetAssetFeedback(ctx, "multi-game", "audio", "sword-swing"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected cascade delete of asset_feedback, got %v", err)
+	}
+	afterRuns, err := st.ListAssetAuditRuns(ctx, "multi-game", "", "", 20)
+	if err != nil || len(afterRuns) != 0 {
+		t.Fatalf("expected cascade delete of asset_audit_runs, got len=%d err=%v", len(afterRuns), err)
+	}
+}

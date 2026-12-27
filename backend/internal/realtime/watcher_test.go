@@ -140,6 +140,132 @@ func TestDrvFSAndMountDetection(t *testing.T) {
 	}
 }
 
+func TestHybridWatcherGForgeTOMLDefaultAndCustomPalettes(t *testing.T) {
+	for _, forcePoll := range []bool{false, true} {
+		mode := "native"
+		if forcePoll {
+			mode = "poll"
+		}
+		t.Run(mode+"/default_dot_gforge_palettes", func(t *testing.T) {
+			wsDir := t.TempDir()
+			gforgeTOML := `schemaVersion = 1
+
+[project]
+id = "demo"
+name = "Demo"
+engine = "godot4"
+
+[paths]
+palettes = ".gforge/palettes"
+exports = "exports/gforge"
+references = ".gforge/references"
+sprites = "art/sprites"
+`
+			if err := os.WriteFile(filepath.Join(wsDir, "gforge.toml"), []byte(gforgeTOML), 0o644); err != nil {
+				t.Fatalf("write gforge.toml: %v", err)
+			}
+			palDir := filepath.Join(wsDir, ".gforge", "palettes")
+			if err := os.MkdirAll(palDir, 0o755); err != nil {
+				t.Fatalf("mkdir .gforge/palettes: %v", err)
+			}
+			spritesDir := filepath.Join(wsDir, "art", "sprites")
+			if err := os.MkdirAll(spritesDir, 0o755); err != nil {
+				t.Fatalf("mkdir art/sprites: %v", err)
+			}
+
+			broker := NewBroker(WithCoalesceWindow(15 * time.Millisecond))
+			defer broker.Close()
+			sub, err := broker.Subscribe(TopicWorkspace, TopicPalette)
+			if err != nil {
+				t.Fatalf("Subscribe failed: %v", err)
+			}
+
+			opts := []WatcherOption{}
+			if forcePoll {
+				opts = append(opts, WithForcePoll(true), WithPollInterval(25*time.Millisecond))
+			}
+			watcher, err := NewHybridWatcher(broker, opts...)
+			if err != nil {
+				t.Fatalf("NewHybridWatcher failed: %v", err)
+			}
+			defer func() { _ = watcher.Close() }()
+
+			if err := watcher.Watch("demo", wsDir); err != nil {
+				t.Fatalf("Watch failed: %v", err)
+			}
+
+			if err := os.WriteFile(filepath.Join(palDir, "demo.json"), []byte(`{"id":"demo"}`), 0o644); err != nil {
+				t.Fatalf("write demo.json: %v", err)
+			}
+			waitForTopic(t, sub, TopicPalette, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(palDir, "demo.feedback.json"), []byte(`{"status":"approved"}`), 0o644); err != nil {
+				t.Fatalf("write demo.feedback.json: %v", err)
+			}
+			waitForTopic(t, sub, TopicPalette, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(spritesDir, "hero.json"), []byte(`{"id":"hero"}`), 0o644); err != nil {
+				t.Fatalf("write sprite json: %v", err)
+			}
+			waitForTopic(t, sub, TopicWorkspace, 2*time.Second)
+		})
+
+		t.Run(mode+"/custom_paths_palettes", func(t *testing.T) {
+			wsDir := t.TempDir()
+			gforgeTOML := `schemaVersion = 1
+
+[project]
+id = "custom"
+name = "Custom"
+engine = "generic"
+
+[paths]
+palettes = "data/color-themes"
+exports = "exports"
+references = "refs"
+`
+			if err := os.WriteFile(filepath.Join(wsDir, "gforge.toml"), []byte(gforgeTOML), 0o644); err != nil {
+				t.Fatalf("write gforge.toml: %v", err)
+			}
+			customPalDir := filepath.Join(wsDir, "data", "color-themes")
+			if err := os.MkdirAll(customPalDir, 0o755); err != nil {
+				t.Fatalf("mkdir custom palettes: %v", err)
+			}
+
+			broker := NewBroker(WithCoalesceWindow(15 * time.Millisecond))
+			defer broker.Close()
+			sub, err := broker.Subscribe(TopicWorkspace, TopicPalette)
+			if err != nil {
+				t.Fatalf("Subscribe failed: %v", err)
+			}
+
+			opts := []WatcherOption{}
+			if forcePoll {
+				opts = append(opts, WithForcePoll(true), WithPollInterval(25*time.Millisecond))
+			}
+			watcher, err := NewHybridWatcher(broker, opts...)
+			if err != nil {
+				t.Fatalf("NewHybridWatcher failed: %v", err)
+			}
+			defer func() { _ = watcher.Close() }()
+
+			if err := watcher.Watch("custom", wsDir); err != nil {
+				t.Fatalf("Watch failed: %v", err)
+			}
+
+			if err := os.WriteFile(filepath.Join(customPalDir, "cavern.json"), []byte(`{"id":"cavern"}`), 0o644); err != nil {
+				t.Fatalf("write cavern.json: %v", err)
+			}
+			waitForTopic(t, sub, TopicPalette, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(customPalDir, "cavern.feedback.json"), []byte(`{"status":"revise"}`), 0o644); err != nil {
+				t.Fatalf("write cavern.feedback.json: %v", err)
+			}
+			waitForTopic(t, sub, TopicPalette, 2*time.Second)
+		})
+	}
+}
+
 func waitForTopic(t *testing.T, sub *Subscriber, want Topic, timeout time.Duration) {
 	t.Helper()
 	deadline := time.After(timeout)

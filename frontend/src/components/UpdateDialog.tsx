@@ -181,7 +181,7 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
           </div>
         </AppDialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-0.5">
           {/* 4-Card Version Summary Grid (aligned with MergeRail) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">

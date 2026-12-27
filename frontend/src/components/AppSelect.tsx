@@ -36,11 +36,13 @@ export function AppSelect({
         aria-label={ariaLabel}
         data-testid={triggerTestId}
         className={cn(
-          'inline-flex h-9 items-center justify-between gap-2 rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-3 text-sm text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50',
+          'inline-flex h-9 min-w-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-3 text-sm text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50',
           className,
         )}
       >
-        <SelectPrimitive.Value placeholder={placeholder} />
+        <span className="min-w-0 flex-1 truncate text-left">
+          <SelectPrimitive.Value placeholder={placeholder} />
+        </span>
         <SelectPrimitive.Icon asChild>
           <ChevronDown className="h-4 w-4 shrink-0 text-[var(--app-fg-muted)]" />
         </SelectPrimitive.Icon>
@@ -64,9 +66,11 @@ export function AppSelect({
                     <Check className="h-3.5 w-3.5 text-[var(--app-primary)]" />
                   </SelectPrimitive.ItemIndicator>
                 </span>
-                <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                <span className="min-w-0 flex-1 truncate">
+                  <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                </span>
                 {option.hint ? (
-                  <span className="text-xs text-[var(--app-fg-faint)]">{option.hint}</span>
+                  <span className="shrink-0 text-xs text-[var(--app-fg-faint)]">{option.hint}</span>
                 ) : null}
               </SelectPrimitive.Item>
             ))}

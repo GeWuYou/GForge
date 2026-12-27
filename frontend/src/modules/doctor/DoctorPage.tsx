@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -33,8 +33,18 @@ export function DoctorPage() {
   const queryClient = useQueryClient()
   const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
   const showToast = useAppStore((s) => s.showToast)
+  const [searchParams, setSearchParams] = useSearchParams()
   const [registerOpen, setRegisterOpen] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (searchParams.get('register') === '1') {
+      setRegisterOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('register')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   const daemonQuery = useQuery({
     queryKey: ['daemon'],
@@ -85,7 +95,7 @@ export function DoctorPage() {
 
   return (
     <AppScrollArea className="h-full w-full">
-      <div className="mx-auto max-w-7xl space-y-5 p-5">
+      <div className="mx-auto max-w-7xl space-y-5 p-3 sm:p-5 lg:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="app-section-heading text-xl font-semibold text-[var(--app-fg)]">
@@ -184,7 +194,7 @@ export function DoctorPage() {
                     className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-semibold text-[var(--app-fg)]">
                           {ws.name}
                         </span>

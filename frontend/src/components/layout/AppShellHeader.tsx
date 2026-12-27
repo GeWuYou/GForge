@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
-import { useAppStore } from '@/app/store'
+import type { WorkspaceSummary } from '@/api/client'
 import { AppButton } from '@/components/AppButton'
-import { AppSelect, type SelectOption } from '@/components/AppSelect'
 import { BrandMark } from '@/components/branding/BrandMark'
 import { useI18n } from '@/locales'
 import { AppearanceMenu } from './AppearanceMenu'
@@ -11,24 +10,24 @@ import { RealtimeStatusBadge } from './RealtimeStatusBadge'
 
 export interface AppShellHeaderProps {
   currentPageLabel: string
-  effectiveSlug: string
-  workspaceOptions: readonly SelectOption[]
-  onWorkspaceChange: (slug: string) => void
+  isLabRoute: boolean
+  activeWorkspace: WorkspaceSummary | null
+  sidebarCollapsed: boolean
+  onToggleSidebar: () => void
   onOpenMobileMenu: () => void
   onOpenCommandPalette: () => void
 }
 
 export function AppShellHeader({
   currentPageLabel,
-  effectiveSlug,
-  workspaceOptions,
-  onWorkspaceChange,
+  isLabRoute,
+  activeWorkspace,
+  sidebarCollapsed,
+  onToggleSidebar,
   onOpenMobileMenu,
   onOpenCommandPalette,
 }: AppShellHeaderProps) {
   const { t } = useI18n()
-  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
-  const toggleSidebar = useAppStore((s) => s.toggleSidebar)
 
   return (
     <header className="app-glass-header z-10 flex h-[var(--app-header-h)] shrink-0 items-center justify-between gap-2 border-b border-[var(--app-border)] px-3 sm:gap-3 sm:px-5">
@@ -44,12 +43,23 @@ export function AppShellHeader({
           <Menu className="h-4 w-4" />
         </AppButton>
 
-        {/* Desktop Sidebar Collapse Toggle (>= md) */}
+        {/* Tablet Drawer Trigger (md..lg) */}
         <AppButton
           variant="ghost"
           size="icon"
-          className="hidden shrink-0 md:inline-flex"
-          onClick={toggleSidebar}
+          className="hidden shrink-0 md:inline-flex lg:hidden"
+          onClick={onOpenMobileMenu}
+          aria-label={t.nav.openMenu}
+        >
+          <PanelLeftOpen className="h-4 w-4" />
+        </AppButton>
+
+        {/* Desktop Sidebar Collapse Toggle (>= lg) */}
+        <AppButton
+          variant="ghost"
+          size="icon"
+          className="hidden shrink-0 lg:inline-flex"
+          onClick={onToggleSidebar}
           aria-label={sidebarCollapsed ? t.nav.expandSidebar : t.nav.collapseSidebar}
         >
           {sidebarCollapsed ? (
@@ -64,31 +74,39 @@ export function AppShellHeader({
           <BrandMark className="h-7 w-7 rounded-lg" />
         </Link>
 
-        {/* Breadcrumb */}
-        <div className="hidden min-w-0 items-center gap-1.5 text-sm lg:flex">
-          <Link
-            to="/"
-            className="truncate text-[var(--app-fg-muted)] no-underline transition-colors hover:text-[var(--app-fg)]"
-          >
-            {t.app.brand}
-          </Link>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--app-fg-faint)]" />
-          <span className="truncate font-semibold text-[var(--app-fg)]">{currentPageLabel}</span>
+        {/* Single-Line Semantic Breadcrumb */}
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+          {isLabRoute && activeWorkspace ? (
+            <>
+              <Link
+                to="/doctor"
+                className="hidden max-w-[180px] truncate text-[var(--app-fg-muted)] no-underline transition-colors hover:text-[var(--app-fg)] sm:inline"
+              >
+                {activeWorkspace.name}
+              </Link>
+              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-[var(--app-fg-faint)] sm:inline" />
+              <span className="truncate font-semibold text-[var(--app-fg)]">
+                {currentPageLabel}
+              </span>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/"
+                className="hidden truncate text-[var(--app-fg-muted)] no-underline transition-colors hover:text-[var(--app-fg)] xl:inline"
+              >
+                {t.app.brand}
+              </Link>
+              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-[var(--app-fg-faint)] xl:inline" />
+              <span className="truncate font-semibold text-[var(--app-fg)]">
+                {currentPageLabel}
+              </span>
+            </>
+          )}
         </div>
-
-        {/* Workspace Switcher */}
-        <AppSelect
-          value={effectiveSlug}
-          onValueChange={onWorkspaceChange}
-          options={workspaceOptions}
-          placeholder={t.nav.noWorkspaceSelected}
-          ariaLabel={t.nav.workspaceSwitcher}
-          className="w-44 max-w-[42vw] sm:w-52"
-          triggerTestId="workspace-switcher"
-        />
       </div>
 
-      {/* Right Utility Controls */}
+      {/* Right Utility Controls (strictly <= 3 on < sm) */}
       <div className="flex shrink-0 items-center gap-1.5">
         <RealtimeStatusBadge />
 
@@ -117,8 +135,8 @@ export function AppShellHeader({
           </kbd>
         </AppButton>
 
-        <AppearanceMenu />
-        <LocaleMenu />
+        <AppearanceMenu triggerClassName="hidden sm:inline-flex" />
+        <LocaleMenu triggerClassName="hidden sm:inline-flex" />
       </div>
     </header>
   )

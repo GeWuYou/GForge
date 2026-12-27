@@ -55,6 +55,30 @@ type AuditRunRecord struct {
 	CreatedAt     time.Time
 }
 
+// AssetFeedbackRecord stores indexed human review feedback for any asset domain.
+type AssetFeedbackRecord struct {
+	WorkspaceSlug string
+	Domain        string
+	TargetID      string
+	Status        string
+	Notes         string
+	DetailJSON    string
+	UpdatedAt     time.Time
+}
+
+// AssetAuditRunRecord records the outcome of an automated audit run for any asset domain.
+type AssetAuditRunRecord struct {
+	ID            string
+	WorkspaceSlug string
+	Domain        string
+	TargetID      string
+	Passed        bool
+	PassCount     int
+	FailCount     int
+	ReportJSON    string
+	CreatedAt     time.Time
+}
+
 // UpdateCacheRecord caches the latest GitHub Releases update check per channel.
 type UpdateCacheRecord struct {
 	Channel          string
@@ -88,6 +112,13 @@ type Store interface {
 	GetFeedback(ctx context.Context, workspaceSlug, paletteID string) (FeedbackRecord, error)
 
 	RecordAuditRun(ctx context.Context, rec AuditRunRecord) (AuditRunRecord, error)
+
+	UpsertAssetFeedback(ctx context.Context, rec AssetFeedbackRecord) (AssetFeedbackRecord, error)
+	GetAssetFeedback(ctx context.Context, workspaceSlug, domainName, targetID string) (AssetFeedbackRecord, error)
+	ListAssetFeedback(ctx context.Context, workspaceSlug, domainName string, limit int) ([]AssetFeedbackRecord, error)
+
+	RecordAssetAuditRun(ctx context.Context, rec AssetAuditRunRecord) (AssetAuditRunRecord, error)
+	ListAssetAuditRuns(ctx context.Context, workspaceSlug, domainName, targetID string, limit int) ([]AssetAuditRunRecord, error)
 
 	GetUpdateCache(ctx context.Context, channel string) (UpdateCacheRecord, error)
 	SaveUpdateCache(ctx context.Context, rec UpdateCacheRecord) error

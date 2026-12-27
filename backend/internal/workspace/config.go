@@ -30,11 +30,17 @@ type ProjectConfig struct {
 	Engine string `toml:"engine" json:"engine"`
 }
 
-// PathsConfig declares workspace-relative directories for palettes, exports, and references.
+// PathsConfig declares workspace-relative directories for palettes, exports, references,
+// and optional multi-domain asset roots.
 type PathsConfig struct {
 	Palettes   string `toml:"palettes" json:"palettes"`
 	Exports    string `toml:"exports" json:"exports"`
 	References string `toml:"references" json:"references"`
+	UIChrome   string `toml:"uiChrome,omitempty" json:"uiChrome,omitempty"`
+	Sprites    string `toml:"sprites,omitempty" json:"sprites,omitempty"`
+	Audio      string `toml:"audio,omitempty" json:"audio,omitempty"`
+	Portraits  string `toml:"portraits,omitempty" json:"portraits,omitempty"`
+	Trailers   string `toml:"trailers,omitempty" json:"trailers,omitempty"`
 }
 
 // Config is the canonical gforge.toml v1 workspace configuration.

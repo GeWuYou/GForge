@@ -1,17 +1,24 @@
+import * as Tooltip from '@radix-ui/react-tooltip'
 import { Link, NavLink } from 'react-router-dom'
 import { Activity, ArrowUpCircle, Palette, Server } from 'lucide-react'
-import type { DaemonStatusResponse } from '@/api/client'
+import type { DaemonStatusResponse, WorkspaceSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { BrandMark } from '@/components/branding/BrandMark'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
+import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 
 export interface AppShellSidebarProps {
   collapsed: boolean
   pathname: string
   paletteHref: string
+  workspaces: readonly WorkspaceSummary[]
+  activeSlug: string
+  onWorkspaceSelect: (slug: string) => void
+  onRegisterWorkspace: () => void
+  onManageWorkspaces: () => void
   displayVersion: string
   hasUpdate: boolean
   latestTag?: string
@@ -19,10 +26,18 @@ export interface AppShellSidebarProps {
   onOpenUpdateModal: () => void
 }
 
+const TOOLTIP_CONTENT_CLASS =
+  'z-50 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-raised)] px-2.5 py-1.5 text-xs font-medium text-[var(--app-fg)] shadow-[var(--app-shadow-floating)]'
+
 export function AppShellSidebar({
   collapsed,
   pathname,
   paletteHref,
+  workspaces,
+  activeSlug,
+  onWorkspaceSelect,
+  onRegisterWorkspace,
+  onManageWorkspaces,
   displayVersion,
   hasUpdate,
   latestTag,
@@ -52,6 +67,7 @@ export function AppShellSidebar({
   const watchedCount = daemon?.watchedWorkspaces?.length ?? 0
   const managedLabel =
     daemon?.managedBy === 'systemd' ? t.doctor.daemonManagedSystemd : t.doctor.daemonManagedLocal
+  const daemonTooltip = `${t.doctor.daemonTitle} · ${daemonRunning ? t.doctor.daemonRunning : t.doctor.daemonStopped}`
 
   return (
     <aside
@@ -112,6 +128,23 @@ export function AppShellSidebar({
         )}
       </div>
 
+      {/* Workspace Switcher */}
+      <div
+        className={cn(
+          'shrink-0 border-b border-[var(--app-border)] p-2.5',
+          collapsed && 'flex justify-center',
+        )}
+      >
+        <WorkspaceSwitcher
+          workspaces={workspaces}
+          activeSlug={activeSlug}
+          collapsed={collapsed}
+          onSelect={onWorkspaceSelect}
+          onRegister={onRegisterWorkspace}
+          onManageAll={onManageWorkspaces}
+        />
+      </div>
+
       {/* Navigation */}
       <AppScrollArea className="min-h-0 flex-1">
         <nav className="space-y-4 px-2.5 py-3" aria-label={t.nav.mainNavigation}>
@@ -123,7 +156,7 @@ export function AppShellSidebar({
             ) : null}
             {navItems.map((item) => {
               const Icon = item.icon
-              return (
+              const link = (
                 <NavLink
                   key={item.id}
                   to={item.to}
@@ -140,6 +173,19 @@ export function AppShellSidebar({
                   {!collapsed ? <span className="truncate">{item.label}</span> : null}
                 </NavLink>
               )
+
+              if (!collapsed) return link
+
+              return (
+                <Tooltip.Root key={item.id}>
+                  <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>
+                  <Tooltip.Portal>
+                    <Tooltip.Content side="right" sideOffset={8} className={TOOLTIP_CONTENT_CLASS}>
+                      {item.label}
+                    </Tooltip.Content>
+                  </Tooltip.Portal>
+                </Tooltip.Root>
+              )
             })}
           </div>
         </nav>
@@ -149,33 +195,53 @@ export function AppShellSidebar({
       <div className="shrink-0 border-t border-[var(--app-border)] p-3">
         {collapsed ? (
           <div className="flex flex-col items-center gap-2">
-            <AppButton
-              variant={hasUpdate ? 'soft' : 'ghost'}
-              size="icon"
-              className="relative"
-              onClick={onOpenUpdateModal}
-              aria-label={t.update.title}
-            >
-              <ArrowUpCircle className="h-4 w-4" />
-              {hasUpdate ? (
-                <span className="absolute top-1 right-1 flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--app-primary)] opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--app-primary)]" />
-                </span>
-              ) : null}
-            </AppButton>
-            <div
-              title={`${t.doctor.daemonTitle} · ${daemonRunning ? t.doctor.daemonRunning : t.doctor.daemonStopped}`}
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)]"
-            >
-              <Server className="h-4 w-4" />
-              <span
-                className={cn(
-                  'absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--app-surface)]',
-                  daemonRunning ? 'bg-[var(--app-success)]' : 'bg-[var(--app-warning)]',
-                )}
-              />
-            </div>
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
+                <AppButton
+                  variant={hasUpdate ? 'soft' : 'ghost'}
+                  size="icon"
+                  className="relative"
+                  onClick={onOpenUpdateModal}
+                  aria-label={t.update.title}
+                >
+                  <ArrowUpCircle className="h-4 w-4" />
+                  {hasUpdate ? (
+                    <span className="absolute top-1 right-1 flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--app-primary)] opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--app-primary)]" />
+                    </span>
+                  ) : null}
+                </AppButton>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content side="right" sideOffset={8} className={TOOLTIP_CONTENT_CLASS}>
+                  {hasUpdate && latestTag ? `${t.update.title} (${latestTag})` : t.update.title}
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
+                <div
+                  tabIndex={0}
+                  aria-label={daemonTooltip}
+                  className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)]"
+                >
+                  <Server className="h-4 w-4" />
+                  <span
+                    className={cn(
+                      'absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--app-surface)]',
+                      daemonRunning ? 'bg-[var(--app-success)]' : 'bg-[var(--app-warning)]',
+                    )}
+                  />
+                </div>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content side="right" sideOffset={8} className={TOOLTIP_CONTENT_CLASS}>
+                  {daemonTooltip}
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
           </div>
         ) : (
           <div className="space-y-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">

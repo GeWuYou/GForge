@@ -18,7 +18,28 @@ vi.mock('@/api/client', () => ({
   savePaletteFeedback: vi.fn(),
 }))
 
-function renderPaletteLab() {
+function mockViewport(width: number) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => {
+      const minMatch = /min-width:\s*(\d+)px/.exec(query)
+      const minPx = minMatch ? Number(minMatch[1]) : 0
+      return {
+        matches: width >= minPx,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }
+    }),
+  })
+}
+
+function renderPaletteLab(viewportWidth = 1600) {
+  mockViewport(viewportWidth)
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -31,6 +52,12 @@ function renderPaletteLab() {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+}
+
+function clickTab(name: RegExp) {
+  const tab = screen.getByRole('tab', { name })
+  fireEvent.mouseDown(tab, { button: 0 })
+  fireEvent.click(tab)
 }
 
 describe('PaletteLabPage', () => {
@@ -51,7 +78,7 @@ describe('PaletteLabPage', () => {
       ],
     })
     vi.mocked(apiClient.getPalette).mockResolvedValue({
-      spec: sampleSpec,
+      spec: structuredClone(sampleSpec),
       synthesized: [],
       audit: {
         paletteId: sampleSpec.id,
@@ -66,7 +93,7 @@ describe('PaletteLabPage', () => {
             passed: true,
             pair: 'ground vs interactive',
             metric: 0.34,
-            threshold: 0.22,
+            threshold: 0.18,
             message: 'Figure-ground lightness separation passed',
           },
         ],
@@ -128,6 +155,7 @@ describe('PaletteLabPage', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       status: body.status,
       notes: body.notes,
+      biomeNotes: body.biomeNotes,
     }))
   })
 
@@ -141,16 +169,18 @@ describe('PaletteLabPage', () => {
 
     expect(await screen.findByText('Sunlit Highland')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /Interactive Diorama/i })).toBeInTheDocument()
-    expect(screen.getByText('PAL001')).toBeInTheDocument()
 
-    // Switch vision filter to Deuteranopia
+    // Switch vision filter to Deuteranopia & Save Snapshot 1
     fireEvent.click(screen.getByRole('button', { name: 'Deuteranopia' }))
-    // Save Snapshot 1
     fireEvent.click(screen.getByRole('button', { name: /Save 1/i }))
     expect(screen.getAllByText('Snap 1').length).toBeGreaterThanOrEqual(1)
+
+    // Open Gates & Export tab and verify PAL001 badge
+    clickTab(/Gates & Export/i)
+    expect(await screen.findByText('PAL001')).toBeInTheDocument()
   })
 
-  it('saves palette to disk, exports artifacts, and submits human feedback', async () => {
+  it('saves palette to disk, exports artifacts, and submits overall + per-biome feedback', async () => {
     renderPaletteLab()
     await screen.findByText('Sunlit Highland')
 
@@ -163,18 +193,68 @@ describe('PaletteLabPage', () => {
       )
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /Export Selected/i }))
+    clickTab(/Gates & Export/i)
+    fireEvent.click(await screen.findByRole('button', { name: /Export Selected/i }))
     expect(await screen.findByText('exports/sunlit-highland.cube')).toBeInTheDocument()
 
     const notesInput = screen.getByLabelText(/Reviewer Notes/i)
     fireEvent.change(notesInput, { target: { value: 'Looks crisp on HUD' } })
+    const biomeNoteInput = screen.getByLabelText(/Active Biome Note/i)
+    fireEvent.change(biomeNoteInput, { target: { value: 'Warm up fog slightly' } })
     fireEvent.click(screen.getByRole('button', { name: /Save Feedback/i }))
 
     await waitFor(() => {
       expect(apiClient.savePaletteFeedback).toHaveBeenCalledWith('sample-game', sampleSpec.id, {
         status: 'pending',
         notes: 'Looks crisp on HUD',
+        biomeNotes: [
+          {
+            biomeId: 'sunlit-highland',
+            status: 'pending',
+            note: 'Warm up fog slightly',
+          },
+        ],
       })
     })
+  })
+
+  it('supports Biome add, duplicate, rename, delete, Atmosphere editing, live audit, and Undo/Redo', async () => {
+    renderPaletteLab()
+    await screen.findByText('Sunlit Highland')
+
+    // Add a new biome (2 -> 3)
+    fireEvent.click(screen.getByRole('button', { name: /Add Biome/i }))
+    expect(screen.getByText(/Biomes \(3\)/i)).toBeInTheDocument()
+
+    // Rename active biome
+    const nameInput = screen.getByLabelText(/Rename biome/i)
+    fireEvent.change(nameInput, { target: { value: 'Crystal Cavern' } })
+    expect(screen.getByText('Crystal Cavern')).toBeInTheDocument()
+
+    // Duplicate active biome (3 -> 4)
+    fireEvent.click(screen.getByRole('button', { name: /Duplicate/i }))
+    expect(screen.getByText(/Biomes \(4\)/i)).toBeInTheDocument()
+    expect(screen.getByText('Crystal Cavern (Copy)')).toBeInTheDocument()
+
+    // Delete duplicated biome (4 -> 3)
+    fireEvent.click(screen.getByRole('button', { name: /Delete biome Crystal Cavern \(Copy\)/i }))
+    expect(screen.getByText(/Biomes \(3\)/i)).toBeInTheDocument()
+
+    // Edit Atmosphere keyLight hex & check dirty + live audit badge
+    const keyLightInput = screen.getByLabelText('Key Light')
+    fireEvent.change(keyLightInput, { target: { value: '#ffe0aa' } })
+    expect(keyLightInput).toHaveValue('#ffe0aa')
+
+    clickTab(/Gates & Export/i)
+    expect(await screen.findByText('Live Preview')).toBeInTheDocument()
+    expect(screen.getByText('All Gates Passed')).toBeInTheDocument()
+
+    // Undo restores previous keyLight value; Redo re-applies it
+    clickTab(/Anchors & Atmosphere/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Key Light')).not.toHaveValue('#ffe0aa')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(screen.getByLabelText('Key Light')).toHaveValue('#ffe0aa')
   })
 })

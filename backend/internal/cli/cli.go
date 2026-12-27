@@ -112,27 +112,111 @@ func (rt *Runtime) runMCP(ctx context.Context, _ []string) error {
 	return srv.Serve(ctx, rt.Stdin, rt.Stdout)
 }
 
+const maxPluginStdinBytes = 4 << 20
+
 func (rt *Runtime) runExternalPlugin(ctx context.Context, name string, args []string) error {
-	plugins := rt.App.ListPlugins(ctx, "")
+	wsArg, forwardedArgs, err := extractWorkspaceFlag(args)
+	if err != nil {
+		return err
+	}
+	plugins := rt.App.ListPlugins(ctx, wsArg)
+	matched, ok := findPluginByName(plugins, name)
+	if !ok {
+		return fmt.Errorf("unknown command %q (run `gforge --help`)", name)
+	}
+	wsPath := resolvePluginWorkspacePath(ctx, rt.App, wsArg)
+	stdinBytes, err := readPipedStdin(rt.Stdin)
+	if err != nil {
+		return err
+	}
+	stdout, stderr, code, err := plugin.Execute(ctx, matched, forwardedArgs, wsPath, stdinBytes)
+	if len(stdout) > 0 {
+		_, _ = rt.Stdout.Write(stdout)
+	}
+	if stderr != "" {
+		_, _ = fmt.Fprint(rt.Stderr, stderr)
+	}
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return fmt.Errorf("plugin %s exited with status %d", name, code)
+	}
+	return nil
+}
+
+func findPluginByName(plugins []plugin.Info, name string) (plugin.Info, bool) {
 	for _, p := range plugins {
 		if p.Name == name {
-			stdout, stderr, code, err := plugin.Execute(ctx, p, args, "", nil)
-			if len(stdout) > 0 {
-				_, _ = rt.Stdout.Write(stdout)
-			}
-			if stderr != "" {
-				_, _ = fmt.Fprint(rt.Stderr, stderr)
-			}
-			if err != nil {
-				return err
-			}
-			if code != 0 {
-				return fmt.Errorf("plugin %s exited with status %d", name, code)
-			}
-			return nil
+			return p, true
 		}
 	}
-	return fmt.Errorf("unknown command %q (run `gforge --help`)", name)
+	return plugin.Info{}, false
+}
+
+func extractWorkspaceFlag(args []string) (string, []string, error) {
+	var ws string
+	remaining := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			remaining = append(remaining, args[i:]...)
+			break
+		}
+		if arg == "--workspace" {
+			if i+1 >= len(args) {
+				return "", nil, errors.New("--workspace requires a value")
+			}
+			ws = strings.TrimSpace(args[i+1])
+			i++
+			continue
+		}
+		if strings.HasPrefix(arg, "--workspace=") {
+			ws = strings.TrimSpace(strings.TrimPrefix(arg, "--workspace="))
+			continue
+		}
+		remaining = append(remaining, arg)
+	}
+	return ws, remaining, nil
+}
+
+func resolvePluginWorkspacePath(ctx context.Context, application *app.App, wsArg string) string {
+	trimmed := strings.TrimSpace(wsArg)
+	if trimmed == "" || application == nil {
+		return trimmed
+	}
+	if ws, err := application.ResolveWorkspace(ctx, trimmed); err == nil && strings.TrimSpace(ws.Path) != "" {
+		return ws.Path
+	}
+	return trimmed
+}
+
+func readPipedStdin(r io.Reader) ([]byte, error) {
+	if r == nil {
+		return nil, nil
+	}
+	if f, ok := r.(*os.File); ok && isInteractiveOrUnavailableFile(f) {
+		return nil, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(r, maxPluginStdinBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read plugin stdin: %w", err)
+	}
+	if len(data) > maxPluginStdinBytes {
+		return nil, fmt.Errorf("plugin stdin exceeds %d bytes limit", maxPluginStdinBytes)
+	}
+	if len(data) == 0 {
+		return nil, nil
+	}
+	return data, nil
+}
+
+func isInteractiveOrUnavailableFile(f *os.File) bool {
+	info, err := f.Stat()
+	if err != nil {
+		return true
+	}
+	return info.Mode()&os.ModeCharDevice != 0
 }
 
 func printRootUsage(w io.Writer) {

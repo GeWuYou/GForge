@@ -1,29 +1,33 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ImagePlus, Plus, Save, Sparkles } from 'lucide-react'
 import {
   extractPalette,
   getPalette,
   listPalettes,
   savePalette,
-  type AnchorRole,
   type BiomeThemeSpec,
   type ExtractPaletteResponse,
-  type OklchAnchor,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { AppCard, AppCardContent } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
-import { AppSelect } from '@/components/AppSelect'
-import { AppTabs, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
+import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
+import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
 import { AnchorControls } from './AnchorControls'
+import { BiomeAtmosphereEditor } from './BiomeAtmosphereEditor'
 import { ExportFeedbackPanel } from './ExportFeedbackPanel'
+import {
+  CompactPaletteSelectorStrip,
+  ExtractedClustersCard,
+  PaletteActionToolbar,
+} from './PaletteLabPanels'
+import { PaletteSidebarContent } from './PaletteSidebarContent'
 import { DioramaPreview } from './preview/DioramaPreview'
 import { buildDefaultSamplePalette } from './preview/colorMath'
+import { auditThemeLive } from './preview/liveAudit'
+import { usePaletteDraft } from './usePaletteDraft'
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -44,13 +48,14 @@ export function PaletteLabPage() {
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
   const { slug = '', paletteId: routePaletteId } = useParams<{ slug: string; paletteId?: string }>()
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const [draftSpec, setDraftSpec] = useState<BiomeThemeSpec | null>(null)
-  const [activeBiomeId, setActiveBiomeId] = useState<string>('')
-  const [isDirty, setIsDirty] = useState(false)
+  const isLg = useMediaQuery('(min-width: 1024px)', true)
+  const is2xl = useMediaQuery('(min-width: 1440px)', true)
+
   const [extracted, setExtracted] = useState<ExtractPaletteResponse | null>(null)
-  const [dragOver, setDragOver] = useState(false)
+  const [mobileTab, setMobileTab] = useState('anchors')
+  const [compactTab, setCompactTab] = useState('anchors')
+  const [wideTab, setWideTab] = useState('edit')
 
   const palettesQuery = useQuery({
     queryKey: ['palettes', slug],
@@ -67,16 +72,11 @@ export function PaletteLabPage() {
     enabled: Boolean(slug && selectedPaletteId),
   })
 
-  useEffect(() => {
-    if (detailQuery.data) {
-      setDraftSpec(structuredClone(detailQuery.data.spec))
-      setIsDirty(false)
-      setActiveBiomeId((prev) => {
-        const exists = detailQuery.data.spec.biomes.some((b) => b.id === prev)
-        return exists ? prev : (detailQuery.data.spec.biomes[0]?.id ?? '')
-      })
-    }
-  }, [detailQuery.data])
+  const draft = usePaletteDraft({
+    sourceSpec: detailQuery.data?.spec,
+    newBiomeDefaultName: t.palette.newBiomeDefaultName,
+    copySuffix: t.palette.copySuffix,
+  })
 
   const createSampleMutation = useMutation({
     mutationFn: () => {
@@ -93,8 +93,7 @@ export function PaletteLabPage() {
   const saveMutation = useMutation({
     mutationFn: (spec: BiomeThemeSpec) => savePalette(slug, spec.id, spec),
     onSuccess: (saved) => {
-      setDraftSpec(structuredClone(saved.spec))
-      setIsDirty(false)
+      draft.syncSavedSpec(saved.spec)
       showToast('success', t.palette.savedToDisk)
       void queryClient.invalidateQueries({ queryKey: ['palettes', slug] })
       void queryClient.invalidateQueries({ queryKey: ['palette', slug, saved.spec.id] })
@@ -110,7 +109,7 @@ export function PaletteLabPage() {
         clusterCount: 6,
         images: [
           {
-            biomeId: activeBiomeId || 'extracted-biome',
+            biomeId: draft.activeBiomeId || 'extracted-biome',
             biomeName: file.name.replace(/\.[^.]+$/, ''),
             filename: file.name,
             dataBase64,
@@ -118,342 +117,271 @@ export function PaletteLabPage() {
         ],
       })
     },
-    onSuccess: (res) => {
-      setExtracted(res)
-    },
+    onSuccess: (res) => setExtracted(res),
   })
 
-  const activeBiome = useMemo(() => {
-    if (!draftSpec) return null
-    return draftSpec.biomes.find((b) => b.id === activeBiomeId) ?? draftSpec.biomes[0] ?? null
-  }, [draftSpec, activeBiomeId])
-
-  const baselineBiome = useMemo(() => {
-    const baseSpec = detailQuery.data?.spec
-    if (!baseSpec || !activeBiome) return null
-    return baseSpec.biomes.find((b) => b.id === activeBiome.id) ?? baseSpec.biomes[0] ?? null
-  }, [detailQuery.data, activeBiome])
-
-  const handleAnchorChange = (role: AnchorRole, next: OklchAnchor) => {
-    if (!draftSpec || !activeBiome) return
-    setDraftSpec({
-      ...draftSpec,
-      biomes: draftSpec.biomes.map((b) =>
-        b.id === activeBiome.id
-          ? {
-              ...b,
-              anchors: {
-                ...b.anchors,
-                [role]: next,
-              },
-            }
-          : b,
-      ),
-    })
-    setIsDirty(true)
-  }
-
-  const handleApplySuggestedBiome = () => {
-    const suggested = extracted?.suggestedSpec.biomes[0]
-    if (!draftSpec || !activeBiome || !suggested) return
-    setDraftSpec({
-      ...draftSpec,
-      biomes: draftSpec.biomes.map((b) =>
-        b.id === activeBiome.id
-          ? {
-              ...b,
-              anchors: structuredClone(suggested.anchors),
-              atmosphere: structuredClone(suggested.atmosphere),
-            }
-          : b,
-      ),
-    })
-    setIsDirty(true)
-  }
-
-  const handleFiles = (files: FileList | null) => {
-    const file = files?.[0]
-    if (!file) return
-    extractMutation.mutate(file)
-  }
-
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault()
-    setDragOver(false)
-    handleFiles(event.dataTransfer.files)
-  }
+  const effectiveAudit = useMemo(
+    () =>
+      draft.draftSpec && draft.isDirty ? auditThemeLive(draft.draftSpec) : detailQuery.data?.audit,
+    [draft.draftSpec, draft.isDirty, detailQuery.data?.audit],
+  )
 
   const extractedClusters = extracted?.results[0]?.clusters ?? []
+  const handleSelectPalette = (id: string) =>
+    navigate(`/w/${encodeURIComponent(slug)}/palette/${encodeURIComponent(id)}`)
 
-  return (
-    <div className="grid h-full w-full grid-cols-1 overflow-hidden lg:grid-cols-[270px_minmax(0,1fr)_350px]">
-      {/* Left Panel: Palette Selector, Biomes & Screenshot Extraction */}
-      <AppScrollArea className="h-full border-b border-[var(--app-border)] bg-[var(--app-surface)] lg:border-r lg:border-b-0">
-        <div className="space-y-4 p-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h1 className="text-sm font-semibold text-[var(--app-fg)]">{t.palette.title}</h1>
-              <AppBadge tone={isDirty ? 'warning' : 'success'}>
-                {isDirty ? t.palette.unsavedChanges : t.palette.savedToDisk}
-              </AppBadge>
-            </div>
+  const sidebarProps = {
+    palettes,
+    selectedPaletteId,
+    onSelectPalette: handleSelectPalette,
+    onCreateSample: () => createSampleMutation.mutate(),
+    creatingSample: createSampleMutation.isPending,
+    canCreateSample: Boolean(slug),
+    draftSpec: draft.draftSpec,
+    activeBiome: draft.activeBiome,
+    isDirty: draft.isDirty,
+    onSelectBiome: draft.setActiveBiomeId,
+    onAddBiome: draft.addBiome,
+    onDuplicateBiome: draft.duplicateBiome,
+    onRenameBiome: draft.renameBiome,
+    onDeleteBiome: draft.deleteBiome,
+    extracting: extractMutation.isPending,
+    extractedClusters,
+    onExtractFile: (file: File) => extractMutation.mutate(file),
+    onApplySuggestedBiome: () => draft.applySuggestedBiome(extracted),
+  }
 
-            {palettes.length > 0 ? (
-              <AppSelect
-                value={selectedPaletteId}
-                onValueChange={(id) =>
-                  navigate(`/w/${encodeURIComponent(slug)}/palette/${encodeURIComponent(id)}`)
-                }
-                ariaLabel={t.palette.selectPalette}
-                className="w-full"
-                options={palettes.map((p) => ({
-                  value: p.id,
-                  label: p.name,
-                  hint: `${p.biomeCount}b`,
-                }))}
-              />
-            ) : (
-              <p className="text-xs text-[var(--app-fg-muted)]">{t.palette.noPalettes}</p>
-            )}
+  const toolbar = draft.draftSpec ? (
+    <PaletteActionToolbar
+      saving={saveMutation.isPending}
+      canUndo={draft.canUndo}
+      canRedo={draft.canRedo}
+      canReset={draft.isDirty && Boolean(detailQuery.data)}
+      errorMessage={saveMutation.error instanceof Error ? saveMutation.error.message : null}
+      onSave={() => draft.draftSpec && saveMutation.mutate(draft.draftSpec)}
+      onUndo={draft.undo}
+      onRedo={draft.redo}
+      onReset={draft.reset}
+    />
+  ) : null
 
-            <AppButton
-              variant="soft"
-              size="sm"
-              className="w-full"
-              disabled={createSampleMutation.isPending || !slug}
-              onClick={() => createSampleMutation.mutate()}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {createSampleMutation.isPending
-                ? t.palette.creatingSample
-                : t.palette.newSamplePalette}
-            </AppButton>
-          </div>
+  const selectorStrip = (
+    <CompactPaletteSelectorStrip
+      palettes={palettes}
+      selectedPaletteId={selectedPaletteId}
+      onSelectPalette={handleSelectPalette}
+      draftSpec={draft.draftSpec}
+      activeBiome={draft.activeBiome}
+      onSelectBiome={draft.setActiveBiomeId}
+      isDirty={draft.isDirty}
+      canCreateSample={Boolean(slug)}
+      creatingSample={createSampleMutation.isPending}
+      onCreateSample={() => createSampleMutation.mutate()}
+    />
+  )
 
-          {/* Biome Tabs/List */}
-          {draftSpec ? (
-            <div className="space-y-2 border-t border-[var(--app-border)] pt-3">
-              <div className="text-xs font-semibold text-[var(--app-fg-muted)]">
-                {t.palette.biomesTitle}
-              </div>
-              <AppTabs value={activeBiome?.id ?? ''} onValueChange={setActiveBiomeId}>
-                <AppTabsList className="flex w-full flex-col items-stretch">
-                  {draftSpec.biomes.map((biome) => (
-                    <AppTabsTrigger
-                      key={biome.id}
-                      value={biome.id}
-                      className="justify-between px-2.5 py-1.5 text-left"
-                    >
-                      <span className="truncate">{biome.name}</span>
-                      <span className="font-mono text-[10px] text-[var(--app-fg-faint)]">
-                        {biome.id}
-                      </span>
-                    </AppTabsTrigger>
-                  ))}
-                </AppTabsList>
-              </AppTabs>
-            </div>
-          ) : null}
+  const emptyState = (
+    <AppCard>
+      <AppCardContent className="py-12 text-center text-sm text-[var(--app-fg-muted)]">
+        {palettesQuery.isLoading || detailQuery.isLoading ? t.app.loading : t.palette.noPalettes}
+      </AppCardContent>
+    </AppCard>
+  )
 
-          {/* Reference Screenshot Extraction */}
-          <div className="space-y-2.5 border-t border-[var(--app-border)] pt-3">
-            <div className="text-xs font-semibold text-[var(--app-fg-muted)]">
-              {t.palette.referenceTitle}
-            </div>
-            <div
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragOver(true)
-              }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={handleDrop}
-              className={`rounded-[var(--app-radius-control)] border border-dashed p-3 text-center transition-colors ${
-                dragOver
-                  ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)]'
-                  : 'border-[var(--app-border-strong)] bg-[var(--app-surface-muted)]'
-              }`}
-            >
-              <ImagePlus className="mx-auto h-5 w-5 text-[var(--app-fg-muted)]" />
-              <p className="mt-1.5 text-xs text-[var(--app-fg-muted)]">{t.palette.referenceHint}</p>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(e) => handleFiles(e.target.files)}
-              />
-              <AppButton
-                size="sm"
-                variant="secondary"
-                className="mt-2.5"
-                disabled={extractMutation.isPending}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {extractMutation.isPending ? t.palette.extracting : t.palette.referenceBrowse}
-              </AppButton>
-            </div>
-
-            {extractedClusters.length > 0 ? (
-              <div className="space-y-2">
-                <div className="text-[11px] font-medium text-[var(--app-fg-muted)]">
-                  {t.palette.extractedClusters}
+  // Tier 1: < lg (< 1024px) — single scroll column + segmented tabs
+  if (!isLg) {
+    return (
+      <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
+        <div className="space-y-4 p-3 sm:p-4">
+          {selectorStrip}
+          {toolbar}
+          {draft.activeBiome && draft.draftSpec ? (
+            <>
+              <DioramaPreview biome={draft.activeBiome} baselineBiome={draft.baselineBiome} />
+              <ExtractedClustersCard clusters={extractedClusters} />
+              <AppTabs value={mobileTab} onValueChange={setMobileTab} className="space-y-3">
+                <div className="overflow-x-auto pb-1">
+                  <AppTabsList className="w-max min-w-full">
+                    <AppTabsTrigger value="anchors">{t.palette.tabAnchors}</AppTabsTrigger>
+                    <AppTabsTrigger value="atmosphere">{t.palette.tabAtmosphere}</AppTabsTrigger>
+                    <AppTabsTrigger value="biomes">{t.palette.tabBiomesExtract}</AppTabsTrigger>
+                    <AppTabsTrigger value="export">{t.palette.tabExport}</AppTabsTrigger>
+                    <AppTabsTrigger value="feedback">{t.palette.tabFeedback}</AppTabsTrigger>
+                  </AppTabsList>
                 </div>
-                <div className="flex h-6 w-full overflow-hidden rounded-[var(--app-radius-control)] border border-[var(--app-border)]">
-                  {extractedClusters.map((cluster, idx) => (
-                    <div
-                      key={`${cluster.hex}-${idx}`}
-                      title={`${cluster.hex} (${Math.round(cluster.ratio * 100)}%) — ${cluster.suggestedRole}`}
-                      style={{
-                        backgroundColor: cluster.hex,
-                        width: `${Math.max(8, Math.round(cluster.ratio * 100))}%`,
-                      }}
+                <AppTabsContent value="anchors">
+                  <AnchorControls biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
+                </AppTabsContent>
+                <AppTabsContent value="atmosphere">
+                  <BiomeAtmosphereEditor
+                    styleProfile={draft.draftSpec.styleProfile}
+                    biome={draft.activeBiome}
+                    onStyleProfileChange={draft.updateStyleProfile}
+                    onAtmosphereChange={draft.updateAtmosphere}
+                    onLutChange={draft.updateLut}
+                  />
+                </AppTabsContent>
+                <AppTabsContent value="biomes">
+                  <AppCard>
+                    <AppCardContent className="p-4">
+                      <PaletteSidebarContent {...sidebarProps} hidePaletteHeader />
+                    </AppCardContent>
+                  </AppCard>
+                </AppTabsContent>
+                <AppTabsContent value="export">
+                  {effectiveAudit && detailQuery.data ? (
+                    <ExportFeedbackPanel
+                      workspaceSlug={slug}
+                      paletteId={draft.draftSpec.id}
+                      audit={effectiveAudit}
+                      feedback={detailQuery.data.feedback}
+                      activeBiomeId={draft.activeBiome.id}
+                      isLivePreview={draft.isDirty}
+                      section="gates-export"
                     />
-                  ))}
-                </div>
-                <AppButton
-                  size="sm"
-                  variant="primary"
-                  className="w-full"
-                  disabled={!activeBiome}
-                  onClick={handleApplySuggestedBiome}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {t.palette.applySuggestedBiome}
-                </AppButton>
-              </div>
+                  ) : null}
+                </AppTabsContent>
+                <AppTabsContent value="feedback">
+                  {effectiveAudit && detailQuery.data ? (
+                    <ExportFeedbackPanel
+                      workspaceSlug={slug}
+                      paletteId={draft.draftSpec.id}
+                      audit={effectiveAudit}
+                      feedback={detailQuery.data.feedback}
+                      activeBiomeId={draft.activeBiome.id}
+                      isLivePreview={draft.isDirty}
+                      section="feedback"
+                    />
+                  ) : null}
+                </AppTabsContent>
+              </AppTabs>
+            </>
+          ) : (
+            emptyState
+          )}
+        </div>
+      </AppScrollArea>
+    )
+  }
+
+  // Tier 2: lg..2xl (1024px–1439px) — 2-pane grid
+  if (!is2xl) {
+    return (
+      <div className="grid h-full w-full grid-cols-[minmax(0,1fr)_360px] overflow-hidden">
+        <AppScrollArea className="h-full bg-[var(--app-bg)]">
+          <div className="space-y-4 p-4">
+            {selectorStrip}
+            {draft.activeBiome && draft.draftSpec ? (
+              <>
+                <DioramaPreview biome={draft.activeBiome} baselineBiome={draft.baselineBiome} />
+                <ExtractedClustersCard clusters={extractedClusters} />
+              </>
+            ) : (
+              emptyState
+            )}
+          </div>
+        </AppScrollArea>
+
+        <AppScrollArea className="h-full border-l border-[var(--app-border)] bg-[var(--app-surface)]">
+          <div className="space-y-4 p-4">
+            {toolbar}
+            {draft.draftSpec && draft.activeBiome ? (
+              <AppTabs value={compactTab} onValueChange={setCompactTab} className="space-y-3">
+                <AppTabsList className="grid w-full grid-cols-4">
+                  <AppTabsTrigger value="anchors">{t.palette.tabAnchors}</AppTabsTrigger>
+                  <AppTabsTrigger value="atmosphere">{t.palette.tabAtmosphere}</AppTabsTrigger>
+                  <AppTabsTrigger value="biomes">{t.palette.tabBiomes}</AppTabsTrigger>
+                  <AppTabsTrigger value="export">{t.palette.tabExport}</AppTabsTrigger>
+                </AppTabsList>
+                <AppTabsContent value="anchors">
+                  <AnchorControls biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
+                </AppTabsContent>
+                <AppTabsContent value="atmosphere">
+                  <BiomeAtmosphereEditor
+                    styleProfile={draft.draftSpec.styleProfile}
+                    biome={draft.activeBiome}
+                    onStyleProfileChange={draft.updateStyleProfile}
+                    onAtmosphereChange={draft.updateAtmosphere}
+                    onLutChange={draft.updateLut}
+                  />
+                </AppTabsContent>
+                <AppTabsContent value="biomes">
+                  <PaletteSidebarContent {...sidebarProps} hidePaletteHeader />
+                </AppTabsContent>
+                <AppTabsContent value="export">
+                  {effectiveAudit && detailQuery.data ? (
+                    <ExportFeedbackPanel
+                      workspaceSlug={slug}
+                      paletteId={draft.draftSpec.id}
+                      audit={effectiveAudit}
+                      feedback={detailQuery.data.feedback}
+                      activeBiomeId={draft.activeBiome.id}
+                      isLivePreview={draft.isDirty}
+                    />
+                  ) : null}
+                </AppTabsContent>
+              </AppTabs>
             ) : null}
           </div>
+        </AppScrollArea>
+      </div>
+    )
+  }
+
+  // Tier 3: >= 2xl (>= 1440px) — 3-pane desktop studio
+  return (
+    <div className="grid h-full w-full grid-cols-[256px_minmax(520px,1fr)_368px] overflow-hidden">
+      <AppScrollArea className="h-full border-r border-[var(--app-border)] bg-[var(--app-surface)]">
+        <div className="p-4">
+          <PaletteSidebarContent {...sidebarProps} />
         </div>
       </AppScrollArea>
 
-      {/* Center Panel: Interactive Diorama Preview & Reference Clusters */}
       <AppScrollArea className="h-full bg-[var(--app-bg)]">
         <div className="space-y-4 p-4">
-          {activeBiome && draftSpec ? (
+          {draft.activeBiome && draft.draftSpec ? (
             <>
-              <DioramaPreview biome={activeBiome} baselineBiome={baselineBiome} />
-
-              {extractedClusters.length > 0 ? (
-                <AppCard>
-                  <AppCardHeader>
-                    <AppCardTitle>{t.palette.extractedClusters}</AppCardTitle>
-                  </AppCardHeader>
-                  <AppCardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {extractedClusters.map((cluster, idx) => (
-                      <div
-                        key={`${cluster.hex}-detail-${idx}`}
-                        className="flex items-center gap-2 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2 text-xs"
-                      >
-                        <span
-                          className="h-6 w-6 shrink-0 rounded-xs border border-[var(--app-border)]"
-                          style={{ backgroundColor: cluster.hex }}
-                        />
-                        <div className="min-w-0">
-                          <div className="truncate font-mono font-medium text-[var(--app-fg)]">
-                            {cluster.hex}
-                          </div>
-                          <div className="truncate text-[10px] text-[var(--app-fg-muted)]">
-                            {cluster.suggestedRole} · {Math.round(cluster.ratio * 100)}%
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </AppCardContent>
-                </AppCard>
-              ) : null}
-
-              <AppCard>
-                <AppCardHeader>
-                  <AppCardTitle>{t.palette.atmosphereTitle}</AppCardTitle>
-                  <AppBadge tone="neutral">{draftSpec.styleProfile}</AppBadge>
-                </AppCardHeader>
-                <AppCardContent className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                  <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
-                    <div className="text-[var(--app-fg-muted)]">{t.palette.lutSize}</div>
-                    <div className="mt-1 font-mono font-semibold text-[var(--app-fg)]">
-                      {activeBiome.lut.size}³
-                    </div>
-                  </div>
-                  <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
-                    <div className="text-[var(--app-fg-muted)]">Key / Fog</div>
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <span
-                        className="h-4 w-4 rounded-xs border border-[var(--app-border)]"
-                        style={{ backgroundColor: activeBiome.atmosphere.keyLight }}
-                      />
-                      <span
-                        className="h-4 w-4 rounded-xs border border-[var(--app-border)]"
-                        style={{ backgroundColor: activeBiome.atmosphere.fogColor }}
-                      />
-                    </div>
-                  </div>
-                  <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
-                    <div className="text-[var(--app-fg-muted)]">Shadow / Rim</div>
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <span
-                        className="h-4 w-4 rounded-xs border border-[var(--app-border)]"
-                        style={{ backgroundColor: activeBiome.atmosphere.shadowTint }}
-                      />
-                      <span
-                        className="h-4 w-4 rounded-xs border border-[var(--app-border)]"
-                        style={{ backgroundColor: activeBiome.atmosphere.rimColor }}
-                      />
-                    </div>
-                  </div>
-                  <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
-                    <div className="text-[var(--app-fg-muted)]">{t.palette.styleProfile}</div>
-                    <div className="mt-1 truncate font-mono text-[11px] text-[var(--app-fg)]">
-                      {draftSpec.styleProfile}
-                    </div>
-                  </div>
-                </AppCardContent>
-              </AppCard>
+              <DioramaPreview biome={draft.activeBiome} baselineBiome={draft.baselineBiome} />
+              <ExtractedClustersCard clusters={extractedClusters} />
             </>
           ) : (
-            <AppCard>
-              <AppCardContent className="py-12 text-center text-sm text-[var(--app-fg-muted)]">
-                {palettesQuery.isLoading || detailQuery.isLoading
-                  ? t.app.loading
-                  : t.palette.noPalettes}
-              </AppCardContent>
-            </AppCard>
+            emptyState
           )}
         </div>
       </AppScrollArea>
 
-      {/* Right Panel: Anchors, Save, Gates, Export & Feedback */}
-      <AppScrollArea className="h-full border-t border-[var(--app-border)] bg-[var(--app-surface)] lg:border-t-0 lg:border-l">
+      <AppScrollArea className="h-full border-l border-[var(--app-border)] bg-[var(--app-surface)]">
         <div className="space-y-4 p-4">
-          {draftSpec && activeBiome ? (
-            <>
-              <AppButton
-                variant="primary"
-                className="w-full"
-                disabled={saveMutation.isPending}
-                onClick={() => saveMutation.mutate(draftSpec)}
-              >
-                <Save className="h-4 w-4" />
-                {saveMutation.isPending ? t.palette.saving : t.palette.saveToDisk}
-              </AppButton>
-
-              {saveMutation.error instanceof Error ? (
-                <div className="rounded-[var(--app-radius-control)] border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2.5 text-xs text-[var(--app-danger)]">
-                  {saveMutation.error.message}
-                </div>
-              ) : null}
-
-              <AnchorControls biome={activeBiome} onAnchorChange={handleAnchorChange} />
-
-              {detailQuery.data ? (
-                <ExportFeedbackPanel
-                  workspaceSlug={slug}
-                  paletteId={draftSpec.id}
-                  audit={detailQuery.data.audit}
-                  feedback={detailQuery.data.feedback}
-                  activeBiomeId={activeBiome.id}
+          {toolbar}
+          {draft.draftSpec && draft.activeBiome ? (
+            <AppTabs value={wideTab} onValueChange={setWideTab} className="space-y-3">
+              <AppTabsList className="grid w-full grid-cols-2">
+                <AppTabsTrigger value="edit">{t.palette.tabAnchorsAtmosphere}</AppTabsTrigger>
+                <AppTabsTrigger value="export">{t.palette.tabExport}</AppTabsTrigger>
+              </AppTabsList>
+              <AppTabsContent value="edit" className="space-y-4">
+                <AnchorControls biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
+                <BiomeAtmosphereEditor
+                  styleProfile={draft.draftSpec.styleProfile}
+                  biome={draft.activeBiome}
+                  onStyleProfileChange={draft.updateStyleProfile}
+                  onAtmosphereChange={draft.updateAtmosphere}
+                  onLutChange={draft.updateLut}
                 />
-              ) : null}
-            </>
+              </AppTabsContent>
+              <AppTabsContent value="export">
+                {effectiveAudit && detailQuery.data ? (
+                  <ExportFeedbackPanel
+                    workspaceSlug={slug}
+                    paletteId={draft.draftSpec.id}
+                    audit={effectiveAudit}
+                    feedback={detailQuery.data.feedback}
+                    activeBiomeId={draft.activeBiome.id}
+                    isLivePreview={draft.isDirty}
+                  />
+                ) : null}
+              </AppTabsContent>
+            </AppTabs>
           ) : null}
         </div>
       </AppScrollArea>
