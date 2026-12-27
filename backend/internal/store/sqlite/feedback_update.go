@@ -113,20 +113,28 @@ INSERT INTO audit_runs (
 // GetUpdateCache retrieves the cached latest release metadata for a release channel.
 func (s *Store) GetUpdateCache(ctx context.Context, channel string) (store.UpdateCacheRecord, error) {
 	const query = `
-SELECT channel, latest_version, latest_tag, release_url, asset_name, asset_sha256, checked_at
+SELECT channel, latest_version, latest_tag, release_url, asset_name, asset_sha256,
+       manifest_verified, release_notes, published_at, checked_at
 FROM update_cache
 WHERE channel = ?;`
 	var rec store.UpdateCacheRecord
-	var checkedRaw string
+	var manifestInt int
+	var publishedRaw, checkedRaw string
 	err := s.db.QueryRowContext(ctx, query, channel).Scan(
 		&rec.Channel, &rec.LatestVersion, &rec.LatestTag, &rec.ReleaseURL,
-		&rec.AssetName, &rec.AssetSHA256, &checkedRaw,
+		&rec.AssetName, &rec.AssetSHA256, &manifestInt, &rec.ReleaseNotes, &publishedRaw, &checkedRaw,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return store.UpdateCacheRecord{}, domain.NotFoundError("update cache entry not found", map[string]string{"channel": channel})
 		}
 		return store.UpdateCacheRecord{}, fmt.Errorf("get update cache: %w", err)
+	}
+	rec.ManifestVerified = manifestInt != 0
+	if strings.TrimSpace(publishedRaw) != "" {
+		if pubAt, pErr := parseTimestamp(publishedRaw); pErr == nil {
+			rec.PublishedAt = &pubAt
+		}
 	}
 	checkedAt, err := parseTimestamp(checkedRaw)
 	if err != nil {
@@ -144,23 +152,36 @@ func (s *Store) SaveUpdateCache(ctx context.Context, rec store.UpdateCacheRecord
 	if rec.CheckedAt.IsZero() {
 		rec.CheckedAt = time.Now().UTC()
 	}
+	manifestInt := 0
+	if rec.ManifestVerified {
+		manifestInt = 1
+	}
+	publishedRaw := ""
+	if rec.PublishedAt != nil && !rec.PublishedAt.IsZero() {
+		publishedRaw = formatTimestamp(*rec.PublishedAt)
+	}
 
 	const query = `
 INSERT INTO update_cache (
-	channel, latest_version, latest_tag, release_url, asset_name, asset_sha256, checked_at
-) VALUES (?, ?, ?, ?, ?, ?, ?)
+	channel, latest_version, latest_tag, release_url, asset_name, asset_sha256,
+	manifest_verified, release_notes, published_at, checked_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(channel) DO UPDATE SET
 	latest_version = excluded.latest_version,
 	latest_tag = excluded.latest_tag,
 	release_url = excluded.release_url,
 	asset_name = excluded.asset_name,
 	asset_sha256 = excluded.asset_sha256,
+	manifest_verified = excluded.manifest_verified,
+	release_notes = excluded.release_notes,
+	published_at = excluded.published_at,
 	checked_at = excluded.checked_at;`
 
 	_, err := s.db.ExecContext(
 		ctx, query,
 		rec.Channel, rec.LatestVersion, rec.LatestTag, rec.ReleaseURL,
-		rec.AssetName, rec.AssetSHA256, formatTimestamp(rec.CheckedAt),
+		rec.AssetName, rec.AssetSHA256, manifestInt, rec.ReleaseNotes, publishedRaw,
+		formatTimestamp(rec.CheckedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("save update cache: %w", err)

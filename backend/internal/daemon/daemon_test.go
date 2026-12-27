@@ -140,6 +140,8 @@ func TestRenderAndInstallSystemdUserService(t *testing.T) {
 		"[Unit]",
 		"[Service]",
 		"[Install]",
+		"Environment=GFORGE_MANAGED_SERVICE=systemd",
+		"RestartForceExitStatus=42",
 		"ExecStart=/usr/local/bin/gforge daemon run --foreground --host 127.0.0.1 --port 4173",
 		`--data-dir "/tmp/gforge data"`,
 		"--state-dir /tmp/gforge-state",

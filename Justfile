@@ -22,7 +22,7 @@ generate-api:
 
 # Verify generated OpenAPI Go and TypeScript artifacts are up to date.
 check-api-generated: generate-api
-    git diff --exit-code -- backend/internal/api/generated/api.gen.go backend/internal/schemas/files frontend/src/api/generated/schema.d.ts
+    git diff --exit-code -- backend/internal/api/generated/api.gen.go backend/api/generated/openapi.yaml backend/internal/schemas/files frontend/src/api/generated/schema.d.ts
 
 # Validate static OpenAPI contract structure and operation invariants.
 check-openapi:
@@ -35,6 +35,32 @@ check-ai-native-parity:
 # Enforce 500-line ceiling on non-generated backend Go source files.
 check-backend-size:
     python3 -B checks/backend/check_file_size_budget.py
+
+# Enforce forward-only immutable SQLite migrations and SQL sprintf injection guard.
+check-sql-migrations:
+    python3 -B checks/backend/check_sql_migrations.py
+
+# Verify all local Markdown link targets across tracked *.md files exist on disk.
+check-doc-links:
+    python3 -B checks/docs/check_doc_links.py
+
+# Run SemVer release calculator unit tests.
+test-release-scripts:
+    python3 -m unittest scripts/test_calc_next_version.py
+
+# Configure opt-in git hooks (profile: light or standard).
+install-git-hooks profile="light":
+    bash scripts/install-git-hooks.sh --install --profile "{{profile}}"
+
+# Verify configured git hooks path and executable permissions.
+check-git-hooks profile="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ -n "{{profile}}" ]]; then
+      bash scripts/install-git-hooks.sh --check --profile "{{profile}}"
+    else
+      bash scripts/install-git-hooks.sh --check
+    fi
 
 # Run pinned golangci-lint strict static analysis on backend.
 lint-backend:
@@ -71,13 +97,14 @@ clean-web-embed:
       git checkout -- backend/internal/webui/dist/index.html; \
     fi
 
-# Build static Linux Go binary with embedded React SPA.
+# Build static Linux Go binary with embedded React SPA and MergeRail-aligned version metadata.
 build: build-web
     mkdir -p backend/bin
     tag="$(git describe --tags --exact-match 2>/dev/null || true)"; \
     if [ -z "$tag" ]; then \
-      short_sha="$(git rev-parse --verify --short HEAD 2>/dev/null || echo dev)"; \
-      tag="v0.1.0-dev+${short_sha}"; \
+      last_tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"; \
+      short_sha="$(git rev-parse --verify --short HEAD 2>/dev/null || echo unknown)"; \
+      if [ -n "$last_tag" ]; then tag="${last_tag}+local.${short_sha}"; else tag="dev"; fi; \
     fi; \
     commit="$(git rev-parse --verify HEAD 2>/dev/null || echo unknown)"; \
     built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
@@ -88,13 +115,27 @@ build: build-web
 # Cross-compile static Windows amd64 binary with embedded React SPA.
 build-windows: build-web
     mkdir -p backend/bin
-    cd backend && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o bin/gforge-windows-amd64.exe ./cmd/gforge
+    tag="$(git describe --tags --exact-match 2>/dev/null || true)"; \
+    if [ -z "$tag" ]; then \
+      last_tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"; \
+      short_sha="$(git rev-parse --verify --short HEAD 2>/dev/null || echo unknown)"; \
+      if [ -n "$last_tag" ]; then tag="${last_tag}+local.${short_sha}"; else tag="dev"; fi; \
+    fi; \
+    commit="$(git rev-parse --verify HEAD 2>/dev/null || echo unknown)"; \
+    built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
+    cd backend && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
+      -ldflags="-s -w -X main.version=${tag} -X main.gitCommit=${commit} -X main.buildTime=${built}" \
+      -o bin/gforge-windows-amd64.exe ./cmd/gforge
 
-# Install gforge static binary into dir (default: ~/.local/bin).
+# Install gforge static binary from local source into dir (default: ~/.local/bin).
 install dir="$HOME/.local/bin": build
     mkdir -p "{{dir}}"
     install -m 0755 backend/bin/gforge "{{dir}}/gforge"
     "{{dir}}/gforge" version
 
+# Install and enable the local systemd --user gforge.service using the installed gforge binary.
+install-service dir="$HOME/.local/bin":
+    "{{dir}}/gforge" daemon install-service
+
 # Full local validation gate.
-check: check-openapi check-ai-native-parity check-backend-size lint-backend test-backend check-frontend build build-windows
+check: check-openapi check-ai-native-parity check-backend-size check-sql-migrations check-doc-links test-release-scripts lint-backend test-backend check-frontend build build-windows

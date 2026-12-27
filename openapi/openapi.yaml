@@ -889,6 +889,10 @@ components:
         pid: { type: integer }
         url: { type: string }
         version: { type: string }
+        gitCommit: { type: string }
+        managedBy:
+          type: string
+          enum: [systemd, standalone]
         dataDir: { type: string }
         stateDir: { type: string }
         startedAt: { type: string, format: date-time }
@@ -913,11 +917,21 @@ components:
         currentVersion: { type: string }
         latestVersion: { type: string }
         latestTag: { type: string }
+        channel:
+          type: string
+          enum: [stable, beta]
+        gitCommit: { type: string }
         releaseUrl: { type: string }
+        releaseNotes: { type: string }
+        publishedAt: { type: string, format: date-time }
+        checkedAt: { type: string, format: date-time }
         assetName: { type: string }
         assetSha256: { type: string }
+        manifestVerified: { type: boolean }
         executablePath: { type: string }
         updateAvailable: { type: boolean }
+        canApply: { type: boolean }
         updated: { type: boolean }
+        restarting: { type: boolean }
         action: { type: string }
         message: { type: string }

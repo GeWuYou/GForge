@@ -31,11 +31,17 @@ func (a *App) DaemonStatus(ctx context.Context) daemon.Status {
 		if a.watcher != nil {
 			watched = a.watcher.WatchedSlugs()
 		}
+		managedBy := daemon.ManagedByStandalone
+		if daemon.IsManagedBySystemdProcess() {
+			managedBy = daemon.ManagedBySystemd
+		}
 		return daemon.Status{
 			Running:           true,
 			PID:               os.Getpid(),
 			URL:               a.studioBase,
 			Version:           a.build.Version,
+			GitCommit:         a.build.GitCommit,
+			ManagedBy:         managedBy,
 			DataDir:           a.paths.DataDir,
 			StateDir:          a.paths.StateDir,
 			StartedAt:         &started,
@@ -52,43 +58,68 @@ func (a *App) CheckUpdate(ctx context.Context, channel string) (selfupdate.Resul
 		CurrentVersion: a.build.Version,
 		Channel:        ch,
 		CheckOnly:      true,
-		GitHubToken:    os.Getenv("GITHUB_TOKEN"),
+		GitHubToken:    firstNonEmpty(os.Getenv("GITHUB_TOKEN"), os.Getenv("GH_TOKEN")),
 	})
 	if err != nil {
-		// Fall back cleanly to cached update status when offline or no releases published yet.
-		if cached, cacheErr := a.store.GetUpdateCache(ctx, ch); cacheErr == nil && cached.LatestTag != "" {
-			return selfupdate.Result{
-				CurrentVersion:  a.build.Version,
-				LatestVersion:   cached.LatestVersion,
-				LatestTag:       cached.LatestTag,
-				ReleaseURL:      cached.ReleaseURL,
-				AssetName:       cached.AssetName,
-				AssetSHA256:     cached.AssetSHA256,
-				UpdateAvailable: selfupdate.IsNewer(a.build.Version, cached.LatestTag),
-				Action:          selfupdate.ActionCheckOnly,
-				Message:         "Using cached release metadata (" + err.Error() + ")",
-			}, nil
-		}
-		return selfupdate.Result{
-			CurrentVersion:  a.build.Version,
-			LatestVersion:   a.build.Version,
-			LatestTag:       a.build.Version,
-			UpdateAvailable: false,
-			Action:          selfupdate.ActionCheckOnly,
-			Message:         "Unable to reach upstream releases: " + err.Error(),
-		}, nil
+		return a.fallbackCachedUpdate(ctx, ch, err), nil
+	}
+	res.Channel = ch
+	res.GitCommit = a.build.GitCommit
+	now := time.Now().UTC()
+	if res.CheckedAt == nil {
+		res.CheckedAt = &now
 	}
 	_ = a.store.SaveUpdateCache(ctx, store.UpdateCacheRecord{
-		Channel:       ch,
-		LatestVersion: res.LatestVersion,
-		LatestTag:     res.LatestTag,
-		ReleaseURL:    res.ReleaseURL,
-		AssetName:     res.AssetName,
-		AssetSHA256:   res.AssetSHA256,
-		CheckedAt:     time.Now().UTC(),
+		Channel:          ch,
+		LatestVersion:    res.LatestVersion,
+		LatestTag:        res.LatestTag,
+		ReleaseURL:       res.ReleaseURL,
+		AssetName:        res.AssetName,
+		AssetSHA256:      res.AssetSHA256,
+		ManifestVerified: res.ManifestVerified,
+		ReleaseNotes:     res.ReleaseNotes,
+		PublishedAt:      res.PublishedAt,
+		CheckedAt:        *res.CheckedAt,
 	})
 	a.PublishTopics(ctx, realtime.TopicUpdate)
 	return res, nil
+}
+
+func (a *App) fallbackCachedUpdate(ctx context.Context, ch string, fetchErr error) selfupdate.Result {
+	if cached, cacheErr := a.store.GetUpdateCache(ctx, ch); cacheErr == nil && cached.LatestTag != "" {
+		checked := cached.CheckedAt
+		return selfupdate.Result{
+			CurrentVersion:   a.build.Version,
+			LatestVersion:    cached.LatestVersion,
+			LatestTag:        cached.LatestTag,
+			Channel:          ch,
+			GitCommit:        a.build.GitCommit,
+			ReleaseURL:       cached.ReleaseURL,
+			ReleaseNotes:     cached.ReleaseNotes,
+			PublishedAt:      cached.PublishedAt,
+			CheckedAt:        &checked,
+			AssetName:        cached.AssetName,
+			AssetSHA256:      cached.AssetSHA256,
+			ManifestVerified: cached.ManifestVerified,
+			UpdateAvailable:  selfupdate.IsNewer(a.build.Version, cached.LatestTag),
+			CanApply:         !selfupdate.IsLocalDevBuild(a.build.Version),
+			Action:           selfupdate.ActionCheckOnly,
+			Message:          "Using cached release metadata (" + fetchErr.Error() + ")",
+		}
+	}
+	now := time.Now().UTC()
+	return selfupdate.Result{
+		CurrentVersion:  a.build.Version,
+		LatestVersion:   a.build.Version,
+		LatestTag:       a.build.Version,
+		Channel:         ch,
+		GitCommit:       a.build.GitCommit,
+		CheckedAt:       &now,
+		UpdateAvailable: false,
+		CanApply:        false,
+		Action:          selfupdate.ActionCheckOnly,
+		Message:         "Unable to reach upstream releases: " + fetchErr.Error(),
+	}
 }
 
 // ApplyUpdate downloads, verifies, smoke-tests, and atomically replaces the current gforge binary.
@@ -100,23 +131,49 @@ func (a *App) ApplyUpdate(ctx context.Context, in ApplyUpdateInput) (selfupdate.
 		TargetVersion:  strings.TrimSpace(in.TargetVersion),
 		Force:          in.Force,
 		CheckOnly:      false,
-		GitHubToken:    os.Getenv("GITHUB_TOKEN"),
+		GitHubToken:    firstNonEmpty(os.Getenv("GITHUB_TOKEN"), os.Getenv("GH_TOKEN")),
 	})
 	if err != nil {
 		return res, err
 	}
-	if res.Updated && in.RestartDaemon && !a.inDaemon {
-		st := daemon.InspectStatus(ctx, a.paths)
-		if st.Running {
-			_, _ = daemon.Stop(ctx, a.paths)
-			_, _ = daemon.Start(ctx, daemon.StartOptions{
-				ExecutablePath: res.ExecutablePath,
-				Paths:          a.paths,
-			})
-		}
+	res.Channel = ch
+	res.GitCommit = a.build.GitCommit
+
+	if res.Updated && in.RestartDaemon {
+		a.handlePostUpdateRestart(ctx, &res)
 	}
 	a.PublishTopics(ctx, realtime.TopicUpdate)
 	return res, nil
+}
+
+func (a *App) handlePostUpdateRestart(ctx context.Context, res *selfupdate.Result) {
+	if a.inDaemon {
+		if a.requestRestart != nil {
+			res.RestartScheduled = true
+			fn := a.requestRestart
+			go func() {
+				time.Sleep(200 * time.Millisecond)
+				fn()
+			}()
+		}
+		return
+	}
+	if a.paths == daemon.DefaultPaths() && daemon.IsUserServiceActive(ctx) {
+		if err := daemon.ControlUserService(ctx, "restart"); err == nil {
+			res.RestartScheduled = true
+			return
+		}
+	}
+	st := daemon.InspectStatus(ctx, a.paths)
+	if st.Running {
+		_, _ = daemon.Stop(ctx, a.paths)
+		if _, err := daemon.Start(ctx, daemon.StartOptions{
+			ExecutablePath: res.ExecutablePath,
+			Paths:          a.paths,
+		}); err == nil {
+			res.RestartScheduled = true
+		}
+	}
 }
 
 func normalizeChannel(ch string) string {

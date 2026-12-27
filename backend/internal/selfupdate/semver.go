@@ -148,9 +148,29 @@ func cmpInt(a, b int) int {
 	}
 }
 
+// IsLocalDevBuild reports whether raw represents an untagged/local development build
+// (empty, "dev", non-SemVer, "+local." build metadata, or "-dev" prerelease).
+func IsLocalDevBuild(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" || strings.EqualFold(s, "dev") {
+		return true
+	}
+	if strings.Contains(s, "+local.") {
+		return true
+	}
+	sv, ok := ParseSemVer(s)
+	if !ok {
+		return true
+	}
+	return sv.Prerelease == "dev" || strings.HasPrefix(sv.Prerelease, "dev.")
+}
+
 // IsNewer reports whether candidate is strictly newer than current.
-// Non-SemVer current builds (such as "dev") return false.
+// Local dev builds return false.
 func IsNewer(current, candidate string) bool {
+	if IsLocalDevBuild(current) {
+		return false
+	}
 	cur, okCur := ParseSemVer(current)
 	cand, okCand := ParseSemVer(candidate)
 	if !okCur || !okCand {

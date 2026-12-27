@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-accent="cobalt">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -8,9 +8,24 @@
       ;(function () {
         try {
           var theme = localStorage.getItem('gforge.theme') === 'dark' ? 'dark' : 'light'
+          var savedAccent = localStorage.getItem('gforge.accent')
+          var accent =
+            savedAccent === 'sakura' || savedAccent === 'astral' || savedAccent === 'emerald'
+              ? savedAccent
+              : 'cobalt'
           var el = document.documentElement
           el.dataset.theme = theme
+          el.dataset.accent = accent
           el.classList.toggle('dark', theme === 'dark')
+          var link = document.getElementById('app-favicon')
+          if (!link) {
+            link = document.createElement('link')
+            link.id = 'app-favicon'
+            link.rel = 'icon'
+            link.type = 'image/svg+xml'
+            document.head.appendChild(link)
+          }
+          link.href = '/favicons/' + theme + '-' + accent + '.svg'
           var savedLocale = localStorage.getItem('gforge.locale')
           if (savedLocale === 'en' || savedLocale === 'zh-CN') {
             el.lang = savedLocale

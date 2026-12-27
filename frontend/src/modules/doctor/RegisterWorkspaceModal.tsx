@@ -5,7 +5,9 @@ import {
   type RegisterWorkspaceRequest,
   type WorkspaceSummary,
 } from '@/api/client'
+import { useAppStore } from '@/app/store'
 import { AppButton } from '@/components/AppButton'
+import { AppCheckbox } from '@/components/AppCheckbox'
 import {
   AppDialog,
   AppDialogContent,
@@ -30,6 +32,7 @@ export function RegisterWorkspaceModal({
 }: RegisterWorkspaceModalProps) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
+  const showToast = useAppStore((s) => s.showToast)
   const [path, setPath] = useState('')
   const [name, setName] = useState('')
   const [engine, setEngine] = useState<NonNullable<RegisterWorkspaceRequest['engine']>>('godot4')
@@ -40,6 +43,7 @@ export function RegisterWorkspaceModal({
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       void queryClient.invalidateQueries({ queryKey: ['daemon'] })
+      showToast('success', `${t.doctor.workspaceRegisteredToast}: ${created.name}`)
       setPath('')
       setName('')
       onOpenChange(false)
@@ -125,11 +129,10 @@ export function RegisterWorkspaceModal({
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--app-fg-muted)]">
-            <input
-              type="checkbox"
+            <AppCheckbox
               checked={initIfMissing}
-              onChange={(e) => setInitIfMissing(e.target.checked)}
-              className="h-4 w-4 rounded accent-[var(--app-primary)]"
+              onCheckedChange={setInitIfMissing}
+              ariaLabel={t.doctor.workspaceInitIfMissing}
             />
             <span>{t.doctor.workspaceInitIfMissing}</span>
           </label>

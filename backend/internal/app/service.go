@@ -34,26 +34,28 @@ type BuildInfo struct {
 
 // Config configures an App instance.
 type Config struct {
-	Build      BuildInfo
-	Paths      daemon.Paths
-	StudioBase string // e.g. http://127.0.0.1:4173
-	Store      store.Store
-	Broker     *realtime.Broker
-	Watcher    *realtime.HybridWatcher
-	IPCClient  *daemon.Client
-	InDaemon   bool
+	Build          BuildInfo
+	Paths          daemon.Paths
+	StudioBase     string // e.g. http://127.0.0.1:4173
+	Store          store.Store
+	Broker         *realtime.Broker
+	Watcher        *realtime.HybridWatcher
+	IPCClient      *daemon.Client
+	InDaemon       bool
+	RequestRestart func()
 }
 
 // App coordinates all GForge domain operations across CLI, MCP, and Studio HTTP surfaces.
 type App struct {
-	build      BuildInfo
-	paths      daemon.Paths
-	studioBase string
-	store      store.Store
-	broker     *realtime.Broker
-	watcher    *realtime.HybridWatcher
-	ipc        *daemon.Client
-	inDaemon   bool
+	build          BuildInfo
+	paths          daemon.Paths
+	studioBase     string
+	store          store.Store
+	broker         *realtime.Broker
+	watcher        *realtime.HybridWatcher
+	ipc            *daemon.Client
+	inDaemon       bool
+	requestRestart func()
 }
 
 // New constructs an App with explicit dependency injection.
@@ -74,14 +76,15 @@ func New(cfg Config) *App {
 		build.StartedAt = time.Now().UTC()
 	}
 	return &App{
-		build:      build,
-		paths:      cfg.Paths,
-		studioBase: base,
-		store:      cfg.Store,
-		broker:     cfg.Broker,
-		watcher:    cfg.Watcher,
-		ipc:        ipc,
-		inDaemon:   cfg.InDaemon,
+		build:          build,
+		paths:          cfg.Paths,
+		studioBase:     base,
+		store:          cfg.Store,
+		broker:         cfg.Broker,
+		watcher:        cfg.Watcher,
+		ipc:            ipc,
+		inDaemon:       cfg.InDaemon,
+		requestRestart: cfg.RequestRestart,
 	}
 }
 

@@ -6,23 +6,31 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/cli"
 	"github.com/GeWuYou/GForge/internal/daemon"
+	"github.com/GeWuYou/GForge/internal/selfupdate"
 )
 
 var (
-	version   = "v0.1.0-dev"
+	version   = "dev"
 	gitCommit = "unknown"
 	buildTime = "unknown"
 )
 
+var errRestartRequested = errors.New("daemon restart requested after self-update")
+
 func main() {
 	if err := runMain(os.Args[1:]); err != nil {
+		if errors.Is(err, errRestartRequested) {
+			os.Exit(daemon.ServiceRestartExitCode)
+		}
 		fmt.Fprintf(os.Stderr, "gforge: %v\n", err)
 		os.Exit(1)
 	}
@@ -41,8 +49,8 @@ func runMain(rawArgs []string) error {
 		StartedAt: time.Now().UTC(),
 	}
 
-	// Fast path for version/help without opening SQLite.
-	if len(rest) == 0 || rest[0] == "version" || rest[0] == "help" || rest[0] == "-h" || rest[0] == "--help" {
+	// Fast path for version/help/completion without opening SQLite.
+	if len(rest) == 0 || isFastPathCmd(rest[0]) {
 		rt := &cli.Runtime{
 			Build:   build,
 			Paths:   paths,
@@ -63,14 +71,23 @@ func runMain(rawArgs []string) error {
 			Stderr:  os.Stderr,
 			Stdin:   os.Stdin,
 			JSONOut: globalOpts.JSONOut,
-			RunDaemon: func(ctx context.Context, host string, port int, p daemon.Paths) error {
-				return serveDaemon(ctx, build, host, port, p)
+			RunDaemon: func(ctx context.Context, opts cli.DaemonRunOptions) error {
+				return serveDaemon(ctx, build, opts)
 			},
 		}
 		return cli.DispatchCommand(context.Background(), rt, rest)
 	}
 
 	ctx := context.Background()
+	var notifier *selfupdate.NotifierHandle
+	if shouldRunUpdateNotifier(rest[0], globalOpts.JSONOut, rest) {
+		notifier = selfupdate.StartBackgroundCheck(ctx, selfupdate.NotifierOptions{
+			CurrentVersion: build.Version,
+			CachePath:      filepath.Join(paths.StateDir, "update-check.json"),
+			IsTTY:          isStderrTTY(),
+		})
+	}
+
 	application, cleanup, err := assembleCLIApp(ctx, build, paths)
 	if err != nil {
 		return err
@@ -85,9 +102,48 @@ func runMain(rawArgs []string) error {
 		Stderr:  os.Stderr,
 		Stdin:   os.Stdin,
 		JSONOut: globalOpts.JSONOut,
-		RunDaemon: func(dCtx context.Context, host string, port int, p daemon.Paths) error {
-			return serveDaemon(dCtx, build, host, port, p)
+		RunDaemon: func(dCtx context.Context, opts cli.DaemonRunOptions) error {
+			return serveDaemon(dCtx, build, opts)
 		},
 	}
-	return cli.DispatchCommand(ctx, rt, rest)
+	err = cli.DispatchCommand(ctx, rt, rest)
+	if err == nil && notifier != nil {
+		if notice := notifier.WaitNotice(); notice != "" {
+			_, _ = fmt.Fprint(os.Stderr, "\n"+notice)
+		}
+	}
+	return err
+}
+
+func isFastPathCmd(cmd string) bool {
+	switch cmd {
+	case "version", "-v", "--version", "help", "-h", "--help", "completion":
+		return true
+	default:
+		return false
+	}
+}
+
+func shouldRunUpdateNotifier(cmd string, globalJSON bool, args []string) bool {
+	if globalJSON {
+		return false
+	}
+	switch cmd {
+	case "mcp", "daemon", "update", "upgrade", "self-update":
+		return false
+	}
+	for _, a := range args {
+		if a == "--json" {
+			return false
+		}
+	}
+	return true
+}
+
+func isStderrTTY() bool {
+	info, err := os.Stderr.Stat()
+	if err != nil {
+		return false
+	}
+	return (info.Mode() & os.ModeCharDevice) != 0
 }

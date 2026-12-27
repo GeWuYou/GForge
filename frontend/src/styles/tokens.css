@@ -1,7 +1,7 @@
 /*
- * GForge Studio Design Tokens
- * Single color authority for all Studio Chrome UI.
- * Airy light default + deep navy-slate dark mode.
+ * GForge Studio Design Tokens (Three-Layer Authority: Primitive -> Semantic -> Component)
+ * Aligned with MergeRail / Aruhaia Workbench aesthetic: airy light default, deep navy-slate
+ * dark mode, dual-layer soft elevation shadows, and 4 curated accent presets.
  */
 
 :root {
@@ -14,16 +14,19 @@
   --app-font-mono:
     ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
 
-  /* Workbench Geometry */
-  --app-sidebar-w: 244px;
-  --app-sidebar-collapsed-w: 68px;
+  /* Workbench Geometry & Motion */
+  --app-sidebar-w: 248px;
+  --app-sidebar-collapsed-w: 72px;
   --app-header-h: 56px;
   --app-radius-control: 0.5rem;
   --app-radius-surface: 0.75rem;
   --app-radius-lg: 1rem;
-  --app-motion-fast: 100ms;
+  --app-motion-duration: 180ms;
+  --app-motion-fast: 90ms;
   --app-motion-ui: 160ms;
+  --app-motion-panel: 200ms;
   --app-motion-easing: cubic-bezier(0.16, 1, 0.3, 1);
+  --app-motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
 
   /* Light Surfaces */
   --app-bg: #f6f7fb;
@@ -31,7 +34,7 @@
   --app-surface-raised: #ffffff;
   --app-surface-muted: #eef1f7;
   --app-surface-hover: #f2f5fa;
-  --app-header-bg: rgb(255 255 255 / 88%);
+  --app-header-bg: rgb(255 255 255 / 84%);
 
   /* Light Foreground & Borders */
   --app-fg: #1b2030;
@@ -43,10 +46,17 @@
 
   /* Elevation Shadows */
   --app-shadow-card: 0 1px 2px rgb(15 23 42 / 4%), 0 8px 24px rgb(15 23 42 / 6%);
+  --app-shadow-card-hover: 0 2px 6px rgb(15 23 42 / 6%), 0 14px 32px rgb(15 23 42 / 9%);
   --app-shadow-floating: 0 2px 6px rgb(15 23 42 / 6%), 0 18px 40px rgb(15 23 42 / 12%);
-  --app-shadow-header: 0 1px 2px rgb(15 23 42 / 3%), 0 4px 12px rgb(15 23 42 / 4%);
+  --app-shadow-header: 0 1px 2px rgb(15 23 42 / 3%), 0 4px 14px rgb(15 23 42 / 4%);
 
-  /* Primary Accent */
+  /* Accent Swatch Previews (Light) */
+  --app-swatch-cobalt: #2563eb;
+  --app-swatch-sakura: #d43261;
+  --app-swatch-astral: #6254d8;
+  --app-swatch-emerald: #16805a;
+
+  /* Default Accent Preset: Cobalt */
   --app-primary: #2563eb;
   --app-primary-hover: #1d4ed8;
   --app-primary-text: #1d4ed8;
@@ -60,6 +70,12 @@
   --app-primary-soft-strong: color-mix(in srgb, var(--app-primary) 16%, var(--app-surface));
   --app-primary-border: color-mix(in srgb, var(--app-primary) 32%, transparent);
   --app-ring: color-mix(in srgb, var(--app-primary) 36%, transparent);
+  --app-hero-wash: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--app-primary) 8%, transparent),
+    color-mix(in srgb, var(--app-accent-secondary) 6%, transparent) 55%,
+    transparent
+  );
 
   /* Semantic Statuses */
   --app-success: #14704d;
@@ -81,6 +97,28 @@
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--app-fg-muted) 56%, transparent);
 }
 
+/* Accent Presets (Light) */
+:root[data-accent='sakura'] {
+  --app-primary: #d43261;
+  --app-primary-hover: #be2653;
+  --app-primary-text: #b82853;
+  --app-accent-secondary: #5b8def;
+}
+
+:root[data-accent='astral'] {
+  --app-primary: #6254d8;
+  --app-primary-hover: #5244c4;
+  --app-primary-text: #463aa6;
+  --app-accent-secondary: #4e82f0;
+}
+
+:root[data-accent='emerald'] {
+  --app-primary: #16805a;
+  --app-primary-hover: #126b4b;
+  --app-primary-text: #115e42;
+  --app-accent-secondary: #2563eb;
+}
+
 :root[data-theme='dark'],
 :root.dark {
   color-scheme: dark;
@@ -90,7 +128,7 @@
   --app-surface-raised: #1b2235;
   --app-surface-muted: #121726;
   --app-surface-hover: #1d253b;
-  --app-header-bg: rgb(14 18 29 / 88%);
+  --app-header-bg: rgb(14 18 29 / 84%);
 
   --app-fg: #edf1fa;
   --app-fg-muted: #a4b0c9;
@@ -100,8 +138,15 @@
   --app-border-control: #475577;
 
   --app-shadow-card: 0 1px 2px rgb(0 0 0 / 28%), 0 10px 28px rgb(0 0 0 / 32%);
+  --app-shadow-card-hover: 0 2px 8px rgb(0 0 0 / 36%), 0 16px 36px rgb(0 0 0 / 42%);
   --app-shadow-floating: 0 4px 12px rgb(0 0 0 / 42%), 0 22px 48px rgb(0 0 0 / 52%);
   --app-shadow-header: 0 1px 2px rgb(0 0 0 / 24%), 0 6px 20px rgb(0 0 0 / 26%);
+
+  /* Accent Swatch Previews (Dark) */
+  --app-swatch-cobalt: #60a5fa;
+  --app-swatch-sakura: #f67da0;
+  --app-swatch-astral: #b5a3ff;
+  --app-swatch-emerald: #5dd3a2;
 
   --app-primary: #60a5fa;
   --app-primary-hover: #7cb7ff;
@@ -115,6 +160,12 @@
   --app-primary-soft-strong: color-mix(in srgb, var(--app-primary) 22%, var(--app-surface));
   --app-primary-border: color-mix(in srgb, var(--app-primary) 36%, transparent);
   --app-ring: color-mix(in srgb, var(--app-primary) 42%, transparent);
+  --app-hero-wash: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--app-primary) 13%, transparent),
+    color-mix(in srgb, var(--app-accent-secondary) 9%, transparent) 55%,
+    transparent
+  );
 
   --app-success: #5dd3a2;
   --app-warning: #f2c65e;
@@ -131,6 +182,33 @@
 
   --app-scrollbar-thumb: color-mix(in srgb, var(--app-fg-faint) 38%, transparent);
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--app-fg-muted) 62%, transparent);
+}
+
+:root[data-theme='dark'][data-accent='sakura'],
+:root.dark[data-accent='sakura'] {
+  --app-primary: #f67da0;
+  --app-primary-hover: #fa96b3;
+  --app-primary-text: #f99bb6;
+  --app-accent-secondary: #7aa8ff;
+  --app-on-primary: #210711;
+}
+
+:root[data-theme='dark'][data-accent='astral'],
+:root.dark[data-accent='astral'] {
+  --app-primary: #b5a3ff;
+  --app-primary-hover: #cabdff;
+  --app-primary-text: #cabdff;
+  --app-accent-secondary: #85b6ff;
+  --app-on-primary: #0f1024;
+}
+
+:root[data-theme='dark'][data-accent='emerald'],
+:root.dark[data-accent='emerald'] {
+  --app-primary: #5dd3a2;
+  --app-primary-hover: #79e0b5;
+  --app-primary-text: #79e0b5;
+  --app-accent-secondary: #7aa8ff;
+  --app-on-primary: #081c15;
 }
 
 html,

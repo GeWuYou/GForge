@@ -88,6 +88,53 @@ func Start(ctx context.Context, opts StartOptions) (State, error) {
 	return waitForDaemonReady(ctx, client, opts, childPID, baseURL)
 }
 
+// SpawnRestartHandoff launches a detached replacement daemon that waits for waitPID to exit
+// before binding host:port. Used for seamless self-update restarts outside systemd.
+func SpawnRestartHandoff(exePath, host string, port int, paths Paths, waitPID int) error {
+	paths = ensurePaths(paths)
+	if strings.TrimSpace(host) == "" {
+		host = DefaultHost
+	}
+	if port <= 0 {
+		port = DefaultPort
+	}
+	exe := strings.TrimSpace(exePath)
+	if exe == "" {
+		resolved, err := os.Executable()
+		if err != nil {
+			return fmt.Errorf("resolve executable path: %w", err)
+		}
+		exe = resolved
+	}
+	if err := os.MkdirAll(paths.StateDir, 0o750); err != nil {
+		return err
+	}
+	logFile, err := os.OpenFile(paths.LogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600) //nolint:gosec // G304: opens configured daemon log file
+	if err != nil {
+		return fmt.Errorf("open daemon log file %s: %w", paths.LogFile, err)
+	}
+	args := []string{
+		"daemon", "run",
+		"--foreground",
+		"--wait-pid", strconv.Itoa(waitPID),
+		"--host", host,
+		"--port", strconv.Itoa(port),
+		"--data-dir", paths.DataDir,
+		"--state-dir", paths.StateDir,
+	}
+	cmd := exec.Command(exe, args...) //nolint:noctx // detached replacement daemon outlives current process
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	ConfigureDetached(cmd)
+	if err := cmd.Start(); err != nil {
+		_ = logFile.Close()
+		return fmt.Errorf("spawn restart handoff daemon: %w", err)
+	}
+	_ = logFile.Close()
+	_ = cmd.Process.Release()
+	return nil
+}
+
 func waitForDaemonReady(ctx context.Context, client *Client, opts StartOptions, childPID int, baseURL string) (State, error) {
 	deadline := time.Now().Add(opts.StartupTimeout)
 	ticker := time.NewTicker(lifecyclePollInterval)
@@ -228,8 +275,17 @@ func inspectStatusWithClient(ctx context.Context, paths Paths, client *Client) S
 	}
 
 	watched := []string{}
-	if liveStatus, err := client.DaemonStatus(ctx, st.URL); err == nil && liveStatus.WatchedWorkspaces != nil {
-		watched = liveStatus.WatchedWorkspaces
+	managedBy := ManagedByStandalone
+	if liveStatus, err := client.DaemonStatus(ctx, st.URL); err == nil {
+		if liveStatus.WatchedWorkspaces != nil {
+			watched = liveStatus.WatchedWorkspaces
+		}
+		if liveStatus.ManagedBy != "" {
+			managedBy = liveStatus.ManagedBy
+		}
+	}
+	if managedBy == ManagedByStandalone && paths == DefaultPaths() && IsUserServiceActive(ctx) {
+		managedBy = ManagedBySystemd
 	}
 
 	return Status{
@@ -237,6 +293,8 @@ func inspectStatusWithClient(ctx context.Context, paths Paths, client *Client) S
 		PID:               st.PID,
 		URL:               st.URL,
 		Version:           version,
+		GitCommit:         health.GitCommit,
+		ManagedBy:         managedBy,
 		DataDir:           st.DataDir,
 		StateDir:          st.StateDir,
 		StartedAt:         startedPtr,

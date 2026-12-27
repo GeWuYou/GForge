@@ -586,6 +586,9 @@ export interface components {
             pid?: number;
             url?: string;
             version: string;
+            gitCommit?: string;
+            /** @enum {string} */
+            managedBy?: "systemd" | "standalone";
             dataDir?: string;
             stateDir?: string;
             /** Format: date-time */
@@ -603,12 +606,23 @@ export interface components {
             currentVersion: string;
             latestVersion: string;
             latestTag: string;
+            /** @enum {string} */
+            channel?: "stable" | "beta";
+            gitCommit?: string;
             releaseUrl?: string;
+            releaseNotes?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            checkedAt?: string;
             assetName?: string;
             assetSha256?: string;
+            manifestVerified?: boolean;
             executablePath?: string;
             updateAvailable: boolean;
+            canApply?: boolean;
             updated: boolean;
+            restarting?: boolean;
             action: string;
             message: string;
         };

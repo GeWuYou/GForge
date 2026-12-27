@@ -28,6 +28,14 @@ type GlobalOptions struct {
 	JSONOut  bool
 }
 
+// DaemonRunOptions configures foreground Studio daemon execution.
+type DaemonRunOptions struct {
+	Host    string
+	Port    int
+	Paths   daemon.Paths
+	WaitPID int
+}
+
 // Runtime bundles dependencies needed by CLI subcommands.
 type Runtime struct {
 	App       *app.App
@@ -37,7 +45,7 @@ type Runtime struct {
 	Stderr    io.Writer
 	Stdin     io.Reader
 	JSONOut   bool
-	RunDaemon func(ctx context.Context, host string, port int, paths daemon.Paths) error
+	RunDaemon func(ctx context.Context, opts DaemonRunOptions) error
 }
 
 // DispatchCommand routes a gforge root subcommand to its handler or an external gforge-<name> plugin.
@@ -53,8 +61,10 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 	case "-h", "--help", "help":
 		printRootUsage(rt.Stdout)
 		return nil
-	case "version":
+	case "version", "-v", "--version":
 		return rt.runVersion(rest)
+	case "completion":
+		return rt.runCompletion(rest)
 	case "init":
 		return rt.runInit(ctx, rest)
 	case "doctor":
@@ -73,7 +83,7 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runStudio(ctx, rest)
 	case "mcp":
 		return rt.runMCP(ctx, rest)
-	case "update":
+	case "update", "upgrade", "self-update":
 		return rt.runUpdate(ctx, rest)
 	default:
 		return rt.runExternalPlugin(ctx, cmd, rest)
@@ -93,7 +103,7 @@ func (rt *Runtime) runVersion(args []string) error {
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, payload)
 	}
-	_, err := fmt.Fprintf(rt.Stdout, "gforge %s (%s)\n", rt.Build.Version, rt.Build.GitCommit)
+	_, err := fmt.Fprintf(rt.Stdout, "gforge %s (commit=%s, built=%s)\n", rt.Build.Version, rt.Build.GitCommit, rt.Build.BuildTime)
 	return err
 }
 
@@ -142,7 +152,8 @@ Commands:
   daemon       Manage local Studio background daemon (start|stop|status|restart|run|logs|install-service|uninstall-service)
   studio       Ensure daemon is running and print/open a clickable Studio URL
   mcp          Run JSON-RPC 2.0 MCP server over stdio
-  update       Check or apply verified GitHub Releases self-update (check|apply)
+  update       Check or apply verified GitHub Releases self-update (check|apply|--check|--version)
+  completion   Generate shell completion script (bash|zsh|fish|powershell)
 `)
 }
 

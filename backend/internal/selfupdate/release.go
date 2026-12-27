@@ -22,6 +22,7 @@ import (
 type githubRelease struct {
 	TagName     string        `json:"tag_name"`
 	HTMLURL     string        `json:"html_url"`
+	Body        string        `json:"body"`
 	Prerelease  bool          `json:"prerelease"`
 	Draft       bool          `json:"draft"`
 	PublishedAt time.Time     `json:"published_at"`

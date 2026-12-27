@@ -57,13 +57,16 @@ type AuditRunRecord struct {
 
 // UpdateCacheRecord caches the latest GitHub Releases update check per channel.
 type UpdateCacheRecord struct {
-	Channel       string
-	LatestVersion string
-	LatestTag     string
-	ReleaseURL    string
-	AssetName     string
-	AssetSHA256   string
-	CheckedAt     time.Time
+	Channel          string
+	LatestVersion    string
+	LatestTag        string
+	ReleaseURL       string
+	AssetName        string
+	AssetSHA256      string
+	ManifestVerified bool
+	ReleaseNotes     string
+	PublishedAt      *time.Time
+	CheckedAt        time.Time
 }
 
 // Store defines the persistence contract for local GForge daemon state.

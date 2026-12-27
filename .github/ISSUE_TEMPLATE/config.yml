@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GForge Documentation
+    url: https://github.com/GeWuYou/GForge/tree/main/docs
+    about: Architecture, Palette Pipeline, Self-Update, and Plugin Protocol docs

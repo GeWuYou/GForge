@@ -43,41 +43,10 @@ func New(opts Options) *gin.Engine {
 	generated.RegisterHandlers(r, generated.NewStrictHandler(strict, nil))
 
 	// Internal loopback IPC endpoint used by CLI invocations to wake Studio SSE clients.
-	r.POST("/api/v1/daemon/notify", func(c *gin.Context) {
-		var body struct {
-			Topics []string `json:"topics"`
-		}
-		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": "invalid notify payload"})
-			return
-		}
-		if opts.Broker != nil && len(body.Topics) > 0 {
-			topics := make([]realtime.Topic, 0, len(body.Topics))
-			for _, t := range body.Topics {
-				topics = append(topics, realtime.Topic(t))
-			}
-			opts.Broker.Publish(topics...)
-		}
-		c.JSON(http.StatusOK, gin.H{"notified": true})
-	})
+	r.POST("/api/v1/daemon/notify", makeDaemonNotifyHandler(opts))
 
 	if opts.MCP != nil {
-		r.POST("/mcp", func(c *gin.Context) {
-			raw, err := io.ReadAll(io.LimitReader(c.Request.Body, maxMCPBodyBytes))
-			if err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": err.Error()})
-				return
-			}
-			respJSON, isNotif, _, negotiated, _ := opts.MCP.HandleMessage(c.Request.Context(), raw)
-			if negotiated != "" {
-				c.Header("MCP-Protocol-Version", negotiated)
-			}
-			if isNotif || len(respJSON) == 0 {
-				c.Status(http.StatusAccepted)
-				return
-			}
-			c.Data(http.StatusOK, "application/json; charset=utf-8", respJSON)
-		})
+		r.POST("/mcp", makeMCPHandler(opts.MCP))
 	}
 
 	spa := webui.NewHandler()
@@ -85,4 +54,53 @@ func New(opts Options) *gin.Engine {
 		spa.ServeHTTP(c.Writer, c.Request)
 	})
 	return r
+}
+
+func makeDaemonNotifyHandler(opts Options) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body struct {
+			Topics []string `json:"topics"`
+		}
+		if err := c.ShouldBindJSON(&body); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": "invalid notify payload"})
+			return
+		}
+		if len(body.Topics) > 0 {
+			topics := make([]realtime.Topic, 0, len(body.Topics))
+			syncWorkspaces := false
+			for _, t := range body.Topics {
+				topic := realtime.Topic(t)
+				if topic == realtime.TopicWorkspace {
+					syncWorkspaces = true
+				}
+				topics = append(topics, topic)
+			}
+			if syncWorkspaces && opts.App != nil {
+				opts.App.SyncWorkspaceWatchers(c.Request.Context())
+			}
+			if opts.Broker != nil {
+				opts.Broker.Publish(topics...)
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{"notified": true})
+	}
+}
+
+func makeMCPHandler(mcp MCPMessageHandler) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw, err := io.ReadAll(io.LimitReader(c.Request.Body, maxMCPBodyBytes))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": err.Error()})
+			return
+		}
+		respJSON, isNotif, _, negotiated, _ := mcp.HandleMessage(c.Request.Context(), raw)
+		if negotiated != "" {
+			c.Header("MCP-Protocol-Version", negotiated)
+		}
+		if isNotif || len(respJSON) == 0 {
+			c.Status(http.StatusAccepted)
+			return
+		}
+		c.Data(http.StatusOK, "application/json; charset=utf-8", respJSON)
+	}
 }

@@ -1,0 +1,334 @@
+name: Publish Release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release git tag to publish (e.g. v0.1.0)
+        required: true
+        type: string
+      channel:
+        description: Release channel (stable or beta)
+        required: false
+        default: stable
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: publish-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  resolve:
+    name: Resolve Release Coordinates
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      channel: ${{ steps.meta.outputs.channel }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      build_time: ${{ steps.meta.outputs.build_time }}
+    steps:
+      - id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-$REF_NAME}"
+          if [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            channel="stable"
+            is_pre="false"
+          elif [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.([1-9][0-9]*)$ ]]; then
+            channel="beta"
+            is_pre="true"
+          else
+            echo "::error::Unsupported release tag '$tag'. Expected vX.Y.Z or vX.Y.Z-beta.N."
+            exit 1
+          fi
+          version="${tag#v}"
+          build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "channel=$channel"
+            echo "is_prerelease=$is_pre"
+            echo "build_time=$build_time"
+          } >> "$GITHUB_OUTPUT"
+
+  validate-backend:
+    name: Validate Backend, Governance & OpenAPI
+    needs: [resolve]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: |
+            backend/go.sum
+            backend/tools/go.sum
+      - name: Verify SemVer calculator unit tests
+        run: python3 -m unittest scripts/test_calc_next_version.py
+      - name: Verify embedded webui dist placeholder is clean
+        run: |
+          test -f backend/internal/webui/dist/index.html
+          test ! -d backend/internal/webui/dist/assets
+      - name: Run governance checks
+        run: |
+          python3 -B checks/backend/check_ai_native_parity.py
+          python3 -B checks/backend/check_file_size_budget.py
+          python3 -B checks/backend/check_sql_migrations.py
+          python3 -B checks/docs/check_doc_links.py
+      - name: Verify OpenAPI Go server and spec are up to date
+        run: |
+          cp openapi/openapi.yaml backend/api/generated/openapi.yaml
+          cp schemas/*.json backend/internal/schemas/files/
+          go -C backend/tools tool oapi-codegen -config ../../openapi/oapi-codegen.yaml -o ../internal/api/generated/api.gen.go ../../openapi/openapi.yaml
+          git diff --exit-code -- backend/internal/api/generated/api.gen.go backend/api/generated/openapi.yaml backend/internal/schemas/files
+          (cd backend && go run ./cmd/openapi-check -spec ../openapi/openapi.yaml)
+      - name: Test & lint backend
+        working-directory: backend
+        run: |
+          go vet ./...
+          CGO_ENABLED=0 go test -count=1 ./...
+          go test -race -count=1 ./...
+          go tool -modfile=tools/go.mod golangci-lint run ./...
+
+  validate-frontend:
+    name: Validate & Build Frontend
+    needs: [resolve]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify OpenAPI TypeScript types are up to date
+        run: |
+          bun run generate:api
+          git diff --exit-code -- frontend/src/api/generated/schema.d.ts
+      - name: Test, govern, and build frontend
+        working-directory: frontend
+        run: bun run check:all
+      - name: Upload built frontend assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+          if-no-files-found: error
+
+  build-binaries:
+    name: Cross-Compile Static Release Binaries (${{ matrix.shard }})
+    needs: [resolve, validate-backend, validate-frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - shard: linux
+            targets: linux/amd64 linux/arm64
+          - shard: darwin-windows
+            targets: darwin/arm64 darwin/amd64 windows/amd64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: |
+            backend/go.sum
+            backend/tools/go.sum
+
+      - name: Clear embedded webui dist placeholder
+        run: rm -rf backend/internal/webui/dist/*
+
+      - name: Download built frontend assets
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: backend/internal/webui/dist
+
+      - name: Verify embedded frontend assets
+        run: |
+          test -f backend/internal/webui/dist/index.html
+          test -d backend/internal/webui/dist/assets
+
+      - name: Cross-compile static binaries (${{ matrix.shard }})
+        env:
+          VERSION: ${{ needs.resolve.outputs.tag }}
+          VCS_REF: ${{ github.sha }}
+          BUILD_TIME: ${{ needs.resolve.outputs.build_time }}
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release .tmp-release-builds
+          trap 'rm -rf .tmp-release-builds' EXIT
+
+          read -r -a targets <<< "$TARGETS"
+          for target in "${targets[@]}"; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            work_dir=".tmp-release-builds/gforge_${GOOS}_${GOARCH}"
+            mkdir -p "$work_dir"
+            bin_name="gforge"
+            if [[ "$GOOS" == "windows" ]]; then
+              bin_name="gforge.exe"
+            fi
+            (
+              cd backend
+              CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath \
+                -ldflags="-s -w -X main.version=${VERSION} -X main.gitCommit=${VCS_REF} -X main.buildTime=${BUILD_TIME}" \
+                -o "../${work_dir}/${bin_name}" ./cmd/gforge
+            )
+            cp LICENSE README.md "$work_dir/"
+            if [[ "$GOOS" == "windows" ]]; then
+              python3 -c '
+          import sys, zipfile
+          out, d = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+              for name in ("gforge.exe", "LICENSE", "README.md"):
+                  z.write(f"{d}/{name}", name)
+          ' "dist-release/gforge_${VERSION}_${GOOS}_${GOARCH}.zip" "$work_dir"
+            else
+              tar -C "$work_dir" -czf "dist-release/gforge_${VERSION}_${GOOS}_${GOARCH}.tar.gz" "${bin_name}" LICENSE README.md
+            fi
+          done
+
+      - name: Upload compiled release binaries (${{ matrix.shard }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-release-${{ matrix.shard }}
+          path: dist-release
+          retention-days: 1
+          if-no-files-found: error
+
+  publish-github-release:
+    name: Publish GitHub Release & Manifest
+    needs: [resolve, build-binaries]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.resolve.outputs.tag }}
+
+      - name: Download compiled release binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist-release-*
+          merge-multiple: true
+          path: dist-release
+
+      - name: Verify release archive set and generate SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tarballs=(dist-release/*.tar.gz)
+          zips=(dist-release/*.zip)
+          if [[ "${#tarballs[@]}" -ne 4 || "${#zips[@]}" -ne 1 ]]; then
+            echo "::error::Expected 4 .tar.gz and 1 .zip release archives, found ${#tarballs[@]} .tar.gz and ${#zips[@]} .zip."
+            ls -la dist-release
+            exit 1
+          fi
+          (cd dist-release && LC_ALL=C sha256sum -- *.tar.gz *.zip > SHA256SUMS.txt)
+
+      - name: Generate release-manifest.json and checksum
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          CHANNEL: ${{ needs.resolve.outputs.channel }}
+          BUILD_TIME: ${{ needs.resolve.outputs.build_time }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          from pathlib import Path
+
+          dist = Path("dist-release")
+          tag = os.environ["TAG"]
+          version = os.environ["VERSION"]
+          channel = os.environ["CHANNEL"]
+          published_at = os.environ["BUILD_TIME"]
+          repo = os.environ["REPO"]
+
+          pat = re.compile(r"^gforge_" + re.escape(tag) + r"_([a-z0-9]+)_([a-z0-9]+)\.(tar\.gz|zip)$")
+          artifacts = []
+          for p in sorted(dist.iterdir()):
+              m = pat.match(p.name)
+              if not m:
+                  continue
+              sha = hashlib.sha256(p.read_bytes()).hexdigest()
+              artifacts.append({
+                  "name": p.name,
+                  "os": m.group(1),
+                  "arch": m.group(2),
+                  "sha256": sha,
+                  "size_bytes": p.stat().st_size,
+              })
+
+          manifest = {
+              "schema_version": 1,
+              "version": version,
+              "release_tag": tag,
+              "channel": channel,
+              "published_at": published_at,
+              "release_notes_url": f"https://github.com/{repo}/releases/tag/{tag}",
+              "checksums_asset": "SHA256SUMS.txt",
+              "artifacts": artifacts,
+          }
+          manifest_bytes = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+          (dist / "release-manifest.json").write_bytes(manifest_bytes)
+          manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
+          (dist / "release-manifest.json.sha256").write_text(
+              f"{manifest_sha}  release-manifest.json\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Generate changelog with git-cliff
+        id: cliff
+        continue-on-error: true
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: .github/cliff.toml
+          args: --latest --strip header
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.resolve.outputs.tag }}
+          name: ${{ needs.resolve.outputs.tag }}
+          prerelease: ${{ needs.resolve.outputs.is_prerelease == 'true' }}
+          body: ${{ steps.cliff.outputs.content }}
+          generate_release_notes: ${{ steps.cliff.outputs.content == '' }}
+          files: |
+            dist-release/*.tar.gz
+            dist-release/*.zip
+            dist-release/SHA256SUMS.txt
+            dist-release/release-manifest.json
+            dist-release/release-manifest.json.sha256

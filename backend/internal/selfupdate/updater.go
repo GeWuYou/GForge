@@ -24,6 +24,7 @@ const (
 	maxChecksumsBytes        = 64 << 10
 	maxArchiveBytes          = 128 << 20
 	maxBinaryBytes           = 128 << 20
+	maxReleaseNotesBytes     = 8 << 10
 	checksumsAssetName       = "SHA256SUMS.txt"
 	smokeTestTimeout         = 5 * time.Second
 )
@@ -56,17 +57,25 @@ type Options struct {
 
 // Result captures the structured outcome of Run.
 type Result struct {
-	CurrentVersion  string `json:"currentVersion"`
-	LatestVersion   string `json:"latestVersion"`
-	LatestTag       string `json:"latestTag"`
-	ReleaseURL      string `json:"releaseUrl,omitempty"`
-	AssetName       string `json:"assetName,omitempty"`
-	AssetSHA256     string `json:"assetSha256,omitempty"`
-	ExecutablePath  string `json:"executablePath,omitempty"`
-	UpdateAvailable bool   `json:"updateAvailable"`
-	Updated         bool   `json:"updated"`
-	Action          string `json:"action"`
-	Message         string `json:"message"`
+	CurrentVersion   string     `json:"currentVersion"`
+	LatestVersion    string     `json:"latestVersion"`
+	LatestTag        string     `json:"latestTag"`
+	Channel          string     `json:"channel,omitempty"`
+	GitCommit        string     `json:"gitCommit,omitempty"`
+	ReleaseURL       string     `json:"releaseUrl,omitempty"`
+	ReleaseNotes     string     `json:"releaseNotes,omitempty"`
+	PublishedAt      *time.Time `json:"publishedAt,omitempty"`
+	CheckedAt        *time.Time `json:"checkedAt,omitempty"`
+	AssetName        string     `json:"assetName,omitempty"`
+	AssetSHA256      string     `json:"assetSha256,omitempty"`
+	ManifestVerified bool       `json:"manifestVerified"`
+	ExecutablePath   string     `json:"executablePath,omitempty"`
+	UpdateAvailable  bool       `json:"updateAvailable"`
+	CanApply         bool       `json:"canApply"`
+	Updated          bool       `json:"updated"`
+	RestartScheduled bool       `json:"restarting,omitempty"`
+	Action           string     `json:"action"`
+	Message          string     `json:"message"`
 }
 
 // Run checks GitHub Releases for a newer GForge binary and, unless CheckOnly or skipped,
@@ -91,20 +100,39 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, fmt.Errorf("upstream release tag %q is not a valid SemVer", targetTag)
 	}
 
-	assetName, expectedBinary := expectedArtifact(targetTag, opts.GOOS, opts.GOARCH)
-	curSV, okCur := ParseSemVer(opts.CurrentVersion)
-
-	res := Result{
-		CurrentVersion:  opts.CurrentVersion,
-		LatestVersion:   NormalizeVersion(targetTag),
-		LatestTag:       targetTag,
-		ReleaseURL:      rel.HTMLURL,
-		AssetName:       assetName,
-		ExecutablePath:  resolvedExe,
-		UpdateAvailable: !okCur || Compare(targetSV, curSV) > 0,
+	manifestVerified, err := verifyOptionalManifest(ctx, client, opts, rel)
+	if err != nil {
+		return Result{}, fmt.Errorf("verify release manifest for %s: %w", targetTag, err)
 	}
 
-	if handled := applyCheckOrSkipOutcome(&res, opts, okCur, targetTag); handled {
+	assetName, expectedBinary := expectedArtifact(targetTag, opts.GOOS, opts.GOARCH)
+	isDev := IsLocalDevBuild(opts.CurrentVersion)
+	curSV, okCur := ParseSemVer(opts.CurrentVersion)
+	isRelease := !isDev && okCur
+	now := time.Now().UTC()
+	var pubPtr *time.Time
+	if !rel.PublishedAt.IsZero() {
+		pub := rel.PublishedAt.UTC()
+		pubPtr = &pub
+	}
+
+	res := Result{
+		CurrentVersion:   opts.CurrentVersion,
+		LatestVersion:    NormalizeVersion(targetTag),
+		LatestTag:        targetTag,
+		Channel:          opts.Channel,
+		ReleaseURL:       rel.HTMLURL,
+		ReleaseNotes:     trimReleaseNotes(rel.Body),
+		PublishedAt:      pubPtr,
+		CheckedAt:        &now,
+		AssetName:        assetName,
+		ManifestVerified: manifestVerified,
+		ExecutablePath:   resolvedExe,
+		UpdateAvailable:  !isRelease || Compare(targetSV, curSV) > 0,
+		CanApply:         isRelease || opts.Force || opts.TargetVersion != "",
+	}
+
+	if handled := applyCheckOrSkipOutcome(&res, opts, isRelease, targetTag); handled {
 		return res, nil
 	}
 
@@ -116,6 +144,14 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	res.Action = ActionUpdated
 	res.Message = fmt.Sprintf("Updated gforge %s -> %s (%s)", opts.CurrentVersion, targetTag, resolvedExe)
 	return res, nil
+}
+
+func trimReleaseNotes(body string) string {
+	trimmed := strings.TrimSpace(body)
+	if len(trimmed) > maxReleaseNotesBytes {
+		return trimmed[:maxReleaseNotesBytes]
+	}
+	return trimmed
 }
 
 func applyCheckOrSkipOutcome(res *Result, opts Options, okCur bool, targetTag string) bool {

@@ -1,58 +1,153 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel (stable or beta)
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
+      dry_run:
+        description: Preview calculated SemVer and changelog without creating a tag or publishing
+        required: false
+        default: false
+        type: boolean
+      promote_1_0_0:
+        description: Explicitly promote 0.x line to v1.0.0
+        required: false
+        default: false
+        type: boolean
+      force_bump:
+        description: Override automatic Conventional Commits bump calculation
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  plan-release:
+    name: Calculate Next SemVer & Preview Changelog
     runs-on: ubuntu-latest
+    if: ${{ github.ref == 'refs/heads/main' }}
+    outputs:
+      should_release: ${{ steps.calc.outputs.should_release }}
+      last_tag: ${{ steps.calc.outputs.last_tag }}
+      next_version: ${{ steps.calc.outputs.next_version }}
+      next_tag: ${{ steps.calc.outputs.next_tag }}
+      bump_level: ${{ steps.calc.outputs.bump_level }}
+      bump_reason: ${{ steps.calc.outputs.bump_reason }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.x'
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.3.14'
-      - uses: extractions/setup-just@v3
-      - run: just setup
-      - run: just build-web
-      - name: Cross-compile static release archives
-        shell: bash
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+
+      - name: Calculate next SemVer from Conventional Commits
+        id: calc
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          PROMOTE_1_0_0: ${{ inputs.promote_1_0_0 }}
+          FORCE_BUMP: ${{ inputs.force_bump }}
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
-          commit="${GITHUB_SHA}"
-          built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          mkdir -p dist-release
-          build_target() {
-            local goos="$1" goarch="$2" ext=""
-            if [ "$goos" = "windows" ]; then ext=".exe"; fi
-            local bin="gforge${ext}"
-            local stage="dist-release/stage_${goos}_${goarch}"
-            mkdir -p "$stage"
-            (cd backend && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
-              -ldflags="-s -w -X main.version=${tag} -X main.gitCommit=${commit} -X main.buildTime=${built}" \
-              -o "../${stage}/${bin}" ./cmd/gforge)
-            cp LICENSE README.md "$stage/"
-            if [ "$goos" = "windows" ]; then
-              (cd "$stage" && zip -q "../gforge_${tag}_${goos}_${goarch}.zip" "$bin" LICENSE README.md)
-            else
-              tar -C "$stage" -czf "dist-release/gforge_${tag}_${goos}_${goarch}.tar.gz" "$bin" LICENSE README.md
-            fi
-            rm -rf "$stage"
-          }
-          build_target linux amd64
-          build_target linux arm64
-          build_target darwin arm64
-          build_target windows amd64
-          (cd dist-release && sha256sum gforge_* > SHA256SUMS.txt)
-      - uses: softprops/action-gh-release@v2
+          args=(--channel "$CHANNEL" --force-bump "$FORCE_BUMP" --github-output "$GITHUB_OUTPUT")
+          if [[ "$PROMOTE_1_0_0" == "true" ]]; then
+            args+=(--promote-1-0-0)
+          fi
+          python3 scripts/calc_next_version.py "${args[@]}"
+
+      - name: Preview release notes with git-cliff
+        if: ${{ steps.calc.outputs.should_release == 'true' }}
+        id: cliff
+        continue-on-error: true
+        uses: orhun/git-cliff-action@v4
         with:
-          files: dist-release/*
-          generate_release_notes: true
+          config: .github/cliff.toml
+          args: >-
+            --unreleased --strip header
+            --tag "${{ steps.calc.outputs.next_tag }}"
+
+      - name: Write release plan summary
+        env:
+          SHOULD_RELEASE: ${{ steps.calc.outputs.should_release }}
+          LAST_TAG: ${{ steps.calc.outputs.last_tag }}
+          NEXT_TAG: ${{ steps.calc.outputs.next_tag }}
+          BUMP_LEVEL: ${{ steps.calc.outputs.bump_level }}
+          BUMP_REASON: ${{ steps.calc.outputs.bump_reason }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          NOTES: ${{ steps.cliff.outputs.content }}
+        run: |
+          {
+            echo "## Automated SemVer Release Plan"
+            echo
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- Channel: \`${{ inputs.channel }}\`"
+            echo "- Dry Run: \`${DRY_RUN}\`"
+            echo "- Previous Stable Tag: \`${LAST_TAG:-none}\`"
+            echo "- Should Release: \`${SHOULD_RELEASE}\`"
+            echo "- Calculated Next Tag: \`${NEXT_TAG:-none}\`"
+            echo "- Bump Level: \`${BUMP_LEVEL}\` (${BUMP_REASON})"
+            if [[ -n "${NOTES}" ]]; then
+              echo
+              echo "### Preview Changelog"
+              echo
+              printf '%s\n' "${NOTES}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  create-tag:
+    name: Create Annotated Release Tag
+    runs-on: ubuntu-latest
+    needs: [plan-release]
+    if: ${{ !inputs.dry_run && needs.plan-release.outputs.should_release == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+
+      - name: Create and push immutable tag
+        env:
+          NEXT_TAG: ${{ needs.plan-release.outputs.next_tag }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git rev-parse -q --verify "refs/tags/${NEXT_TAG}" >/dev/null; then
+            existing="$(git rev-list -n 1 "refs/tags/${NEXT_TAG}")"
+            if [[ "$existing" == "$TARGET_SHA" ]]; then
+              echo "Tag ${NEXT_TAG} already points to ${TARGET_SHA}; reusing idempotently."
+              exit 0
+            fi
+            echo "::error::Tag ${NEXT_TAG} already exists on a different commit (${existing})."
+            exit 1
+          fi
+
+          git tag -a "${NEXT_TAG}" "${TARGET_SHA}" -m "Release ${NEXT_TAG}"
+          git push origin "refs/tags/${NEXT_TAG}"
+
+  publish:
+    name: Build, Verify & Publish Release
+    needs: [plan-release, create-tag]
+    if: ${{ !inputs.dry_run && needs.plan-release.outputs.should_release == 'true' }}
+    uses: ./.github/workflows/publish.yml
+    with:
+      tag: ${{ needs.plan-release.outputs.next_tag }}
+      channel: ${{ inputs.channel }}
+    secrets: inherit

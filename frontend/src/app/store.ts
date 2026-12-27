@@ -1,9 +1,18 @@
 import { create } from 'zustand'
+import type { RealtimeConnectionStatus } from '@/api/eventStream'
 import { useLocaleStore, type Locale } from '@/locales'
 
 export type ThemeMode = 'light' | 'dark'
+export type AccentPreset = 'cobalt' | 'sakura' | 'astral' | 'emerald'
+
+export interface ToastMessage {
+  id: number
+  kind: 'success' | 'error' | 'info'
+  text: string
+}
 
 const THEME_STORAGE_KEY = 'gforge.theme'
+const ACCENT_STORAGE_KEY = 'gforge.accent'
 const SIDEBAR_STORAGE_KEY = 'gforge.sidebarCollapsed'
 const WORKSPACE_STORAGE_KEY = 'gforge.activeWorkspaceSlug'
 
@@ -17,6 +26,20 @@ function readInitialTheme(): ThemeMode {
     }
   }
   return 'light'
+}
+
+function readInitialAccent(): AccentPreset {
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = window.localStorage.getItem(ACCENT_STORAGE_KEY)
+      if (saved === 'cobalt' || saved === 'sakura' || saved === 'astral' || saved === 'emerald') {
+        return saved
+      }
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
+  return 'cobalt'
 }
 
 function readInitialSidebar(): boolean {
@@ -41,47 +64,89 @@ function readInitialWorkspaceSlug(): string | null {
   return null
 }
 
-function applyThemeToDocument(theme: ThemeMode): void {
+function syncFavicon(theme: ThemeMode, accent: AccentPreset): void {
+  if (typeof document === 'undefined') return
+  const href = `/favicons/${theme}-${accent}.svg`
+  let link = document.getElementById('app-favicon') as HTMLLinkElement | null
+  if (!link) {
+    link = document.createElement('link')
+    link.id = 'app-favicon'
+    link.rel = 'icon'
+    link.type = 'image/svg+xml'
+    document.head.appendChild(link)
+  }
+  if (link.getAttribute('href') !== href) {
+    link.setAttribute('href', href)
+  }
+}
+
+function applyAppearanceToDocument(theme: ThemeMode, accent: AccentPreset): void {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = theme
+    document.documentElement.dataset.accent = accent
     document.documentElement.classList.toggle('dark', theme === 'dark')
+    syncFavicon(theme, accent)
   }
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+      window.localStorage.setItem(ACCENT_STORAGE_KEY, accent)
     } catch {
       // Ignore storage access errors.
     }
   }
 }
 
+let toastSeq = 1
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
 interface AppState {
   theme: ThemeMode
+  accent: AccentPreset
   locale: Locale
   sidebarCollapsed: boolean
   activeWorkspaceSlug: string | null
+  updateModalOpen: boolean
+  commandOpen: boolean
+  realtimeStatus: RealtimeConnectionStatus
+  toast: ToastMessage | null
   setTheme: (theme: ThemeMode) => void
   toggleTheme: () => void
+  setAccent: (accent: AccentPreset) => void
   setLocale: (locale: Locale) => void
   toggleLocale: () => void
   setSidebarCollapsed: (collapsed: boolean) => void
   toggleSidebar: () => void
   setActiveWorkspaceSlug: (slug: string | null) => void
+  setUpdateModalOpen: (open: boolean) => void
+  setCommandOpen: (open: boolean) => void
+  setRealtimeStatus: (status: RealtimeConnectionStatus) => void
+  showToast: (kind: ToastMessage['kind'], text: string) => void
+  clearToast: () => void
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
   theme: readInitialTheme(),
+  accent: readInitialAccent(),
   locale: useLocaleStore.getState().locale,
   sidebarCollapsed: readInitialSidebar(),
   activeWorkspaceSlug: readInitialWorkspaceSlug(),
+  updateModalOpen: false,
+  commandOpen: false,
+  realtimeStatus: 'connecting',
+  toast: null,
   setTheme: (theme) => {
-    applyThemeToDocument(theme)
+    applyAppearanceToDocument(theme, get().accent)
     set({ theme })
   },
   toggleTheme: () => {
     const next: ThemeMode = get().theme === 'dark' ? 'light' : 'dark'
-    applyThemeToDocument(next)
+    applyAppearanceToDocument(next, get().accent)
     set({ theme: next })
+  },
+  setAccent: (accent) => {
+    applyAppearanceToDocument(get().theme, accent)
+    set({ accent })
   },
   setLocale: (locale) => {
     useLocaleStore.getState().setLocale(locale)
@@ -117,5 +182,29 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     }
     set({ activeWorkspaceSlug: slug })
+  },
+  setUpdateModalOpen: (updateModalOpen) => set({ updateModalOpen }),
+  setCommandOpen: (commandOpen) => set({ commandOpen }),
+  setRealtimeStatus: (realtimeStatus) => set({ realtimeStatus }),
+  showToast: (kind, text) => {
+    if (toastTimer) {
+      clearTimeout(toastTimer)
+      toastTimer = null
+    }
+    const id = toastSeq++
+    set({ toast: { id, kind, text } })
+    if (typeof window !== 'undefined') {
+      toastTimer = setTimeout(() => {
+        set((state) => (state.toast?.id === id ? { toast: null } : state))
+        toastTimer = null
+      }, 3600)
+    }
+  },
+  clearToast: () => {
+    if (toastTimer) {
+      clearTimeout(toastTimer)
+      toastTimer = null
+    }
+    set({ toast: null })
   },
 }))

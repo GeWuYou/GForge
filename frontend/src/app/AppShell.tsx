@@ -1,44 +1,49 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Activity,
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
-  Languages,
-  Moon,
-  Palette,
-  Radio,
-  Sun,
-} from 'lucide-react'
-import { getHealth, listWorkspaces } from '@/api/client'
+import { checkUpdate, getDaemonStatus, getHealth, listWorkspaces } from '@/api/client'
 import { useRealtimeStream } from '@/api/useRealtimeStream'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppSelect, type SelectOption } from '@/components/AppSelect'
+import type { SelectOption } from '@/components/AppSelect'
+import { ToastBanner } from '@/components/ToastBanner'
 import { UpdateDialog } from '@/components/UpdateDialog'
-import { cn } from '@/components/cn'
+import { AppShellHeader } from '@/components/layout/AppShellHeader'
+import { AppShellMobileDrawer } from '@/components/layout/AppShellMobileDrawer'
+import { AppShellSidebar } from '@/components/layout/AppShellSidebar'
+import { CommandPalette } from '@/components/layout/CommandPalette'
 import { useI18n } from '@/locales'
 import { useAppStore } from './store'
 
 const REGISTER_ACTION_VALUE = '__register__'
 
 export function AppShell() {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const navigate = useNavigate()
+  const location = useLocation()
   const params = useParams<{ slug?: string }>()
 
-  const theme = useAppStore((s) => s.theme)
-  const toggleTheme = useAppStore((s) => s.toggleTheme)
-  const toggleLocale = useAppStore((s) => s.toggleLocale)
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
-  const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const activeWorkspaceSlug = useAppStore((s) => s.activeWorkspaceSlug)
   const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
+  const updateModalOpen = useAppStore((s) => s.updateModalOpen)
+  const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen)
+  const setCommandOpen = useAppStore((s) => s.setCommandOpen)
+  const toast = useAppStore((s) => s.toast)
+  const clearToast = useAppStore((s) => s.clearToast)
 
-  const [updateOpen, setUpdateOpen] = useState(false)
-  const streamStatus = useRealtimeStream(true)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  useRealtimeStream(true)
+
+  // Cmd/Ctrl + K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [setCommandOpen])
 
   const workspacesQuery = useQuery({
     queryKey: ['workspaces'],
@@ -48,6 +53,20 @@ export function AppShell() {
   const healthQuery = useQuery({
     queryKey: ['health'],
     queryFn: ({ signal }) => getHealth(signal),
+    retry: false,
+  })
+
+  const daemonQuery = useQuery({
+    queryKey: ['daemon'],
+    queryFn: ({ signal }) => getDaemonStatus(signal),
+    retry: false,
+  })
+
+  const updateQuery = useQuery({
+    queryKey: ['update', 'stable'],
+    queryFn: ({ signal }) => checkUpdate('stable', signal),
+    staleTime: 5 * 60_000,
+    refetchInterval: 15 * 60_000,
     retry: false,
   })
 
@@ -65,17 +84,20 @@ export function AppShell() {
     }
   }, [params.slug, activeWorkspaceSlug, workspaces, setActiveWorkspaceSlug])
 
-  const workspaceOptions: SelectOption[] = [
-    ...workspaces.map((ws) => ({
-      value: ws.slug,
-      label: ws.name,
-      hint: ws.engine,
-    })),
-    {
-      value: REGISTER_ACTION_VALUE,
-      label: t.nav.registerWorkspaceShortcut,
-    },
-  ]
+  const workspaceOptions: SelectOption[] = useMemo(
+    () => [
+      ...workspaces.map((ws) => ({
+        value: ws.slug,
+        label: ws.name,
+        hint: ws.engine,
+      })),
+      {
+        value: REGISTER_ACTION_VALUE,
+        label: t.nav.registerWorkspaceShortcut,
+      },
+    ],
+    [workspaces, t.nav.registerWorkspaceShortcut],
+  )
 
   const handleWorkspaceChange = (value: string) => {
     if (value === REGISTER_ACTION_VALUE) {
@@ -86,156 +108,70 @@ export function AppShell() {
     navigate(`/w/${encodeURIComponent(value)}/palette`)
   }
 
-  const streamTone =
-    streamStatus === 'connected' ? 'success' : streamStatus === 'unavailable' ? 'danger' : 'warning'
-
-  const streamLabel = t.stream[streamStatus]
-  const currentVersion = healthQuery.data?.version ?? 'dev'
+  const currentVersion = healthQuery.data?.version ?? daemonQuery.data?.version ?? 'dev'
+  const displayVersion = currentVersion === 'dev' ? 'dev' : `v${currentVersion.replace(/^v/, '')}`
+  const hasUpdate = Boolean(updateQuery.data?.updateAvailable)
+  const latestTag = updateQuery.data?.latestTag
   const paletteHref = effectiveSlug ? `/w/${encodeURIComponent(effectiveSlug)}/palette` : '/doctor'
+  const currentPageLabel = location.pathname.startsWith('/w/') ? t.nav.palette : t.nav.doctor
+
+  useEffect(() => {
+    const activeWs = workspaces.find((ws) => ws.slug === effectiveSlug)
+    document.title =
+      location.pathname.startsWith('/w/') && activeWs
+        ? `${activeWs.name} · ${currentPageLabel} — ${t.app.brand}`
+        : `${currentPageLabel} — ${t.app.brand}`
+  }, [currentPageLabel, t.app.brand, location.pathname, workspaces, effectiveSlug])
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-[var(--app-bg)] text-[var(--app-fg)]">
-      {/* Desktop Collapsible Sidebar */}
-      <aside
-        className={cn(
-          'hidden shrink-0 flex-col border-r border-[var(--app-border)] bg-[var(--app-surface)] transition-[width] duration-150 md:flex',
-          sidebarCollapsed ? 'w-[var(--app-sidebar-collapsed-w)]' : 'w-[var(--app-sidebar-w)]',
-        )}
-      >
-        <div className="flex h-[var(--app-header-h)] items-center justify-between border-b border-[var(--app-border)] px-3">
-          <Link
-            to="/"
-            className="flex min-w-0 items-center gap-2.5 text-[var(--app-fg)] no-underline"
-          >
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--app-radius-control)] bg-[var(--app-primary)] text-[var(--app-on-primary)]">
-              <Cpu className="h-4 w-4" />
-            </span>
-            {!sidebarCollapsed ? (
-              <div className="min-w-0">
-                <div className="truncate text-sm font-semibold">{t.app.brand}</div>
-                <div className="truncate text-[11px] text-[var(--app-fg-muted)]">
-                  {t.app.tagline}
-                </div>
-              </div>
-            ) : null}
-          </Link>
-          <AppButton
-            size="icon"
-            variant="ghost"
-            onClick={toggleSidebar}
-            aria-label={sidebarCollapsed ? t.nav.expandSidebar : t.nav.collapseSidebar}
-          >
-            {sidebarCollapsed ? (
-              <ChevronRight className="h-4 w-4" />
-            ) : (
-              <ChevronLeft className="h-4 w-4" />
-            )}
-          </AppButton>
-        </div>
+    <div className="app-canvas-bg flex h-full w-full overflow-hidden text-[var(--app-fg)]">
+      <AppShellSidebar
+        collapsed={sidebarCollapsed}
+        pathname={location.pathname}
+        paletteHref={paletteHref}
+        displayVersion={displayVersion}
+        hasUpdate={hasUpdate}
+        latestTag={latestTag}
+        daemon={daemonQuery.data}
+        onOpenUpdateModal={() => setUpdateModalOpen(true)}
+      />
 
-        <nav className="flex-1 space-y-1 p-2.5">
-          <NavLink
-            to="/doctor"
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-2.5 rounded-[var(--app-radius-control)] px-2.5 py-2 text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                  : 'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-hover)] hover:text-[var(--app-fg)]',
-              )
-            }
-          >
-            <Activity className="h-4 w-4 shrink-0" />
-            {!sidebarCollapsed ? <span className="truncate">{t.nav.doctor}</span> : null}
-          </NavLink>
-
-          <NavLink
-            to={paletteHref}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-2.5 rounded-[var(--app-radius-control)] px-2.5 py-2 text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                  : 'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-hover)] hover:text-[var(--app-fg)]',
-              )
-            }
-          >
-            <Palette className="h-4 w-4 shrink-0" />
-            {!sidebarCollapsed ? <span className="truncate">{t.nav.palette}</span> : null}
-          </NavLink>
-        </nav>
-      </aside>
-
-      {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-[var(--app-header-h)] shrink-0 items-center justify-between gap-3 border-b border-[var(--app-border)] bg-[var(--app-header-bg)] px-4 shadow-[var(--app-shadow-header)] backdrop-blur-sm">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              to="/"
-              className="flex items-center gap-2 text-sm font-semibold text-[var(--app-fg)] md:hidden"
-            >
-              <Cpu className="h-4 w-4 text-[var(--app-primary)]" />
-              <span>{t.app.brand}</span>
-            </Link>
-
-            <AppSelect
-              value={effectiveSlug}
-              onValueChange={handleWorkspaceChange}
-              options={workspaceOptions}
-              placeholder={t.nav.noWorkspaceSelected}
-              ariaLabel={t.nav.workspaceSwitcher}
-              className="w-52 max-w-[44vw]"
-              triggerTestId="workspace-switcher"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <AppBadge tone={streamTone} className="hidden sm:inline-flex">
-              <Radio className="h-3 w-3" />
-              <span>{streamLabel}</span>
-            </AppBadge>
-
-            <AppButton
-              size="sm"
-              variant="secondary"
-              onClick={toggleLocale}
-              aria-label={t.nav.languageToggle}
-            >
-              <Languages className="h-3.5 w-3.5" />
-              <span>{locale === 'zh-CN' ? 'EN' : 'ZH'}</span>
-            </AppButton>
-
-            <AppButton
-              size="icon"
-              variant="secondary"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? t.nav.themeDark : t.nav.themeLight}
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </AppButton>
-
-            <AppButton
-              size="sm"
-              variant="soft"
-              onClick={() => setUpdateOpen(true)}
-              aria-label={t.nav.versionLabel}
-              className="font-mono"
-            >
-              v{currentVersion.replace(/^v/, '')}
-            </AppButton>
-          </div>
-        </header>
+        <AppShellHeader
+          currentPageLabel={currentPageLabel}
+          effectiveSlug={effectiveSlug}
+          workspaceOptions={workspaceOptions}
+          onWorkspaceChange={handleWorkspaceChange}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenCommandPalette={() => setCommandOpen(true)}
+        />
 
         <main className="min-h-0 flex-1 overflow-hidden">
           <Outlet />
         </main>
       </div>
 
-      <UpdateDialog
-        open={updateOpen}
-        onOpenChange={setUpdateOpen}
-        currentVersion={currentVersion}
+      <AppShellMobileDrawer
+        open={mobileMenuOpen}
+        onOpenChange={setMobileMenuOpen}
+        pathname={location.pathname}
+        paletteHref={paletteHref}
+        displayVersion={displayVersion}
+        hasUpdate={hasUpdate}
+        latestTag={latestTag}
+        onOpenUpdateModal={() => setUpdateModalOpen(true)}
       />
+
+      <CommandPalette workspaces={workspaces} paletteHref={paletteHref} />
+
+      <UpdateDialog
+        open={updateModalOpen}
+        onOpenChange={setUpdateModalOpen}
+        currentVersion={currentVersion}
+        gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
+      />
+
+      <ToastBanner toast={toast} onDismiss={clearToast} />
     </div>
   )
 }

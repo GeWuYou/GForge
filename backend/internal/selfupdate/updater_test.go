@@ -44,6 +44,105 @@ func TestSemVerParseAndCompare(t *testing.T) {
 	if !IsNewer("0.1.0", "v0.2.0") {
 		t.Fatal("expected 0.2.0 to be newer than 0.1.0")
 	}
+	for _, devVer := range []string{"", "dev", "v0.1.0-dev", "v0.1.0-dev+abc123", "v0.1.0+local.abc123"} {
+		if !IsLocalDevBuild(devVer) {
+			t.Fatalf("expected %q to be treated as local dev build", devVer)
+		}
+	}
+	for _, relVer := range []string{"v0.1.0", "0.1.0", "v0.2.0-beta.1"} {
+		if IsLocalDevBuild(relVer) {
+			t.Fatalf("expected %q to be treated as release build", relVer)
+		}
+	}
+}
+
+func TestManifestVerificationReleaseNotesAndNotifier(t *testing.T) {
+	manifestBytes := []byte(`{"schema_version":1,"version":"0.2.0","release_tag":"v0.2.0","channel":"stable"}`)
+	manifestSHA := sha256Hex(manifestBytes)
+	tamperManifest := false
+
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/GeWuYou/GForge/releases":
+			rels := []githubRelease{
+				{
+					TagName: "v0.2.0",
+					HTMLURL: "https://example.test/v0.2.0",
+					Body:    "## v0.2.0\n- Added systemd service",
+					Assets: []githubAsset{
+						{Name: manifestAssetName, BrowserDownloadURL: srvURL + "/dl/manifest.json"},
+						{Name: manifestShaAssetName, BrowserDownloadURL: srvURL + "/dl/manifest.sha"},
+					},
+				},
+			}
+			_ = json.NewEncoder(w).Encode(rels)
+		case "/dl/manifest.json":
+			_, _ = w.Write(manifestBytes)
+		case "/dl/manifest.sha":
+			if tamperManifest {
+				_, _ = fmt.Fprintf(w, "%s  release-manifest.json\n", strings.Repeat("f", 64))
+				return
+			}
+			_, _ = fmt.Fprintf(w, "%s  release-manifest.json\n", manifestSHA)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+
+	res, err := Run(context.Background(), Options{
+		CurrentVersion:    "v0.1.0",
+		GitHubAPIBase:     srv.URL,
+		AllowInsecureHTTP: true,
+		CheckOnly:         true,
+		ExecutablePath:    filepath.Join(t.TempDir(), "gforge"),
+	})
+	if err != nil {
+		t.Fatalf("expected manifest-verified check, got %v", err)
+	}
+	if !res.ManifestVerified || !strings.Contains(res.ReleaseNotes, "Added systemd service") {
+		t.Fatalf("unexpected manifest/notes result: %+v", res)
+	}
+
+	tamperManifest = true
+	if _, err := Run(context.Background(), Options{
+		CurrentVersion:    "v0.1.0",
+		GitHubAPIBase:     srv.URL,
+		AllowInsecureHTTP: true,
+		CheckOnly:         true,
+		ExecutablePath:    filepath.Join(t.TempDir(), "gforge"),
+	}); err == nil || !strings.Contains(err.Error(), "SHA-256 mismatch") {
+		t.Fatalf("expected tampered manifest failure, got %v", err)
+	}
+
+	// Notifier skips dev builds and emits notice from fresh cache for release builds.
+	t.Setenv("CI", "")
+	t.Setenv("GFORGE_NO_UPDATE_NOTIFIER", "")
+	cacheFile := filepath.Join(t.TempDir(), "update-check.json")
+	if h := StartBackgroundCheck(context.Background(), NotifierOptions{
+		CurrentVersion: "dev",
+		CachePath:      cacheFile,
+		IsTTY:          true,
+	}); h != nil {
+		t.Fatal("expected nil notifier for dev build")
+	}
+	if err := writeNotifierCache(cacheFile, updateCheckCache{
+		CheckedAt:  res.CheckedAt.UTC(),
+		LatestTag:  "v0.2.0",
+		ReleaseURL: "https://example.test/v0.2.0",
+	}); err != nil {
+		t.Fatalf("writeNotifierCache: %v", err)
+	}
+	h := StartBackgroundCheck(context.Background(), NotifierOptions{
+		CurrentVersion: "v0.1.0",
+		CachePath:      cacheFile,
+		IsTTY:          true,
+	})
+	if h == nil || !strings.Contains(h.WaitNotice(), "v0.1.0 -> v0.2.0") {
+		t.Fatalf("expected cached update notice, got %q", h.WaitNotice())
+	}
 }
 
 func buildTarGz(t *testing.T, name string, body []byte) []byte {

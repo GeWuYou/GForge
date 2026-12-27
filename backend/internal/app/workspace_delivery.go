@@ -256,6 +256,12 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 
 // AttachAllWorkspacesToWatcher loads registered workspaces from SQLite and starts watching them.
 func (a *App) AttachAllWorkspacesToWatcher(ctx context.Context) {
+	a.SyncWorkspaceWatchers(ctx)
+}
+
+// SyncWorkspaceWatchers reconciles HybridWatcher entries against registered workspaces in SQLite,
+// attaching newly CLI-registered workspaces and unwatching removed ones.
+func (a *App) SyncWorkspaceWatchers(ctx context.Context) {
 	if a.watcher == nil {
 		return
 	}
@@ -263,8 +269,15 @@ func (a *App) AttachAllWorkspacesToWatcher(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	active := make(map[string]struct{}, len(workspaces))
 	for _, ws := range workspaces {
+		active[ws.Slug] = struct{}{}
 		_ = a.watcher.Watch(ws.Slug, ws.Path)
+	}
+	for _, watchedSlug := range a.watcher.WatchedSlugs() {
+		if _, ok := active[watchedSlug]; !ok {
+			a.watcher.Unwatch(watchedSlug)
+		}
 	}
 }
 

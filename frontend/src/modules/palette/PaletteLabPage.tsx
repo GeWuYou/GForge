@@ -12,6 +12,7 @@ import {
   type ExtractPaletteResponse,
   type OklchAnchor,
 } from '@/api/client'
+import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
@@ -41,6 +42,7 @@ export function PaletteLabPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const showToast = useAppStore((s) => s.showToast)
   const { slug = '', paletteId: routePaletteId } = useParams<{ slug: string; paletteId?: string }>()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -93,9 +95,11 @@ export function PaletteLabPage() {
     onSuccess: (saved) => {
       setDraftSpec(structuredClone(saved.spec))
       setIsDirty(false)
+      showToast('success', t.palette.savedToDisk)
       void queryClient.invalidateQueries({ queryKey: ['palettes', slug] })
       void queryClient.invalidateQueries({ queryKey: ['palette', slug, saved.spec.id] })
     },
+    onError: (err: Error) => showToast('error', err.message),
   })
 
   const extractMutation = useMutation({

@@ -1,0 +1,196 @@
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  Activity,
+  ArrowUpCircle,
+  FolderGit2,
+  Languages,
+  Moon,
+  Palette,
+  RefreshCw,
+  Search,
+  Sun,
+} from 'lucide-react'
+import type { WorkspaceSummary } from '@/api/client'
+import { useAppStore } from '@/app/store'
+import {
+  AppDialog,
+  AppDialogContent,
+  AppDialogHeader,
+  AppDialogTitle,
+} from '@/components/AppDialog'
+import { AppScrollArea } from '@/components/AppScrollArea'
+import { useI18n } from '@/locales'
+
+export interface CommandPaletteProps {
+  workspaces: readonly WorkspaceSummary[]
+  paletteHref: string
+}
+
+export function CommandPalette({ workspaces, paletteHref }: CommandPaletteProps) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const open = useAppStore((s) => s.commandOpen)
+  const setOpen = useAppStore((s) => s.setCommandOpen)
+  const theme = useAppStore((s) => s.theme)
+  const toggleTheme = useAppStore((s) => s.toggleTheme)
+  const toggleLocale = useAppStore((s) => s.toggleLocale)
+  const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen)
+  const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
+  const showToast = useAppStore((s) => s.showToast)
+
+  const [query, setQuery] = useState('')
+
+  const commands = useMemo(() => {
+    const navItems = [
+      {
+        id: 'nav-doctor',
+        group: t.command.groupNav,
+        label: t.nav.doctor,
+        icon: Activity,
+        run: () => navigate('/doctor'),
+      },
+      {
+        id: 'nav-palette',
+        group: t.command.groupNav,
+        label: t.nav.palette,
+        icon: Palette,
+        run: () => navigate(paletteHref),
+      },
+    ]
+
+    const workspaceItems = workspaces.map((ws) => ({
+      id: `ws-${ws.slug}`,
+      group: t.command.groupWorkspaces,
+      label: `${ws.name} (${ws.slug})`,
+      icon: FolderGit2,
+      run: () => {
+        setActiveWorkspaceSlug(ws.slug)
+        navigate(`/w/${encodeURIComponent(ws.slug)}/palette`)
+      },
+    }))
+
+    const actionItems = [
+      {
+        id: 'act-refresh',
+        group: t.command.groupActions,
+        label: t.command.refreshProbes,
+        icon: RefreshCw,
+        run: () => {
+          void queryClient.invalidateQueries({ queryKey: ['doctor'] })
+          void queryClient.invalidateQueries({ queryKey: ['daemon'] })
+          void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+          showToast('info', t.command.refreshedToast)
+        },
+      },
+      {
+        id: 'act-update',
+        group: t.command.groupActions,
+        label: t.command.openUpdate,
+        icon: ArrowUpCircle,
+        run: () => setUpdateModalOpen(true),
+      },
+      {
+        id: 'act-theme',
+        group: t.command.groupActions,
+        label: t.command.toggleTheme,
+        icon: theme === 'dark' ? Sun : Moon,
+        run: () => toggleTheme(),
+      },
+      {
+        id: 'act-locale',
+        group: t.command.groupActions,
+        label: t.command.toggleLocale,
+        icon: Languages,
+        run: () => toggleLocale(),
+      },
+    ]
+
+    return [...navItems, ...workspaceItems, ...actionItems]
+  }, [
+    t,
+    workspaces,
+    paletteHref,
+    theme,
+    navigate,
+    queryClient,
+    setActiveWorkspaceSlug,
+    setUpdateModalOpen,
+    toggleTheme,
+    toggleLocale,
+    showToast,
+  ])
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return commands
+    return commands.filter(
+      (c) => c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q),
+    )
+  }, [commands, query])
+
+  const runItem = (fn: () => void) => {
+    setOpen(false)
+    setQuery('')
+    fn()
+  }
+
+  return (
+    <AppDialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) setQuery('')
+      }}
+    >
+      <AppDialogContent closeLabel={t.app.close} className="sm:max-w-lg">
+        <AppDialogHeader className="sr-only">
+          <AppDialogTitle>{t.command.title}</AppDialogTitle>
+        </AppDialogHeader>
+        <div className="relative pr-7">
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[var(--app-fg-muted)]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.command.placeholder}
+            autoFocus
+            className="h-9 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] pr-3 pl-9 text-sm text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+          />
+        </div>
+        <AppScrollArea className="mt-3 max-h-72">
+          <div className="space-y-1 pr-1">
+            {filtered.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[var(--app-fg-muted)]">
+                {t.command.empty}
+              </div>
+            ) : (
+              filtered.map((item) => {
+                const Icon = item.icon
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => runItem(item.run)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm text-[var(--app-fg)] transition-colors hover:bg-[var(--app-primary-soft)] hover:text-[var(--app-primary-text)]"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Icon className="h-4 w-4 shrink-0 text-[var(--app-fg-muted)]" />
+                      <span className="truncate font-medium">{item.label}</span>
+                    </span>
+                    <span className="shrink-0 text-[11px] text-[var(--app-fg-faint)]">
+                      {item.group}
+                    </span>
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </AppScrollArea>
+      </AppDialogContent>
+    </AppDialog>
+  )
+}

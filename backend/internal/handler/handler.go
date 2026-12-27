@@ -194,8 +194,13 @@ func (s *Server) GetDaemonStatus(ctx context.Context, _ generated.GetDaemonStatu
 	resp := generated.DaemonStatusResponse{
 		Running:           st.Running,
 		Version:           st.Version,
+		GitCommit:         ptrString(st.GitCommit),
 		StartedAt:         st.StartedAt,
 		WatchedWorkspaces: watched,
+	}
+	if st.ManagedBy != "" {
+		mb := generated.DaemonStatusResponseManagedBy(st.ManagedBy)
+		resp.ManagedBy = &mb
 	}
 	if st.PID > 0 {
 		pid := st.PID

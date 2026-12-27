@@ -38,17 +38,22 @@ Every operational `/api/v1/*` endpoint in `openapi/openapi.yaml` MUST be exposed
 - Keep all code, docs, tests, issues, and commits strictly product-neutral: never reference private or downstream game titles or repositories.
 - Use Conventional Commits (`<type>(<scope>): <summary>`).
 
-## Validation
+- **Validation**:
 
 Run `just check` before committing:
 - `just check-api-generated`
 - `just check-openapi`
 - `just check-ai-native-parity`
 - `just check-backend-size`
+- `just check-sql-migrations`
+- `just check-doc-links`
+- `just test-release-scripts`
 - `just lint-backend`
 - `just test-backend`
 - `just check-frontend`
 - `just build` (and `just build-windows` for cross-compile verification)
 
+Optional contributor hooks: `just install-git-hooks light` (or `standard`).
+
 After `just build` or `just build-web`, restore the clean tracked placeholder before staging:
-`git checkout -- backend/internal/webui/dist/index.html`
+`just clean-web-embed`

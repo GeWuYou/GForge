@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/cli"
 	"github.com/GeWuYou/GForge/internal/daemon"
 	"github.com/GeWuYou/GForge/internal/mcpserver"
 	"github.com/GeWuYou/GForge/internal/realtime"
@@ -39,10 +40,14 @@ func assembleCLIApp(ctx context.Context, build app.BuildInfo, paths daemon.Paths
 	return application, cleanup, nil
 }
 
-func serveDaemon(ctx context.Context, build app.BuildInfo, host string, port int, paths daemon.Paths) error {
+func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOptions) error {
+	host := opts.Host
 	if host == "" {
 		host = daemon.DefaultHost
 	}
+	paths := opts.Paths
+	waitForPreviousPID(ctx, opts.WaitPID)
+
 	st, err := sqlite.Open(ctx, paths.DBPath)
 	if err != nil {
 		return fmt.Errorf("open store %s: %w", paths.DBPath, err)
@@ -54,20 +59,19 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, host string, port int
 		_ = st.Close()
 	}()
 
-	ln, actualPort, err := listenLoopback(host, port)
+	ln, actualPort, err := listenLoopback(host, opts.Port)
 	if err != nil {
 		return err
 	}
 	baseURL := fmt.Sprintf("http://%s:%d", host, actualPort)
 
-	broker := realtime.NewBroker()
-	watcher, err := realtime.NewHybridWatcher(broker)
+	broker, watcher, err := startRealtimeDeps()
 	if err != nil {
-		broker.Close()
 		_ = ln.Close()
-		return fmt.Errorf("init hybrid watcher: %w", err)
+		return err
 	}
 
+	restartCh := make(chan struct{}, 1)
 	application := app.New(app.Config{
 		Build:      build,
 		Paths:      paths,
@@ -76,30 +80,25 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, host string, port int
 		Broker:     broker,
 		Watcher:    watcher,
 		InDaemon:   true,
+		RequestRestart: func() {
+			select {
+			case restartCh <- struct{}{}:
+			default:
+			}
+		},
 	})
 	application.AttachAllWorkspacesToWatcher(ctx)
 
-	mcp := mcpserver.New(application)
 	engine := router.New(router.Options{
 		App:    application,
 		Broker: broker,
-		MCP:    mcp,
+		MCP:    mcpserver.New(application),
 	})
-
-	srv := &http.Server{
-		Handler:           engine,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	srv := &http.Server{Handler: engine, ReadHeaderTimeout: 10 * time.Second}
 
 	if err := daemon.SaveState(paths.StateFile, daemon.State{
-		PID:       os.Getpid(),
-		Host:      host,
-		Port:      actualPort,
-		URL:       baseURL,
-		Version:   build.Version,
-		DataDir:   paths.DataDir,
-		StateDir:  paths.StateDir,
-		StartedAt: build.StartedAt,
+		PID: os.Getpid(), Host: host, Port: actualPort, URL: baseURL,
+		Version: build.Version, DataDir: paths.DataDir, StateDir: paths.StateDir, StartedAt: build.StartedAt,
 	}); err != nil {
 		_ = watcher.Close()
 		broker.Close()
@@ -120,14 +119,33 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, host string, port int
 		errCh <- nil
 	}()
 
+	restarting := false
 	select {
 	case <-sigCtx.Done():
+	case <-restartCh:
+		restarting = true
 	case serveErr := <-errCh:
 		_ = watcher.Close()
 		broker.Close()
 		return serveErr
 	}
 
+	return shutdownDaemonServer(srv, watcher, broker, errCh, restarting, host, actualPort, paths)
+}
+
+func shutdownDaemonServer(
+	srv *http.Server,
+	watcher *realtime.HybridWatcher,
+	broker *realtime.Broker,
+	errCh <-chan error,
+	restarting bool,
+	host string,
+	actualPort int,
+	paths daemon.Paths,
+) error {
+	if restarting && !daemon.IsManagedBySystemdProcess() {
+		_ = daemon.SpawnRestartHandoff("", host, actualPort, paths, os.Getpid())
+	}
 	// Close watcher and SSE broker BEFORE http.Server.Shutdown so open SSE streams exit immediately.
 	_ = watcher.Close()
 	broker.Close()
@@ -135,7 +153,37 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, host string, port int
 	shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutCtx)
-	return <-errCh
+	if serveErr := <-errCh; serveErr != nil {
+		return serveErr
+	}
+	if restarting && daemon.IsManagedBySystemdProcess() {
+		return errRestartRequested
+	}
+	return nil
+}
+
+func startRealtimeDeps() (*realtime.Broker, *realtime.HybridWatcher, error) {
+	broker := realtime.NewBroker()
+	watcher, err := realtime.NewHybridWatcher(broker)
+	if err != nil {
+		broker.Close()
+		return nil, nil, fmt.Errorf("init hybrid watcher: %w", err)
+	}
+	return broker, watcher, nil
+}
+
+func waitForPreviousPID(ctx context.Context, prevPID int) {
+	if prevPID <= 0 || prevPID == os.Getpid() {
+		return
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for daemon.IsProcessAlive(prevPID) && time.Now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 func listenLoopback(host string, port int) (net.Listener, int, error) {

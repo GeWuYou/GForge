@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a bug in GForge CLI, MCP server, Studio UI, or daemon
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include CLI command, Studio URL, or MCP tool input.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: GForge version (`gforge version`)
+      placeholder: gforge v0.1.0 (...)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS & Architecture
+      placeholder: Linux x86_64 / WSL2 / macOS arm64 / Windows amd64

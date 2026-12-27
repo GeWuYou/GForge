@@ -62,9 +62,9 @@ func TestLocalSecurityMiddlewareAndHealth(t *testing.T) {
 		t.Fatalf("expected 403 for cross-origin POST, got %d", rec.Code)
 	}
 
-	// 4. Same-origin / CLI notify succeeds.
+	// 4. Same-origin / CLI notify succeeds and reconciles workspace watchers when workspace topic fires.
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/daemon/notify", bytes.NewBufferString(`{"topics":["palette"]}`))
+	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/daemon/notify", bytes.NewBufferString(`{"topics":["workspace","palette"]}`))
 	req.Header.Set(daemon.HeaderClient, daemon.HeaderClientCLI)
 	engine.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {

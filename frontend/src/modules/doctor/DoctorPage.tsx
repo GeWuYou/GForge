@@ -32,6 +32,7 @@ export function DoctorPage() {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
+  const showToast = useAppStore((s) => s.showToast)
   const [registerOpen, setRegisterOpen] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
@@ -60,13 +61,16 @@ export function DoctorPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       void queryClient.invalidateQueries({ queryKey: ['daemon'] })
+      showToast('info', t.doctor.workspaceRemovedToast)
     },
+    onError: (err: Error) => showToast('error', err.message),
   })
 
   const handleCopyLink = async (id: string, url: string) => {
     try {
       await navigator.clipboard.writeText(url)
       setCopiedId(id)
+      showToast('success', t.app.copied)
       setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800)
     } catch {
       // Ignore clipboard failures in restricted environments.
@@ -84,7 +88,9 @@ export function DoctorPage() {
       <div className="mx-auto max-w-7xl space-y-5 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-[var(--app-fg)]">{t.doctor.title}</h1>
+            <h1 className="app-section-heading text-xl font-semibold text-[var(--app-fg)]">
+              {t.doctor.title}
+            </h1>
             <p className="mt-0.5 text-sm text-[var(--app-fg-muted)]">{t.doctor.subtitle}</p>
           </div>
           <AppButton variant="primary" onClick={() => setRegisterOpen(true)}>
@@ -99,6 +105,13 @@ export function DoctorPage() {
             <div className="flex items-center gap-2">
               <Server className="h-4 w-4 text-[var(--app-primary)]" />
               <AppCardTitle>{t.doctor.daemonTitle}</AppCardTitle>
+              {daemon?.managedBy ? (
+                <AppBadge tone={daemon.managedBy === 'systemd' ? 'primary' : 'neutral'}>
+                  {daemon.managedBy === 'systemd'
+                    ? t.doctor.daemonManagedSystemd
+                    : t.doctor.daemonManagedLocal}
+                </AppBadge>
+              ) : null}
             </div>
             <AppBadge tone={daemon?.running ? 'success' : 'warning'}>
               {daemon?.running ? t.doctor.daemonRunning : t.doctor.daemonStopped}
@@ -126,8 +139,13 @@ export function DoctorPage() {
               </div>
               <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
                 <div className="text-xs text-[var(--app-fg-muted)]">{t.doctor.daemonVersion}</div>
-                <div className="mt-0.5 font-mono text-sm font-medium text-[var(--app-fg)]">
-                  {daemon?.version ?? doctorQuery.data?.version ?? '—'}
+                <div className="mt-0.5 flex items-center gap-2 font-mono text-sm font-medium text-[var(--app-fg)]">
+                  <span>{daemon?.version ?? doctorQuery.data?.version ?? '—'}</span>
+                  {daemon?.gitCommit && daemon.gitCommit !== 'unknown' ? (
+                    <span className="text-xs text-[var(--app-fg-faint)]">
+                      ({daemon.gitCommit.slice(0, 7)})
+                    </span>
+                  ) : null}
                 </div>
               </div>
               <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">

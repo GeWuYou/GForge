@@ -15,11 +15,20 @@ import (
 	"time"
 )
 
-// Default network binding constants for the local Studio daemon.
+// Default network binding and service lifecycle constants for the local Studio daemon.
 const (
-	DefaultHost = "127.0.0.1"
-	DefaultPort = 4173
+	DefaultHost            = "127.0.0.1"
+	DefaultPort            = 4173
+	ServiceRestartExitCode = 42
+	ManagedBySystemd       = "systemd"
+	ManagedByStandalone    = "standalone"
 )
+
+// IsManagedBySystemdProcess reports whether the current process is running under systemd --user.
+func IsManagedBySystemdProcess() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("GFORGE_MANAGED_SERVICE")), ManagedBySystemd) ||
+		strings.TrimSpace(os.Getenv("INVOCATION_ID")) != ""
+}
 
 // Paths holds resolved filesystem locations for daemon data, state, database, and logs.
 type Paths struct {
@@ -48,6 +57,8 @@ type Status struct {
 	PID               int        `json:"pid,omitempty"`
 	URL               string     `json:"url,omitempty"`
 	Version           string     `json:"version"`
+	GitCommit         string     `json:"gitCommit,omitempty"`
+	ManagedBy         string     `json:"managedBy,omitempty"`
 	DataDir           string     `json:"dataDir,omitempty"`
 	StateDir          string     `json:"stateDir,omitempty"`
 	StartedAt         *time.Time `json:"startedAt,omitempty"`

@@ -99,18 +99,34 @@ func mapDeliveryItem(d store.DeliveryRecord) generated.DeliveryItem {
 }
 
 func mapUpdateResult(r selfupdate.Result) generated.UpdateResult {
+	var chPtr *generated.UpdateResultChannel
+	if r.Channel != "" {
+		ch := generated.UpdateResultChannel(r.Channel)
+		chPtr = &ch
+	}
+	manifestVerified := r.ManifestVerified
+	canApply := r.CanApply
+	restarting := r.RestartScheduled
 	return generated.UpdateResult{
-		CurrentVersion:  r.CurrentVersion,
-		LatestVersion:   r.LatestVersion,
-		LatestTag:       r.LatestTag,
-		ReleaseURL:      ptrString(r.ReleaseURL),
-		AssetName:       ptrString(r.AssetName),
-		AssetSha256:     ptrString(r.AssetSHA256),
-		ExecutablePath:  ptrString(r.ExecutablePath),
-		UpdateAvailable: r.UpdateAvailable,
-		Updated:         r.Updated,
-		Action:          r.Action,
-		Message:         r.Message,
+		CurrentVersion:   r.CurrentVersion,
+		LatestVersion:    r.LatestVersion,
+		LatestTag:        r.LatestTag,
+		Channel:          chPtr,
+		GitCommit:        ptrString(r.GitCommit),
+		ReleaseURL:       ptrString(r.ReleaseURL),
+		ReleaseNotes:     ptrString(r.ReleaseNotes),
+		PublishedAt:      r.PublishedAt,
+		CheckedAt:        r.CheckedAt,
+		AssetName:        ptrString(r.AssetName),
+		AssetSha256:      ptrString(r.AssetSHA256),
+		ManifestVerified: &manifestVerified,
+		ExecutablePath:   ptrString(r.ExecutablePath),
+		UpdateAvailable:  r.UpdateAvailable,
+		CanApply:         &canApply,
+		Updated:          r.Updated,
+		Restarting:       &restarting,
+		Action:           r.Action,
+		Message:          r.Message,
 	}
 }
 

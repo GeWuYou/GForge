@@ -10,9 +10,11 @@ import {
   type PaletteAuditReport,
   type PaletteFeedback,
 } from '@/api/client'
+import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { AppCheckbox } from '@/components/AppCheckbox'
 import { AppSelect } from '@/components/AppSelect'
 import { GateBadge } from '@/components/GateBadge'
 import { useI18n } from '@/locales'
@@ -49,6 +51,7 @@ export function ExportFeedbackPanel({
 }: ExportFeedbackPanelProps) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
+  const showToast = useAppStore((s) => s.showToast)
 
   const [selectedTargets, setSelectedTargets] = useState<ExportTarget[]>([
     'lut',
@@ -78,7 +81,9 @@ export function ExportFeedbackPanel({
     onSuccess: (res) => {
       setExportResult(res)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
+      showToast('success', `${t.palette.exportArtifactsTitle}: ${res.artifacts.length}`)
     },
+    onError: (err: Error) => showToast('error', err.message),
   })
 
   const feedbackMutation = useMutation({
@@ -90,9 +95,11 @@ export function ExportFeedbackPanel({
     onSuccess: () => {
       setFbSavedTick(true)
       setTimeout(() => setFbSavedTick(false), 2000)
+      showToast('success', t.palette.feedbackSaved)
       void queryClient.invalidateQueries({ queryKey: ['palette', workspaceSlug, paletteId] })
       void queryClient.invalidateQueries({ queryKey: ['palettes', workspaceSlug] })
     },
+    onError: (err: Error) => showToast('error', err.message),
   })
 
   const toggleTarget = (target: ExportTarget) => {
@@ -164,11 +171,10 @@ export function ExportFeedbackPanel({
                 key={target}
                 className="flex cursor-pointer items-center gap-2 text-xs text-[var(--app-fg)]"
               >
-                <input
-                  type="checkbox"
+                <AppCheckbox
                   checked={selectedTargets.includes(target)}
-                  onChange={() => toggleTarget(target)}
-                  className="h-3.5 w-3.5 accent-[var(--app-primary)]"
+                  onCheckedChange={() => toggleTarget(target)}
+                  ariaLabel={t.palette.exportTargets[target]}
                 />
                 <span>{t.palette.exportTargets[target]}</span>
               </label>
@@ -176,11 +182,10 @@ export function ExportFeedbackPanel({
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 border-t border-[var(--app-border)] pt-2.5 text-xs text-[var(--app-fg-muted)]">
-            <input
-              type="checkbox"
+            <AppCheckbox
               checked={createDelivery}
-              onChange={(e) => setCreateDelivery(e.target.checked)}
-              className="h-3.5 w-3.5 accent-[var(--app-primary)]"
+              onCheckedChange={setCreateDelivery}
+              ariaLabel={t.palette.exportCreateDelivery}
             />
             <span>{t.palette.exportCreateDelivery}</span>
           </label>

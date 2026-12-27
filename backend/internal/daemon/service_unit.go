@@ -25,13 +25,15 @@ After=network.target
 
 [Service]
 Type=simple
+Environment=GFORGE_MANAGED_SERVICE=systemd
 ExecStart=%s daemon run --foreground --host %s --port %d --data-dir %s --state-dir %s
 Restart=on-failure
+RestartForceExitStatus=%d
 RestartSec=2
 
 [Install]
 WantedBy=default.target
-`, quoteSystemdArg(exe), DefaultHost, port, quoteSystemdArg(paths.DataDir), quoteSystemdArg(paths.StateDir))
+`, quoteSystemdArg(exe), DefaultHost, port, quoteSystemdArg(paths.DataDir), quoteSystemdArg(paths.StateDir), ServiceRestartExitCode)
 }
 
 func quoteSystemdArg(s string) string {

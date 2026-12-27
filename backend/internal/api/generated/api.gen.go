@@ -116,6 +116,24 @@ func (e CreateDeliveryRequestDomain) Valid() bool {
 	}
 }
 
+// Defines values for DaemonStatusResponseManagedBy.
+const (
+	Standalone DaemonStatusResponseManagedBy = "standalone"
+	Systemd    DaemonStatusResponseManagedBy = "systemd"
+)
+
+// Valid indicates whether the value is a known member of the DaemonStatusResponseManagedBy enum.
+func (e DaemonStatusResponseManagedBy) Valid() bool {
+	switch e {
+	case Standalone:
+		return true
+	case Systemd:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportPaletteRequestTargets.
 const (
 	ExportPaletteRequestTargetsAseprite   ExportPaletteRequestTargets = "aseprite"
@@ -317,6 +335,24 @@ func (e ToolProbeStatus) Valid() bool {
 	}
 }
 
+// Defines values for UpdateResultChannel.
+const (
+	UpdateResultChannelBeta   UpdateResultChannel = "beta"
+	UpdateResultChannelStable UpdateResultChannel = "stable"
+)
+
+// Valid indicates whether the value is a known member of the UpdateResultChannel enum.
+func (e UpdateResultChannel) Valid() bool {
+	switch e {
+	case UpdateResultChannelBeta:
+		return true
+	case UpdateResultChannelStable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkspaceSummaryEngine.
 const (
 	WorkspaceSummaryEngineGeneric    WorkspaceSummaryEngine = "generic"
@@ -458,15 +494,20 @@ type CreateDeliveryRequestDomain string
 
 // DaemonStatusResponse defines model for DaemonStatusResponse.
 type DaemonStatusResponse struct {
-	DataDir           *string    `json:"dataDir,omitempty"`
-	Pid               *int       `json:"pid,omitempty"`
-	Running           bool       `json:"running"`
-	StartedAt         *time.Time `json:"startedAt,omitempty"`
-	StateDir          *string    `json:"stateDir,omitempty"`
-	URL               *string    `json:"url,omitempty"`
-	Version           string     `json:"version"`
-	WatchedWorkspaces []string   `json:"watchedWorkspaces"`
+	DataDir           *string                        `json:"dataDir,omitempty"`
+	GitCommit         *string                        `json:"gitCommit,omitempty"`
+	ManagedBy         *DaemonStatusResponseManagedBy `json:"managedBy,omitempty"`
+	Pid               *int                           `json:"pid,omitempty"`
+	Running           bool                           `json:"running"`
+	StartedAt         *time.Time                     `json:"startedAt,omitempty"`
+	StateDir          *string                        `json:"stateDir,omitempty"`
+	URL               *string                        `json:"url,omitempty"`
+	Version           string                         `json:"version"`
+	WatchedWorkspaces []string                       `json:"watchedWorkspaces"`
 }
+
+// DaemonStatusResponseManagedBy defines model for DaemonStatusResponse.ManagedBy.
+type DaemonStatusResponseManagedBy string
 
 // DeleteResponse defines model for DeleteResponse.
 type DeleteResponse struct {
@@ -756,18 +797,29 @@ type ToolProbeStatus string
 
 // UpdateResult defines model for UpdateResult.
 type UpdateResult struct {
-	Action          string  `json:"action"`
-	AssetName       *string `json:"assetName,omitempty"`
-	AssetSha256     *string `json:"assetSha256,omitempty"`
-	CurrentVersion  string  `json:"currentVersion"`
-	ExecutablePath  *string `json:"executablePath,omitempty"`
-	LatestTag       string  `json:"latestTag"`
-	LatestVersion   string  `json:"latestVersion"`
-	Message         string  `json:"message"`
-	ReleaseURL      *string `json:"releaseUrl,omitempty"`
-	UpdateAvailable bool    `json:"updateAvailable"`
-	Updated         bool    `json:"updated"`
+	Action           string               `json:"action"`
+	AssetName        *string              `json:"assetName,omitempty"`
+	AssetSha256      *string              `json:"assetSha256,omitempty"`
+	CanApply         *bool                `json:"canApply,omitempty"`
+	Channel          *UpdateResultChannel `json:"channel,omitempty"`
+	CheckedAt        *time.Time           `json:"checkedAt,omitempty"`
+	CurrentVersion   string               `json:"currentVersion"`
+	ExecutablePath   *string              `json:"executablePath,omitempty"`
+	GitCommit        *string              `json:"gitCommit,omitempty"`
+	LatestTag        string               `json:"latestTag"`
+	LatestVersion    string               `json:"latestVersion"`
+	ManifestVerified *bool                `json:"manifestVerified,omitempty"`
+	Message          string               `json:"message"`
+	PublishedAt      *time.Time           `json:"publishedAt,omitempty"`
+	ReleaseNotes     *string              `json:"releaseNotes,omitempty"`
+	ReleaseURL       *string              `json:"releaseUrl,omitempty"`
+	Restarting       *bool                `json:"restarting,omitempty"`
+	UpdateAvailable  bool                 `json:"updateAvailable"`
+	Updated          bool                 `json:"updated"`
 }
+
+// UpdateResultChannel defines model for UpdateResult.Channel.
+type UpdateResultChannel string
 
 // WorkspaceListResponse defines model for WorkspaceListResponse.
 type WorkspaceListResponse struct {
