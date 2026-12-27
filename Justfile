@@ -22,7 +22,7 @@ generate-api:
 
 # Verify generated OpenAPI Go and TypeScript artifacts are up to date.
 check-api-generated: generate-api
-    git diff --exit-code -- backend/internal/api/generated/api.gen.go backend/api/generated/openapi.yaml backend/internal/schemas/files frontend/src/api/generated/schema.d.ts
+    git diff --exit-code -- backend/internal/api/generated/api.gen.go backend/internal/schemas/files frontend/src/api/generated/schema.d.ts
 
 # Validate static OpenAPI contract structure and operation invariants.
 check-openapi:

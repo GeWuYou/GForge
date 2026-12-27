@@ -9,6 +9,8 @@ artifacts/
 coverage.out
 *.test
 *.log
+__pycache__/
+*.pyc
 .DS_Store
 
 # Keep embedded SPA placeholder tracked cleanly; ignore Vite hashed assets

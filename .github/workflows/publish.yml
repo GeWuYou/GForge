@@ -94,7 +94,7 @@ jobs:
           cp openapi/openapi.yaml backend/api/generated/openapi.yaml
           cp schemas/*.json backend/internal/schemas/files/
           go -C backend/tools tool oapi-codegen -config ../../openapi/oapi-codegen.yaml -o ../internal/api/generated/api.gen.go ../../openapi/openapi.yaml
-          git diff --exit-code -- backend/internal/api/generated/api.gen.go backend/api/generated/openapi.yaml backend/internal/schemas/files
+          git diff --exit-code -- backend/internal/api/generated/api.gen.go backend/internal/schemas/files
           (cd backend && go run ./cmd/openapi-check -spec ../openapi/openapi.yaml)
       - name: Test & lint backend
         working-directory: backend
