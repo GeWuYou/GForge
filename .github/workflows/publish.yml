@@ -91,6 +91,7 @@ jobs:
           python3 -B checks/docs/check_doc_links.py
       - name: Verify OpenAPI Go server and spec are up to date
         run: |
+          mkdir -p backend/internal/api/generated backend/api/generated backend/internal/schemas/files
           cp openapi/openapi.yaml backend/api/generated/openapi.yaml
           cp schemas/*.json backend/internal/schemas/files/
           go -C backend/tools tool oapi-codegen -config ../../openapi/oapi-codegen.yaml -o ../internal/api/generated/api.gen.go ../../openapi/openapi.yaml
