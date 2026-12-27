@@ -1,0 +1,54 @@
+# AGENTS.md
+
+Contributor and AI agent guide for `GForge` (`github.com/GeWuYou/GForge`), an AI-native offline game development toolchain, Studio workbench, CLI, and MCP server.
+
+## Architecture Boundaries
+
+- **Single Static Binary (`gforge`)**: Go 1.26, strictly `CGO_ENABLED=0`, serving four surfaces from one process:
+  1. `gforge <domain> <action> --json` (CLI, English-first)
+  2. `gforge mcp` (zero-dependency JSON-RPC 2.0 MCP server over stdio, shared with `POST /mcp` Streamable HTTP)
+  3. `gforge daemon` / `gforge studio` (local `127.0.0.1` HTTP + 120ms coalescing SSE + `//go:embed` React 19 SPA)
+  4. `gforge-<name>` external plugin protocol (JSON manifest handshake + stdin/stdout delegation for external/ML tools)
+- **OpenAPI & JSON Schemas (Single Source of Truth)**:
+  - `openapi/openapi.yaml` governs `/api/v1/*`. Run `just generate-api` to regenerate `backend/internal/api/generated/api.gen.go` and `frontend/src/api/generated/schema.d.ts`. Never hand-edit generated files.
+  - `schemas/*.v1.schema.json` governs disk-persisted project configs (`gforge.toml`, `biome-theme.v1`, `palette-feedback.v1`, `plugin-manifest.v1`).
+- **Backend Layers (`backend/`)**:
+  - `backend/cmd/gforge/`: entry point and explicit constructor assembly (`assemble.go`). Zero `init()` side effects.
+  - `backend/internal/domain/`: pure Go domain math, OKLCH color science, Hue-Shifted Ramp synthesis, `PAL001–PAL004` gates, Brettel CVD simulation, and deterministic exporters. MUST NOT import Gin, generated DTOs, `database/sql`, `os/exec`, or `fsnotify`.
+  - `backend/internal/workspace/`: symlink-safe workspace path jail, `gforge.toml`, atomic file writes, schema validation, and SHA-256 provenance updates.
+  - `backend/internal/store/`: persistence ports and pure-Go SQLite (`modernc.org/sqlite`, WAL mode, `MaxOpenConns(1)`, forward-only embedded SQL migrations) for local daemon state (registered workspaces, delivery URLs, feedback history, audit runs, update cache).
+  - `backend/internal/adapters/` & `backend/internal/plugin/`: external CLI probes (`godot`, `aseprite`, `blender`, `ffmpeg`, `resvg`, `python3`, `dotnet`) and `gforge-<name>` external plugin runner.
+  - `backend/internal/realtime/`: 120ms coalescing SSE topic broker and Hybrid Watcher (`fsnotify` + WSL2 DrvFS/9p polling fallback). Close broker and stop watcher before `http.Server.Shutdown`.
+  - `backend/internal/selfupdate/` & `backend/internal/daemon/`: GitHub Releases SemVer updater (`SHA256SUMS.txt` + staged smoke check + atomic swap) and daemon lifecycle/systemd unit helpers.
+  - `backend/internal/app/`: unified application services shared directly in-process by HTTP handlers, CLI commands, and MCP tools.
+  - `backend/internal/handler/` & `backend/internal/router/`: OpenAPI strict handlers (always unwrap `*gin.Context` to `c.Request.Context()` before SQLite calls), `127.0.0.1` `Host` & same-origin `Origin` local security middleware, `/api/v1/stream`, `/mcp`, and embedded SPA fallback.
+  - `backend/internal/webui/`: `//go:embed all:dist` SPA handler. Keep the tracked placeholder `backend/internal/webui/dist/index.html` clean in Git.
+- **Frontend (`frontend/`)**: React 19, TypeScript, Vite, Tailwind CSS v4, Radix UI Primitives (`shadcn/ui`), TanStack Query, React Router v7, Zustand, Lucide React, Vitest, managed with Bun.
+  - `frontend/src/styles/tokens.css` is the single color authority for Studio chrome UI. User-authored game palette preview surfaces are explicitly isolated under `frontend/src/modules/palette/preview/` using `--preview-*` scoped variables or Canvas2D.
+  - Web UI is bilingual (`zh-CN` / `en`); CLI and MCP responses stay English-first.
+
+## AI-Native Parity (Hard Invariant)
+
+Every operational `/api/v1/*` endpoint in `openapi/openapi.yaml` MUST be exposed in **both** the `gforge` CLI (`backend/internal/cli/`) and the MCP server (`backend/internal/mcpserver/`, `gf_*` tools) in the same change, unless explicitly exempted (`probe_only` or `sse_ui_stream`) in `checks/backend/ai-native-parity.json`. Enforced by `just check-ai-native-parity`.
+
+## Quality & Public Neutrality Rules
+
+- Keep every non-generated Go source file `<= 500` physical lines (`just check-backend-size`) and frontend source files `<= 500` lines.
+- Include `// Copyright (c) 2026 GeWuYou` and `// SPDX-License-Identifier: Apache-2.0` headers on repository-owned Go source files.
+- Keep all code, docs, tests, issues, and commits strictly product-neutral: never reference private or downstream game titles or repositories.
+- Use Conventional Commits (`<type>(<scope>): <summary>`).
+
+## Validation
+
+Run `just check` before committing:
+- `just check-api-generated`
+- `just check-openapi`
+- `just check-ai-native-parity`
+- `just check-backend-size`
+- `just lint-backend`
+- `just test-backend`
+- `just check-frontend`
+- `just build` (and `just build-windows` for cross-compile verification)
+
+After `just build` or `just build-web`, restore the clean tracked placeholder before staging:
+`git checkout -- backend/internal/webui/dist/index.html`

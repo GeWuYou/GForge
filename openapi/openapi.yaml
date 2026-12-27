@@ -1,0 +1,923 @@
+openapi: 3.0.3
+info:
+  title: GForge Studio API
+  version: 0.1.0
+  description: Local AI-native offline game development toolchain API for Studio, CLI, and MCP parity.
+servers:
+  - url: http://127.0.0.1:4173
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Health probe for the local Studio daemon
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/stream:
+    get:
+      operationId: getEventStream
+      summary: Coalesced Server-Sent Events invalidation stream for Studio UI
+      responses:
+        '200':
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /api/v1/doctor:
+    get:
+      operationId: getDoctorReport
+      summary: Probe installed external game development tools and discovered plugins
+      parameters:
+        - name: workspace
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Doctor report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorReport'
+
+  /api/v1/plugins:
+    get:
+      operationId: listPlugins
+      summary: List discovered external gforge-<name> plugins
+      parameters:
+        - name: workspace
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Plugin list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginListResponse'
+
+  /api/v1/workspaces:
+    get:
+      operationId: listWorkspaces
+      summary: List registered game workspaces
+      responses:
+        '200':
+          description: Registered workspaces
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceListResponse'
+    post:
+      operationId: registerWorkspace
+      summary: Register or refresh a local game workspace in the daemon index
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterWorkspaceRequest'
+      responses:
+        '200':
+          description: Registered workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/workspaces/{slug}:
+    get:
+      operationId: getWorkspace
+      summary: Get details for a registered workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Workspace detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteWorkspace
+      summary: Unregister a workspace from the daemon index (never deletes project files)
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Unregistered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/deliveries:
+    get:
+      operationId: listDeliveries
+      summary: List recent clickable delivery links
+      parameters:
+        - name: workspace
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: Deliveries list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryListResponse'
+    post:
+      operationId: createDelivery
+      summary: Record an agent or human delivery and return a clickable Studio deep-link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDeliveryRequest'
+      responses:
+        '200':
+          description: Created delivery with Studio URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/workspaces/{slug}/palettes:
+    get:
+      operationId: listPalettes
+      summary: List biome color theme specs in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Palette list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaletteListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/palettes/extract:
+    post:
+      operationId: extractPalette
+      summary: Extract OKLCH color clusters and suggested biome anchors from reference screenshots
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractPaletteRequest'
+      responses:
+        '200':
+          description: Extracted OKLCH clusters and suggested anchors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractPaletteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/palettes/{id}:
+    get:
+      operationId: getPalette
+      summary: Load a biome theme spec with synthesized Hue-Shifted Ramps, live PAL001-PAL004 audit, and feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/PaletteId'
+      responses:
+        '200':
+          description: Palette detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaletteDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: savePalette
+      summary: Validate and atomically save a biome theme spec to disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/PaletteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BiomeThemeSpec'
+      responses:
+        '200':
+          description: Saved palette bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaletteDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/palettes/{id}/audit:
+    post:
+      operationId: auditPalette
+      summary: Run PAL001-PAL004 quantitative color and accessibility gates on a biome theme
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/PaletteId'
+      responses:
+        '200':
+          description: Audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaletteAuditReport'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/palettes/{id}/export:
+    post:
+      operationId: exportPalette
+      summary: Deterministically compile biome theme assets (3D LUT, Ramp PNG, Godot .tres, Aseprite .gpl, GFramework YAML)
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/PaletteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportPaletteRequest'
+      responses:
+        '200':
+          description: Exported artifacts and SHA-256 checksums
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportPaletteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/palettes/{id}/feedback:
+    get:
+      operationId: getPaletteFeedback
+      summary: Read structured human review feedback for a palette
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/PaletteId'
+      responses:
+        '200':
+          description: Feedback record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaletteFeedback'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: savePaletteFeedback
+      summary: Save structured human review feedback (approved/revise/dropped + notes)
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/PaletteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaletteFeedbackInput'
+      responses:
+        '200':
+          description: Saved feedback
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaletteFeedback'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/daemon/status:
+    get:
+      operationId: getDaemonStatus
+      summary: Report local Studio daemon process status, bound URL, and watched workspaces
+      responses:
+        '200':
+          description: Daemon status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaemonStatusResponse'
+
+  /api/v1/system/update:
+    get:
+      operationId: checkUpdate
+      summary: Check GitHub Releases for a newer GForge binary
+      parameters:
+        - name: channel
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [stable, beta]
+      responses:
+        '200':
+          description: Update check result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateResult'
+
+  /api/v1/system/update/apply:
+    post:
+      operationId: applyUpdate
+      summary: Download, SHA-256 verify, smoke-test, and atomically swap the GForge binary
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyUpdateRequest'
+      responses:
+        '200':
+          description: Update apply result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+components:
+  parameters:
+    WorkspaceSlug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+    PaletteId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        messageKey: { type: string }
+        messageParams:
+          type: object
+          additionalProperties: { type: string }
+        requestId: { type: string }
+
+    DeleteResponse:
+      type: object
+      required: [deleted]
+      properties:
+        deleted: { type: boolean }
+
+    HealthResponse:
+      type: object
+      required: [status, version, startedAt]
+      properties:
+        status: { type: string }
+        version: { type: string }
+        gitCommit: { type: string }
+        startedAt: { type: string, format: date-time }
+
+    ToolProbe:
+      type: object
+      required: [name, status, license]
+      properties:
+        name: { type: string }
+        status:
+          type: string
+          enum: [available, missing]
+        path: { type: string }
+        version: { type: string }
+        license: { type: string }
+        notes: { type: string }
+
+    PluginCommand:
+      type: object
+      required: [name, summary]
+      properties:
+        name: { type: string }
+        summary: { type: string }
+
+    PluginMcpTool:
+      type: object
+      required: [name, description]
+      properties:
+        name: { type: string }
+        description: { type: string }
+
+    PluginInfo:
+      type: object
+      required: [name, version, license, description, executable, commands]
+      properties:
+        name: { type: string }
+        version: { type: string }
+        license: { type: string }
+        description: { type: string }
+        executable: { type: string }
+        commands:
+          type: array
+          items: { $ref: '#/components/schemas/PluginCommand' }
+        mcpTools:
+          type: array
+          items: { $ref: '#/components/schemas/PluginMcpTool' }
+
+    PluginListResponse:
+      type: object
+      required: [plugins]
+      properties:
+        plugins:
+          type: array
+          items: { $ref: '#/components/schemas/PluginInfo' }
+
+    DoctorReport:
+      type: object
+      required: [version, goos, goarch, cgoEnabled, tools, plugins, checkedAt]
+      properties:
+        version: { type: string }
+        goos: { type: string }
+        goarch: { type: string }
+        cgoEnabled: { type: boolean }
+        tools:
+          type: array
+          items: { $ref: '#/components/schemas/ToolProbe' }
+        plugins:
+          type: array
+          items: { $ref: '#/components/schemas/PluginInfo' }
+        checkedAt: { type: string, format: date-time }
+
+    WorkspaceSummary:
+      type: object
+      required: [slug, name, path, engine, paletteCount, registeredAt, updatedAt]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        path: { type: string }
+        engine:
+          type: string
+          enum: [godot4, gframework, generic]
+        paletteCount: { type: integer }
+        studioUrl: { type: string }
+        registeredAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    WorkspaceListResponse:
+      type: object
+      required: [workspaces]
+      properties:
+        workspaces:
+          type: array
+          items: { $ref: '#/components/schemas/WorkspaceSummary' }
+
+    RegisterWorkspaceRequest:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string, minLength: 1 }
+        slug: { type: string }
+        name: { type: string }
+        engine:
+          type: string
+          enum: [godot4, gframework, generic]
+        initIfMissing: { type: boolean }
+
+    DeliveryItem:
+      type: object
+      required: [id, workspaceSlug, domain, targetId, title, studioUrl, createdAt]
+      properties:
+        id: { type: string }
+        workspaceSlug: { type: string }
+        domain: { type: string }
+        targetId: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        studioUrl: { type: string }
+        artifactPaths:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    DeliveryListResponse:
+      type: object
+      required: [deliveries]
+      properties:
+        deliveries:
+          type: array
+          items: { $ref: '#/components/schemas/DeliveryItem' }
+
+    CreateDeliveryRequest:
+      type: object
+      required: [domain, targetId]
+      properties:
+        workspaceSlug: { type: string }
+        workspacePath: { type: string }
+        domain:
+          type: string
+          enum: [palette]
+        targetId: { type: string, minLength: 1 }
+        title: { type: string }
+        summary: { type: string }
+        artifactPaths:
+          type: array
+          items: { type: string }
+
+    OklchAnchor:
+      type: object
+      required: [l, c, h, rampStops]
+      properties:
+        l: { type: number, minimum: 0, maximum: 1 }
+        c: { type: number, minimum: 0, maximum: 0.4 }
+        h: { type: number, minimum: 0, maximum: 360 }
+        rampStops: { type: integer, enum: [3, 5, 7, 9] }
+
+    BiomeAnchors:
+      type: object
+      required: [ground, foliage, structural, interactive, hazard, uiSurface, uiText]
+      properties:
+        ground: { $ref: '#/components/schemas/OklchAnchor' }
+        foliage: { $ref: '#/components/schemas/OklchAnchor' }
+        structural: { $ref: '#/components/schemas/OklchAnchor' }
+        interactive: { $ref: '#/components/schemas/OklchAnchor' }
+        hazard: { $ref: '#/components/schemas/OklchAnchor' }
+        uiSurface: { $ref: '#/components/schemas/OklchAnchor' }
+        uiText: { $ref: '#/components/schemas/OklchAnchor' }
+
+    BiomeAtmosphere:
+      type: object
+      required: [keyLight, shadowTint, fogColor, rimColor, biomeStrength]
+      properties:
+        keyLight: { type: string }
+        shadowTint: { type: string }
+        fogColor: { type: string }
+        rimColor: { type: string }
+        biomeStrength: { type: number, minimum: 0, maximum: 1 }
+
+    BiomeLutConfig:
+      type: object
+      required: [size, contrast, saturation, shadowCoolShift, highlightWarmShift]
+      properties:
+        size: { type: integer, enum: [16, 32, 64] }
+        contrast: { type: number, minimum: 0.5, maximum: 1.8 }
+        saturation: { type: number, minimum: 0.2, maximum: 1.8 }
+        shadowCoolShift: { type: number, minimum: 0, maximum: 0.5 }
+        highlightWarmShift: { type: number, minimum: 0, maximum: 0.5 }
+
+    BiomeSpec:
+      type: object
+      required: [id, name, anchors, atmosphere, lut]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        referenceImages:
+          type: array
+          items: { type: string }
+        anchors: { $ref: '#/components/schemas/BiomeAnchors' }
+        atmosphere: { $ref: '#/components/schemas/BiomeAtmosphere' }
+        lut: { $ref: '#/components/schemas/BiomeLutConfig' }
+
+    PaletteBudget:
+      type: object
+      required: [groundRatio, structuralRatio, accentMaxRatio, minFigureGroundDeltaL, minUiTextApcaLc, minCvdSeparationDeltaE]
+      properties:
+        groundRatio: { type: number }
+        structuralRatio: { type: number }
+        accentMaxRatio: { type: number }
+        minFigureGroundDeltaL: { type: number }
+        minUiTextApcaLc: { type: number }
+        minCvdSeparationDeltaE: { type: number }
+
+    BiomeThemeSpec:
+      type: object
+      required: [schemaVersion, id, name, styleProfile, budget, biomes]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        styleProfile:
+          type: string
+          enum: [high-key-stylized, balanced-stylized, low-key-atmospheric]
+        budget: { $ref: '#/components/schemas/PaletteBudget' }
+        biomes:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/BiomeSpec' }
+
+    RampStop:
+      type: object
+      required: [index, hex, l, c, h, deuteranopiaHex, protanopiaHex, tritanopiaHex]
+      properties:
+        index: { type: integer }
+        hex: { type: string }
+        l: { type: number }
+        c: { type: number }
+        h: { type: number }
+        deuteranopiaHex: { type: string }
+        protanopiaHex: { type: string }
+        tritanopiaHex: { type: string }
+
+    SynthesizedBiome:
+      type: object
+      required: [biomeId, ramps]
+      properties:
+        biomeId: { type: string }
+        ramps:
+          type: object
+          additionalProperties:
+            type: array
+            items: { $ref: '#/components/schemas/RampStop' }
+
+    PaletteGateFinding:
+      type: object
+      required: [code, biomeId, severity, passed, metric, threshold, message]
+      properties:
+        code:
+          type: string
+          enum: [PAL001, PAL002, PAL003, PAL004]
+        biomeId: { type: string }
+        severity:
+          type: string
+          enum: [error, warning]
+        passed: { type: boolean }
+        pair: { type: string }
+        metric: { type: number }
+        threshold: { type: number }
+        message: { type: string }
+        remediation: { type: string }
+
+    PaletteAuditReport:
+      type: object
+      required: [paletteId, passed, passCount, failCount, findings]
+      properties:
+        paletteId: { type: string }
+        passed: { type: boolean }
+        passCount: { type: integer }
+        failCount: { type: integer }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/PaletteGateFinding' }
+
+    BiomeFeedbackNote:
+      type: object
+      required: [biomeId, status, note]
+      properties:
+        biomeId: { type: string }
+        status:
+          type: string
+          enum: [pending, approved, revise, dropped]
+        note: { type: string }
+
+    PaletteFeedbackInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, approved, revise, dropped]
+        notes: { type: string }
+        biomeNotes:
+          type: array
+          items: { $ref: '#/components/schemas/BiomeFeedbackNote' }
+
+    PaletteFeedback:
+      type: object
+      required: [schemaVersion, paletteId, updatedAt, status]
+      properties:
+        schemaVersion: { type: integer }
+        paletteId: { type: string }
+        updatedAt: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [pending, approved, revise, dropped]
+        notes: { type: string }
+        biomeNotes:
+          type: array
+          items: { $ref: '#/components/schemas/BiomeFeedbackNote' }
+
+    PaletteSummary:
+      type: object
+      required: [id, name, styleProfile, biomeCount, filePath, auditPassed, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        styleProfile: { type: string }
+        biomeCount: { type: integer }
+        filePath: { type: string }
+        auditPassed: { type: boolean }
+        feedbackStatus: { type: string }
+        studioUrl: { type: string }
+
+    PaletteListResponse:
+      type: object
+      required: [palettes]
+      properties:
+        palettes:
+          type: array
+          items: { $ref: '#/components/schemas/PaletteSummary' }
+
+    PaletteDetailResponse:
+      type: object
+      required: [spec, synthesized, audit, feedback, filePath, studioUrl]
+      properties:
+        spec: { $ref: '#/components/schemas/BiomeThemeSpec' }
+        synthesized:
+          type: array
+          items: { $ref: '#/components/schemas/SynthesizedBiome' }
+        audit: { $ref: '#/components/schemas/PaletteAuditReport' }
+        feedback: { $ref: '#/components/schemas/PaletteFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    ExtractImageInput:
+      type: object
+      properties:
+        biomeId: { type: string }
+        biomeName: { type: string }
+        path: { type: string }
+        filename: { type: string }
+        dataBase64: { type: string }
+
+    ExtractPaletteRequest:
+      type: object
+      required: [images]
+      properties:
+        paletteId: { type: string }
+        paletteName: { type: string }
+        clusterCount: { type: integer, minimum: 4, maximum: 16 }
+        images:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ExtractImageInput' }
+
+    ColorCluster:
+      type: object
+      required: [hex, l, c, h, ratio, suggestedRole]
+      properties:
+        hex: { type: string }
+        l: { type: number }
+        c: { type: number }
+        h: { type: number }
+        ratio: { type: number }
+        suggestedRole: { type: string }
+
+    ExtractedImageResult:
+      type: object
+      required: [biomeId, source, keyProfile, p10L, p50L, p90L, clusters]
+      properties:
+        biomeId: { type: string }
+        source: { type: string }
+        keyProfile:
+          type: string
+          enum: [high-key-stylized, balanced-stylized, low-key-atmospheric]
+        p10L: { type: number }
+        p50L: { type: number }
+        p90L: { type: number }
+        clusters:
+          type: array
+          items: { $ref: '#/components/schemas/ColorCluster' }
+
+    ExtractPaletteResponse:
+      type: object
+      required: [results, suggestedSpec]
+      properties:
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/ExtractedImageResult' }
+        suggestedSpec: { $ref: '#/components/schemas/BiomeThemeSpec' }
+
+    ExportPaletteRequest:
+      type: object
+      required: [targets]
+      properties:
+        targets:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [lut, ramp, godot, aseprite, gframework]
+        outDir: { type: string }
+        createDelivery: { type: boolean }
+
+    ExportedArtifact:
+      type: object
+      required: [target, biomeId, path, sha256, bytes]
+      properties:
+        target: { type: string }
+        biomeId: { type: string }
+        path: { type: string }
+        sha256: { type: string }
+        bytes: { type: integer }
+
+    ExportPaletteResponse:
+      type: object
+      required: [paletteId, outDir, artifacts]
+      properties:
+        paletteId: { type: string }
+        outDir: { type: string }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/ExportedArtifact' }
+
+    DaemonStatusResponse:
+      type: object
+      required: [running, version, watchedWorkspaces]
+      properties:
+        running: { type: boolean }
+        pid: { type: integer }
+        url: { type: string }
+        version: { type: string }
+        dataDir: { type: string }
+        stateDir: { type: string }
+        startedAt: { type: string, format: date-time }
+        watchedWorkspaces:
+          type: array
+          items: { type: string }
+
+    ApplyUpdateRequest:
+      type: object
+      properties:
+        channel:
+          type: string
+          enum: [stable, beta]
+        targetVersion: { type: string }
+        force: { type: boolean }
+        restartDaemon: { type: boolean }
+
+    UpdateResult:
+      type: object
+      required: [currentVersion, latestVersion, latestTag, updateAvailable, updated, action, message]
+      properties:
+        currentVersion: { type: string }
+        latestVersion: { type: string }
+        latestTag: { type: string }
+        releaseUrl: { type: string }
+        assetName: { type: string }
+        assetSha256: { type: string }
+        executablePath: { type: string }
+        updateAvailable: { type: boolean }
+        updated: { type: boolean }
+        action: { type: string }
+        message: { type: string }

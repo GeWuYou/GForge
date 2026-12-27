@@ -1,0 +1,87 @@
+version: "2"
+run:
+  timeout: 10m
+
+linters:
+  default: standard
+  enable:
+    - misspell
+    - unconvert
+    - gosec
+    - bodyclose
+    - errorlint
+    - nilerr
+    - sqlclosecheck
+    - noctx
+    - revive
+    - funlen
+    - gocognit
+    - nestif
+    - depguard
+  settings:
+    errcheck:
+      check-type-assertions: false
+      check-blank: false
+    govet:
+      enable-all: false
+    funlen:
+      lines: 100
+      statements: 60
+    gocognit:
+      min-complexity: 25
+    nestif:
+      min-complexity: 5
+    depguard:
+      rules:
+        domain-boundary:
+          files:
+            - "**/internal/domain/**"
+          deny:
+            - pkg: "github.com/gin-gonic/gin"
+              desc: "domain must not depend on HTTP transport"
+            - pkg: "database/sql"
+              desc: "domain must not depend on database/sql"
+            - pkg: "modernc.org/sqlite"
+              desc: "domain must not depend on sqlite driver"
+            - pkg: "os/exec"
+              desc: "domain must not execute external commands"
+            - pkg: "github.com/fsnotify/fsnotify"
+              desc: "domain must not depend on filesystem watchers"
+            - pkg: "github.com/GeWuYou/GForge/internal/api/generated"
+              desc: "domain must not depend on generated OpenAPI DTOs"
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+          - noctx
+          - funlen
+          - gocognit
+      - path: internal/adapters/
+        linters:
+          - gosec
+        text: "G204"
+      - path: internal/plugin/
+        linters:
+          - gosec
+        text: "G204"
+      - path: internal/daemon/
+        linters:
+          - gosec
+        text: "G204"
+      - path: internal/selfupdate/
+        linters:
+          - gosec
+        text: "G204"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    generated: strict
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

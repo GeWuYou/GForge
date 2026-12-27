@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "operations": {
+    "getDoctorReport": {
+      "cli": "doctor",
+      "mcp": "gf_doctor"
+    },
+    "listPlugins": {
+      "cli": "plugins list",
+      "mcp": "gf_list_plugins"
+    },
+    "listWorkspaces": {
+      "cli": "workspace list",
+      "mcp": "gf_list_workspaces"
+    },
+    "registerWorkspace": {
+      "cli": "workspace register",
+      "mcp": "gf_register_workspace"
+    },
+    "getWorkspace": {
+      "cli": "workspace show",
+      "mcp": "gf_get_workspace"
+    },
+    "deleteWorkspace": {
+      "cli": "workspace remove",
+      "mcp": "gf_remove_workspace"
+    },
+    "listDeliveries": {
+      "cli": "delivery list",
+      "mcp": "gf_list_deliveries"
+    },
+    "createDelivery": {
+      "cli": "delivery create",
+      "mcp": "gf_create_delivery"
+    },
+    "listPalettes": {
+      "cli": "palette list",
+      "mcp": "gf_list_palettes"
+    },
+    "getPalette": {
+      "cli": "palette show",
+      "mcp": "gf_get_palette"
+    },
+    "extractPalette": {
+      "cli": "palette extract",
+      "mcp": "gf_extract_palette"
+    },
+    "savePalette": {
+      "cli": "palette save",
+      "mcp": "gf_save_palette"
+    },
+    "auditPalette": {
+      "cli": "palette audit",
+      "mcp": "gf_audit_palette"
+    },
+    "exportPalette": {
+      "cli": "palette export",
+      "mcp": "gf_export_palette"
+    },
+    "getPaletteFeedback": {
+      "cli": "palette feedback-get",
+      "mcp": "gf_get_palette_feedback"
+    },
+    "savePaletteFeedback": {
+      "cli": "palette feedback-set",
+      "mcp": "gf_save_palette_feedback"
+    },
+    "getDaemonStatus": {
+      "cli": "daemon status",
+      "mcp": "gf_daemon_status"
+    },
+    "checkUpdate": {
+      "cli": "update check",
+      "mcp": "gf_check_update"
+    },
+    "applyUpdate": {
+      "cli": "update apply",
+      "mcp": "gf_apply_update"
+    }
+  },
+  "exemptions": {
+    "getHealth": {
+      "category": "probe_only",
+      "reason": "Liveness probe used by the daemon launcher and local health monitors."
+    },
+    "getEventStream": {
+      "category": "sse_ui_stream",
+      "reason": "Browser-only Server-Sent Events query invalidation stream for GForge Studio."
+    }
+  }
+}

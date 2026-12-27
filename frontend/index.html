@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GForge Studio</title>
+    <script>
+      ;(function () {
+        try {
+          var theme = localStorage.getItem('gforge.theme') === 'dark' ? 'dark' : 'light'
+          var el = document.documentElement
+          el.dataset.theme = theme
+          el.classList.toggle('dark', theme === 'dark')
+          var savedLocale = localStorage.getItem('gforge.locale')
+          if (savedLocale === 'en' || savedLocale === 'zh-CN') {
+            el.lang = savedLocale
+          } else if (navigator.language && navigator.language.toLowerCase().startsWith('zh')) {
+            el.lang = 'zh-CN'
+          }
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body class="bg-[var(--app-bg)] text-[var(--app-fg)] antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

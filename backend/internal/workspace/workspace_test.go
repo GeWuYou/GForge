@@ -1,0 +1,167 @@
+// Copyright (c) 2026 GeWuYou
+// SPDX-License-Identifier: Apache-2.0
+
+package workspace
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/GeWuYou/GForge/internal/domain"
+	"github.com/GeWuYou/GForge/internal/domain/palette"
+)
+
+func TestInitLoadAndPaletteLifecycle(t *testing.T) {
+	root := t.TempDir()
+
+	cfg, err := InitWorkspace(root, "sample-project", "Sample Project", "godot4")
+	if err != nil {
+		t.Fatalf("InitWorkspace failed: %v", err)
+	}
+	if cfg.Project.ID != "sample-project" || cfg.Project.Engine != "godot4" {
+		t.Fatalf("unexpected config: %+v", cfg)
+	}
+
+	loaded, err := LoadConfig(root)
+	if err != nil {
+		t.Fatalf("LoadConfig failed: %v", err)
+	}
+	if loaded != cfg {
+		t.Fatalf("loaded config mismatch: got %+v want %+v", loaded, cfg)
+	}
+
+	spec := palette.SampleThemeSpec("overworld", "Overworld Biomes")
+	savedPath, err := SavePalette(root, spec)
+	if err != nil {
+		t.Fatalf("SavePalette failed: %v", err)
+	}
+	if _, err := os.Stat(savedPath); err != nil {
+		t.Fatalf("expected saved palette file at %s: %v", savedPath, err)
+	}
+
+	list, err := ListPalettes(root)
+	if err != nil {
+		t.Fatalf("ListPalettes failed: %v", err)
+	}
+	if len(list) != 1 || list[0].ID != "overworld" || list[0].BiomeCount != 3 {
+		t.Fatalf("unexpected palette list: %+v", list)
+	}
+
+	gotSpec, gotPath, err := LoadPalette(root, "overworld")
+	if err != nil {
+		t.Fatalf("LoadPalette failed: %v", err)
+	}
+	if gotPath != savedPath || gotSpec.Name != spec.Name || len(gotSpec.Biomes) != 3 {
+		t.Fatalf("loaded palette mismatch: path=%s spec=%+v", gotPath, gotSpec)
+	}
+
+	// Feedback missing returns ErrNotFound, then SaveFeedback persists cleanly.
+	if _, err := LoadFeedback(root, "overworld"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for missing feedback, got %v", err)
+	}
+	fb := palette.Feedback{
+		SchemaVersion: 1,
+		PaletteID:     "overworld",
+		Status:        palette.FeedbackApproved,
+		Notes:         "Looks sharp across all 3 biomes.",
+		BiomeNotes: []palette.FeedbackNote{
+			{BiomeID: "meadow", Status: palette.FeedbackApproved, Note: "Great separation."},
+		},
+	}
+	if _, err := SaveFeedback(root, fb); err != nil {
+		t.Fatalf("SaveFeedback failed: %v", err)
+	}
+	loadedFB, err := LoadFeedback(root, "overworld")
+	if err != nil {
+		t.Fatalf("LoadFeedback failed: %v", err)
+	}
+	if loadedFB.Status != palette.FeedbackApproved || len(loadedFB.BiomeNotes) != 1 {
+		t.Fatalf("unexpected feedback: %+v", loadedFB)
+	}
+}
+
+func TestResolveSafePathRejectsTraversalAndSymlinkEscape(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+
+	// Reject classic dot-dot traversal and absolute outside paths.
+	for _, bad := range []string{"../escape.txt", "sub/../../escape.txt", outside, filepath.Join(outside, "a.txt")} {
+		if _, err := ResolveSafePath(root, bad); !errors.Is(err, domain.ErrPathEscape) {
+			t.Fatalf("expected ErrPathEscape for %q, got %v", bad, err)
+		}
+	}
+
+	// Reject symlink pointing outside workspace root (both existing file and nested non-existent target).
+	linkPath := filepath.Join(root, "sneaky-link")
+	if err := os.Symlink(outside, linkPath); err != nil {
+		t.Skipf("symlink creation unavailable on this platform: %v", err)
+	}
+	if _, err := ResolveSafePath(root, "sneaky-link/stolen.json"); !errors.Is(err, domain.ErrPathEscape) {
+		t.Fatalf("expected ErrPathEscape for symlink escape, got %v", err)
+	}
+}
+
+func TestSchemaValidationRejectsInvalidDocuments(t *testing.T) {
+	root := t.TempDir()
+	if _, err := InitWorkspace(root, "valid-ws", "Valid WS", "godot4"); err != nil {
+		t.Fatalf("InitWorkspace failed: %v", err)
+	}
+
+	invalid := palette.SampleThemeSpec("INVALID ID!", "Bad")
+	if _, err := SavePalette(root, invalid); !errors.Is(err, domain.ErrSchemaValidation) {
+		t.Fatalf("expected ErrSchemaValidation for invalid palette id, got %v", err)
+	}
+
+	badFB := palette.Feedback{
+		SchemaVersion: 1,
+		PaletteID:     "overworld",
+		Status:        "bogus-status",
+	}
+	if _, err := SaveFeedback(root, badFB); !errors.Is(err, domain.ErrSchemaValidation) {
+		t.Fatalf("expected ErrSchemaValidation for invalid feedback status, got %v", err)
+	}
+}
+
+func TestWriteExportsAndDeterministicProvenance(t *testing.T) {
+	root := t.TempDir()
+	if _, err := InitWorkspace(root, "export-ws", "Export WS", "gframework"); err != nil {
+		t.Fatalf("InitWorkspace failed: %v", err)
+	}
+
+	spec := palette.SampleThemeSpec("biomes", "Biomes")
+	artifacts, err := palette.CompileExports(spec, []string{palette.TargetRamp, palette.TargetAseprite, palette.TargetGFramework})
+	if err != nil {
+		t.Fatalf("CompileExports failed: %v", err)
+	}
+
+	written1, prov1, err := WriteExports(root, "", artifacts)
+	if err != nil {
+		t.Fatalf("WriteExports #1 failed: %v", err)
+	}
+	if len(written1) != len(artifacts) {
+		t.Fatalf("written count mismatch: got %d want %d", len(written1), len(artifacts))
+	}
+	rawProv1, err := os.ReadFile(prov1)
+	if err != nil {
+		t.Fatalf("read SOURCE.md #1: %v", err)
+	}
+	if !strings.Contains(string(rawProv1), artifacts[0].SHA256) {
+		t.Fatalf("SOURCE.md missing SHA-256 digest %s", artifacts[0].SHA256)
+	}
+
+	// Second identical write must keep SOURCE.md byte-for-byte identical.
+	_, prov2, err := WriteExports(root, "", artifacts)
+	if err != nil {
+		t.Fatalf("WriteExports #2 failed: %v", err)
+	}
+	rawProv2, err := os.ReadFile(prov2)
+	if err != nil {
+		t.Fatalf("read SOURCE.md #2: %v", err)
+	}
+	if string(rawProv1) != string(rawProv2) {
+		t.Fatalf("SOURCE.md was not deterministic across repeated exports")
+	}
+}

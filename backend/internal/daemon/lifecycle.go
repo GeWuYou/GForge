@@ -1,0 +1,284 @@
+// Copyright (c) 2026 GeWuYou
+// SPDX-License-Identifier: Apache-2.0
+
+package daemon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	defaultStartupTimeout = 5 * time.Second
+	defaultStopTimeout    = 5 * time.Second
+	lifecyclePollInterval = 100 * time.Millisecond
+)
+
+// StartOptions configures starting a detached GForge Studio daemon process.
+type StartOptions struct {
+	ExecutablePath string
+	Host           string
+	Port           int
+	Paths          Paths
+	StartupTimeout time.Duration
+	Client         *Client
+}
+
+// Start ensures a local GForge Studio daemon is running and healthy.
+// If a healthy daemon is already running for opts.Paths, its State is returned without spawning a duplicate.
+func Start(ctx context.Context, opts StartOptions) (State, error) {
+	opts = normalizeStartOptions(opts)
+	client := opts.Client
+
+	if existing, ok := probeHealthyState(ctx, client, opts.Paths.StateFile); ok {
+		return existing, nil
+	}
+	_ = RemoveState(opts.Paths.StateFile)
+
+	if err := os.MkdirAll(opts.Paths.DataDir, 0o750); err != nil {
+		return State{}, fmt.Errorf("create daemon data dir: %w", err)
+	}
+	if err := os.MkdirAll(opts.Paths.StateDir, 0o750); err != nil {
+		return State{}, fmt.Errorf("create daemon state dir: %w", err)
+	}
+
+	exePath := strings.TrimSpace(opts.ExecutablePath)
+	if exePath == "" {
+		resolved, err := os.Executable()
+		if err != nil {
+			return State{}, fmt.Errorf("resolve executable path: %w", err)
+		}
+		exePath = resolved
+	}
+
+	logFile, err := os.OpenFile(opts.Paths.LogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600) //nolint:gosec // G304: opens configured daemon log file
+	if err != nil {
+		return State{}, fmt.Errorf("open daemon log file %s: %w", opts.Paths.LogFile, err)
+	}
+
+	args := []string{
+		"daemon", "run",
+		"--foreground",
+		"--host", opts.Host,
+		"--port", strconv.Itoa(opts.Port),
+		"--data-dir", opts.Paths.DataDir,
+		"--state-dir", opts.Paths.StateDir,
+	}
+	cmd := exec.Command(exePath, args...) //nolint:noctx // detached daemon intentionally outlives start ctx
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	ConfigureDetached(cmd)
+
+	if err := cmd.Start(); err != nil {
+		_ = logFile.Close()
+		return State{}, fmt.Errorf("spawn detached daemon: %w", err)
+	}
+	childPID := cmd.Process.Pid
+	_ = logFile.Close()
+	_ = cmd.Process.Release()
+
+	baseURL := formatBaseURL(opts.Host, opts.Port)
+	return waitForDaemonReady(ctx, client, opts, childPID, baseURL)
+}
+
+func waitForDaemonReady(ctx context.Context, client *Client, opts StartOptions, childPID int, baseURL string) (State, error) {
+	deadline := time.Now().Add(opts.StartupTimeout)
+	ticker := time.NewTicker(lifecyclePollInterval)
+	defer ticker.Stop()
+
+	for {
+		if st, ok := checkReadyOnce(ctx, client, opts, childPID, baseURL); ok {
+			return st, nil
+		}
+		if time.Now().After(deadline) {
+			return State{}, fmt.Errorf("daemon (pid %d) did not become healthy at %s within %s (check %s)", childPID, baseURL, opts.StartupTimeout, opts.Paths.LogFile)
+		}
+		select {
+		case <-ctx.Done():
+			return State{}, ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
+func checkReadyOnce(ctx context.Context, client *Client, opts StartOptions, childPID int, baseURL string) (State, bool) {
+	if persisted, err := LoadState(opts.Paths.StateFile); err == nil && persisted.PID > 0 && persisted.URL != "" {
+		if _, hErr := client.HealthDetails(ctx, persisted.URL); hErr == nil {
+			return persisted, true
+		}
+	}
+	if opts.Port == 0 {
+		return State{}, false
+	}
+	health, err := client.HealthDetails(ctx, baseURL)
+	if err != nil {
+		return State{}, false
+	}
+	startedAt := health.StartedAt
+	if startedAt.IsZero() {
+		startedAt = time.Now().UTC()
+	}
+	return State{
+		PID:       childPID,
+		Host:      opts.Host,
+		Port:      opts.Port,
+		URL:       baseURL,
+		Version:   health.Version,
+		DataDir:   opts.Paths.DataDir,
+		StateDir:  opts.Paths.StateDir,
+		StartedAt: startedAt,
+	}, true
+}
+
+// Stop gracefully terminates the daemon recorded in paths.StateFile, waits up to 5s for exit,
+// and removes daemon.json. Returns (true, nil) if a running daemon was stopped, or (false, nil)
+// if none was running.
+func Stop(ctx context.Context, paths Paths) (bool, error) {
+	paths = ensurePaths(paths)
+	st, err := LoadState(paths.StateFile)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		_ = RemoveState(paths.StateFile)
+		return false, nil
+	}
+	if !IsProcessAlive(st.PID) {
+		_ = RemoveState(paths.StateFile)
+		return false, nil
+	}
+	if err := TerminateProcess(st.PID); err != nil {
+		return false, fmt.Errorf("terminate daemon pid %d: %w", st.PID, err)
+	}
+
+	deadline := time.Now().Add(defaultStopTimeout)
+	ticker := time.NewTicker(lifecyclePollInterval)
+	defer ticker.Stop()
+
+	for IsProcessAlive(st.PID) {
+		if time.Now().After(deadline) {
+			return false, fmt.Errorf("daemon pid %d did not exit within %s", st.PID, defaultStopTimeout)
+		}
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-ticker.C:
+		}
+	}
+	if err := RemoveState(paths.StateFile); err != nil {
+		return true, err
+	}
+	return true, nil
+}
+
+// InspectStatus reads daemon.json, verifies process liveness and /api/v1/health,
+// and cleans stale state files when the recorded PID is dead.
+func InspectStatus(ctx context.Context, paths Paths) Status {
+	return inspectStatusWithClient(ctx, paths, NewClient())
+}
+
+func inspectStatusWithClient(ctx context.Context, paths Paths, client *Client) Status {
+	paths = ensurePaths(paths)
+	if client == nil {
+		client = NewClient()
+	}
+	offline := Status{
+		Running:           false,
+		DataDir:           paths.DataDir,
+		StateDir:          paths.StateDir,
+		WatchedWorkspaces: []string{},
+	}
+
+	st, err := LoadState(paths.StateFile)
+	if err != nil {
+		return offline
+	}
+	if !IsProcessAlive(st.PID) {
+		_ = RemoveState(paths.StateFile)
+		return offline
+	}
+
+	health, err := client.HealthDetails(ctx, st.URL)
+	if err != nil {
+		if !IsProcessAlive(st.PID) {
+			_ = RemoveState(paths.StateFile)
+		}
+		return offline
+	}
+
+	started := st.StartedAt
+	if started.IsZero() && !health.StartedAt.IsZero() {
+		started = health.StartedAt
+	}
+	var startedPtr *time.Time
+	if !started.IsZero() {
+		startedPtr = &started
+	}
+
+	version := st.Version
+	if health.Version != "" {
+		version = health.Version
+	}
+
+	watched := []string{}
+	if liveStatus, err := client.DaemonStatus(ctx, st.URL); err == nil && liveStatus.WatchedWorkspaces != nil {
+		watched = liveStatus.WatchedWorkspaces
+	}
+
+	return Status{
+		Running:           true,
+		PID:               st.PID,
+		URL:               st.URL,
+		Version:           version,
+		DataDir:           st.DataDir,
+		StateDir:          st.StateDir,
+		StartedAt:         startedPtr,
+		WatchedWorkspaces: watched,
+	}
+}
+
+func probeHealthyState(ctx context.Context, client *Client, stateFile string) (State, bool) {
+	st, err := LoadState(stateFile)
+	if err != nil || !IsProcessAlive(st.PID) {
+		return State{}, false
+	}
+	if err := client.Health(ctx, st.URL); err != nil {
+		return State{}, false
+	}
+	return st, true
+}
+
+func normalizeStartOptions(opts StartOptions) StartOptions {
+	opts.Paths = ensurePaths(opts.Paths)
+	if strings.TrimSpace(opts.Host) == "" {
+		opts.Host = DefaultHost
+	}
+	if opts.Port <= 0 {
+		opts.Port = DefaultPort
+	}
+	if opts.StartupTimeout <= 0 {
+		opts.StartupTimeout = defaultStartupTimeout
+	}
+	if opts.Client == nil {
+		opts.Client = NewClient()
+	}
+	return opts
+}
+
+func ensurePaths(paths Paths) Paths {
+	if strings.TrimSpace(paths.StateFile) != "" {
+		return paths
+	}
+	return ResolvePaths(paths.DataDir, paths.StateDir)
+}
+
+func formatBaseURL(host string, port int) string {
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(port))
+}

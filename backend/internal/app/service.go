@@ -1,0 +1,204 @@
+// Copyright (c) 2026 GeWuYou
+// SPDX-License-Identifier: Apache-2.0
+
+// Package app provides unified in-process application services shared across HTTP Studio handlers,
+// the gforge CLI, and the JSON-RPC 2.0 MCP server.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/GeWuYou/GForge/internal/adapters"
+	"github.com/GeWuYou/GForge/internal/daemon"
+	"github.com/GeWuYou/GForge/internal/domain"
+	"github.com/GeWuYou/GForge/internal/domain/palette"
+	"github.com/GeWuYou/GForge/internal/plugin"
+	"github.com/GeWuYou/GForge/internal/realtime"
+	"github.com/GeWuYou/GForge/internal/selfupdate"
+	"github.com/GeWuYou/GForge/internal/store"
+)
+
+// BuildInfo carries compile-time version metadata injected into cmd/gforge.
+type BuildInfo struct {
+	Version   string
+	GitCommit string
+	BuildTime string
+	StartedAt time.Time
+}
+
+// Config configures an App instance.
+type Config struct {
+	Build      BuildInfo
+	Paths      daemon.Paths
+	StudioBase string // e.g. http://127.0.0.1:4173
+	Store      store.Store
+	Broker     *realtime.Broker
+	Watcher    *realtime.HybridWatcher
+	IPCClient  *daemon.Client
+	InDaemon   bool
+}
+
+// App coordinates all GForge domain operations across CLI, MCP, and Studio HTTP surfaces.
+type App struct {
+	build      BuildInfo
+	paths      daemon.Paths
+	studioBase string
+	store      store.Store
+	broker     *realtime.Broker
+	watcher    *realtime.HybridWatcher
+	ipc        *daemon.Client
+	inDaemon   bool
+}
+
+// New constructs an App with explicit dependency injection.
+func New(cfg Config) *App {
+	base := strings.TrimRight(strings.TrimSpace(cfg.StudioBase), "/")
+	if base == "" {
+		base = fmt.Sprintf("http://%s:%d", daemon.DefaultHost, daemon.DefaultPort)
+	}
+	ipc := cfg.IPCClient
+	if ipc == nil {
+		ipc = daemon.NewClient()
+	}
+	build := cfg.Build
+	if strings.TrimSpace(build.Version) == "" {
+		build.Version = "dev"
+	}
+	if build.StartedAt.IsZero() {
+		build.StartedAt = time.Now().UTC()
+	}
+	return &App{
+		build:      build,
+		paths:      cfg.Paths,
+		studioBase: base,
+		store:      cfg.Store,
+		broker:     cfg.Broker,
+		watcher:    cfg.Watcher,
+		ipc:        ipc,
+		inDaemon:   cfg.InDaemon,
+	}
+}
+
+// Build returns compile-time version and startup metadata.
+func (a *App) Build() BuildInfo { return a.build }
+
+// Paths returns resolved local data/state paths.
+func (a *App) Paths() daemon.Paths { return a.paths }
+
+// StudioBaseURL resolves the active Studio URL, preferring a live daemon when invoked from CLI/MCP.
+func (a *App) StudioBaseURL(ctx context.Context) string {
+	if a.inDaemon {
+		return a.studioBase
+	}
+	st := daemon.InspectStatus(ctx, a.paths)
+	if st.Running && strings.TrimSpace(st.URL) != "" {
+		return strings.TrimRight(st.URL, "/")
+	}
+	return a.studioBase
+}
+
+// PublishTopics notifies in-process SSE subscribers and, in CLI/MCP mode, nudges any live daemon.
+func (a *App) PublishTopics(ctx context.Context, topics ...realtime.Topic) {
+	if len(topics) == 0 {
+		return
+	}
+	if a.broker != nil {
+		a.broker.Publish(topics...)
+	}
+	if !a.inDaemon && a.ipc != nil {
+		st := daemon.InspectStatus(ctx, a.paths)
+		if st.Running && st.URL != "" {
+			raw := make([]string, len(topics))
+			for i, t := range topics {
+				raw[i] = string(t)
+			}
+			_ = a.ipc.NotifyTopics(ctx, st.URL, raw)
+		}
+	}
+}
+
+// DoctorReport aggregates environment probes and discovered external plugins.
+type DoctorReport struct {
+	Version    string               `json:"version"`
+	GOOS       string               `json:"goos"`
+	GOARCH     string               `json:"goarch"`
+	CGOEnabled bool                 `json:"cgoEnabled"`
+	Tools      []adapters.ToolProbe `json:"tools"`
+	Plugins    []plugin.Info        `json:"plugins"`
+	CheckedAt  time.Time            `json:"checkedAt"`
+}
+
+// Doctor probes installed external tools and discovered gforge-* plugins.
+func (a *App) Doctor(ctx context.Context, workspaceSlugOrPath string) DoctorReport {
+	extraDirs := a.pluginDirsForWorkspace(ctx, workspaceSlugOrPath)
+	return DoctorReport{
+		Version:    a.build.Version,
+		GOOS:       runtime.GOOS,
+		GOARCH:     runtime.GOARCH,
+		CGOEnabled: false,
+		Tools:      adapters.ProbeTools(ctx),
+		Plugins:    plugin.Discover(ctx, extraDirs),
+		CheckedAt:  time.Now().UTC(),
+	}
+}
+
+// ListPlugins discovers external gforge-<name> plugins.
+func (a *App) ListPlugins(ctx context.Context, workspaceSlugOrPath string) []plugin.Info {
+	return plugin.Discover(ctx, a.pluginDirsForWorkspace(ctx, workspaceSlugOrPath))
+}
+
+func (a *App) pluginDirsForWorkspace(ctx context.Context, slugOrPath string) []string {
+	trimmed := strings.TrimSpace(slugOrPath)
+	if trimmed == "" {
+		return nil
+	}
+	if ws, err := a.ResolveWorkspace(ctx, trimmed); err == nil {
+		return []string{filepath.Join(ws.Path, ".gforge", "plugins")}
+	}
+	if abs, err := filepath.Abs(trimmed); err == nil {
+		return []string{filepath.Join(abs, ".gforge", "plugins")}
+	}
+	return nil
+}
+
+// Helper conversions shared across service files.
+func paletteStudioURL(baseURL, slug, paletteID, deliveryID string) string {
+	url := fmt.Sprintf("%s/w/%s/palette", strings.TrimRight(baseURL, "/"), slug)
+	if strings.TrimSpace(paletteID) != "" {
+		url += "/" + paletteID
+	}
+	if strings.TrimSpace(deliveryID) != "" {
+		url += "?delivery=" + deliveryID
+	}
+	return url
+}
+
+// DefaultSamplePalette builds a valid starter palette passing PAL001-PAL004.
+func DefaultSamplePalette(id, name string) palette.BiomeThemeSpec {
+	return palette.SampleThemeSpec(id, name)
+}
+
+// EnsureDomainError wraps unknown errors consistently.
+func EnsureDomainError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var appErr *domain.AppError
+	if ok := asAppError(err, &appErr); ok {
+		return appErr
+	}
+	return err
+}
+
+func asAppError(err error, target **domain.AppError) bool {
+	return errors.As(err, target)
+}
+
+// Unused import anchor for selfupdate used in update_daemon.go.
+var _ = selfupdate.DefaultRepo

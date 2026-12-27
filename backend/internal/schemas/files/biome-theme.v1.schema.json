@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/biome-theme.v1.schema.json",
+  "title": "GForge Biome Color Theme Specification (v1)",
+  "type": "object",
+  "required": ["schemaVersion", "id", "name", "styleProfile", "budget", "biomes"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "styleProfile": {
+      "type": "string",
+      "enum": ["high-key-stylized", "balanced-stylized", "low-key-atmospheric"]
+    },
+    "budget": {
+      "type": "object",
+      "required": [
+        "groundRatio",
+        "structuralRatio",
+        "accentMaxRatio",
+        "minFigureGroundDeltaL",
+        "minUiTextApcaLc",
+        "minCvdSeparationDeltaE"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "groundRatio": { "type": "number", "minimum": 0.4, "maximum": 0.85 },
+        "structuralRatio": { "type": "number", "minimum": 0.1, "maximum": 0.4 },
+        "accentMaxRatio": { "type": "number", "minimum": 0.05, "maximum": 0.25 },
+        "minFigureGroundDeltaL": { "type": "number", "minimum": 0.1, "maximum": 0.5 },
+        "minUiTextApcaLc": { "type": "number", "minimum": 30, "maximum": 90 },
+        "minCvdSeparationDeltaE": { "type": "number", "minimum": 0.03, "maximum": 0.3 }
+      }
+    },
+    "biomes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "anchors", "atmosphere", "lut"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "referenceImages": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "anchors": {
+            "type": "object",
+            "required": ["ground", "foliage", "structural", "interactive", "hazard", "uiSurface", "uiText"],
+            "additionalProperties": false,
+            "properties": {
+              "ground": { "$ref": "#/$defs/anchor" },
+              "foliage": { "$ref": "#/$defs/anchor" },
+              "structural": { "$ref": "#/$defs/anchor" },
+              "interactive": { "$ref": "#/$defs/anchor" },
+              "hazard": { "$ref": "#/$defs/anchor" },
+              "uiSurface": { "$ref": "#/$defs/anchor" },
+              "uiText": { "$ref": "#/$defs/anchor" }
+            }
+          },
+          "atmosphere": {
+            "type": "object",
+            "required": ["keyLight", "shadowTint", "fogColor", "rimColor", "biomeStrength"],
+            "additionalProperties": false,
+            "properties": {
+              "keyLight": { "$ref": "#/$defs/hexColor" },
+              "shadowTint": { "$ref": "#/$defs/hexColor" },
+              "fogColor": { "$ref": "#/$defs/hexColor" },
+              "rimColor": { "$ref": "#/$defs/hexColor" },
+              "biomeStrength": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          },
+          "lut": {
+            "type": "object",
+            "required": ["size", "contrast", "saturation", "shadowCoolShift", "highlightWarmShift"],
+            "additionalProperties": false,
+            "properties": {
+              "size": { "type": "integer", "enum": [16, 32, 64] },
+              "contrast": { "type": "number", "minimum": 0.5, "maximum": 1.8 },
+              "saturation": { "type": "number", "minimum": 0.2, "maximum": 1.8 },
+              "shadowCoolShift": { "type": "number", "minimum": 0, "maximum": 0.5 },
+              "highlightWarmShift": { "type": "number", "minimum": 0, "maximum": 0.5 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "anchor": {
+      "type": "object",
+      "required": ["l", "c", "h", "rampStops"],
+      "additionalProperties": false,
+      "properties": {
+        "l": { "type": "number", "minimum": 0, "maximum": 1 },
+        "c": { "type": "number", "minimum": 0, "maximum": 0.4 },
+        "h": { "type": "number", "minimum": 0, "maximum": 360 },
+        "rampStops": { "type": "integer", "enum": [3, 5, 7, 9] }
+      }
+    },
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    }
+  }
+}

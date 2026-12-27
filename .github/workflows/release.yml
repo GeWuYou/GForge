@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - uses: extractions/setup-just@v3
+      - run: just setup
+      - run: just build-web
+      - name: Cross-compile static release archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          commit="${GITHUB_SHA}"
+          built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mkdir -p dist-release
+          build_target() {
+            local goos="$1" goarch="$2" ext=""
+            if [ "$goos" = "windows" ]; then ext=".exe"; fi
+            local bin="gforge${ext}"
+            local stage="dist-release/stage_${goos}_${goarch}"
+            mkdir -p "$stage"
+            (cd backend && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
+              -ldflags="-s -w -X main.version=${tag} -X main.gitCommit=${commit} -X main.buildTime=${built}" \
+              -o "../${stage}/${bin}" ./cmd/gforge)
+            cp LICENSE README.md "$stage/"
+            if [ "$goos" = "windows" ]; then
+              (cd "$stage" && zip -q "../gforge_${tag}_${goos}_${goarch}.zip" "$bin" LICENSE README.md)
+            else
+              tar -C "$stage" -czf "dist-release/gforge_${tag}_${goos}_${goarch}.tar.gz" "$bin" LICENSE README.md
+            fi
+            rm -rf "$stage"
+          }
+          build_target linux amd64
+          build_target linux arm64
+          build_target darwin arm64
+          build_target windows amd64
+          (cd dist-release && sha256sum gforge_* > SHA256SUMS.txt)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist-release/*
+          generate_release_notes: true

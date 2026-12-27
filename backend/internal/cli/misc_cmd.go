@@ -1,0 +1,249 @@
+// Copyright (c) 2026 GeWuYou
+// SPDX-License-Identifier: Apache-2.0
+
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/GeWuYou/GForge/internal/app"
+)
+
+func (rt *Runtime) runInit(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("init", rt.JSONOut)
+	pathFlag := fs.String("path", ".", "workspace directory path")
+	slugFlag := fs.String("slug", "", "workspace slug")
+	nameFlag := fs.String("name", "", "workspace display name")
+	engineFlag := fs.String("engine", "gframework", "engine target: godot4, gframework, generic")
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil {
+		return err
+	}
+	target := *pathFlag
+	if len(pos) > 0 {
+		target = pos[0]
+	}
+	summary, err := rt.App.RegisterWorkspace(ctx, app.RegisterWorkspaceInput{
+		Path:          target,
+		Slug:          *slugFlag,
+		Name:          *nameFlag,
+		Engine:        *engineFlag,
+		InitIfMissing: true,
+	})
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, summary)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Initialized workspace %s (%s)\nStudio: %s\n", summary.Slug, summary.Path, summary.StudioURL)
+	return err
+}
+
+func (rt *Runtime) runDoctor(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("doctor", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "optional workspace slug or path")
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	report := rt.App.Doctor(ctx, *wsFlag)
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, report)
+	}
+	_, _ = fmt.Fprintf(rt.Stdout, "GForge %s (%s/%s, cgo=%v)\n", report.Version, report.GOOS, report.GOARCH, report.CGOEnabled)
+	for _, t := range report.Tools {
+		_, _ = fmt.Fprintf(rt.Stdout, "  %-10s %-9s %s\n", t.Name, t.Status, t.Version)
+	}
+	_, err := fmt.Fprintf(rt.Stdout, "Plugins discovered: %d\n", len(report.Plugins))
+	return err
+}
+
+func (rt *Runtime) runPlugins(ctx context.Context, args []string) error {
+	sub := "list"
+	rest := args
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		sub = args[0]
+		rest = args[1:]
+	}
+	if sub != "list" {
+		return fmt.Errorf("unknown plugins subcommand %q (expected: list)", sub)
+	}
+	fs, jsonFlag := newFlagSet("plugins list", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "optional workspace slug or path")
+	if _, err := splitFlagsAndPositionals(fs, rest); err != nil {
+		return err
+	}
+	items := rt.App.ListPlugins(ctx, *wsFlag)
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"plugins": items})
+	}
+	if len(items) == 0 {
+		_, err := fmt.Fprintln(rt.Stdout, "No external gforge-* plugins discovered.")
+		return err
+	}
+	for _, p := range items {
+		_, _ = fmt.Fprintf(rt.Stdout, "  %-16s %-10s (%s) %s\n", p.Name, p.Version, p.License, p.Executable)
+	}
+	return nil
+}
+
+func (rt *Runtime) runWorkspace(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		return errors.New("workspace requires a subcommand: list|register|show|remove")
+	}
+	switch args[0] {
+	case "list":
+		return rt.runWorkspaceList(ctx, args[1:])
+	case "register":
+		return rt.runWorkspaceRegister(ctx, args[1:])
+	case "show":
+		return rt.runWorkspaceShow(ctx, args[1:])
+	case "remove":
+		return rt.runWorkspaceRemove(ctx, args[1:])
+	default:
+		return fmt.Errorf("unknown workspace subcommand %q", args[0])
+	}
+}
+
+func (rt *Runtime) runWorkspaceList(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("workspace list", rt.JSONOut)
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	items, err := rt.App.ListWorkspaces(ctx)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"workspaces": items})
+	}
+	for _, w := range items {
+		_, _ = fmt.Fprintf(rt.Stdout, "  %-20s %-10s %s (%d palettes)\n", w.Slug, w.Engine, w.Path, w.PaletteCount)
+	}
+	return nil
+}
+
+func (rt *Runtime) runWorkspaceRegister(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("workspace register", rt.JSONOut)
+	pathFlag := fs.String("path", ".", "workspace directory path")
+	slugFlag := fs.String("slug", "", "workspace slug")
+	nameFlag := fs.String("name", "", "workspace name")
+	engineFlag := fs.String("engine", "", "engine target")
+	initFlag := fs.Bool("init", false, "initialize gforge.toml if missing")
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil {
+		return err
+	}
+	target := *pathFlag
+	if len(pos) > 0 {
+		target = pos[0]
+	}
+	res, err := rt.App.RegisterWorkspace(ctx, app.RegisterWorkspaceInput{
+		Path: target, Slug: *slugFlag, Name: *nameFlag, Engine: *engineFlag, InitIfMissing: *initFlag,
+	})
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, res)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Registered workspace %s -> %s\n", res.Slug, res.StudioURL)
+	return err
+}
+
+func (rt *Runtime) runWorkspaceShow(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("workspace show", rt.JSONOut)
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil || len(pos) == 0 {
+		return errors.New("workspace show requires <slug>")
+	}
+	res, err := rt.App.GetWorkspace(ctx, pos[0])
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, res)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "%s (%s): %s\nStudio: %s\n", res.Slug, res.Engine, res.Path, res.StudioURL)
+	return err
+}
+
+func (rt *Runtime) runWorkspaceRemove(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("workspace remove", rt.JSONOut)
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil || len(pos) == 0 {
+		return errors.New("workspace remove requires <slug>")
+	}
+	if err := rt.App.DeleteWorkspace(ctx, pos[0]); err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"deleted": true})
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Removed workspace %s from daemon index.\n", pos[0])
+	return err
+}
+
+func (rt *Runtime) runDelivery(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		return errors.New("delivery requires a subcommand: list|create")
+	}
+	sub := args[0]
+	rest := args[1:]
+	switch sub {
+	case "list":
+		fs, jsonFlag := newFlagSet("delivery list", rt.JSONOut)
+		wsFlag := fs.String("workspace", "", "optional workspace slug")
+		limitFlag := fs.Int("limit", 50, "maximum deliveries")
+		if _, err := splitFlagsAndPositionals(fs, rest); err != nil {
+			return err
+		}
+		items, err := rt.App.ListDeliveries(ctx, *wsFlag, *limitFlag)
+		if err != nil {
+			return err
+		}
+		if *jsonFlag {
+			return writeJSON(rt.Stdout, map[string]any{"deliveries": items})
+		}
+		for _, d := range items {
+			_, _ = fmt.Fprintf(rt.Stdout, "  %s  %-12s  %s\n", d.ID, d.WorkspaceSlug, d.StudioURL)
+		}
+		return nil
+	case "create":
+		fs, jsonFlag := newFlagSet("delivery create", rt.JSONOut)
+		wsFlag := fs.String("workspace", "", "workspace slug or path")
+		domFlag := fs.String("domain", "palette", "delivery domain")
+		targetFlag := fs.String("target", "", "target asset/palette ID")
+		titleFlag := fs.String("title", "", "delivery title")
+		summaryFlag := fs.String("summary", "", "delivery summary")
+		if _, err := splitFlagsAndPositionals(fs, rest); err != nil {
+			return err
+		}
+		wsVal := defaultWorkspaceArg(*wsFlag)
+		in := app.CreateDeliveryInput{
+			Domain:   *domFlag,
+			TargetID: *targetFlag,
+			Title:    *titleFlag,
+			Summary:  *summaryFlag,
+		}
+		if strings.ContainsAny(wsVal, `/\`) || wsVal == "." {
+			in.WorkspacePath = wsVal
+		} else {
+			in.WorkspaceSlug = wsVal
+		}
+		item, err := rt.App.CreateDelivery(ctx, in)
+		if err != nil {
+			return err
+		}
+		if *jsonFlag {
+			return writeJSON(rt.Stdout, item)
+		}
+		_, err = fmt.Fprintf(rt.Stdout, "Delivery created: %s\nStudio URL: %s\n", item.ID, item.StudioURL)
+		return err
+	default:
+		return fmt.Errorf("unknown delivery subcommand %q", sub)
+	}
+}

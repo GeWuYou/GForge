@@ -1,0 +1,16 @@
+# Build artifacts & local state
+backend/bin/
+backend/api/generated/
+frontend/dist/
+frontend/node_modules/
+node_modules/
+.local/
+artifacts/
+coverage.out
+*.test
+*.log
+.DS_Store
+
+# Keep embedded SPA placeholder tracked cleanly; ignore Vite hashed assets
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/index.html

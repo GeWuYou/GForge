@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/workspace.v1.schema.json",
+  "title": "GForge Workspace Configuration (v1)",
+  "type": "object",
+  "required": ["schemaVersion", "project", "paths"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "project": {
+      "type": "object",
+      "required": ["id", "name", "engine"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "engine": { "type": "string", "enum": ["godot4", "gframework", "generic"] }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "required": ["palettes", "exports", "references"],
+      "additionalProperties": false,
+      "properties": {
+        "palettes": { "type": "string", "minLength": 1 },
+        "exports": { "type": "string", "minLength": 1 },
+        "references": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

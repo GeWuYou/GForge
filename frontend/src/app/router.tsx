@@ -1,0 +1,49 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { listWorkspaces } from '@/api/client'
+import { useI18n } from '@/locales'
+import { DoctorPage } from '@/modules/doctor/DoctorPage'
+import { PaletteLabPage } from '@/modules/palette/PaletteLabPage'
+import { AppShell } from './AppShell'
+import { useAppStore } from './store'
+
+function HomeRedirect() {
+  const { t } = useI18n()
+  const activeWorkspaceSlug = useAppStore((s) => s.activeWorkspaceSlug)
+  const workspacesQuery = useQuery({
+    queryKey: ['workspaces'],
+    queryFn: ({ signal }) => listWorkspaces(signal),
+  })
+
+  if (workspacesQuery.isLoading) {
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-[var(--app-fg-muted)]">
+        {t.app.loading}
+      </div>
+    )
+  }
+
+  const workspaces = workspacesQuery.data?.workspaces ?? []
+  const targetSlug =
+    workspaces.find((w) => w.slug === activeWorkspaceSlug)?.slug ?? workspaces[0]?.slug
+
+  if (targetSlug) {
+    return <Navigate to={`/w/${encodeURIComponent(targetSlug)}/palette`} replace />
+  }
+
+  return <Navigate to="/doctor" replace />
+}
+
+export function AppRouter() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<HomeRedirect />} />
+        <Route path="/doctor" element={<DoctorPage />} />
+        <Route path="/w/:slug/palette" element={<PaletteLabPage />} />
+        <Route path="/w/:slug/palette/:paletteId" element={<PaletteLabPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}

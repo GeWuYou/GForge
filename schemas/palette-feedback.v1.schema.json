@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/palette-feedback.v1.schema.json",
+  "title": "GForge Palette Review Feedback (v1)",
+  "type": "object",
+  "required": ["schemaVersion", "paletteId", "updatedAt", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "paletteId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "status": { "type": "string", "enum": ["pending", "approved", "revise", "dropped"] },
+    "notes": { "type": "string", "maxLength": 4000 },
+    "biomeNotes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["biomeId", "status", "note"],
+        "additionalProperties": false,
+        "properties": {
+          "biomeId": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["pending", "approved", "revise", "dropped"] },
+          "note": { "type": "string", "maxLength": 2000 }
+        }
+      }
+    }
+  }
+}

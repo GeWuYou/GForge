@@ -1,0 +1,91 @@
+// Copyright (c) 2026 GeWuYou
+// SPDX-License-Identifier: Apache-2.0
+
+// Package store defines persistence port interfaces and domain-friendly record structs
+// for local GForge daemon state.
+package store
+
+import (
+	"context"
+	"time"
+)
+
+// WorkspaceRecord represents a registered local game workspace in daemon storage.
+type WorkspaceRecord struct {
+	Slug         string
+	Name         string
+	Path         string
+	Engine       string
+	RegisteredAt time.Time
+	UpdatedAt    time.Time
+}
+
+// DeliveryRecord represents a recorded agent or human delivery deep-link.
+type DeliveryRecord struct {
+	ID            string
+	WorkspaceSlug string
+	Domain        string
+	TargetID      string
+	Title         string
+	Summary       string
+	StudioURL     string
+	ArtifactPaths []string
+	CreatedAt     time.Time
+}
+
+// FeedbackRecord stores indexed human review feedback for a workspace palette.
+type FeedbackRecord struct {
+	WorkspaceSlug  string
+	PaletteID      string
+	Status         string
+	Notes          string
+	BiomeNotesJSON string
+	UpdatedAt      time.Time
+}
+
+// AuditRunRecord records the outcome of a PAL001-PAL004 audit execution.
+type AuditRunRecord struct {
+	ID            string
+	WorkspaceSlug string
+	PaletteID     string
+	Passed        bool
+	PassCount     int
+	FailCount     int
+	ReportJSON    string
+	CreatedAt     time.Time
+}
+
+// UpdateCacheRecord caches the latest GitHub Releases update check per channel.
+type UpdateCacheRecord struct {
+	Channel       string
+	LatestVersion string
+	LatestTag     string
+	ReleaseURL    string
+	AssetName     string
+	AssetSHA256   string
+	CheckedAt     time.Time
+}
+
+// Store defines the persistence contract for local GForge daemon state.
+type Store interface {
+	Ping(ctx context.Context) error
+	Close() error
+	CheckpointWAL(ctx context.Context) error
+
+	UpsertWorkspace(ctx context.Context, rec WorkspaceRecord) (WorkspaceRecord, error)
+	GetWorkspace(ctx context.Context, slug string) (WorkspaceRecord, error)
+	GetWorkspaceByPath(ctx context.Context, path string) (WorkspaceRecord, error)
+	ListWorkspaces(ctx context.Context) ([]WorkspaceRecord, error)
+	DeleteWorkspace(ctx context.Context, slug string) error
+
+	CreateDelivery(ctx context.Context, rec DeliveryRecord) (DeliveryRecord, error)
+	ListDeliveries(ctx context.Context, workspaceSlug string, limit int) ([]DeliveryRecord, error)
+
+	UpsertFeedback(ctx context.Context, rec FeedbackRecord) (FeedbackRecord, error)
+	GetFeedback(ctx context.Context, workspaceSlug, paletteID string) (FeedbackRecord, error)
+
+	RecordAuditRun(ctx context.Context, rec AuditRunRecord) (AuditRunRecord, error)
+
+	GetUpdateCache(ctx context.Context, channel string) (UpdateCacheRecord, error)
+	SaveUpdateCache(ctx context.Context, rec UpdateCacheRecord) error
+}
