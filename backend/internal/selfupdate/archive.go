@@ -59,7 +59,9 @@ func extractFromTarGz(archivePath, expectedBinary, targetDir string, mode os.Fil
 		if err != nil {
 			return "", err
 		}
-		stagedPath = pathOut
+		if pathOut != "" {
+			stagedPath = pathOut
+		}
 	}
 
 	if stagedPath == "" {
@@ -80,12 +82,15 @@ func extractTarBinaryEntry(
 	mode os.FileMode,
 	alreadyFound bool,
 ) (string, error) {
-	cleanName, ok := validateSingleArchiveEntry(hdr.Name, expectedBinary)
+	cleanName, isBinary, ok := classifyArchiveEntry(hdr.Name, expectedBinary)
 	if !ok {
 		return "", fmt.Errorf("unexpected or unsafe tar entry %q", hdr.Name)
 	}
 	if hdr.Typeflag != tar.TypeReg {
 		return "", fmt.Errorf("refusing non-regular tar entry %q (type=%v)", cleanName, hdr.Typeflag)
+	}
+	if !isBinary {
+		return "", nil
 	}
 	if alreadyFound {
 		return "", fmt.Errorf("archive contains duplicate %q entry", expectedBinary)
@@ -116,7 +121,9 @@ func extractFromZip(archivePath, expectedBinary, targetDir string, mode os.FileM
 		if err != nil {
 			return "", err
 		}
-		stagedPath = pathOut
+		if pathOut != "" {
+			stagedPath = pathOut
+		}
 	}
 	if stagedPath == "" {
 		return "", fmt.Errorf("zip archive did not contain expected binary %q", expectedBinary)
@@ -131,12 +138,15 @@ func extractZipBinaryEntry(
 	mode os.FileMode,
 	alreadyFound bool,
 ) (string, error) {
-	cleanName, ok := validateSingleArchiveEntry(zf.Name, expectedBinary)
+	cleanName, isBinary, ok := classifyArchiveEntry(zf.Name, expectedBinary)
 	if !ok {
 		return "", fmt.Errorf("unexpected or unsafe zip entry %q", zf.Name)
 	}
 	if !zf.Mode().IsRegular() {
 		return "", fmt.Errorf("refusing non-regular zip entry %q", cleanName)
+	}
+	if !isBinary {
+		return "", nil
 	}
 	if alreadyFound {
 		return "", fmt.Errorf("archive contains duplicate %q entry", expectedBinary)
@@ -160,16 +170,31 @@ func extractZipBinaryEntry(
 	return stagedPath, nil
 }
 
-func validateSingleArchiveEntry(rawName, expectedBinary string) (string, bool) {
+func isAllowedCompanionDoc(cleanName string) bool {
+	switch cleanName {
+	case "LICENSE", "README.md", "README.zh-CN.md", "CHANGELOG.md":
+		return true
+	default:
+		return false
+	}
+}
+
+func classifyArchiveEntry(rawName, expectedBinary string) (cleanName string, isBinary bool, ok bool) {
 	normalized := strings.ReplaceAll(rawName, "\\", "/")
 	if strings.HasPrefix(normalized, "/") || strings.Contains(normalized, "..") {
-		return "", false
+		return "", false, false
 	}
 	cleaned := path.Clean(strings.TrimPrefix(normalized, "./"))
-	if cleaned != expectedBinary {
-		return "", false
+	if strings.Contains(cleaned, "/") {
+		return "", false, false
 	}
-	return cleaned, true
+	if cleaned == expectedBinary {
+		return cleaned, true, true
+	}
+	if isAllowedCompanionDoc(cleaned) {
+		return cleaned, false, true
+	}
+	return "", false, false
 }
 
 func writeStagedBinary(targetDir string, r io.Reader, mode os.FileMode) (string, error) {

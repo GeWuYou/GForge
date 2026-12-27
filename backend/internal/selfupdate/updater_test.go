@@ -145,21 +145,33 @@ func TestManifestVerificationReleaseNotesAndNotifier(t *testing.T) {
 	}
 }
 
-func buildTarGz(t *testing.T, name string, body []byte) []byte {
+type archiveFileEntry struct {
+	name string
+	body []byte
+	mode int64
+}
+
+func buildTarGzEntries(t *testing.T, entries []archiveFileEntry) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
-	hdr := &tar.Header{
-		Name: name,
-		Mode: 0o755,
-		Size: int64(len(body)),
-	}
-	if err := tw.WriteHeader(hdr); err != nil {
-		t.Fatalf("tar header: %v", err)
-	}
-	if _, err := tw.Write(body); err != nil {
-		t.Fatalf("tar body: %v", err)
+	for _, entry := range entries {
+		mode := entry.mode
+		if mode == 0 {
+			mode = 0o644
+		}
+		hdr := &tar.Header{
+			Name: entry.name,
+			Mode: mode,
+			Size: int64(len(entry.body)),
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			t.Fatalf("tar header %s: %v", entry.name, err)
+		}
+		if _, err := tw.Write(entry.body); err != nil {
+			t.Fatalf("tar body %s: %v", entry.name, err)
+		}
 	}
 	if err := tw.Close(); err != nil {
 		t.Fatalf("tar close: %v", err)
@@ -170,21 +182,41 @@ func buildTarGz(t *testing.T, name string, body []byte) []byte {
 	return buf.Bytes()
 }
 
-func buildZip(t *testing.T, name string, body []byte) []byte {
+func buildZipEntries(t *testing.T, entries []archiveFileEntry) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	w, err := zw.Create(name)
-	if err != nil {
-		t.Fatalf("zip create: %v", err)
-	}
-	if _, err := w.Write(body); err != nil {
-		t.Fatalf("zip write: %v", err)
+	for _, entry := range entries {
+		w, err := zw.Create(entry.name)
+		if err != nil {
+			t.Fatalf("zip create %s: %v", entry.name, err)
+		}
+		if _, err := w.Write(entry.body); err != nil {
+			t.Fatalf("zip write %s: %v", entry.name, err)
+		}
 	}
 	if err := zw.Close(); err != nil {
 		t.Fatalf("zip close: %v", err)
 	}
 	return buf.Bytes()
+}
+
+func buildTarGz(t *testing.T, name string, body []byte) []byte {
+	t.Helper()
+	return buildTarGzEntries(t, []archiveFileEntry{
+		{name: name, body: body, mode: 0o755},
+		{name: "LICENSE", body: []byte("Apache-2.0\n")},
+		{name: "README.md", body: []byte("# GForge\n")},
+	})
+}
+
+func buildZip(t *testing.T, name string, body []byte) []byte {
+	t.Helper()
+	return buildZipEntries(t, []archiveFileEntry{
+		{name: name, body: body},
+		{name: "LICENSE", body: []byte("Apache-2.0\n")},
+		{name: "README.md", body: []byte("# GForge\n")},
+	})
 }
 
 func sha256Hex(b []byte) string {
@@ -395,5 +427,29 @@ func TestRunTamperedChecksumAndAtomicSwap(t *testing.T) {
 	gotBytes, _ = os.ReadFile(winExe)
 	if !bytes.Equal(gotBytes, newBinContent) {
 		t.Fatalf("swapped zip binary mismatch: got %q", string(gotBytes))
+	}
+}
+
+func TestArchiveRejectsUnexpectedEntries(t *testing.T) {
+	dir := t.TempDir()
+	badTar := filepath.Join(dir, "bad.tar.gz")
+	if err := os.WriteFile(badTar, buildTarGzEntries(t, []archiveFileEntry{
+		{name: "gforge", body: []byte("bin"), mode: 0o755},
+		{name: "evil.sh", body: []byte("echo pwn"), mode: 0o755},
+	}), 0o600); err != nil {
+		t.Fatalf("write bad tar: %v", err)
+	}
+	if _, err := extractVerifiedBinary(badTar, "bad.tar.gz", "gforge", dir, 0o755); err == nil {
+		t.Fatal("expected unexpected tar entry evil.sh to be rejected")
+	}
+
+	traversalZip := filepath.Join(dir, "bad.zip")
+	if err := os.WriteFile(traversalZip, buildZipEntries(t, []archiveFileEntry{
+		{name: "../gforge.exe", body: []byte("bin")},
+	}), 0o600); err != nil {
+		t.Fatalf("write bad zip: %v", err)
+	}
+	if _, err := extractVerifiedBinary(traversalZip, "bad.zip", "gforge.exe", dir, 0o755); err == nil {
+		t.Fatal("expected path traversal zip entry to be rejected")
 	}
 }
