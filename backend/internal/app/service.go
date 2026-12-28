@@ -57,6 +57,7 @@ type App struct {
 	store          store.Store
 	broker         *realtime.Broker
 	watcher        *realtime.HybridWatcher
+	observeCache   *observeCatalogCache
 	ipc            *daemon.Client
 	inDaemon       bool
 	requestRestart func()
@@ -86,6 +87,7 @@ func New(cfg Config) *App {
 		store:          cfg.Store,
 		broker:         cfg.Broker,
 		watcher:        cfg.Watcher,
+		observeCache:   newObserveCatalogCache(defaultObserveCacheTTL, nil),
 		ipc:            ipc,
 		inDaemon:       cfg.InDaemon,
 		requestRestart: cfg.RequestRestart,

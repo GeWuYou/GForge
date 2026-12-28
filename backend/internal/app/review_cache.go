@@ -310,8 +310,9 @@ func (a *App) collectObservedAndStagedReviews(
 	ws store.WorkspaceRecord,
 	domFilter, base, resolvedStoreURI string,
 	revMap map[string]reviewstore.ReviewRecord,
+	forceRefresh bool,
 ) ([]ReviewItem, []string) {
-	obs, warnings := a.collectObservedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap)
+	obs, warnings := a.collectObservedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap, forceRefresh)
 	staged := a.collectStagedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap)
 	return append(obs, staged...), warnings
 }
@@ -321,8 +322,9 @@ func (a *App) collectObservedReviews(
 	ws store.WorkspaceRecord,
 	domFilter, base, resolvedStoreURI string,
 	revMap map[string]reviewstore.ReviewRecord,
+	forceRefresh bool,
 ) ([]ReviewItem, []string) {
-	catalog, err := workspace.ObserveWorkspace(ctx, ws.Path, domFilter)
+	catalog, err := a.observeWorkspaceCached(ctx, ws.Path, domFilter, forceRefresh)
 	if err != nil {
 		return nil, nil
 	}

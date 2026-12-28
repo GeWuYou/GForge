@@ -1270,6 +1270,13 @@ export interface components {
         };
         ReviewListResponse: {
             reviews: components["schemas"]["ReviewItem"][];
+            total?: number;
+            page?: number;
+            pageSize?: number;
+            totalPages?: number;
+            presetCounts?: {
+                [key: string]: number;
+            };
         };
         UiChromePaletteRef: {
             paletteId: string;
@@ -2275,6 +2282,13 @@ export interface components {
         ObservedCatalogResponse: {
             assets: components["schemas"]["ObservedAssetItem"][];
             warnings?: string[];
+            total?: number;
+            page?: number;
+            pageSize?: number;
+            totalPages?: number;
+            presetCounts?: {
+                [key: string]: number;
+            };
         };
         StagedItem: {
             id: string;
@@ -3543,6 +3557,13 @@ export interface operations {
             query?: {
                 domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
                 reviewStore?: string;
+                q?: string;
+                preset?: "all" | "changed" | "unreviewed" | "revise" | "failed" | "staged";
+                sort?: "name" | "status" | "gate" | "updated";
+                order?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+                refresh?: boolean;
             };
             header?: never;
             path: {
@@ -3561,6 +3582,7 @@ export interface operations {
                     "application/json": components["schemas"]["ObservedCatalogResponse"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -3626,6 +3648,13 @@ export interface operations {
                 changedOnly?: boolean;
                 failedOnly?: boolean;
                 reviewStore?: string;
+                q?: string;
+                preset?: "all" | "changed" | "unreviewed" | "revise" | "failed" | "staged";
+                sort?: "name" | "status" | "gate" | "updated";
+                order?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+                refresh?: boolean;
             };
             header?: never;
             path: {

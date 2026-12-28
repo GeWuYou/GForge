@@ -133,17 +133,39 @@ func (a *App) GetWorkspaceContext(ctx context.Context, slugOrPath, reviewStoreUR
 
 // ListObservedAssets discovers read-only repo assets declared in gforge.toml v2 and attaches preview URLs & review status.
 func (a *App) ListObservedAssets(ctx context.Context, slugOrPath, domainFilter, reviewStoreURI string) (ObservedCatalogView, error) {
+	page, err := a.ListObservedAssetsPage(ctx, slugOrPath, ObservedListOptions{
+		Domain:         domainFilter,
+		ReviewStoreURI: reviewStoreURI,
+	})
+	if err != nil {
+		return ObservedCatalogView{}, err
+	}
+	return ObservedCatalogView{
+		Assets:   page.Assets,
+		Warnings: page.Warnings,
+	}, nil
+}
+
+// ListObservedAssetsPage discovers read-only repo assets with additive search, preset, sort, and pagination.
+func (a *App) ListObservedAssetsPage(ctx context.Context, slugOrPath string, opts ObservedListOptions) (ObservedCatalogPage, error) {
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
-		return ObservedCatalogView{}, err
+		return ObservedCatalogPage{}, err
 	}
-	catalog, err := workspace.ObserveWorkspace(ctx, ws.Path, domainFilter)
+	domFilter := strings.TrimSpace(opts.Domain)
+	if domFilter != "" && !isValidAssetDomain(domFilter) {
+		return ObservedCatalogPage{}, domain.InvalidInputError("unsupported observed domain filter: "+domFilter, nil)
+	}
+	if err := validateListQueryOptions(opts.ListQueryOptions); err != nil {
+		return ObservedCatalogPage{}, err
+	}
+	catalog, err := a.observeWorkspaceCached(ctx, ws.Path, domFilter, opts.Refresh)
 	if err != nil {
-		return ObservedCatalogView{}, err
+		return ObservedCatalogPage{}, err
 	}
-	reviewMap := a.loadReviewMap(ctx, ws, reviewStoreURI)
+	reviewMap := a.loadReviewMap(ctx, ws, opts.ReviewStoreURI)
 
-	views := make([]ObservedAssetView, 0, len(catalog.Assets))
+	entries := make([]observedViewEntry, 0, len(catalog.Assets))
 	for _, asset := range catalog.Assets {
 		prevURL := blobPreviewURL(ws.Slug, workspace.EncodeRelBlobRef(asset.RelPath), "")
 		headURL := ""
@@ -152,27 +174,33 @@ func (a *App) ListObservedAssets(ctx context.Context, slugOrPath, domainFilter, 
 		}
 		status := "pending"
 		notes := ""
+		updatedAt := ""
 		stale := false
 		if rev, ok := reviewMap[asset.Domain+"\x00"+asset.CanonicalID]; ok {
-			status = rev.Status
+			if rev.Status != "" {
+				status = rev.Status
+			}
 			notes = rev.Notes
+			if !rev.UpdatedAt.IsZero() {
+				updatedAt = rev.UpdatedAt.UTC().Format(time.RFC3339)
+			}
 			if rev.ContentSHA256 != "" && asset.SHA256 != "" && rev.ContentSHA256 != asset.SHA256 {
 				stale = true
 			}
 		}
-		views = append(views, ObservedAssetView{
-			ObservedAsset:  asset,
-			PreviewURL:     prevURL,
-			HeadPreviewURL: headURL,
-			ReviewStatus:   status,
-			ReviewNotes:    notes,
-			Stale:          stale,
+		entries = append(entries, observedViewEntry{
+			view: ObservedAssetView{
+				ObservedAsset:  asset,
+				PreviewURL:     prevURL,
+				HeadPreviewURL: headURL,
+				ReviewStatus:   status,
+				ReviewNotes:    notes,
+				Stale:          stale,
+			},
+			updatedAt: updatedAt,
 		})
 	}
-	return ObservedCatalogView{
-		Assets:   views,
-		Warnings: catalog.Warnings,
-	}, nil
+	return applyObservedListQuery(entries, catalog.Warnings, opts), nil
 }
 
 // OpenWorkspaceBlob opens a seekable stream for either a `rel:<base64url>` workspace asset
@@ -439,6 +467,8 @@ func (a *App) ActivateProjectCheckout(ctx context.Context, slugOrPath, checkoutI
 	if a.watcher != nil {
 		_ = a.watcher.Watch(ws.Slug, rec.Path)
 	}
+	a.InvalidateObserveCache(ws.Path)
+	a.InvalidateObserveCache(rec.Path)
 	a.PublishScoped(ctx, realtime.ScopedScope{
 		WorkspaceSlug: ws.Slug,
 		ProjectID:     ws.Slug,

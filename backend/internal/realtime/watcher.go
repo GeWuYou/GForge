@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -39,6 +38,13 @@ func WithPollInterval(d time.Duration) WatcherOption {
 	}
 }
 
+// WithOnWorkspaceChange registers a callback invoked whenever a watched workspace changes on disk.
+func WithOnWorkspaceChange(fn func(slug, root string)) WatcherOption {
+	return func(w *HybridWatcher) {
+		w.onChange = fn
+	}
+}
+
 type watchedEntry struct {
 	slug   string
 	root   string
@@ -58,9 +64,26 @@ type HybridWatcher struct {
 	forcePoll    bool
 	pollInterval time.Duration
 
-	mu      sync.Mutex
-	closed  bool
-	entries map[string]*watchedEntry
+	mu       sync.Mutex
+	closed   bool
+	entries  map[string]*watchedEntry
+	onChange func(slug, root string)
+}
+
+// SetOnWorkspaceChange registers or replaces the callback invoked when a watched workspace changes on disk.
+func (w *HybridWatcher) SetOnWorkspaceChange(fn func(slug, root string)) {
+	w.mu.Lock()
+	w.onChange = fn
+	w.mu.Unlock()
+}
+
+func (w *HybridWatcher) notifyChange(slug, root string) {
+	w.mu.Lock()
+	fn := w.onChange
+	w.mu.Unlock()
+	if fn != nil {
+		fn(slug, root)
+	}
 }
 
 // NewHybridWatcher constructs a HybridWatcher publishing workspace/palette invalidations to broker.
@@ -183,23 +206,23 @@ func (w *HybridWatcher) startEntryLocked(slug, absRoot string) *watchedEntry {
 	}
 	if w.forcePoll || isDrvFSOr9p(absRoot) {
 		initialSnap := snapshotWorkspace(absRoot)
-		go w.runPollLoop(ctx, absRoot, initialSnap, entry.done)
+		go w.runPollLoop(ctx, slug, absRoot, initialSnap, entry.done)
 		return entry
 	}
 
 	fsw, err := fsnotify.NewWatcher()
 	if err != nil {
 		initialSnap := snapshotWorkspace(absRoot)
-		go w.runPollLoop(ctx, absRoot, initialSnap, entry.done)
+		go w.runPollLoop(ctx, slug, absRoot, initialSnap, entry.done)
 		return entry
 	}
 	if err := addWorkspaceWatches(fsw, absRoot); err != nil {
 		_ = fsw.Close()
 		initialSnap := snapshotWorkspace(absRoot)
-		go w.runPollLoop(ctx, absRoot, initialSnap, entry.done)
+		go w.runPollLoop(ctx, slug, absRoot, initialSnap, entry.done)
 		return entry
 	}
-	go w.runNativeLoop(ctx, fsw, absRoot, entry.done)
+	go w.runNativeLoop(ctx, fsw, slug, absRoot, entry.done)
 	return entry
 }
 
@@ -232,7 +255,7 @@ func watchImmediateSubdirs(fsw *fsnotify.Watcher, dir string) {
 	}
 }
 
-func (w *HybridWatcher) runNativeLoop(ctx context.Context, fsw *fsnotify.Watcher, root string, done chan struct{}) {
+func (w *HybridWatcher) runNativeLoop(ctx context.Context, fsw *fsnotify.Watcher, slug, root string, done chan struct{}) {
 	defer close(done)
 	defer func() { _ = fsw.Close() }()
 
@@ -244,7 +267,7 @@ func (w *HybridWatcher) runNativeLoop(ctx context.Context, fsw *fsnotify.Watcher
 			if !ok {
 				return
 			}
-			w.handleNativeEvent(fsw, root, ev)
+			w.handleNativeEvent(fsw, slug, root, ev)
 		case _, ok := <-fsw.Errors:
 			if !ok {
 				return
@@ -253,7 +276,7 @@ func (w *HybridWatcher) runNativeLoop(ctx context.Context, fsw *fsnotify.Watcher
 	}
 }
 
-func (w *HybridWatcher) handleNativeEvent(fsw *fsnotify.Watcher, root string, ev fsnotify.Event) {
+func (w *HybridWatcher) handleNativeEvent(fsw *fsnotify.Watcher, slug, root string, ev fsnotify.Event) {
 	if ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Remove|fsnotify.Rename) == 0 {
 		return
 	}
@@ -263,6 +286,7 @@ func (w *HybridWatcher) handleNativeEvent(fsw *fsnotify.Watcher, root string, ev
 	if ev.Op&fsnotify.Create != 0 {
 		maybeWatchSubdir(fsw, root, ev.Name)
 	}
+	w.notifyChange(slug, root)
 	if topic, ok := classifyWorkspacePath(root, ev.Name); ok {
 		w.broker.Publish(topic)
 	}
@@ -291,7 +315,7 @@ func maybeWatchSubdir(fsw *fsnotify.Watcher, root, changedPath string) {
 	}
 }
 
-func (w *HybridWatcher) runPollLoop(ctx context.Context, root string, prev map[string]fileStamp, done chan struct{}) {
+func (w *HybridWatcher) runPollLoop(ctx context.Context, slug, root string, prev map[string]fileStamp, done chan struct{}) {
 	defer close(done)
 
 	ticker := time.NewTicker(w.pollInterval)
@@ -304,6 +328,7 @@ func (w *HybridWatcher) runPollLoop(ctx context.Context, root string, prev map[s
 		case <-ticker.C:
 			curr := snapshotWorkspace(root)
 			if topics := diffSnapshots(root, prev, curr); len(topics) > 0 {
+				w.notifyChange(slug, root)
 				w.broker.Publish(topics...)
 			}
 			prev = curr
@@ -416,62 +441,4 @@ func classifyWorkspacePath(root, targetPath string) (Topic, bool) {
 	}
 	rel = filepath.ToSlash(filepath.Clean(rel))
 	return resolveWatchSpec(root).classifyRelPath(rel)
-}
-
-// isDrvFSOr9p detects WSL DrvFS (/mnt/<drive>/...) and 9p mounts on Linux where
-// inotify events from the host OS are not reliably delivered.
-func isDrvFSOr9p(absRoot string) bool {
-	if runtime.GOOS != "linux" {
-		return false
-	}
-	if isWSLDriveMountPath(absRoot) {
-		return true
-	}
-	return isMountedAs9pOrDrvFS(absRoot, "/proc/self/mounts")
-}
-
-func isWSLDriveMountPath(p string) bool {
-	cleaned := filepath.ToSlash(filepath.Clean(p))
-	if !strings.HasPrefix(cleaned, "/mnt/") || len(cleaned) < 6 {
-		return false
-	}
-	drive := cleaned[5]
-	isLetter := (drive >= 'a' && drive <= 'z') || (drive >= 'A' && drive <= 'Z')
-	if !isLetter {
-		return false
-	}
-	return len(cleaned) == 6 || cleaned[6] == '/'
-}
-
-func isMountedAs9pOrDrvFS(absRoot, mountsFile string) bool {
-	raw, err := os.ReadFile(mountsFile) //nolint:gosec // G304: reads Linux /proc/self/mounts
-	if err != nil {
-		return false
-	}
-	cleanedRoot := filepath.Clean(absRoot)
-	bestLen := -1
-	bestFS := ""
-	for _, line := range strings.Split(string(raw), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) < 3 {
-			continue
-		}
-		mountPoint := filepath.Clean(fields[1])
-		fsType := strings.ToLower(fields[2])
-		if !pathWithinMount(cleanedRoot, mountPoint) {
-			continue
-		}
-		if len(mountPoint) > bestLen {
-			bestLen = len(mountPoint)
-			bestFS = fsType
-		}
-	}
-	return bestFS == "9p" || bestFS == "drvfs"
-}
-
-func pathWithinMount(target, mountPoint string) bool {
-	if mountPoint == "/" {
-		return strings.HasPrefix(target, "/")
-	}
-	return target == mountPoint || strings.HasPrefix(target, mountPoint+"/")
 }

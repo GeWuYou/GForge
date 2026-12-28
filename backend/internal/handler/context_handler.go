@@ -99,10 +99,37 @@ func (s *Server) ListObservedAssets(ctx context.Context, req generated.ListObser
 	if req.Params.Domain != nil {
 		domFilter = string(*req.Params.Domain)
 	}
-	catalog, err := s.app.ListObservedAssets(requestContext(ctx), req.Slug, domFilter, derefString(req.Params.ReviewStore))
+	preset := ""
+	if req.Params.Preset != nil {
+		preset = string(*req.Params.Preset)
+	}
+	sortBy := ""
+	if req.Params.Sort != nil {
+		sortBy = string(*req.Params.Sort)
+	}
+	order := ""
+	if req.Params.Order != nil {
+		order = string(*req.Params.Order)
+	}
+	catalog, err := s.app.ListObservedAssetsPage(requestContext(ctx), req.Slug, app.ObservedListOptions{
+		Domain:         domFilter,
+		ReviewStoreURI: derefString(req.Params.ReviewStore),
+		ListQueryOptions: app.ListQueryOptions{
+			Query:    derefString(req.Params.Q),
+			Preset:   preset,
+			Sort:     sortBy,
+			Order:    order,
+			Page:     derefInt(req.Params.Page),
+			PageSize: derefInt(req.Params.PageSize),
+			Refresh:  derefBool(req.Params.Refresh),
+		},
+	})
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.ListObservedAssets404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if isBadRequest(err) {
+			return generated.ListObservedAssets400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
 		}
 		return nil, err
 	}
@@ -136,7 +163,17 @@ func (s *Server) ListObservedAssets(ctx context.Context, req generated.ListObser
 		}
 		assets = append(assets, item)
 	}
-	resp := generated.ObservedCatalogResponse{Assets: assets}
+	resp := generated.ObservedCatalogResponse{
+		Assets:     assets,
+		Total:      ptrIntValue(catalog.Total),
+		Page:       ptrIntValue(catalog.Page),
+		PageSize:   ptrIntValue(catalog.PageSize),
+		TotalPages: ptrIntValue(catalog.TotalPages),
+	}
+	if len(catalog.PresetCounts) > 0 {
+		counts := catalog.PresetCounts
+		resp.PresetCounts = &counts
+	}
 	if len(catalog.Warnings) > 0 {
 		w := catalog.Warnings
 		resp.Warnings = &w

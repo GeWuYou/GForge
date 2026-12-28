@@ -1,5 +1,5 @@
 import { buildQuery, requestJson } from './client'
-import type { AssetDomain } from './assets'
+import type { AssetDomain, ListPresetFilter, ListSortField, ListSortOrder } from './assets'
 import type { components } from './generated/schema'
 
 export type ProjectCheckoutItem = components['schemas']['ProjectCheckoutItem']
@@ -56,13 +56,30 @@ export function activateWorkspaceCheckout(
 
 export function listObservedAssets(
   slug: string,
-  params?: { domain?: AssetDomain; reviewStore?: string },
+  params?: {
+    domain?: AssetDomain
+    reviewStore?: string
+    q?: string
+    preset?: ListPresetFilter
+    sort?: ListSortField
+    order?: ListSortOrder
+    page?: number
+    pageSize?: number
+    refresh?: boolean
+  },
   signal?: AbortSignal,
 ): Promise<ObservedCatalogResponse> {
   return requestJson<ObservedCatalogResponse>(
     `/api/v1/workspaces/${encodeURIComponent(slug)}/observed${buildQuery({
       domain: params?.domain,
       reviewStore: params?.reviewStore,
+      q: params?.q,
+      preset: params?.preset,
+      sort: params?.sort,
+      order: params?.order,
+      page: params?.page,
+      pageSize: params?.pageSize,
+      refresh: params?.refresh ? 'true' : undefined,
     })}`,
     { signal },
   )

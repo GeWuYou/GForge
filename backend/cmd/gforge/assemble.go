@@ -87,6 +87,9 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 			}
 		},
 	})
+	watcher.SetOnWorkspaceChange(func(_ string, root string) {
+		application.InvalidateObserveCache(root)
+	})
 	application.AttachAllWorkspacesToWatcher(ctx)
 
 	engine := router.New(router.Options{

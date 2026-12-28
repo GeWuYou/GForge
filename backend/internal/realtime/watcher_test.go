@@ -312,6 +312,55 @@ references = "refs"
 	}
 }
 
+func TestHybridWatcherOnWorkspaceChangeCallback(t *testing.T) {
+	for _, forcePoll := range []bool{false, true} {
+		mode := "native"
+		if forcePoll {
+			mode = "poll"
+		}
+		t.Run(mode, func(t *testing.T) {
+			wsDir := t.TempDir()
+			broker := NewBroker(WithCoalesceWindow(15 * time.Millisecond))
+			defer broker.Close()
+
+			changedCh := make(chan string, 4)
+			opts := []WatcherOption{
+				WithOnWorkspaceChange(func(slug, root string) {
+					select {
+					case changedCh <- slug + "|" + root:
+					default:
+					}
+				}),
+			}
+			if forcePoll {
+				opts = append(opts, WithForcePoll(true), WithPollInterval(25*time.Millisecond))
+			}
+			watcher, err := NewHybridWatcher(broker, opts...)
+			if err != nil {
+				t.Fatalf("NewHybridWatcher failed: %v", err)
+			}
+			defer func() { _ = watcher.Close() }()
+
+			if err := watcher.Watch("cb-ws", wsDir); err != nil {
+				t.Fatalf("Watch failed: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(wsDir, "gforge.toml"), []byte("schemaVersion = 2\n"), 0o644); err != nil {
+				t.Fatalf("write gforge.toml: %v", err)
+			}
+			select {
+			case got := <-changedCh:
+				absDir, _ := filepath.Abs(wsDir)
+				want := "cb-ws|" + absDir
+				if got != want {
+					t.Fatalf("onChange got %q, want %q", got, want)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatalf("timed out waiting for onChange callback (%s)", mode)
+			}
+		})
+	}
+}
+
 func waitForTopic(t *testing.T, sub *Subscriber, want Topic, timeout time.Duration) {
 	t.Helper()
 	deadline := time.After(timeout)

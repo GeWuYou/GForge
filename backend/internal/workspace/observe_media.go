@@ -75,7 +75,7 @@ func collectLooseMediaFiles(wfs FS, src SourceConfig, matched []string, referenc
 		if ext != ".png" && ext != ".gif" && ext != ".mp4" && ext != ".webp" && ext != ".jpg" {
 			continue
 		}
-		raw, err := wfs.ReadFile(rel)
+		inspected, err := inspectObservedFile(wfs, rel, statInspectOpts{})
 		if err != nil {
 			continue
 		}
@@ -91,8 +91,8 @@ func collectLooseMediaFiles(wfs FS, src SourceConfig, matched []string, referenc
 			Name:        filepath.Base(rel),
 			RelPath:     rel,
 			MIMEType:    inferMIME(rel),
-			ByteSize:    int64(len(raw)),
-			SHA256:      hashBytesHex(raw),
+			ByteSize:    inspected.size,
+			SHA256:      inspected.sha256,
 			GitStatus:   fileGitStatus(gitMap, rel),
 			Metadata:    map[string]any{"dir": filepath.ToSlash(filepath.Dir(rel))},
 		})
@@ -149,7 +149,7 @@ func ingestUIAuditManifest(
 			continue
 		}
 		used[rel] = struct{}{}
-		raw, err := wfs.ReadFile(rel)
+		inspected, err := inspectObservedFile(wfs, rel, statInspectOpts{})
 		if err != nil {
 			continue
 		}
@@ -177,8 +177,8 @@ func ingestUIAuditManifest(
 			Name:        screenID,
 			RelPath:     rel,
 			MIMEType:    inferMIME(rel),
-			ByteSize:    int64(len(raw)),
-			SHA256:      hashBytesHex(raw),
+			ByteSize:    inspected.size,
+			SHA256:      inspected.sha256,
 			GitStatus:   fileGitStatus(gitMap, rel),
 			AuditPassed: &passed,
 			FailCount:   failCount,
@@ -214,7 +214,7 @@ func ingestSpecimenManifest(
 			continue
 		}
 		used[rel] = struct{}{}
-		raw, err := wfs.ReadFile(rel)
+		inspected, err := inspectObservedFile(wfs, rel, statInspectOpts{})
 		if err != nil {
 			continue
 		}
@@ -231,8 +231,8 @@ func ingestSpecimenManifest(
 			Name:        firstNonEmptyStr(strField(m, "name"), key),
 			RelPath:     rel,
 			MIMEType:    inferMIME(rel),
-			ByteSize:    int64(len(raw)),
-			SHA256:      hashBytesHex(raw),
+			ByteSize:    inspected.size,
+			SHA256:      inspected.sha256,
 			GitStatus:   fileGitStatus(gitMap, rel),
 			Metadata:    meta,
 		})
@@ -321,8 +321,8 @@ func buildTrailerAsset(
 	}
 	sha := ""
 	if info.Size() <= 8<<20 {
-		if raw, rErr := wfs.ReadFile(rel); rErr == nil {
-			sha = hashBytesHex(raw)
+		if inspected, rErr := inspectObservedFile(wfs, rel, statInspectOpts{}); rErr == nil {
+			sha = inspected.sha256
 		}
 	}
 	return ObservedAsset{

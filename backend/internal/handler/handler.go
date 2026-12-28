@@ -312,6 +312,11 @@ func derefBool(p *bool) bool {
 	return *p
 }
 
+func ptrIntValue(v int) *int {
+	cp := v
+	return &cp
+}
+
 func ptrString(s string) *string {
 	if s == "" {
 		return nil
