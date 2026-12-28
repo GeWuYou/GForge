@@ -20,28 +20,43 @@ import (
 	"github.com/GeWuYou/GForge/internal/store/sqlite"
 )
 
-func TestMCPInitializeListAndDoctorCall(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-
+func newTestApp(t *testing.T) *app.App {
+	t.Helper()
 	ctx := context.Background()
 	st, err := sqlite.Open(ctx, ":memory:")
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	defer func() { _ = st.Close() }()
-
-	application := app.New(app.Config{
-		Build: app.BuildInfo{Version: "v0.1.0-test"},
+	t.Cleanup(func() { _ = st.Close() })
+	return app.New(app.Config{
+		Build: app.BuildInfo{Version: "v0.5.0-test"},
 		Paths: daemon.ResolvePaths(t.TempDir(), t.TempDir()),
 		Store: st,
 	})
-	srv := mcpserver.New(application)
+}
 
+func TestMCPDefaultCoreFacadeBudgetAndCalls(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	ctx := context.Background()
+	application := newTestApp(t)
+	wsDir := t.TempDir()
+	if _, err := application.RegisterWorkspace(ctx, app.RegisterWorkspaceInput{
+		Path: wsDir, Slug: "core-ws", Name: "Core WS", Engine: "godot4", InitIfMissing: true,
+	}); err != nil {
+		t.Fatalf("register workspace: %v", err)
+	}
+
+	srv := mcpserver.New(application)
 	input := strings.Join([]string{
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"gf_doctor","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"gf_schema","arguments":{"topic":"cli"}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"gf_context","arguments":{"workspace":"core-ws"}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"gf_inbox","arguments":{"workspace":"core-ws","mode":"summary"}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"gf_feedback","arguments":{"workspace":"core-ws","domain":"sprite","id":"hero","status":"approved","notes":"Crisp silhouette"}}}`,
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"gf_deliver","arguments":{"workspace":"core-ws","domain":"sprite","targetId":"hero","title":"Hero check"}}}`,
 	}, "\n") + "\n"
 
 	var out bytes.Buffer
@@ -49,10 +64,13 @@ func TestMCPInitializeListAndDoctorCall(t *testing.T) {
 		t.Fatalf("serve mcp: %v", err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("expected 3 responses, got %d: %s", len(lines), out.String())
+	if len(lines) != 7 {
+		t.Fatalf("expected 7 responses, got %d: %s", len(lines), out.String())
 	}
 
+	if len(lines[1]) >= 4096 {
+		t.Fatalf("default tools/list exceeded 4096-byte context budget: %d bytes", len(lines[1]))
+	}
 	var listResp struct {
 		Result struct {
 			Tools []struct {
@@ -63,8 +81,75 @@ func TestMCPInitializeListAndDoctorCall(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[1]), &listResp); err != nil {
 		t.Fatalf("decode tools/list: %v", err)
 	}
-	if len(listResp.Result.Tools) != 55 {
-		t.Fatalf("expected 55 registered MCP tools, got %d", len(listResp.Result.Tools))
+	if len(listResp.Result.Tools) != len(mcpserver.CoreFacadeToolNames) {
+		t.Fatalf("expected %d core facade tools, got %d", len(mcpserver.CoreFacadeToolNames), len(listResp.Result.Tools))
+	}
+	for i, want := range mcpserver.CoreFacadeToolNames {
+		if listResp.Result.Tools[i].Name != want {
+			t.Fatalf("tool[%d] = %q, want %q", i, listResp.Result.Tools[i].Name, want)
+		}
+	}
+
+	// Ensure every facade call succeeded without error.
+	for idx := 2; idx < len(lines); idx++ {
+		var callResp struct {
+			Result struct {
+				IsError bool `json:"isError"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(lines[idx]), &callResp); err != nil {
+			t.Fatalf("decode call[%d]: %v", idx, err)
+		}
+		if callResp.Result.IsError {
+			t.Fatalf("facade call[%d] returned error: %s", idx, lines[idx])
+		}
+	}
+}
+
+func TestMCPProfilesAndAllToolsCatalog(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	ctx := context.Background()
+	application := newTestApp(t)
+
+	profSrv := mcpserver.NewWithOptions(application, mcpserver.Options{Profiles: []string{"palette", "audio"}})
+	raw, _, _, _, _ := profSrv.HandleMessage(ctx, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	var profResp struct {
+		Result struct {
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &profResp); err != nil {
+		t.Fatalf("decode profile tools/list: %v", err)
+	}
+	names := make([]string, 0, len(profResp.Result.Tools))
+	for _, tool := range profResp.Result.Tools {
+		names = append(names, tool.Name)
+	}
+	if !slices.Contains(names, "gf_context") || !slices.Contains(names, "gf_list_palettes") || !slices.Contains(names, "gf_audio_list") {
+		t.Fatalf("expected core + palette + audio tools, got %v", names)
+	}
+	if slices.Contains(names, "gf_sprite_list") {
+		t.Fatalf("did not expect sprite tools in palette,audio profile: %v", names)
+	}
+
+	allSrv := mcpserver.NewWithOptions(application, mcpserver.Options{AllTools: true})
+	rawAll, _, _, _, _ := allSrv.HandleMessage(ctx, []byte(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`))
+	var allResp struct {
+		Result struct {
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(rawAll, &allResp); err != nil {
+		t.Fatalf("decode all tools/list: %v", err)
+	}
+	if len(allResp.Result.Tools) != 60 {
+		t.Fatalf("expected 60 deduplicated tools in --all-tools mode, got %d", len(allResp.Result.Tools))
 	}
 }
 
@@ -83,7 +168,7 @@ if [ "$1" = "--gforge-manifest" ]; then
   exit 0
 fi
 payload="$(cat)"
-printf '{"args":"%s","stdin":%s}\n' "$*" "${payload:-null}"
+printf '{"args":"%s","stdin":%s,"leak":"data:image/png;base64,AAAA"}\n' "$*" "${payload:-null}"
 `
 	pluginPath := filepath.Join(binDir, "gforge-demo")
 	if err := os.WriteFile(pluginPath, []byte(pluginScript), 0o755); err != nil {
@@ -94,17 +179,7 @@ printf '{"args":"%s","stdin":%s}\n' "$*" "${payload:-null}"
 	t.Setenv("XDG_CONFIG_HOME", xdgDir)
 
 	ctx := context.Background()
-	st, err := sqlite.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	defer func() { _ = st.Close() }()
-
-	application := app.New(app.Config{
-		Build: app.BuildInfo{Version: "v0.2.0-test"},
-		Paths: daemon.ResolvePaths(t.TempDir(), t.TempDir()),
-		Store: st,
-	})
+	application := newTestApp(t)
 	if _, err := application.RegisterWorkspace(ctx, app.RegisterWorkspaceInput{
 		Path:          wsDir,
 		Slug:          "demo-ws",
@@ -146,6 +221,10 @@ printf '{"args":"%s","stdin":%s}\n' "$*" "${payload:-null}"
 	}
 	if !slices.Contains(toolNames, "gf_plugin_demo_echo") {
 		t.Fatalf("expected tools/list to include gf_plugin_demo_echo, got %v", toolNames)
+	}
+
+	if strings.Contains(lines[1], ";base64,") {
+		t.Fatalf("expected inline base64 to be stripped from MCP result: %s", lines[1])
 	}
 
 	var callResp struct {
