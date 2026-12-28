@@ -5,13 +5,13 @@ Contributor and AI agent guide for `GForge` (`github.com/GeWuYou/GForge`), an AI
 ## Architecture Boundaries
 
 - **Single Static Binary (`gforge`)**: Go 1.26, strictly `CGO_ENABLED=0`, serving four surfaces from one process:
-  1. `gforge <domain> <action> --json` (CLI, English-first)
-  2. `gforge mcp` (zero-dependency JSON-RPC 2.0 MCP server over stdio, shared with `POST /mcp` Streamable HTTP)
-  3. `gforge daemon` / `gforge studio` (local `127.0.0.1` HTTP + 120ms coalescing SSE + `//go:embed` React 19 SPA)
+  1. `gforge <domain> <action> --json` (CLI-first, English-first; supports `--server <url>`, `--token <tok>`, `--review-store <uri>`, `--preview-store <uri>`)
+  2. `gforge mcp [--profile <csv>] [--all-tools]` (zero-dependency JSON-RPC 2.0 MCP server over stdio & `POST /mcp`; defaults to the lean 6-tool Core Facade `< 4 KB` schema budget with opt-in domain profiles)
+  3. `gforge daemon` / `gforge studio` (local `127.0.0.1` HTTP + binary `/blobs/` ETag/Range streaming + scoped 120ms coalescing SSE + `//go:embed` React 19 SPA)
   4. `gforge-<name>` external plugin protocol (JSON manifest handshake + stdin/stdout delegation for external/ML tools)
 - **OpenAPI & JSON Schemas (Single Source of Truth)**:
   - `openapi/openapi.yaml` governs `/api/v1/*`. Run `just generate-api` to regenerate `backend/internal/api/generated/api.gen.go` and `frontend/src/api/generated/schema.d.ts`. Never hand-edit generated files.
-  - `schemas/*.v1.schema.json` governs disk-persisted project configs (`gforge.toml`, `biome-theme.v1`, `palette-feedback.v1`, `plugin-manifest.v1`).
+  - `schemas/*.schema.json` governs disk-persisted project configs (`gforge.toml` v1/v2 with read-only `mode = "observe"` and pluggable `ReviewStore`/`BlobStore` URIs, `biome-theme.v1`, `palette-feedback.v1`, `plugin-manifest.v1`).
 - **Backend Layers (`backend/`)**:
   - `backend/cmd/gforge/`: entry point and explicit constructor assembly (`assemble.go`). Zero `init()` side effects.
   - `backend/internal/domain/`: pure Go domain math, OKLCH color science, Hue-Shifted Ramp synthesis, `PAL001–PAL004` gates, Brettel CVD simulation, and deterministic exporters. MUST NOT import Gin, generated DTOs, `database/sql`, `os/exec`, or `fsnotify`.
@@ -29,7 +29,9 @@ Contributor and AI agent guide for `GForge` (`github.com/GeWuYou/GForge`), an AI
 
 ## AI-Native Parity (Hard Invariant)
 
-Every operational `/api/v1/*` endpoint in `openapi/openapi.yaml` MUST be exposed in **both** the `gforge` CLI (`backend/internal/cli/`) and the MCP server (`backend/internal/mcpserver/`, `gf_*` tools) in the same change, unless explicitly exempted (`probe_only` or `sse_ui_stream`) in `checks/backend/ai-native-parity.json`. Enforced by `just check-ai-native-parity`.
+GForge is **CLI-first with a lean MCP Core Facade**:
+- Every operational `/api/v1/*` endpoint in `openapi/openapi.yaml` MUST be exposed in the `gforge` CLI (`backend/internal/cli/`, `--json` output) unless explicitly exempted (`probe_only` or `sse_ui_stream`) in `checks/backend/ai-native-parity.json`.
+- Default `gforge mcp` exposes the 6-tool Core Facade (`gf_context`, `gf_inbox`, `gf_feedback`, `gf_audit`, `gf_deliver`, `gf_schema`, `<= 8` tools, `< 4 KB` `tools/list` schema budget, zero inline base64 payloads). Domain-specific MCP tools remain opt-in via `--profile <csv>` or `--all-tools`. Enforced by `just check-ai-native-parity`.
 
 ## Quality & Public Neutrality Rules
 

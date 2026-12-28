@@ -1,5 +1,17 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "mcpFacade": {
+    "maxDefaultTools": 8,
+    "maxToolsListBytes": 4096,
+    "coreTools": [
+      "gf_context",
+      "gf_inbox",
+      "gf_feedback",
+      "gf_audit",
+      "gf_deliver",
+      "gf_schema"
+    ]
+  },
   "operations": {
     "getDoctorReport": {
       "cli": "doctor",

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
 )
@@ -16,15 +17,71 @@ func (s *Server) allTools(ctx context.Context) []toolDefinition {
 	rw := &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(false), IdempotentHint: boolPtr(true)}
 	del := &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(true), IdempotentHint: boolPtr(true)}
 
-	builtIn := coreTools(ro, rw, del)
-	builtIn = append(builtIn, paletteTools(ro, rw)...)
-	builtIn = append(builtIn, uiChromeTools(ro, rw)...)
-	builtIn = append(builtIn, spriteTools(ro, rw)...)
-	builtIn = append(builtIn, audioTools(ro, rw)...)
-	builtIn = append(builtIn, portraitTools(ro, rw)...)
-	builtIn = append(builtIn, mediaQATools(ro, rw)...)
-	builtIn = append(builtIn, reviewTools(ro, rw)...)
+	builtIn := coreFacadeTools(ro, rw)
+	if s.opts.AllTools {
+		builtIn = appendUniqueTools(builtIn,
+			coreTools(ro, rw, del),
+			paletteTools(ro, rw),
+			uiChromeTools(ro, rw),
+			spriteTools(ro, rw),
+			audioTools(ro, rw),
+			portraitTools(ro, rw),
+			mediaQATools(ro, rw),
+			reviewTools(ro, rw),
+		)
+	} else if len(s.opts.Profiles) > 0 {
+		builtIn = s.appendProfileTools(builtIn, ro, rw, del)
+	}
 	return append(builtIn, s.pluginTools(ctx, builtIn)...)
+}
+
+func (s *Server) appendProfileTools(base []toolDefinition, ro, rw, del *toolAnnotations) []toolDefinition {
+	groups := map[string]func() []toolDefinition{
+		"system":   func() []toolDefinition { return coreTools(ro, rw, del) },
+		"palette":  func() []toolDefinition { return paletteTools(ro, rw) },
+		"uichrome": func() []toolDefinition { return uiChromeTools(ro, rw) },
+		"sprite":   func() []toolDefinition { return spriteTools(ro, rw) },
+		"audio":    func() []toolDefinition { return audioTools(ro, rw) },
+		"portrait": func() []toolDefinition { return portraitTools(ro, rw) },
+		"mediaqa":  func() []toolDefinition { return mediaQATools(ro, rw) },
+		"review":   func() []toolDefinition { return reviewTools(ro, rw) },
+	}
+	out := base
+	for _, raw := range s.opts.Profiles {
+		name := strings.ToLower(strings.TrimSpace(raw))
+		if name == "" || name == "core" {
+			continue
+		}
+		if name == "all" {
+			return appendUniqueTools(out,
+				coreTools(ro, rw, del), paletteTools(ro, rw), uiChromeTools(ro, rw),
+				spriteTools(ro, rw), audioTools(ro, rw), portraitTools(ro, rw),
+				mediaQATools(ro, rw), reviewTools(ro, rw),
+			)
+		}
+		if fn, ok := groups[name]; ok {
+			out = appendUniqueTools(out, fn())
+		}
+	}
+	return out
+}
+
+func appendUniqueTools(base []toolDefinition, lists ...[]toolDefinition) []toolDefinition {
+	seen := make(map[string]struct{}, len(base))
+	for _, t := range base {
+		seen[t.Name] = struct{}{}
+	}
+	out := base
+	for _, list := range lists {
+		for _, t := range list {
+			if _, ok := seen[t.Name]; ok {
+				continue
+			}
+			seen[t.Name] = struct{}{}
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 func coreTools(ro, rw, del *toolAnnotations) []toolDefinition {
@@ -120,6 +177,9 @@ func coreTools(ro, rw, del *toolAnnotations) []toolDefinition {
 }
 
 func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.RawMessage) toolCallResult {
+	if res, handled := s.dispatchFacadeTool(ctx, name, rawArgs); handled {
+		return res
+	}
 	handlers := map[string]func(context.Context, json.RawMessage) toolCallResult{
 		"gf_doctor":             s.toolDoctor,
 		"gf_list_plugins":       s.toolListPlugins,

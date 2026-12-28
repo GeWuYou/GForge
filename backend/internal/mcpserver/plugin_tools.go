@@ -9,9 +9,28 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/GeWuYou/GForge/internal/plugin"
 )
+
+func (s *Server) cachedPlugins(ctx context.Context) []plugin.Info {
+	if s.app == nil {
+		return nil
+	}
+	s.pluginCacheMu.Lock()
+	defer s.pluginCacheMu.Unlock()
+	if !s.pluginCacheAt.IsZero() && time.Since(s.pluginCacheAt) < pluginCacheTTL {
+		out := make([]plugin.Info, len(s.pluginCache))
+		copy(out, s.pluginCache)
+		return out
+	}
+	plugins := s.app.ListPlugins(ctx, "")
+	s.pluginCache = make([]plugin.Info, len(plugins))
+	copy(s.pluginCache, plugins)
+	s.pluginCacheAt = time.Now()
+	return plugins
+}
 
 func (s *Server) pluginTools(ctx context.Context, builtIn []toolDefinition) []toolDefinition {
 	if s.app == nil {
@@ -22,7 +41,7 @@ func (s *Server) pluginTools(ctx context.Context, builtIn []toolDefinition) []to
 		seen[t.Name] = struct{}{}
 	}
 
-	plugins := s.app.ListPlugins(ctx, "")
+	plugins := s.cachedPlugins(ctx)
 	var out []toolDefinition
 	for _, p := range plugins {
 		for _, spec := range p.MCPTools {

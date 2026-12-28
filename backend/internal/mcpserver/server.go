@@ -13,15 +13,26 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/plugin"
 )
 
 // Supported MCP protocol versions negotiated during initialize.
 const (
 	defaultProtocolVersion = "2024-11-05"
 	LatestProtocolVersion  = "2025-06-18"
+	pluginCacheTTL         = 30 * time.Second
+	inlineTextSummaryLimit = 1024
 )
+
+// Options configures which MCP tools are advertised in tools/list.
+type Options struct {
+	Profiles []string
+	AllTools bool
+}
 
 // IsSupportedProtocolVersion reports whether v is a supported MCP protocol revision.
 func IsSupportedProtocolVersion(v string) bool {
@@ -35,17 +46,26 @@ func IsSupportedProtocolVersion(v string) bool {
 
 // Server serves GForge MCP tools over stdio or Streamable HTTP.
 type Server struct {
-	app     *app.App
-	version string
+	app           *app.App
+	version       string
+	opts          Options
+	pluginCacheMu sync.Mutex
+	pluginCacheAt time.Time
+	pluginCache   []plugin.Info
 }
 
-// New constructs a new MCP server backed by app.App.
+// New constructs a new MCP server backed by app.App using the default 6-tool Core Facade.
 func New(application *app.App) *Server {
+	return NewWithOptions(application, Options{})
+}
+
+// NewWithOptions constructs an MCP server with explicit tool profile / catalog options.
+func NewWithOptions(application *app.App, opts Options) *Server {
 	version := "dev"
 	if application != nil && strings.TrimSpace(application.Build().Version) != "" {
 		version = application.Build().Version
 	}
-	return &Server{app: application, version: version}
+	return &Server{app: application, version: version, opts: opts}
 }
 
 type rpcRequest struct {
@@ -218,10 +238,52 @@ func marshalNoEscape(v any) ([]byte, error) {
 }
 
 func okResult(payload any) toolCallResult {
-	encoded, _ := marshalNoEscape(payload)
+	clean := sanitizePayload(payload)
+	encoded, _ := marshalNoEscape(clean)
+	text := string(encoded)
+	if len(encoded) > inlineTextSummaryLimit {
+		text = fmt.Sprintf("Structured JSON payload (%d bytes) returned in structuredContent.", len(encoded))
+	}
 	return toolCallResult{
-		Content:           []toolContent{{Type: "text", Text: string(encoded)}},
-		StructuredContent: payload,
+		Content:           []toolContent{{Type: "text", Text: text}},
+		StructuredContent: clean,
+	}
+}
+
+func sanitizePayload(payload any) any {
+	raw, err := marshalNoEscape(payload)
+	if err != nil {
+		return payload
+	}
+	if !bytes.Contains(raw, []byte(";base64,")) {
+		return payload
+	}
+	var generic any
+	if err := json.Unmarshal(raw, &generic); err != nil {
+		return payload
+	}
+	return stripInlineBase64(generic)
+}
+
+func stripInlineBase64(v any) any {
+	switch x := v.(type) {
+	case string:
+		if strings.HasPrefix(x, "data:") && strings.Contains(x, ";base64,") {
+			return "[omitted-inline-base64; fetch via previewUrl]"
+		}
+		return x
+	case map[string]any:
+		for k, val := range x {
+			x[k] = stripInlineBase64(val)
+		}
+		return x
+	case []any:
+		for i, val := range x {
+			x[i] = stripInlineBase64(val)
+		}
+		return x
+	default:
+		return v
 	}
 }
 
