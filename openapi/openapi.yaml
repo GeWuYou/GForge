@@ -1820,6 +1820,8 @@ components:
         restarting: { type: boolean }
         action: { type: string }
         message: { type: string }
+        checkError: { type: string }
+        fromCache: { type: boolean }
 
     AssetFeedback:
       type: object

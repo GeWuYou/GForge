@@ -32,6 +32,7 @@ if (report.totalViolations > 0) {
     ['skeleton', report.skeleton],
     ['ui', report.ui],
     ['themeTokens', report.themeTokens],
+    ['a11y', report.a11y],
   ] as const
 
   process.stderr.write(

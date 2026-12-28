@@ -1,4 +1,4 @@
-import { memo, type MouseEvent } from 'react'
+import { memo, useRef, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Tooltip } from '@gewuyou/gkit-ui'
 import { CheckCircle2, ExternalLink, Eye, Pause, Play, Volume2, XCircle } from 'lucide-react'
@@ -28,18 +28,24 @@ export const AssetSelectCell = memo(function AssetSelectCell({
   onToggleCheck,
 }: AssetSelectCellProps) {
   const { t } = useI18n()
+  const shiftPressedRef = useRef(false)
   return (
     <div
-      onClick={(e: MouseEvent) => {
-        e.stopPropagation()
-        onToggleCheck(index, row.rowKey, e.shiftKey)
+      role="presentation"
+      onClickCapture={(e: MouseEvent) => {
+        shiftPressedRef.current = e.shiftKey
       }}
+      onClick={(e: MouseEvent) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
       className="inline-flex items-center"
     >
       <AppCheckbox
         checked={isSelected}
         ariaLabel={`${t.table.selectRow} ${row.name}`}
-        onCheckedChange={() => undefined}
+        onCheckedChange={() => {
+          onToggleCheck(index, row.rowKey, shiftPressedRef.current)
+          shiftPressedRef.current = false
+        }}
       />
     </div>
   )
@@ -176,7 +182,11 @@ export const AssetStatusCell = memo(function AssetStatusCell({
 }: AssetStatusCellProps) {
   const { t } = useI18n()
   return (
-    <div onClick={(e) => e.stopPropagation()}>
+    <div
+      role="presentation"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
       <AppSelect
         layout="inline"
         value={row.status}
@@ -205,7 +215,12 @@ export const AssetActionsCell = memo(function AssetActionsCell({
 }: AssetActionsCellProps) {
   const { t } = useI18n()
   return (
-    <div className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+    <div
+      role="presentation"
+      className="inline-flex items-center gap-1"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
       {row.previewUrl ? (
         <Tooltip content={t.table.compareBtn}>
           <AppButton
@@ -268,8 +283,16 @@ export const AssetMobileCard = memo(function AssetMobileCard({
   const { t } = useI18n()
   return (
     <div
+      role="group"
+      tabIndex={0}
       data-active={isActive ? 'true' : 'false'}
       onClick={() => onActivate(index, row)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          onActivate(index, row)
+        }
+      }}
       className={cn(
         'space-y-2.5 rounded-[var(--app-radius-surface)] border p-3 text-xs transition-colors',
         isActive
@@ -304,7 +327,11 @@ export const AssetMobileCard = memo(function AssetMobileCard({
         <AssetStatusCell row={row} onStatusChange={onStatusChange} />
       </div>
 
-      <div onClick={(e) => e.stopPropagation()}>
+      <div
+        role="presentation"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
         <InlineNoteInput
           value={row.notes}
           placeholder={t.table.notesPlaceholder}

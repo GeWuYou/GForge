@@ -105,6 +105,8 @@ func (a *App) fallbackCachedUpdate(ctx context.Context, ch string, fetchErr erro
 			CanApply:         !selfupdate.IsLocalDevBuild(a.build.Version),
 			Action:           selfupdate.ActionCheckOnly,
 			Message:          "Using cached release metadata (" + fetchErr.Error() + ")",
+			CheckError:       fetchErr.Error(),
+			FromCache:        true,
 		}
 	}
 	now := time.Now().UTC()
@@ -119,6 +121,7 @@ func (a *App) fallbackCachedUpdate(ctx context.Context, ch string, fetchErr erro
 		CanApply:        false,
 		Action:          selfupdate.ActionCheckOnly,
 		Message:         "Unable to reach upstream releases: " + fetchErr.Error(),
+		CheckError:      fetchErr.Error(),
 	}
 }
 

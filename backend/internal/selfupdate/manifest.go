@@ -9,7 +9,6 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -21,6 +20,22 @@ const (
 	maxManifestBytes     = 1 << 20
 	maxManifestShaBytes  = 4 << 10
 )
+
+// ManifestIntegrityError indicates a release manifest failed cryptographic,
+// structural, or version/tag integrity verification and must always fail closed.
+type ManifestIntegrityError struct {
+	Reason string
+	Err    error
+}
+
+func (e *ManifestIntegrityError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("%s: %v", e.Reason, e.Err)
+	}
+	return e.Reason
+}
+
+func (e *ManifestIntegrityError) Unwrap() error { return e.Err }
 
 // ReleaseManifest mirrors the checksum-verified release-manifest.json published alongside GForge releases.
 type ReleaseManifest struct {
@@ -35,7 +50,7 @@ type ReleaseManifest struct {
 
 // verifyOptionalManifest verifies release-manifest.json against release-manifest.json.sha256
 // when both assets are attached to the GitHub Release, failing closed on any tamper or mismatch.
-func verifyOptionalManifest(ctx context.Context, client *http.Client, opts Options, rel githubRelease) (bool, error) {
+func verifyOptionalManifest(ctx context.Context, client *http.Client, opts Options, rel githubRelease) (*ReleaseManifest, bool, error) {
 	var manifestURL, shaURL string
 	for _, a := range rel.Assets {
 		switch a.Name {
@@ -46,44 +61,48 @@ func verifyOptionalManifest(ctx context.Context, client *http.Client, opts Optio
 		}
 	}
 	if manifestURL == "" || shaURL == "" {
-		return false, nil
+		return nil, false, nil
 	}
 
 	manifestRaw, err := downloadBytesLimited(ctx, client, opts, manifestURL, maxManifestBytes)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	shaRaw, err := downloadBytesLimited(ctx, client, opts, shaURL, maxManifestShaBytes)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	expected := firstChecksumToken(string(shaRaw))
 	if !isHexSHA256(expected) {
-		return false, errors.New("invalid release-manifest.json.sha256 format")
+		return nil, false, &ManifestIntegrityError{Reason: "invalid release-manifest.json.sha256 format"}
 	}
 	sum := sha256.Sum256(manifestRaw)
 	actual := hex.EncodeToString(sum[:])
 	if subtle.ConstantTimeCompare([]byte(actual), []byte(expected)) != 1 {
-		return false, errors.New("release-manifest.json SHA-256 mismatch")
+		return nil, false, &ManifestIntegrityError{Reason: "release-manifest.json SHA-256 mismatch"}
 	}
 
 	var m ReleaseManifest
 	if err := json.Unmarshal(manifestRaw, &m); err != nil {
-		return false, fmt.Errorf("parse release-manifest.json: %w", err)
+		return nil, false, &ManifestIntegrityError{Reason: "parse release-manifest.json", Err: err}
 	}
 	if m.SchemaVersion != 1 || m.ReleaseTag != rel.TagName {
-		return false, fmt.Errorf(
-			"release-manifest.json tag/schema mismatch (got schema=%d tag=%q, want tag=%q)",
-			m.SchemaVersion, m.ReleaseTag, rel.TagName,
-		)
+		return nil, false, &ManifestIntegrityError{
+			Reason: fmt.Sprintf(
+				"release-manifest.json tag/schema mismatch (got schema=%d tag=%q, want tag=%q)",
+				m.SchemaVersion, m.ReleaseTag, rel.TagName,
+			),
+		}
 	}
 	if NormalizeVersion(m.Version) != NormalizeVersion(rel.TagName) {
-		return false, fmt.Errorf(
-			"release-manifest.json version mismatch (got %q, want %q)",
-			m.Version, rel.TagName,
-		)
+		return nil, false, &ManifestIntegrityError{
+			Reason: fmt.Sprintf(
+				"release-manifest.json version mismatch (got %q, want %q)",
+				m.Version, rel.TagName,
+			),
+		}
 	}
-	return true, nil
+	return &m, true, nil
 }
 
 func firstChecksumToken(raw string) string {

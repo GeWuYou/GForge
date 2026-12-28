@@ -38,6 +38,7 @@ export const dailiesEn = {
     selectRow: 'Select',
     domainFilterLabel: 'Domain',
     selectedCount: 'selected',
+    clearSelection: 'Clear',
     batchApprove: 'Batch Approve',
     batchRevise: 'Batch Revise',
     batchDrop: 'Batch Drop',

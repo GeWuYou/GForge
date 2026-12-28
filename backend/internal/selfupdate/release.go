@@ -87,11 +87,11 @@ func fetchTargetRelease(ctx context.Context, client *http.Client, opts Options) 
 		endpoint := fmt.Sprintf("%s/repos/%s/releases/tags/%s", opts.GitHubAPIBase, opts.Repo, url.PathEscape(tag))
 		raw, err := downloadBytesLimited(ctx, client, opts, endpoint, maxReleasesResponseBytes)
 		if err != nil {
-			return githubRelease{}, fmt.Errorf("fetch release %s from %s: %w", tag, opts.Repo, err)
+			return fetchTargetReleaseWebFallback(ctx, client, opts, fmt.Errorf("fetch release %s from %s: %w", tag, opts.Repo, err))
 		}
 		var rel githubRelease
 		if err := json.Unmarshal(raw, &rel); err != nil {
-			return githubRelease{}, fmt.Errorf("decode GitHub release %s: %w", tag, err)
+			return fetchTargetReleaseWebFallback(ctx, client, opts, fmt.Errorf("decode GitHub release %s: %w", tag, err))
 		}
 		if rel.Draft {
 			return githubRelease{}, fmt.Errorf("release %s is a draft and cannot be installed", tag)
@@ -102,11 +102,11 @@ func fetchTargetRelease(ctx context.Context, client *http.Client, opts Options) 
 	endpoint := fmt.Sprintf("%s/repos/%s/releases?per_page=20", opts.GitHubAPIBase, opts.Repo)
 	raw, err := downloadBytesLimited(ctx, client, opts, endpoint, maxReleasesResponseBytes)
 	if err != nil {
-		return githubRelease{}, fmt.Errorf("fetch releases from %s: %w", opts.Repo, err)
+		return fetchTargetReleaseWebFallback(ctx, client, opts, fmt.Errorf("fetch releases from %s: %w", opts.Repo, err))
 	}
 	var releases []githubRelease
 	if err := json.Unmarshal(raw, &releases); err != nil {
-		return githubRelease{}, fmt.Errorf("decode GitHub releases: %w", err)
+		return fetchTargetReleaseWebFallback(ctx, client, opts, fmt.Errorf("decode GitHub releases: %w", err))
 	}
 	best, ok := selectBestRelease(releases, opts.Channel)
 	if !ok {

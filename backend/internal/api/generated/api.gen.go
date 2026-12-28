@@ -2904,9 +2904,11 @@ type UpdateResult struct {
 	AssetSha256      *string              `json:"assetSha256,omitempty"`
 	CanApply         *bool                `json:"canApply,omitempty"`
 	Channel          *UpdateResultChannel `json:"channel,omitempty"`
+	CheckError       *string              `json:"checkError,omitempty"`
 	CheckedAt        *time.Time           `json:"checkedAt,omitempty"`
 	CurrentVersion   string               `json:"currentVersion"`
 	ExecutablePath   *string              `json:"executablePath,omitempty"`
+	FromCache        *bool                `json:"fromCache,omitempty"`
 	GitCommit        *string              `json:"gitCommit,omitempty"`
 	LatestTag        string               `json:"latestTag"`
 	LatestVersion    string               `json:"latestVersion"`

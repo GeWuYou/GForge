@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppDataTable,
+  AppFloatingBatchBar,
   AppListPanel,
   TooltipProvider,
+  useDeferredPending,
+  usePageBounds,
   useTableColumnSettings,
   type AppliedFilterChip,
 } from '@gewuyou/gkit-ui'
+import { Check, RotateCcw, X } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
 import { useI18n } from '@/locales'
@@ -22,6 +26,7 @@ import {
   type AssetTableRow,
   type TablePreset,
 } from './tableUtils'
+import { useAssetAudioPreview } from './useAssetAudioPreview'
 import { useAssetTableColumns } from './useAssetTableColumns'
 import { useAssetTableKeyboard } from './useAssetTableKeyboard'
 
@@ -87,10 +92,8 @@ export function AssetDataTable({
   const [activeIndex, setActiveIndex] = useState(0)
   const [compareTarget, setCompareTarget] = useState<CompareTarget | null>(null)
   const [compareRow, setCompareRow] = useState<AssetTableRow | null>(null)
-  const [playingKey, setPlayingKey] = useState<string | null>(null)
-  const [loopAudio, setLoopAudio] = useState(false)
   const lastClickedIdxRef = useRef<number | null>(null)
-  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const { playingKey, loopAudio, setLoopAudio, stopAudio, togglePlayAudio } = useAssetAudioPreview()
 
   const filteredClientRows = useMemo(
     () =>
@@ -108,6 +111,7 @@ export function AssetDataTable({
   const totalCount = serverMode ? serverMode.total : filteredClientRows.length
   const totalPages = Math.max(1, Math.ceil(totalCount / Math.max(1, query.pageSize)))
   const safePage = Math.min(Math.max(1, query.page), totalPages)
+  const deferredLoading = useDeferredPending(loading)
 
   const pageRows = useMemo(() => {
     if (serverMode) return rows
@@ -126,45 +130,6 @@ export function AssetDataTable({
 
   const clampedIndex = pageRows.length > 0 ? Math.min(activeIndex, pageRows.length - 1) : 0
   const activeRow = pageRows[clampedIndex] ?? null
-
-  useEffect(() => {
-    if (audioRef.current) audioRef.current.loop = loopAudio
-  }, [loopAudio])
-
-  useEffect(
-    () => () => {
-      audioRef.current?.pause()
-      audioRef.current = null
-    },
-    [],
-  )
-
-  const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause()
-      audioRef.current.currentTime = 0
-    }
-    setPlayingKey(null)
-  }, [])
-
-  const togglePlayAudio = useCallback(
-    (row: AssetTableRow) => {
-      if (!row.previewUrl) return
-      if (playingKey === row.rowKey && audioRef.current) {
-        audioRef.current.pause()
-        setPlayingKey(null)
-        return
-      }
-      audioRef.current?.pause()
-      const el = new Audio(row.previewUrl)
-      el.loop = loopAudio
-      el.onended = () => setPlayingKey((cur) => (cur === row.rowKey ? null : cur))
-      audioRef.current = el
-      setPlayingKey(row.rowKey)
-      void el.play().catch(() => setPlayingKey(null))
-    },
-    [loopAudio, playingKey],
-  )
 
   const openCompare = useCallback((row: AssetTableRow) => {
     setCompareRow(row)
@@ -194,6 +159,20 @@ export function AssetDataTable({
     },
     [updateQuery],
   )
+
+  const clientPagination = useMemo(
+    () =>
+      serverMode
+        ? undefined
+        : { page: query.page, pageSize: query.pageSize, total: filteredClientRows.length },
+    [serverMode, query.page, query.pageSize, filteredClientRows.length],
+  )
+  usePageBounds({
+    page: query.page,
+    pageSize: query.pageSize,
+    pagination: clientPagination,
+    onPageChange: handlePageChange,
+  })
 
   useAssetTableKeyboard({
     compareOpen: Boolean(compareTarget),
@@ -398,14 +377,12 @@ export function AssetDataTable({
               appliedFilters={appliedFilters}
               showDomainFilter={showDomainFilter}
               allPageSelected={allPageSelected}
-              selectedCount={selectedRows.length}
               loopAudio={loopAudio}
               columnSettings={columnSettings}
               onQueryChange={updateQuery}
               onToggleSelectAll={handleToggleSelectAll}
               onToggleLoopAudio={() => setLoopAudio((prev) => !prev)}
               onCopyAiCommand={() => void handleCopyAiCmd()}
-              onApplyBatch={applyBatch}
             />
           }
           footer={
@@ -421,7 +398,7 @@ export function AssetDataTable({
             rowKey={(row) => row.rowKey}
             renderMobileCard={renderMobileCard}
             mobileCardsTestId="asset-table-mobile-cards"
-            loading={loading}
+            loading={deferredLoading}
             error={error}
             onRetry={onRetry}
             empty={
@@ -445,6 +422,34 @@ export function AssetDataTable({
             }}
           />
         </AppListPanel>
+
+        <AppFloatingBatchBar
+          visible={selectedRows.length > 0}
+          selectionLabel={`${selectedRows.length} ${t.table.selectedCount}`}
+          primaryAction={{
+            label: t.table.batchApprove,
+            onClick: () => applyBatch('approved'),
+            icon: <Check className="h-3.5 w-3.5" />,
+          }}
+          secondaryActions={[
+            {
+              key: 'revise',
+              label: t.table.batchRevise,
+              onClick: () => applyBatch('revise'),
+              variant: 'secondary',
+              icon: <RotateCcw className="h-3.5 w-3.5" />,
+            },
+            {
+              key: 'drop',
+              label: t.table.batchDrop,
+              onClick: () => applyBatch('dropped'),
+              variant: 'ghost',
+              icon: <X className="h-3.5 w-3.5" />,
+            },
+          ]}
+          onClear={() => setSelectedKeys(new Set())}
+          clearLabel={t.table.clearSelection}
+        />
 
         <CompareLightbox
           open={Boolean(compareTarget)}
