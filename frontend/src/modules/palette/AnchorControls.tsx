@@ -86,6 +86,7 @@ export function AnchorControls({ biome, onAnchorChange }: AnchorControlsProps) {
                 {t.palette.anchorStops}
               </span>
               <AppSelect
+                layout="inline"
                 value={String(currentAnchor.rampStops)}
                 onValueChange={(val) => {
                   const n = Number(val)

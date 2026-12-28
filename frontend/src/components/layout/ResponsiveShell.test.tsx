@@ -45,9 +45,10 @@ describe('ResponsiveShell components', () => {
     vi.clearAllMocks()
   })
 
-  it('AppSelect enforces single-line truncation classes on trigger and value wrapper', () => {
+  it('AppSelect enforces single-line truncation classes and bounded layout width', () => {
     render(
       <AppSelect
+        layout="compact"
         value="a"
         onValueChange={vi.fn()}
         triggerTestId="test-select"
@@ -58,10 +59,8 @@ describe('ResponsiveShell components', () => {
 
     const trigger = screen.getByTestId('test-select')
     expect(trigger.className).toContain('min-w-0')
-    expect(trigger.className).toContain('whitespace-nowrap')
-    expect(trigger.className).toContain('overflow-hidden')
-    const valueWrapper = trigger.querySelector('span.truncate')
-    expect(valueWrapper).not.toBeNull()
+    expect(trigger.className).toContain('[&>span]:truncate')
+    expect(trigger.className).toContain('w-[var(--app-select-compact-w)]')
   })
 
   it('WorkspaceSwitcher switches workspaces and triggers register/manage in expanded and collapsed modes', () => {

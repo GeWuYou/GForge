@@ -9,6 +9,75 @@ import type {
 export type TablePreset = 'all' | 'changed' | 'unreviewed' | 'revise' | 'failed' | 'staged'
 export type TableSortKey = 'name' | 'status' | 'gate' | 'updated'
 
+export interface AssetTableQueryState {
+  search: string
+  preset: TablePreset
+  domainFilter: 'all' | AssetDomain
+  sortKey: TableSortKey
+  page: number
+  pageSize: number
+}
+
+export const DEFAULT_TABLE_PAGE_SIZE = 25
+export const TABLE_PAGE_SIZES = [10, 25, 50, 100] as const
+
+export function createInitialTableQuery(
+  initialPreset: TablePreset = 'all',
+  domainFilter: 'all' | AssetDomain = 'all',
+): AssetTableQueryState {
+  return {
+    search: '',
+    preset: initialPreset,
+    domainFilter,
+    sortKey: 'name',
+    page: 1,
+    pageSize: DEFAULT_TABLE_PAGE_SIZE,
+  }
+}
+
+export function mergeTableQuery(
+  prev: AssetTableQueryState,
+  patch: Partial<AssetTableQueryState>,
+): AssetTableQueryState {
+  const resetsPage =
+    (patch.search !== undefined && patch.search !== prev.search) ||
+    (patch.preset !== undefined && patch.preset !== prev.preset) ||
+    (patch.domainFilter !== undefined && patch.domainFilter !== prev.domainFilter) ||
+    (patch.sortKey !== undefined && patch.sortKey !== prev.sortKey) ||
+    (patch.pageSize !== undefined && patch.pageSize !== prev.pageSize)
+  return {
+    ...prev,
+    ...patch,
+    page: patch.page ?? (resetsPage ? 1 : prev.page),
+  }
+}
+
+export function computePresetCounts(
+  rows: readonly AssetTableRow[],
+  domainFilter: 'all' | AssetDomain = 'all',
+): Record<TablePreset, number> {
+  const counts: Record<TablePreset, number> = {
+    all: 0,
+    changed: 0,
+    unreviewed: 0,
+    revise: 0,
+    failed: 0,
+    staged: 0,
+  }
+  for (const row of rows) {
+    if (domainFilter !== 'all' && row.domain !== domainFilter) continue
+    counts.all++
+    if (row.gitStatus && row.gitStatus !== 'clean') counts.changed++
+    if (row.status === 'pending') counts.unreviewed++
+    if (row.status === 'revise') counts.revise++
+    if (!row.auditPassed || row.failCount > 0) counts.failed++
+    if (row.origin === 'staged' || row.origin?.startsWith('staged:') || row.kind === 'staged') {
+      counts.staged++
+    }
+  }
+  return counts
+}
+
 export interface AssetTableRow {
   rowKey: string
   domain: AssetDomain
@@ -159,7 +228,14 @@ export function filterAndSortRows(
     if (opts.preset === 'unreviewed' && row.status !== 'pending') return false
     if (opts.preset === 'revise' && row.status !== 'revise') return false
     if (opts.preset === 'failed' && row.auditPassed && row.failCount === 0) return false
-    if (opts.preset === 'staged' && row.origin !== 'staged') return false
+    if (
+      opts.preset === 'staged' &&
+      row.origin !== 'staged' &&
+      !row.origin?.startsWith('staged:') &&
+      row.kind !== 'staged'
+    ) {
+      return false
+    }
     if (!q) return true
     return (
       row.name.toLowerCase().includes(q) ||

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import type { WorkspaceSummary } from '@/api/client'
 import { useAppStore, type AccentPreset } from '@/app/store'
+import { AppScrollArea } from '@/components/AppScrollArea'
 import { BrandMark } from '@/components/branding/BrandMark'
 import { cn } from '@/components/cn'
 import { useI18n, type Locale } from '@/locales'
@@ -141,7 +142,7 @@ export function AppShellMobileDrawer({
             />
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <AppScrollArea className="min-h-0 flex-1">
             <nav className="space-y-3 p-3">
               <div className="space-y-1">
                 <div className="px-3 text-[11px] font-semibold tracking-wider text-[var(--app-fg-faint)] uppercase">
@@ -330,7 +331,7 @@ export function AppShellMobileDrawer({
                 </div>
               </div>
             </div>
-          </div>
+          </AppScrollArea>
 
           <div className="shrink-0 border-t border-[var(--app-border)] p-3">
             <button

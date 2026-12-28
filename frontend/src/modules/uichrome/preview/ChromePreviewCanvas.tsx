@@ -4,6 +4,7 @@ import type { BakedPlatePreview, UiChromePlateSpec, UiChromePlateState } from '@
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { AppHorizontalScroll, AppScrollArea } from '@/components/AppScrollArea'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { CHROME_BACKDROP_HEX } from './chromeDefaults'
@@ -123,8 +124,10 @@ export function ChromePreviewCanvas({
             {plate.width}×{plate.height}px
           </span>
         </div>
-        <div
-          className="flex min-h-[140px] items-center justify-center overflow-auto rounded-[var(--app-radius-control)] border border-[var(--app-border)] p-4"
+        <AppScrollArea
+          orientation="both"
+          className="h-[180px] rounded-[var(--app-radius-control)] border border-[var(--app-border)]"
+          viewportClassName="flex items-center justify-center p-4"
           style={backdropStyle}
         >
           {activeBake ? (
@@ -173,7 +176,7 @@ export function ChromePreviewCanvas({
               {t.uiChrome.noBakedPreview}
             </span>
           )}
-        </div>
+        </AppScrollArea>
       </div>
     )
   }
@@ -249,8 +252,9 @@ export function ChromePreviewCanvas({
           </AppBadge>
         </AppCardHeader>
         <AppCardContent>
-          <div
-            className="flex flex-wrap items-start justify-around gap-5 overflow-x-auto rounded-[var(--app-radius-control)] border border-[var(--app-border)] p-5"
+          <AppHorizontalScroll
+            className="rounded-[var(--app-radius-control)] border border-[var(--app-border)]"
+            trackClassName="flex flex-wrap items-start justify-around gap-5 p-5"
             style={backdropStyle}
           >
             {activeBake ? (
@@ -325,7 +329,7 @@ export function ChromePreviewCanvas({
                 {t.uiChrome.noBakedPreview}
               </span>
             )}
-          </div>
+          </AppHorizontalScroll>
         </AppCardContent>
       </AppCard>
     </div>

@@ -15,6 +15,7 @@ const THEME_STORAGE_KEY = 'gforge.theme'
 const ACCENT_STORAGE_KEY = 'gforge.accent'
 const SIDEBAR_STORAGE_KEY = 'gforge.sidebarCollapsed'
 const WORKSPACE_STORAGE_KEY = 'gforge.activeWorkspaceSlug'
+const PAGE_TABS_STORAGE_KEY = 'gforge.pageTabsEnabled'
 
 function readInitialTheme(): ThemeMode {
   if (typeof window !== 'undefined') {
@@ -64,6 +65,17 @@ function readInitialWorkspaceSlug(): string | null {
   return null
 }
 
+function readInitialPageTabsEnabled(): boolean {
+  if (typeof window !== 'undefined') {
+    try {
+      return window.localStorage.getItem(PAGE_TABS_STORAGE_KEY) !== '0'
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
+  return true
+}
+
 function syncFavicon(theme: ThemeMode, accent: AccentPreset): void {
   if (typeof document === 'undefined') return
   const href = `/favicons/${theme}-${accent}.svg`
@@ -105,6 +117,7 @@ interface AppState {
   accent: AccentPreset
   locale: Locale
   sidebarCollapsed: boolean
+  pageTabsEnabled: boolean
   activeWorkspaceSlug: string | null
   updateModalOpen: boolean
   commandOpen: boolean
@@ -117,6 +130,8 @@ interface AppState {
   toggleLocale: () => void
   setSidebarCollapsed: (collapsed: boolean) => void
   toggleSidebar: () => void
+  setPageTabsEnabled: (enabled: boolean) => void
+  togglePageTabs: () => void
   setActiveWorkspaceSlug: (slug: string | null) => void
   setUpdateModalOpen: (open: boolean) => void
   setCommandOpen: (open: boolean) => void
@@ -130,6 +145,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   accent: readInitialAccent(),
   locale: useLocaleStore.getState().locale,
   sidebarCollapsed: readInitialSidebar(),
+  pageTabsEnabled: readInitialPageTabsEnabled(),
   activeWorkspaceSlug: readInitialWorkspaceSlug(),
   updateModalOpen: false,
   commandOpen: false,
@@ -168,6 +184,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   toggleSidebar: () => {
     get().setSidebarCollapsed(!get().sidebarCollapsed)
+  },
+  setPageTabsEnabled: (enabled) => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(PAGE_TABS_STORAGE_KEY, enabled ? '1' : '0')
+      } catch {
+        // Ignore storage access errors.
+      }
+    }
+    set({ pageTabsEnabled: enabled })
+  },
+  togglePageTabs: () => {
+    get().setPageTabsEnabled(!get().pageTabsEnabled)
   },
   setActiveWorkspaceSlug: (slug) => {
     if (typeof window !== 'undefined') {

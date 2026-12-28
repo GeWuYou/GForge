@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { Layers } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { AppSlider } from '@/components/AppSlider'
 import {
   BackdropSwitcher,
   getBackdropStyle,
   type PreviewBackdrop,
 } from '@/components/compare/BackdropSwitcher'
-import { AssetDataTable } from '@/components/table/AssetDataTable'
+import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import type { AssetTableRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
 
@@ -15,6 +16,7 @@ export interface ObservedNineSlicePanelProps {
   workspaceSlug: string
   rows: readonly AssetTableRow[]
   loading?: boolean
+  serverMode?: AssetTableServerMode
   onUpdateRow: (row: AssetTableRow, status: FeedbackStatus, notes: string) => void
   onBatchUpdate: (rows: readonly AssetTableRow[], status: FeedbackStatus) => void
   onCopySuccess: (msg: string) => void
@@ -24,6 +26,7 @@ export function ObservedNineSlicePanel({
   workspaceSlug,
   rows,
   loading,
+  serverMode,
   onUpdateRow,
   onBatchUpdate,
   onCopySuccess,
@@ -51,48 +54,48 @@ export function ObservedNineSlicePanel({
           {active?.previewUrl ? (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label className="space-y-1 text-xs text-[var(--app-fg-muted)]">
-                  <span className="flex justify-between">
+                <div className="space-y-1 text-xs text-[var(--app-fg-muted)]">
+                  <div className="flex justify-between">
                     <span>{t.observed.nineSliceWidth}</span>
                     <span className="font-mono">{widthPx}px</span>
-                  </span>
-                  <input
-                    type="range"
+                  </div>
+                  <AppSlider
                     min={64}
                     max={480}
+                    step={1}
                     value={widthPx}
-                    onChange={(e) => setWidthPx(Number(e.target.value))}
-                    className="w-full"
+                    onValueChange={setWidthPx}
+                    ariaLabel={t.observed.nineSliceWidth}
                   />
-                </label>
-                <label className="space-y-1 text-xs text-[var(--app-fg-muted)]">
-                  <span className="flex justify-between">
+                </div>
+                <div className="space-y-1 text-xs text-[var(--app-fg-muted)]">
+                  <div className="flex justify-between">
                     <span>{t.observed.nineSliceHeight}</span>
                     <span className="font-mono">{heightPx}px</span>
-                  </span>
-                  <input
-                    type="range"
+                  </div>
+                  <AppSlider
                     min={36}
                     max={260}
+                    step={1}
                     value={heightPx}
-                    onChange={(e) => setHeightPx(Number(e.target.value))}
-                    className="w-full"
+                    onValueChange={setHeightPx}
+                    ariaLabel={t.observed.nineSliceHeight}
                   />
-                </label>
-                <label className="space-y-1 text-xs text-[var(--app-fg-muted)]">
-                  <span className="flex justify-between">
+                </div>
+                <div className="space-y-1 text-xs text-[var(--app-fg-muted)]">
+                  <div className="flex justify-between">
                     <span>{t.observed.nineSliceMargins}</span>
                     <span className="font-mono">{slicePx}px</span>
-                  </span>
-                  <input
-                    type="range"
+                  </div>
+                  <AppSlider
                     min={2}
                     max={36}
+                    step={1}
                     value={slicePx}
-                    onChange={(e) => setSlicePx(Number(e.target.value))}
-                    className="w-full"
+                    onValueChange={setSlicePx}
+                    ariaLabel={t.observed.nineSliceMargins}
                   />
-                </label>
+                </div>
               </div>
               <div
                 className="flex min-h-[160px] flex-wrap items-center justify-center gap-6 rounded-lg border border-[var(--app-border)] p-6"
@@ -133,8 +136,10 @@ export function ObservedNineSlicePanel({
 
       <AssetDataTable
         workspaceSlug={workspaceSlug}
+        tableId="uichrome-observed-table"
         rows={rows}
         loading={loading}
+        serverMode={serverMode}
         onSelectRow={setSelected}
         onUpdateRow={onUpdateRow}
         onBatchUpdate={onBatchUpdate}

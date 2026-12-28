@@ -1,216 +1,317 @@
-import type { MouseEvent } from 'react'
+import { memo, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { Tooltip } from '@gewuyou/gkit-ui'
 import { CheckCircle2, ExternalLink, Eye, Pause, Play, Volume2, XCircle } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
+import { AppCheckbox } from '@/components/AppCheckbox'
 import { AppSelect } from '@/components/AppSelect'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
+import { InlineNoteInput } from './InlineNoteInput'
 import { isAudioRow, isImageRow, type AssetTableRow } from './tableUtils'
 
 const STATUS_OPTIONS: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
 
-export interface AssetTableRowItemProps {
+export interface AssetSelectCellProps {
+  row: AssetTableRow
+  index: number
+  isSelected: boolean
+  onToggleCheck: (idx: number, rowKey: string, shiftKey: boolean) => void
+}
+
+export const AssetSelectCell = memo(function AssetSelectCell({
+  row,
+  index,
+  isSelected,
+  onToggleCheck,
+}: AssetSelectCellProps) {
+  const { t } = useI18n()
+  return (
+    <div
+      onClick={(e: MouseEvent) => {
+        e.stopPropagation()
+        onToggleCheck(index, row.rowKey, e.shiftKey)
+      }}
+      className="inline-flex items-center"
+    >
+      <AppCheckbox
+        checked={isSelected}
+        ariaLabel={`${t.table.selectRow} ${row.name}`}
+        onCheckedChange={() => undefined}
+      />
+    </div>
+  )
+})
+
+export interface AssetPreviewCellProps {
+  row: AssetTableRow
+  isPlaying: boolean
+  onTogglePlay: (row: AssetTableRow) => void
+  onOpenCompare: (row: AssetTableRow) => void
+}
+
+export const AssetPreviewCell = memo(function AssetPreviewCell({
+  row,
+  isPlaying,
+  onTogglePlay,
+  onOpenCompare,
+}: AssetPreviewCellProps) {
+  const { t } = useI18n()
+  if (isImageRow(row) && row.previewUrl) {
+    return (
+      <button
+        type="button"
+        aria-label={`${t.table.compareBtn} ${row.name}`}
+        onClick={(e) => {
+          e.stopPropagation()
+          onOpenCompare(row)
+        }}
+        className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)]"
+      >
+        <img
+          src={row.previewUrl}
+          alt={row.name}
+          loading="lazy"
+          className="max-h-full max-w-full object-contain"
+        />
+      </button>
+    )
+  }
+  if (isAudioRow(row) && row.previewUrl) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onTogglePlay(row)
+        }}
+        aria-label={isPlaying ? t.table.pauseAudio : t.table.playAudio}
+        className={cn(
+          'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors',
+          isPlaying
+            ? 'border-[var(--app-primary)] bg-[var(--app-primary)] text-[var(--app-on-primary)]'
+            : 'border-[var(--app-border-control)] bg-[var(--app-surface-muted)] text-[var(--app-fg)] hover:border-[var(--app-primary)]',
+        )}
+      >
+        {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+      </button>
+    )
+  }
+  return (
+    <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-faint)]">
+      <Volume2 className="h-3.5 w-3.5 opacity-40" />
+    </span>
+  )
+})
+
+export const AssetNameCell = memo(function AssetNameCell({ row }: { row: AssetTableRow }) {
+  const { t } = useI18n()
+  const asepriteSrc =
+    typeof row.metadata?.asepriteSource === 'string' ? row.metadata.asepriteSource : null
+
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="font-semibold text-[var(--app-fg)]">{row.name}</span>
+        {row.gitStatus && row.gitStatus !== 'clean' ? (
+          <AppBadge tone="warning">
+            {row.gitStatus === 'modified'
+              ? t.table.gitModified
+              : row.gitStatus === 'added'
+                ? t.table.gitAdded
+                : t.table.gitUntracked}
+          </AppBadge>
+        ) : null}
+        {row.stale ? <AppBadge tone="danger">{t.table.staleBadge}</AppBadge> : null}
+        {asepriteSrc ? (
+          <Tooltip content={asepriteSrc}>
+            <span>
+              <AppBadge tone="info">{t.observed.asepriteLinked}</AppBadge>
+            </span>
+          </Tooltip>
+        ) : null}
+      </div>
+      <div className="max-w-[320px] truncate font-mono text-[10px] text-[var(--app-fg-faint)]">
+        {row.relPath || row.targetId}
+      </div>
+    </div>
+  )
+})
+
+export const AssetDomainCell = memo(function AssetDomainCell({ row }: { row: AssetTableRow }) {
+  const { t } = useI18n()
+  return (
+    <div className="flex flex-col gap-0.5">
+      <AppBadge tone="primary">{t.reviews.domains[row.domain]}</AppBadge>
+      {row.kind ? (
+        <span className="truncate font-mono text-[10px] text-[var(--app-fg-muted)]">
+          {row.kind}
+        </span>
+      ) : null}
+    </div>
+  )
+})
+
+export const AssetGateCell = memo(function AssetGateCell({ row }: { row: AssetTableRow }) {
+  const { t } = useI18n()
+  const passed = row.auditPassed && row.failCount === 0
+  return (
+    <AppBadge tone={passed ? 'success' : 'danger'}>
+      {passed ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+      <span>{passed ? t.reviews.auditPass : `${row.failCount} ${t.reviews.auditFail}`}</span>
+    </AppBadge>
+  )
+})
+
+export interface AssetStatusCellProps {
+  row: AssetTableRow
+  onStatusChange: (row: AssetTableRow, next: FeedbackStatus) => void
+}
+
+export const AssetStatusCell = memo(function AssetStatusCell({
+  row,
+  onStatusChange,
+}: AssetStatusCellProps) {
+  const { t } = useI18n()
+  return (
+    <div onClick={(e) => e.stopPropagation()}>
+      <AppSelect
+        layout="inline"
+        value={row.status}
+        onValueChange={(next) => onStatusChange(row, next as FeedbackStatus)}
+        ariaLabel={`${t.palette.feedbackStatus} ${row.name}`}
+        className="h-7 text-xs"
+        options={STATUS_OPTIONS.map((st) => ({
+          value: st,
+          label: t.palette.feedbackStatuses[st],
+        }))}
+      />
+    </div>
+  )
+})
+
+export interface AssetActionsCellProps {
+  row: AssetTableRow
+  onOpenCompare: (row: AssetTableRow) => void
+  onOpenRow?: (row: AssetTableRow) => void
+}
+
+export const AssetActionsCell = memo(function AssetActionsCell({
+  row,
+  onOpenCompare,
+  onOpenRow,
+}: AssetActionsCellProps) {
+  const { t } = useI18n()
+  return (
+    <div className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+      {row.previewUrl ? (
+        <Tooltip content={t.table.compareBtn}>
+          <AppButton
+            size="sm"
+            variant="ghost"
+            aria-label={`${t.table.compareBtn} ${row.name}`}
+            onClick={() => onOpenCompare(row)}
+          >
+            <Eye className="h-3.5 w-3.5" />
+          </AppButton>
+        </Tooltip>
+      ) : null}
+      {onOpenRow && row.labHref ? (
+        <Tooltip content={t.reviews.openInLab}>
+          <AppButton size="sm" variant="soft" asChild>
+            <Link
+              to={row.labHref}
+              aria-label={`${t.reviews.openInLab} ${row.name}`}
+              onClick={() => onOpenRow(row)}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="sr-only">{t.reviews.openInLab}</span>
+            </Link>
+          </AppButton>
+        </Tooltip>
+      ) : null}
+    </div>
+  )
+})
+
+export interface AssetMobileCardProps {
   row: AssetTableRow
   index: number
   isSelected: boolean
   isActive: boolean
   isPlaying: boolean
-  noteVal: string
-  onActivate: () => void
-  onToggleCheck: (idx: number, rowKey: string, e: MouseEvent) => void
+  onActivate: (index: number, row: AssetTableRow) => void
+  onToggleCheck: (idx: number, rowKey: string, shiftKey: boolean) => void
   onTogglePlay: (row: AssetTableRow) => void
   onOpenCompare: (row: AssetTableRow) => void
   onOpenRow?: (row: AssetTableRow) => void
-  onStatusChange: (status: FeedbackStatus) => void
-  onNoteChange: (val: string) => void
-  onNoteCommit: () => void
+  onStatusChange: (row: AssetTableRow, status: FeedbackStatus) => void
+  onNoteCommit: (row: AssetTableRow, nextNote: string) => void
 }
 
-export function AssetTableRowItem({
+export const AssetMobileCard = memo(function AssetMobileCard({
   row,
   index,
   isSelected,
   isActive,
   isPlaying,
-  noteVal,
   onActivate,
   onToggleCheck,
   onTogglePlay,
   onOpenCompare,
   onOpenRow,
   onStatusChange,
-  onNoteChange,
   onNoteCommit,
-}: AssetTableRowItemProps) {
+}: AssetMobileCardProps) {
   const { t } = useI18n()
-  const asepriteSrc =
-    typeof row.metadata?.asepriteSource === 'string' ? row.metadata.asepriteSource : null
-
   return (
-    <tr
+    <div
       data-active={isActive ? 'true' : 'false'}
-      onClick={onActivate}
+      onClick={() => onActivate(index, row)}
       className={cn(
-        'transition-colors',
-        isActive ? 'bg-[var(--app-primary-soft)]' : 'hover:bg-[var(--app-surface-hover)]',
+        'space-y-2.5 rounded-[var(--app-radius-surface)] border p-3 text-xs transition-colors',
+        isActive
+          ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-soft)]/60'
+          : 'border-[var(--app-border)] bg-[var(--app-surface)]',
       )}
     >
-      <td className="px-2.5 py-2">
-        <input
-          type="checkbox"
-          checked={isSelected}
-          aria-label={`Select ${row.name}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggleCheck(index, row.rowKey, e)
-          }}
-          onChange={() => undefined}
-        />
-      </td>
-      <td className="px-2 py-1.5">
-        {isImageRow(row) && row.previewUrl ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onOpenCompare(row)
-            }}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)]"
-          >
-            <img
-              src={row.previewUrl}
-              alt={row.name}
-              loading="lazy"
-              className="max-h-full max-w-full object-contain"
-            />
-          </button>
-        ) : isAudioRow(row) && row.previewUrl ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onTogglePlay(row)
-            }}
-            aria-label={isPlaying ? t.table.pauseAudio : t.table.playAudio}
-            className={cn(
-              'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors',
-              isPlaying
-                ? 'border-[var(--app-primary)] bg-[var(--app-primary)] text-[var(--app-on-primary)]'
-                : 'border-[var(--app-border-control)] bg-[var(--app-surface-muted)] text-[var(--app-fg)] hover:border-[var(--app-primary)]',
-            )}
-          >
-            {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          </button>
-        ) : (
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-faint)]">
-            <Volume2 className="h-3.5 w-3.5 opacity-40" />
-          </span>
-        )}
-      </td>
-      <td className="px-2.5 py-2">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <AssetSelectCell
+            row={row}
+            index={index}
+            isSelected={isSelected}
+            onToggleCheck={onToggleCheck}
+          />
+          <AssetPreviewCell
+            row={row}
+            isPlaying={isPlaying}
+            onTogglePlay={onTogglePlay}
+            onOpenCompare={onOpenCompare}
+          />
+          <AssetNameCell row={row} />
+        </div>
+        <AssetActionsCell row={row} onOpenCompare={onOpenCompare} onOpenRow={onOpenRow} />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-[var(--app-fg)]">{row.name}</span>
-          {row.gitStatus && row.gitStatus !== 'clean' ? (
-            <AppBadge tone="warning">
-              {row.gitStatus === 'modified'
-                ? t.table.gitModified
-                : row.gitStatus === 'added'
-                  ? t.table.gitAdded
-                  : t.table.gitUntracked}
-            </AppBadge>
-          ) : null}
-          {row.stale ? <AppBadge tone="danger">{t.table.staleBadge}</AppBadge> : null}
-          {asepriteSrc ? (
-            <AppBadge tone="info" title={asepriteSrc}>
-              {t.observed.asepriteLinked}
-            </AppBadge>
-          ) : null}
+          <AssetDomainCell row={row} />
+          <AssetGateCell row={row} />
         </div>
-        <div className="max-w-[320px] truncate font-mono text-[10px] text-[var(--app-fg-faint)]">
-          {row.relPath || row.targetId}
-        </div>
-      </td>
-      <td className="px-2 py-2">
-        <div className="flex flex-col gap-0.5">
-          <AppBadge tone="primary">{t.reviews.domains[row.domain]}</AppBadge>
-          {row.kind ? (
-            <span className="truncate font-mono text-[10px] text-[var(--app-fg-muted)]">
-              {row.kind}
-            </span>
-          ) : null}
-        </div>
-      </td>
-      <td className="px-2 py-2">
-        <AppBadge tone={row.auditPassed && row.failCount === 0 ? 'success' : 'danger'}>
-          {row.auditPassed && row.failCount === 0 ? (
-            <CheckCircle2 className="h-3 w-3" />
-          ) : (
-            <XCircle className="h-3 w-3" />
-          )}
-          <span>
-            {row.auditPassed && row.failCount === 0
-              ? t.reviews.auditPass
-              : `${row.failCount} ${t.reviews.auditFail}`}
-          </span>
-        </AppBadge>
-      </td>
-      <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
-        <AppSelect
-          value={row.status}
-          onValueChange={(next) => onStatusChange(next as FeedbackStatus)}
-          ariaLabel={`${t.palette.feedbackStatus} ${row.name}`}
-          className="h-7 w-full text-xs"
-          options={STATUS_OPTIONS.map((st) => ({
-            value: st,
-            label: t.palette.feedbackStatuses[st],
-          }))}
-        />
-      </td>
-      <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
-        <input
-          type="text"
-          value={noteVal}
-          onChange={(e) => onNoteChange(e.target.value)}
-          onBlur={onNoteCommit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              onNoteCommit()
-            }
-          }}
+        <AssetStatusCell row={row} onStatusChange={onStatusChange} />
+      </div>
+
+      <div onClick={(e) => e.stopPropagation()}>
+        <InlineNoteInput
+          value={row.notes}
           placeholder={t.table.notesPlaceholder}
-          aria-label={`${t.table.colNotes} ${row.name}`}
-          className="h-7 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface-muted)] px-2 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+          ariaLabel={`${t.table.colNotes} ${row.name}`}
+          onCommit={(nextNote) => onNoteCommit(row, nextNote)}
         />
-      </td>
-      <td className="px-2.5 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-        <div className="inline-flex items-center gap-1">
-          {row.previewUrl ? (
-            <AppButton
-              size="sm"
-              variant="ghost"
-              aria-label={`${t.table.compareBtn} ${row.name}`}
-              onClick={() => onOpenCompare(row)}
-            >
-              <Eye className="h-3.5 w-3.5" />
-            </AppButton>
-          ) : null}
-          {onOpenRow && row.labHref ? (
-            <AppButton size="sm" variant="soft" asChild>
-              <Link
-                to={row.labHref}
-                aria-label={`${t.reviews.openInLab} ${row.name}`}
-                onClick={() => onOpenRow(row)}
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                <span className="sr-only">{t.reviews.openInLab}</span>
-              </Link>
-            </AppButton>
-          ) : null}
-        </div>
-      </td>
-    </tr>
+      </div>
+    </div>
   )
-}
+})

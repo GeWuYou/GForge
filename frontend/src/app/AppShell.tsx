@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import * as Tooltip from '@radix-ui/react-tooltip'
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -8,7 +8,6 @@ import {
   getDaemonStatus,
   getHealth,
   getWorkspaceContext,
-  getWorkspaceReviewSummary,
   listWorkspaces,
 } from '@/api/client'
 import { useRealtimeStream } from '@/api/useRealtimeStream'
@@ -27,7 +26,7 @@ import { useAppStore } from './store'
 import { useTabStore, type WorkbenchTab } from './tabStore'
 
 export function AppShell() {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -104,13 +103,6 @@ export function AppShell() {
     [workspaces, effectiveSlug],
   )
 
-  const reviewSummaryQuery = useQuery({
-    queryKey: ['review-summary', effectiveSlug],
-    queryFn: ({ signal }) => getWorkspaceReviewSummary(effectiveSlug, undefined, signal),
-    enabled: Boolean(effectiveSlug),
-    retry: false,
-  })
-
   const workspaceContextQuery = useQuery({
     queryKey: ['workspace-context', effectiveSlug],
     queryFn: ({ signal }) => getWorkspaceContext(effectiveSlug, undefined, signal),
@@ -131,8 +123,8 @@ export function AppShell() {
     onError: (err: Error) => showToast('error', err.message),
   })
 
-  const pendingReviewCount =
-    (reviewSummaryQuery.data?.pending ?? 0) + (reviewSummaryQuery.data?.revise ?? 0)
+  const reviewSummary = workspaceContextQuery.data?.reviewSummary
+  const pendingReviewCount = (reviewSummary?.pending ?? 0) + (reviewSummary?.revise ?? 0)
 
   useEffect(() => {
     if (params.slug && params.slug !== activeWorkspaceSlug) {
@@ -239,13 +231,17 @@ export function AppShell() {
   useEffect(() => {
     const parts = location.pathname.split('/').filter(Boolean)
     const leaf = parts.length >= 4 ? decodeURIComponent(parts[parts.length - 1]) : ''
-    const tabTitle =
-      isLabRoute && activeWorkspace
-        ? leaf
-          ? `${activeWorkspace.name}: ${leaf}`
-          : `${activeWorkspace.name} · ${currentPageLabel}`
-        : currentPageLabel
-    syncRouteTab(location.pathname, tabTitle, effectiveSlug || undefined, currentDomain)
+    const shortTitle = leaf || currentPageLabel
+    const workspaceName = isLabRoute && activeWorkspace ? activeWorkspace.name : undefined
+    const tabTitle = workspaceName
+      ? leaf
+        ? `${workspaceName}: ${leaf}`
+        : `${workspaceName} · ${currentPageLabel}`
+      : currentPageLabel
+    syncRouteTab(location.pathname, tabTitle, effectiveSlug || undefined, currentDomain, {
+      shortTitle,
+      workspaceName,
+    })
   }, [
     location.pathname,
     currentPageLabel,
@@ -257,111 +253,113 @@ export function AppShell() {
   ])
 
   return (
-    <Tooltip.Provider delayDuration={200}>
-      <div className="app-canvas-bg flex h-dvh w-full overflow-hidden text-[var(--app-fg)]">
-        <AppShellSidebar
-          collapsed={effectiveSidebarCollapsed}
-          pathname={location.pathname}
-          paletteHref={paletteHref}
-          uiChromeHref={uiChromeHref}
-          spriteHref={spriteHref}
-          audioHref={audioHref}
-          portraitHref={portraitHref}
-          mediaQaHref={mediaQaHref}
-          reviewsHref={reviewsHref}
-          pendingReviewCount={pendingReviewCount}
-          workspaces={workspaces}
-          activeSlug={effectiveSlug}
-          workspaceContext={workspaceContextQuery.data}
-          onSwitchCheckout={(id) => switchCheckoutMutation.mutate(id)}
-          onWorkspaceSelect={handleWorkspaceSelect}
-          onRegisterWorkspace={handleRegisterWorkspace}
-          onManageWorkspaces={handleManageWorkspaces}
-          displayVersion={displayVersion}
-          hasUpdate={hasUpdate}
-          latestTag={latestTag}
-          daemon={daemonQuery.data}
-          onOpenUpdateModal={() => setUpdateModalOpen(true)}
-        />
-
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <AppShellHeader
-            currentPageLabel={currentPageLabel}
-            isLabRoute={isLabRoute}
-            activeWorkspace={activeWorkspace}
-            sidebarCollapsed={effectiveSidebarCollapsed}
-            onToggleSidebar={handleToggleSidebar}
-            onOpenMobileMenu={() => setMobileMenuOpen(true)}
-            onOpenCommandPalette={() => setCommandOpen(true)}
-          />
-
-          <WorkbenchTabBar reviewsHref={reviewsHref} />
-
-          <main className="min-h-0 flex-1 overflow-hidden">
-            <ErrorBoundary
-              title={t.errorBoundary.title}
-              retryLabel={t.errorBoundary.retry}
-              resetKey={location.pathname}
-            >
-              <Outlet />
-            </ErrorBoundary>
-          </main>
-
-          <AppShellMobileBottomNav
+    <WorkbenchUiProvider locale={locale}>
+      <TooltipProvider delayDuration={200}>
+        <div className="app-canvas-bg flex h-dvh w-full overflow-hidden text-[var(--app-fg)]">
+          <AppShellSidebar
+            collapsed={effectiveSidebarCollapsed}
             pathname={location.pathname}
             paletteHref={paletteHref}
+            uiChromeHref={uiChromeHref}
             spriteHref={spriteHref}
+            audioHref={audioHref}
+            portraitHref={portraitHref}
+            mediaQaHref={mediaQaHref}
             reviewsHref={reviewsHref}
-            hasUpdate={hasUpdate}
             pendingReviewCount={pendingReviewCount}
-            onOpenMore={() => setMobileMenuOpen(true)}
+            workspaces={workspaces}
+            activeSlug={effectiveSlug}
+            workspaceContext={workspaceContextQuery.data}
+            onSwitchCheckout={(id) => switchCheckoutMutation.mutate(id)}
+            onWorkspaceSelect={handleWorkspaceSelect}
+            onRegisterWorkspace={handleRegisterWorkspace}
+            onManageWorkspaces={handleManageWorkspaces}
+            displayVersion={displayVersion}
+            hasUpdate={hasUpdate}
+            latestTag={latestTag}
+            daemon={daemonQuery.data}
+            onOpenUpdateModal={() => setUpdateModalOpen(true)}
           />
+
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <AppShellHeader
+              currentPageLabel={currentPageLabel}
+              isLabRoute={isLabRoute}
+              activeWorkspace={activeWorkspace}
+              sidebarCollapsed={effectiveSidebarCollapsed}
+              onToggleSidebar={handleToggleSidebar}
+              onOpenMobileMenu={() => setMobileMenuOpen(true)}
+              onOpenCommandPalette={() => setCommandOpen(true)}
+            />
+
+            <WorkbenchTabBar reviewsHref={reviewsHref} />
+
+            <main className="min-h-0 flex-1 overflow-hidden">
+              <ErrorBoundary
+                title={t.errorBoundary.title}
+                retryLabel={t.errorBoundary.retry}
+                resetKey={location.pathname}
+              >
+                <Outlet />
+              </ErrorBoundary>
+            </main>
+
+            <AppShellMobileBottomNav
+              pathname={location.pathname}
+              paletteHref={paletteHref}
+              spriteHref={spriteHref}
+              reviewsHref={reviewsHref}
+              hasUpdate={hasUpdate}
+              pendingReviewCount={pendingReviewCount}
+              onOpenMore={() => setMobileMenuOpen(true)}
+            />
+          </div>
+
+          <AppShellMobileDrawer
+            open={mobileMenuOpen}
+            onOpenChange={setMobileMenuOpen}
+            pathname={location.pathname}
+            paletteHref={paletteHref}
+            uiChromeHref={uiChromeHref}
+            spriteHref={spriteHref}
+            audioHref={audioHref}
+            portraitHref={portraitHref}
+            mediaQaHref={mediaQaHref}
+            reviewsHref={reviewsHref}
+            pendingReviewCount={pendingReviewCount}
+            workspaces={workspaces}
+            activeSlug={effectiveSlug}
+            onWorkspaceSelect={handleWorkspaceSelect}
+            onRegisterWorkspace={handleRegisterWorkspace}
+            onManageWorkspaces={handleManageWorkspaces}
+            displayVersion={displayVersion}
+            hasUpdate={hasUpdate}
+            latestTag={latestTag}
+            onOpenUpdateModal={() => setUpdateModalOpen(true)}
+          />
+
+          <CommandPalette
+            workspaces={workspaces}
+            activeSlug={effectiveSlug}
+            paletteHref={paletteHref}
+            uiChromeHref={uiChromeHref}
+            spriteHref={spriteHref}
+            audioHref={audioHref}
+            portraitHref={portraitHref}
+            mediaQaHref={mediaQaHref}
+            reviewsHref={reviewsHref}
+          />
+
+          <UpdateDialog
+            open={updateModalOpen}
+            onOpenChange={setUpdateModalOpen}
+            currentVersion={currentVersion}
+            gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
+          />
+
+          <ToastBanner toast={toast} onDismiss={clearToast} />
         </div>
-
-        <AppShellMobileDrawer
-          open={mobileMenuOpen}
-          onOpenChange={setMobileMenuOpen}
-          pathname={location.pathname}
-          paletteHref={paletteHref}
-          uiChromeHref={uiChromeHref}
-          spriteHref={spriteHref}
-          audioHref={audioHref}
-          portraitHref={portraitHref}
-          mediaQaHref={mediaQaHref}
-          reviewsHref={reviewsHref}
-          pendingReviewCount={pendingReviewCount}
-          workspaces={workspaces}
-          activeSlug={effectiveSlug}
-          onWorkspaceSelect={handleWorkspaceSelect}
-          onRegisterWorkspace={handleRegisterWorkspace}
-          onManageWorkspaces={handleManageWorkspaces}
-          displayVersion={displayVersion}
-          hasUpdate={hasUpdate}
-          latestTag={latestTag}
-          onOpenUpdateModal={() => setUpdateModalOpen(true)}
-        />
-
-        <CommandPalette
-          workspaces={workspaces}
-          activeSlug={effectiveSlug}
-          paletteHref={paletteHref}
-          uiChromeHref={uiChromeHref}
-          spriteHref={spriteHref}
-          audioHref={audioHref}
-          portraitHref={portraitHref}
-          mediaQaHref={mediaQaHref}
-          reviewsHref={reviewsHref}
-        />
-
-        <UpdateDialog
-          open={updateModalOpen}
-          onOpenChange={setUpdateModalOpen}
-          currentVersion={currentVersion}
-          gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
-        />
-
-        <ToastBanner toast={toast} onDismiss={clearToast} />
-      </div>
-    </Tooltip.Provider>
+      </TooltipProvider>
+    </WorkbenchUiProvider>
   )
 }

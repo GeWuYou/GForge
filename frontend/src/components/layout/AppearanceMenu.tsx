@@ -1,4 +1,5 @@
 import * as Popover from '@radix-ui/react-popover'
+import { Switch } from '@gewuyou/gkit-ui'
 import { Check, Moon, Palette, Sun } from 'lucide-react'
 import { useAppStore, type AccentPreset } from '@/app/store'
 import { AppButton } from '@/components/AppButton'
@@ -23,6 +24,8 @@ export function AppearanceMenu({ triggerClassName, align = 'end' }: AppearanceMe
   const setTheme = useAppStore((s) => s.setTheme)
   const accent = useAppStore((s) => s.accent)
   const setAccent = useAppStore((s) => s.setAccent)
+  const pageTabsEnabled = useAppStore((s) => s.pageTabsEnabled)
+  const setPageTabsEnabled = useAppStore((s) => s.setPageTabsEnabled)
 
   return (
     <Popover.Root>
@@ -110,6 +113,23 @@ export function AppearanceMenu({ triggerClassName, align = 'end' }: AppearanceMe
                   </button>
                 )
               })}
+            </div>
+          </div>
+          <div className="space-y-2 border-t border-[var(--app-border)] pt-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-[var(--app-fg)]">
+                  {t.appearance.pageTabs}
+                </div>
+                <div className="text-[11px] text-[var(--app-fg-muted)]">
+                  {t.appearance.pageTabsHint}
+                </div>
+              </div>
+              <Switch
+                checked={pageTabsEnabled}
+                onCheckedChange={setPageTabsEnabled}
+                aria-label={t.appearance.pageTabs}
+              />
             </div>
           </div>
         </Popover.Content>

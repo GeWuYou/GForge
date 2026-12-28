@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +10,6 @@ import { ReviewInboxPage } from './ReviewInboxPage'
 vi.mock('@/api/client', () => ({
   listWorkspaceReviews: vi.fn(),
   getWorkspaceReviewSummary: vi.fn(),
-  listStagedBatches: vi.fn(),
   batchSaveAssetFeedback: vi.fn(),
   listDeliveries: vi.fn(),
   saveAssetFeedback: vi.fn(),
@@ -83,13 +83,15 @@ const sampleReviews: apiClient.ReviewItem[] = [
 function renderReviews() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/w/demo-game/reviews']}>
-        <Routes>
-          <Route path="/w/:slug/reviews" element={<ReviewInboxPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <WorkbenchUiProvider locale="en">
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/w/demo-game/reviews']}>
+          <Routes>
+            <Route path="/w/:slug/reviews" element={<ReviewInboxPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </WorkbenchUiProvider>,
   )
 }
 
@@ -102,7 +104,21 @@ describe('ReviewInboxPage', () => {
         if (params?.status && r.status !== params.status) return false
         return true
       })
-      return { reviews: filtered }
+      return {
+        reviews: filtered,
+        total: filtered.length,
+        page: params?.page ?? 1,
+        pageSize: params?.pageSize ?? 25,
+        totalPages: 1,
+        presetCounts: {
+          all: filtered.length,
+          changed: 0,
+          unreviewed: filtered.filter((r) => r.status === 'pending').length,
+          revise: filtered.filter((r) => r.status === 'revise').length,
+          failed: filtered.filter((r) => !r.auditPassed).length,
+          staged: 0,
+        },
+      }
     })
     vi.mocked(apiClient.getWorkspaceReviewSummary).mockResolvedValue({
       total: sampleReviews.length,
@@ -115,7 +131,6 @@ describe('ReviewInboxPage', () => {
       stale: 0,
       storeUri: 'local://project',
     })
-    vi.mocked(apiClient.listStagedBatches).mockResolvedValue({ batches: [] })
     vi.mocked(apiClient.batchSaveAssetFeedback).mockResolvedValue({ saved: [] })
     vi.mocked(apiClient.listDeliveries).mockResolvedValue({
       deliveries: [
@@ -144,48 +159,59 @@ describe('ReviewInboxPage', () => {
     vi.clearAllMocks()
   })
 
-  it('renders KPIs, filters by domain, links to labs, and shows recent deliveries', async () => {
+  it('renders KPIs, queries server-side paginated reviews by domain, links to labs, and shows recent deliveries', async () => {
     renderReviews()
 
-    expect(await screen.findByText('Highland Theme')).toBeInTheDocument()
-    expect(screen.getByText('Main HUD Chrome')).toBeInTheDocument()
-    expect(screen.getByText('Scout Sheet')).toBeInTheDocument()
-    expect(screen.getByText('Starter SFX Pack')).toBeInTheDocument()
-    expect(screen.getByText('Commander Bust')).toBeInTheDocument()
-    expect(screen.getByText('Core VFX Manifest')).toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Highland Theme')).toBeInTheDocument()
+    expect(within(table).getByText('Main HUD Chrome')).toBeInTheDocument()
+    expect(within(table).getByText('Scout Sheet')).toBeInTheDocument()
+    expect(within(table).getByText('Starter SFX Pack')).toBeInTheDocument()
+    expect(within(table).getByText('Commander Bust')).toBeInTheDocument()
+    expect(within(table).getByText('Core VFX Manifest')).toBeInTheDocument()
     expect(screen.getByText('HUD Export')).toBeInTheDocument()
+
+    expect(apiClient.listWorkspaceReviews).toHaveBeenCalledWith(
+      'demo-game',
+      expect.objectContaining({ page: 1, pageSize: 25, preset: 'all', sort: 'name' }),
+      expect.anything(),
+    )
 
     // Filter to UI Chrome domain only
     fireEvent.click(screen.getByRole('button', { name: 'UI Chrome' }))
     await waitFor(() => {
-      expect(screen.queryByText('Highland Theme')).toBeNull()
-      expect(screen.getByText('Main HUD Chrome')).toBeInTheDocument()
+      const currentTable = screen.getByRole('table')
+      expect(within(currentTable).queryByText('Highland Theme')).toBeNull()
+      expect(within(currentTable).getByText('Main HUD Chrome')).toBeInTheDocument()
     })
-    expect(screen.getByText('1 fail(s)')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('1 fail(s)')).toBeInTheDocument()
 
-    const openLink = screen.getByRole('link', { name: /Open in Lab/i })
+    const openLink = within(screen.getByRole('table')).getByRole('link', { name: /Open in Lab/i })
     expect(openLink).toHaveAttribute('href', '/w/demo-game/ui-chrome/hud-main')
 
     // Filter to Audio, Portrait, and Media QA domains
     fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
-    expect(await screen.findByText('Starter SFX Pack')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open in Lab/i })).toHaveAttribute(
-      'href',
-      '/w/demo-game/audio/starter-sfx',
-    )
+    await waitFor(() => {
+      expect(within(screen.getByRole('table')).getByText('Starter SFX Pack')).toBeInTheDocument()
+    })
+    expect(
+      within(screen.getByRole('table')).getByRole('link', { name: /Open in Lab/i }),
+    ).toHaveAttribute('href', '/w/demo-game/audio/starter-sfx')
 
     fireEvent.click(screen.getByRole('button', { name: 'Portrait' }))
-    expect(await screen.findByText('Commander Bust')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open in Lab/i })).toHaveAttribute(
-      'href',
-      '/w/demo-game/portraits/commander-bust',
-    )
+    await waitFor(() => {
+      expect(within(screen.getByRole('table')).getByText('Commander Bust')).toBeInTheDocument()
+    })
+    expect(
+      within(screen.getByRole('table')).getByRole('link', { name: /Open in Lab/i }),
+    ).toHaveAttribute('href', '/w/demo-game/portraits/commander-bust')
 
     fireEvent.click(screen.getByRole('button', { name: 'Media QA' }))
-    expect(await screen.findByText('Core VFX Manifest')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open in Lab/i })).toHaveAttribute(
-      'href',
-      '/w/demo-game/media-qa/vfx-core',
-    )
+    await waitFor(() => {
+      expect(within(screen.getByRole('table')).getByText('Core VFX Manifest')).toBeInTheDocument()
+    })
+    expect(
+      within(screen.getByRole('table')).getByRole('link', { name: /Open in Lab/i }),
+    ).toHaveAttribute('href', '/w/demo-game/media-qa/vfx-core')
   })
 })

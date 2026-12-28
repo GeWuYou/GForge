@@ -4,6 +4,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { Check, ChevronsUpDown, FolderGit2, GitBranch, Plus, Search, Settings2 } from 'lucide-react'
 import type { WorkspaceContextResponse, WorkspaceSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
+import { AppScrollArea } from '@/components/AppScrollArea'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
@@ -161,7 +162,7 @@ export function WorkspaceSwitcher({
             </div>
           ) : null}
 
-          <div className="max-h-56 space-y-0.5 overflow-y-auto">
+          <AppScrollArea className="max-h-56" viewportClassName="space-y-0.5">
             {filteredWorkspaces.length === 0 ? (
               <div className="px-2.5 py-3 text-center text-xs text-[var(--app-fg-muted)]">
                 {workspaces.length === 0 ? t.nav.noWorkspaceSelected : t.nav.noMatchingWorkspaces}
@@ -201,7 +202,7 @@ export function WorkspaceSwitcher({
                 )
               })
             )}
-          </div>
+          </AppScrollArea>
 
           {workspaceContext && (workspaceContext.checkouts?.length ?? 0) > 0 ? (
             <div className="mt-1.5 space-y-1 border-t border-[var(--app-border)] pt-1.5">

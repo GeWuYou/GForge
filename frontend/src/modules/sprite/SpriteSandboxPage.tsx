@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Sparkles, Upload } from 'lucide-react'
 import {
   adjustSprite,
@@ -8,6 +8,7 @@ import {
   importSprite,
   listSprites,
   type SpriteDetailResponse,
+  type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
@@ -44,21 +45,28 @@ export function SpriteSandboxPage() {
   const [mobileTab, setMobileTab] = useState('audit')
   const [compactTab, setCompactTab] = useState('audit')
 
-  const observed = useObservedDomainTable(slug, 'sprite')
-
   const spritesQuery = useQuery({
     queryKey: ['sprites', slug],
     queryFn: ({ signal }) => listSprites(slug, signal),
     enabled: Boolean(slug),
   })
 
+  const workspaceContextQuery = useQuery<WorkspaceContextResponse | undefined>({
+    queryKey: ['workspace-context', slug],
+    queryFn: skipToken,
+  })
+  const contextObservedCount = workspaceContextQuery.data?.countsByDomain?.sprite ?? 0
+
   const sprites = spritesQuery.data?.sprites ?? []
   const effectiveView =
     viewMode === 'auto'
-      ? sprites.length === 0 && observed.rows.length > 0
+      ? sprites.length === 0 && contextObservedCount > 0
         ? 'observed'
         : 'managed'
       : viewMode
+  const observed = useObservedDomainTable(slug, 'sprite', {
+    enabled: effectiveView === 'observed',
+  })
   const selectedSpriteId = routeSpriteId ?? sprites[0]?.id ?? ''
 
   const detailQuery = useQuery({
@@ -139,7 +147,7 @@ export function SpriteSandboxPage() {
   const modeSwitcher = (
     <ObservedModeSwitch
       effectiveView={effectiveView}
-      observedCount={observed.rows.length}
+      observedCount={observed.observedCount}
       managedCount={sprites.length}
       onChange={setViewMode}
     />
@@ -276,8 +284,10 @@ export function SpriteSandboxPage() {
             ) : null}
             <AssetDataTable
               workspaceSlug={slug}
+              tableId="sprite-observed-table"
               rows={observed.rows}
               loading={observed.isLoading}
+              serverMode={observed.serverMode}
               onUpdateRow={observed.onUpdateRow}
               onBatchUpdate={observed.onBatchUpdate}
               onCopySuccess={observed.onCopySuccess}

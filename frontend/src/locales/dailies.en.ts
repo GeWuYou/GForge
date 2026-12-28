@@ -7,6 +7,12 @@ export const dailiesEn = {
     closeOthers: 'Close other tabs',
     openInbox: 'Open Review Table',
     unsavedIndicator: 'Unsaved changes',
+    dirtyCloseTitle: 'Discard unsaved changes?',
+    dirtyCloseDescription:
+      'This tab has unsaved edits. Closing it will discard changes not yet saved to disk.',
+    dirtyCloseManyDescription:
+      'Some tabs being closed have unsaved edits. Closing them will discard unsaved changes.',
+    dirtyCloseConfirm: 'Close anyway',
   },
   table: {
     searchPlaceholder: 'Filter by name, path, kind, or note...',
@@ -28,6 +34,9 @@ export const dailiesEn = {
     colStatus: 'Verdict',
     colNotes: 'Notes',
     colActions: 'Actions',
+    selectAll: 'Select all visible rows',
+    selectRow: 'Select',
+    domainFilterLabel: 'Domain',
     selectedCount: 'selected',
     batchApprove: 'Batch Approve',
     batchRevise: 'Batch Revise',
@@ -43,7 +52,7 @@ export const dailiesEn = {
     openTabBtn: 'Open Tab',
     emptyFiltered: 'No assets match the current filters.',
     shortcutsHint:
-      'Keys: J/K select · Space play/compare · A approve · R revise · X drop · C compare',
+      'Keys: J/K select · [/] page · Space play/compare · A approve · R revise · X drop · C compare',
     staleBadge: 'Stale',
     gitModified: 'Modified',
     gitAdded: 'Added',

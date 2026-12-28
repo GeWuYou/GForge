@@ -285,15 +285,13 @@ export function SpriteSandboxCanvas({
 
         <AppCardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-44">
-              <AppSelect
-                value={String(activeRow)}
-                onValueChange={(v) => onActiveRowChange(Number(v))}
-                ariaLabel={t.sprite.rowLabel}
-                className="w-full"
-                options={rowOptions}
-              />
-            </div>
+            <AppSelect
+              layout="compact"
+              value={String(activeRow)}
+              onValueChange={(v) => onActiveRowChange(Number(v))}
+              ariaLabel={t.sprite.rowLabel}
+              options={rowOptions}
+            />
 
             <div className="flex items-center gap-1">
               <AppButton

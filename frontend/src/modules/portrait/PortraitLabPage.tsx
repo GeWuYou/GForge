@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, RotateCcw, Save, Sparkles, Trash2 } from 'lucide-react'
 import {
   getPortrait,
@@ -8,6 +8,7 @@ import {
   savePortrait,
   type PortraitLayerSpec,
   type PortraitRigSpec,
+  type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
@@ -51,21 +52,28 @@ export function PortraitLabPage() {
   const [compactTab, setCompactTab] = useState('editor')
   const [wideTab, setWideTab] = useState('editor')
 
-  const observed = useObservedDomainTable(slug, 'portrait')
-
   const portraitsQuery = useQuery({
     queryKey: ['portraits', slug],
     queryFn: ({ signal }) => listPortraits(slug, signal),
     enabled: Boolean(slug),
   })
 
+  const workspaceContextQuery = useQuery<WorkspaceContextResponse | undefined>({
+    queryKey: ['workspace-context', slug],
+    queryFn: skipToken,
+  })
+  const contextObservedCount = workspaceContextQuery.data?.countsByDomain?.portrait ?? 0
+
   const portraits = portraitsQuery.data?.portraits ?? []
   const effectiveView =
     viewMode === 'auto'
-      ? portraits.length === 0 && observed.rows.length > 0
+      ? portraits.length === 0 && contextObservedCount > 0
         ? 'observed'
         : 'managed'
       : viewMode
+  const observed = useObservedDomainTable(slug, 'portrait', {
+    enabled: effectiveView === 'observed',
+  })
   const selectedPortraitId = routePortraitId ?? portraits[0]?.id ?? ''
 
   const detailQuery = useQuery({
@@ -163,7 +171,7 @@ export function PortraitLabPage() {
     navigate(`/w/${encodeURIComponent(slug)}/portraits/${encodeURIComponent(id)}`)
 
   const modeSwitcher =
-    observed.rows.length > 0 ? (
+    observed.observedCount > 0 ? (
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
         <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
           {(['observed', 'managed'] as const).map((m) => (
@@ -179,7 +187,7 @@ export function PortraitLabPage() {
               )}
             >
               {m === 'observed'
-                ? `${t.observed.modeObserved} (${observed.rows.length})`
+                ? `${t.observed.modeObserved} (${observed.observedCount})`
                 : `${t.observed.modeManaged} (${portraits.length})`}
             </button>
           ))}
@@ -204,6 +212,7 @@ export function PortraitLabPage() {
             workspaceSlug={slug}
             rows={observed.rows}
             loading={observed.isLoading}
+            serverMode={observed.serverMode}
             onUpdateRow={observed.onUpdateRow}
             onBatchUpdate={observed.onBatchUpdate}
             onCopySuccess={observed.onCopySuccess}
@@ -278,10 +287,10 @@ export function PortraitLabPage() {
         </div>
         {portraits.length > 0 ? (
           <AppSelect
+            layout="field"
             value={selectedPortraitId}
             onValueChange={handleSelectPortrait}
             ariaLabel={t.portrait.selectRig}
-            className="w-full"
             options={portraits.map((p) => ({
               value: p.id,
               label: p.name,

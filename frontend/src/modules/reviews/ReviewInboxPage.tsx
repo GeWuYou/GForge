@@ -1,15 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, ExternalLink, Inbox, Link2 } from 'lucide-react'
 import {
   batchSaveAssetFeedback,
   getWorkspaceReviewSummary,
   listDeliveries,
-  listStagedBatches,
   listWorkspaceReviews,
   saveAssetFeedback,
   type FeedbackStatus,
+  type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useTabStore } from '@/app/tabStore'
@@ -18,10 +18,12 @@ import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
-import { AssetDataTable } from '@/components/table/AssetDataTable'
+import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import {
+  createInitialTableQuery,
+  mergeTableQuery,
   reviewItemsToRows,
-  stagedBatchesToRows,
+  type AssetTableQueryState,
   type AssetTableRow,
 } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
@@ -43,23 +45,45 @@ export function ReviewInboxPage() {
   const openTab = useTabStore((s) => s.openTab)
   const { slug = '' } = useParams<{ slug: string }>()
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [query, setQuery] = useState<AssetTableQueryState>(() => createInitialTableQuery())
 
   const summaryQuery = useQuery({
     queryKey: ['review-summary', slug],
     queryFn: ({ signal }) => getWorkspaceReviewSummary(slug, undefined, signal),
     enabled: Boolean(slug),
+    initialData: () =>
+      queryClient.getQueryData<WorkspaceContextResponse>(['workspace-context', slug])
+        ?.reviewSummary,
+    initialDataUpdatedAt: () =>
+      queryClient.getQueryState(['workspace-context', slug])?.dataUpdatedAt,
   })
 
   const reviewsQuery = useQuery({
-    queryKey: ['reviews', slug],
-    queryFn: ({ signal }) => listWorkspaceReviews(slug, undefined, signal),
+    queryKey: [
+      'reviews',
+      slug,
+      query.domainFilter,
+      query.search,
+      query.preset,
+      query.sortKey,
+      query.page,
+      query.pageSize,
+    ],
+    queryFn: ({ signal }) =>
+      listWorkspaceReviews(
+        slug,
+        {
+          domain: query.domainFilter === 'all' ? undefined : query.domainFilter,
+          q: query.search.trim() || undefined,
+          preset: query.preset,
+          sort: query.sortKey,
+          page: query.page,
+          pageSize: query.pageSize,
+        },
+        signal,
+      ),
     enabled: Boolean(slug),
-  })
-
-  const stagedQuery = useQuery({
-    queryKey: ['staged', slug],
-    queryFn: ({ signal }) => listStagedBatches(slug, { limit: 30 }, signal),
-    enabled: Boolean(slug),
+    placeholderData: keepPreviousData,
   })
 
   const deliveriesQuery = useQuery({
@@ -68,11 +92,12 @@ export function ReviewInboxPage() {
     enabled: Boolean(slug),
   })
 
-  const invalidateAll = () => {
+  const invalidateAll = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
     void queryClient.invalidateQueries({ queryKey: ['review-summary', slug] })
+    void queryClient.invalidateQueries({ queryKey: ['workspace-context', slug] })
     void queryClient.invalidateQueries({ queryKey: ['observed', slug] })
-  }
+  }, [queryClient, slug])
 
   const updateRowMutation = useMutation({
     mutationFn: ({
@@ -116,14 +141,33 @@ export function ReviewInboxPage() {
     onError: (err: Error) => showToast('error', err.message),
   })
 
-  const tableRows = useMemo(() => {
-    const revRows = reviewItemsToRows(slug, reviewsQuery.data?.reviews ?? [])
-    const existing = new Set(revRows.map((r) => r.rowKey))
-    const stagedRows = stagedBatchesToRows(slug, stagedQuery.data?.batches ?? []).filter(
-      (r) => !existing.has(r.rowKey),
-    )
-    return [...revRows, ...stagedRows]
-  }, [slug, reviewsQuery.data?.reviews, stagedQuery.data?.batches])
+  // Backend /reviews already aggregates managed + observed + staged reviews.
+  const tableRows = useMemo(
+    () => reviewItemsToRows(slug, reviewsQuery.data?.reviews ?? []),
+    [slug, reviewsQuery.data?.reviews],
+  )
+
+  const handleQueryChange = useCallback((patch: Partial<AssetTableQueryState>) => {
+    setQuery((prev) => mergeTableQuery(prev, patch))
+  }, [])
+
+  const serverMode = useMemo<AssetTableServerMode>(
+    () => ({
+      query,
+      total: reviewsQuery.data?.total ?? tableRows.length,
+      presetCounts: reviewsQuery.data?.presetCounts,
+      fetching: reviewsQuery.isFetching,
+      onQueryChange: handleQueryChange,
+    }),
+    [
+      query,
+      reviewsQuery.data?.total,
+      reviewsQuery.data?.presetCounts,
+      reviewsQuery.isFetching,
+      tableRows.length,
+      handleQueryChange,
+    ],
+  )
 
   const kpis = useMemo(() => {
     const sum = summaryQuery.data
@@ -161,11 +205,34 @@ export function ReviewInboxPage() {
     }
   }
 
-  const handleOpenRow = (row: AssetTableRow) => {
-    const href = row.labHref || `/w/${encodeURIComponent(slug)}/reviews`
-    openTab({ path: href, title: row.name, workspaceSlug: slug, domain: row.domain })
-    navigate(href)
-  }
+  const handleOpenRow = useCallback(
+    (row: AssetTableRow) => {
+      const href = row.labHref || `/w/${encodeURIComponent(slug)}/reviews`
+      openTab({
+        path: href,
+        title: row.name,
+        shortTitle: row.name,
+        workspaceSlug: slug,
+        domain: row.domain,
+      })
+      navigate(href)
+    },
+    [slug, openTab, navigate],
+  )
+
+  const handleUpdateRow = useCallback(
+    (row: AssetTableRow, status: FeedbackStatus, notes: string) =>
+      updateRowMutation.mutate({ row, status, notes }),
+    [updateRowMutation],
+  )
+
+  const handleBatchUpdate = useCallback(
+    (rows: readonly AssetTableRow[], status: FeedbackStatus) =>
+      batchMutation.mutate({ rows, status }),
+    [batchMutation],
+  )
+
+  const handleCopySuccess = useCallback((msg: string) => showToast('success', msg), [showToast])
 
   return (
     <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
@@ -218,16 +285,18 @@ export function ReviewInboxPage() {
           ))}
         </div>
 
-        {/* High-Density Batch Review Data Table */}
+        {/* High-Density Paginated Batch Review Data Table */}
         <AssetDataTable
           workspaceSlug={slug}
+          tableId="review-inbox-table"
           rows={tableRows}
           loading={reviewsQuery.isLoading}
           showDomainFilter
-          onUpdateRow={(row, status, notes) => updateRowMutation.mutate({ row, status, notes })}
-          onBatchUpdate={(rows, status) => batchMutation.mutate({ rows, status })}
+          serverMode={serverMode}
+          onUpdateRow={handleUpdateRow}
+          onBatchUpdate={handleBatchUpdate}
           onOpenRow={handleOpenRow}
-          onCopySuccess={(msg) => showToast('success', msg)}
+          onCopySuccess={handleCopySuccess}
         />
 
         {/* Recent Delivery Links (Opens in Workbench Tab) */}
@@ -278,6 +347,7 @@ export function ReviewInboxPage() {
                         openTab({
                           path: targetPath,
                           title: del.title,
+                          shortTitle: del.title,
                           workspaceSlug: slug,
                         })
                         navigate(targetPath)

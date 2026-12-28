@@ -300,6 +300,7 @@ export function ExportFeedbackPanel({
                 {t.palette.feedbackStatus}
               </span>
               <AppSelect
+                layout="field"
                 value={fbStatus}
                 onValueChange={(val) => {
                   if (
@@ -312,7 +313,6 @@ export function ExportFeedbackPanel({
                   }
                 }}
                 ariaLabel={t.palette.feedbackStatus}
-                className="w-full"
                 options={FEEDBACK_STATUSES.map((status) => ({
                   value: status,
                   label: t.palette.feedbackStatuses[status],

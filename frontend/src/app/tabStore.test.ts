@@ -35,4 +35,28 @@ describe('useTabStore', () => {
     useTabStore.getState().setTabDirty('/w/demo/palette/p1', false)
     expect(useTabStore.getState().tabs[0].dirty).toBe(false)
   })
+
+  it('supports closeLeft, closeRight, closeOthers, closeAllClosable, and reopenLastClosed', () => {
+    const store = useTabStore.getState()
+    const t1 = store.openTab({ path: '/w/demo/palette', title: 'Palette', shortTitle: 'Palette' })
+    const t2 = store.openTab({ path: '/w/demo/audio', title: 'Audio', shortTitle: 'Audio' })
+    const t3 = store.openTab({ path: '/w/demo/sprites', title: 'Sprites', shortTitle: 'Sprites' })
+    const t4 = store.openTab({ path: '/w/demo/reviews', title: 'Reviews', shortTitle: 'Reviews' })
+
+    useTabStore.getState().closeLeftTabs(t3.id)
+    expect(useTabStore.getState().tabs.map((t) => t.id)).toEqual([t3.id, t4.id])
+    expect(useTabStore.getState().closedHistory.map((t) => t.id)).toEqual([t1.id, t2.id])
+
+    const reopened = useTabStore.getState().reopenLastClosed()
+    expect(reopened?.id).toBe(t1.id)
+    expect(useTabStore.getState().tabs.map((t) => t.id)).toEqual([t3.id, t4.id, t1.id])
+
+    useTabStore.getState().closeRightTabs(t3.id)
+    expect(useTabStore.getState().tabs.map((t) => t.id)).toEqual([t3.id])
+
+    useTabStore.getState().openTab({ path: '/w/demo/media-qa', title: 'Media QA' })
+    useTabStore.getState().togglePinTab(t3.id)
+    useTabStore.getState().closeAllClosableTabs()
+    expect(useTabStore.getState().tabs.map((t) => t.id)).toEqual([t3.id])
+  })
 })

@@ -155,6 +155,7 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
             {t.palette.visionTitle}
           </span>
           <AppSelect
+            layout="compact"
             value={vision}
             onValueChange={(val) => setVision(val as VisionFilterMode)}
             ariaLabel={t.palette.visionTitle}

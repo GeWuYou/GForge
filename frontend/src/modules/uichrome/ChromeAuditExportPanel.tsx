@@ -332,10 +332,10 @@ export function ChromeAuditExportPanel({
         </AppCardHeader>
         <AppCardContent className="space-y-3">
           <AppSelect
+            layout="field"
             value={fbStatus}
             onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
             ariaLabel={t.palette.feedbackStatus}
-            className="w-full"
             options={FEEDBACK_STATUSES.map((status) => ({
               value: status,
               label: t.palette.feedbackStatuses[status],

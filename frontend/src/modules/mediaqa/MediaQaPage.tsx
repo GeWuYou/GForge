@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Clapperboard, Link2, MessageSquare, RefreshCw, Sparkles } from 'lucide-react'
 import {
   auditTrailerManifest,
@@ -14,6 +14,7 @@ import {
   type FeedbackStatus,
   type TrailerAuditReport,
   type VfxAuditReport,
+  type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
@@ -54,7 +55,15 @@ export function MediaQaPage() {
   const [fbNotes, setFbNotes] = useState('')
   const [fbSavedTick, setFbSavedTick] = useState(false)
 
-  const observed = useObservedDomainTable(slug, 'mediaqa')
+  const workspaceContextQuery = useQuery<WorkspaceContextResponse | undefined>({
+    queryKey: ['workspace-context', slug],
+    queryFn: skipToken,
+  })
+  const contextObservedCount = workspaceContextQuery.data?.countsByDomain?.mediaqa ?? 0
+
+  const observed = useObservedDomainTable(slug, 'mediaqa', {
+    enabled: mode === 'observed',
+  })
 
   const listQuery = useQuery({
     queryKey: ['media-qa', slug],
@@ -87,12 +96,12 @@ export function MediaQaPage() {
     } else if (
       vfxList.length === 0 &&
       trailerList.length === 0 &&
-      observed.rows.length > 0 &&
+      contextObservedCount > 0 &&
       mode === 'vfx'
     ) {
       setMode('observed')
     }
-  }, [routeKind, routeId, vfxList, trailerList, observed.rows.length, mode])
+  }, [routeKind, routeId, vfxList, trailerList, contextObservedCount, mode])
 
   const selectedVfxId =
     mode === 'vfx'
@@ -258,7 +267,7 @@ export function MediaQaPage() {
                     ? t.mediaQa.modeVfx
                     : m === 'trailer'
                       ? t.mediaQa.modeTrailer
-                      : `${t.observed.modeObserved} (${observed.rows.length})`}
+                      : `${t.observed.modeObserved} (${observed.observedCount})`}
                 </button>
               ))}
             </div>
@@ -268,19 +277,17 @@ export function MediaQaPage() {
             {mode === 'vfx' ? (
               <>
                 {vfxList.length > 0 ? (
-                  <div className="w-56">
-                    <AppSelect
-                      value={selectedVfxId}
-                      onValueChange={handleSelectVfx}
-                      ariaLabel={t.mediaQa.selectVfx}
-                      className="w-full"
-                      options={vfxList.map((m) => ({
-                        value: m.id,
-                        label: m.name,
-                        hint: `${m.specimenCount}`,
-                      }))}
-                    />
-                  </div>
+                  <AppSelect
+                    layout="compact"
+                    value={selectedVfxId}
+                    onValueChange={handleSelectVfx}
+                    ariaLabel={t.mediaQa.selectVfx}
+                    options={vfxList.map((m) => ({
+                      value: m.id,
+                      label: m.name,
+                      hint: `${m.specimenCount}`,
+                    }))}
+                  />
                 ) : null}
                 <AppButton
                   size="sm"
@@ -304,19 +311,17 @@ export function MediaQaPage() {
                 ) : null}
               </>
             ) : trailerList.length > 0 ? (
-              <div className="w-56">
-                <AppSelect
-                  value={selectedTrailerId}
-                  onValueChange={handleSelectTrailer}
-                  ariaLabel={t.mediaQa.selectTrailer}
-                  className="w-full"
-                  options={trailerList.map((m) => ({
-                    value: m.id,
-                    label: m.name,
-                    hint: `${m.deliverableCount}`,
-                  }))}
-                />
-              </div>
+              <AppSelect
+                layout="compact"
+                value={selectedTrailerId}
+                onValueChange={handleSelectTrailer}
+                ariaLabel={t.mediaQa.selectTrailer}
+                options={trailerList.map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                  hint: `${m.deliverableCount}`,
+                }))}
+              />
             ) : null}
 
             {activeTargetId ? (
@@ -349,8 +354,10 @@ export function MediaQaPage() {
         {mode === 'observed' ? (
           <AssetDataTable
             workspaceSlug={slug}
+            tableId="mediaqa-observed-table"
             rows={observed.rows}
             loading={observed.isLoading}
+            serverMode={observed.serverMode}
             onUpdateRow={observed.onUpdateRow}
             onBatchUpdate={observed.onBatchUpdate}
             onCopySuccess={observed.onCopySuccess}
@@ -406,10 +413,10 @@ export function MediaQaPage() {
                   </AppCardHeader>
                   <AppCardContent className="space-y-3">
                     <AppSelect
+                      layout="field"
                       value={fbStatus}
                       onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
                       ariaLabel={t.palette.feedbackStatus}
-                      className="w-full"
                       options={FEEDBACK_STATUSES.map((status) => ({
                         value: status,
                         label: t.palette.feedbackStatuses[status],
