@@ -3794,6 +3794,7 @@ export interface operations {
         parameters: {
             query?: {
                 channel?: "stable" | "beta";
+                refresh?: boolean;
             };
             header?: never;
             path?: never;

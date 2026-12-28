@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -21,6 +22,34 @@ type sseStreamResponse struct {
 }
 
 func (r *sseStreamResponse) VisitGetEventStreamResponse(w http.ResponseWriter) error {
+	if r.broker == nil {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Connection", "keep-alive")
+		w.Header().Set("X-Accel-Buffering", "no")
+		w.WriteHeader(http.StatusOK)
+		return nil
+	}
+
+	sub, err := r.broker.Subscribe(realtime.AllTopics()...)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		if errors.Is(err, realtime.ErrCapacityExceeded) {
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"code":    "stream_capacity_exceeded",
+				"message": "realtime stream capacity exceeded",
+			})
+			return nil
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"code":    "stream_unavailable",
+			"message": "realtime stream unavailable",
+		})
+		return nil
+	}
+	defer r.broker.Unsubscribe(sub)
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -28,15 +57,6 @@ func (r *sseStreamResponse) VisitGetEventStreamResponse(w http.ResponseWriter) e
 	w.WriteHeader(http.StatusOK)
 
 	flusher, canFlush := w.(http.Flusher)
-	if r.broker == nil {
-		return nil
-	}
-
-	sub, err := r.broker.Subscribe(realtime.AllTopics()...)
-	if err != nil {
-		return nil
-	}
-	defer r.broker.Unsubscribe(sub)
 
 	writeSSEEvent(w, "connected", map[string]any{"topics": realtime.AllTopics()})
 	if canFlush {

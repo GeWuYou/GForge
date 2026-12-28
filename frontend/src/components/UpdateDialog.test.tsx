@@ -1,4 +1,4 @@
-import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,22 +13,27 @@ vi.mock('@/api/client', () => ({
   getHealth: vi.fn(),
 }))
 
-function renderUpdateDialog(currentVersion = 'v0.1.0') {
+function renderUpdateDialog(currentVersion = 'v0.1.0', open = true) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  return render(
-    <WorkbenchUiProvider locale="en">
-      <QueryClientProvider client={queryClient}>
-        <UpdateDialog
-          open
-          onOpenChange={vi.fn()}
-          currentVersion={currentVersion}
-          gitCommit="abc1234567"
-        />
-      </QueryClientProvider>
-    </WorkbenchUiProvider>,
+  const onOpenChange = vi.fn()
+  const ui = (isOpen: boolean) => (
+    <TooltipProvider>
+      <WorkbenchUiProvider locale="en">
+        <QueryClientProvider client={queryClient}>
+          <UpdateDialog
+            open={isOpen}
+            onOpenChange={onOpenChange}
+            currentVersion={currentVersion}
+            gitCommit="abc1234567"
+          />
+        </QueryClientProvider>
+      </WorkbenchUiProvider>
+    </TooltipProvider>
   )
+  const utils = render(ui(open))
+  return { ...utils, rerenderOpen: (nextOpen: boolean) => utils.rerender(ui(nextOpen)) }
 }
 
 describe('UpdateDialog', () => {
@@ -70,12 +75,22 @@ describe('UpdateDialog', () => {
     vi.clearAllMocks()
   })
 
-  it('displays verified manifest badge, release notes, identifier, and applies update', async () => {
+  it('uses gold-shimmer emphasis without NEW badge, sticky header/body/footer, and applies update', async () => {
     renderUpdateDialog()
 
     expect(await screen.findByText('Manifest Verified')).toBeInTheDocument()
     expect(screen.getByText(/Added systemd user service/)).toBeInTheDocument()
     expect(screen.getByText('Asset SHA-256')).toBeInTheDocument()
+
+    // Latest version uses gold-shimmer emphasis with keyboard-focusable tooltip and no NEW badge
+    expect(screen.queryByText('NEW')).not.toBeInTheDocument()
+    const shimmerValue = document.querySelector('[data-emphasis="gold-shimmer"]')
+    expect(shimmerValue).toHaveTextContent('v0.2.0')
+    expect(shimmerValue?.closest('[tabindex="0"]')).toBeInTheDocument()
+
+    // Sticky header, scrollable dialog body, sticky footer
+    expect(document.querySelectorAll('[data-sticky="true"]').length).toBe(2)
+    expect(document.querySelector('[data-slot="dialog-body"]')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Apply Update v0\.2\.0/i }))
     await waitFor(() => {
@@ -84,10 +99,11 @@ describe('UpdateDialog', () => {
         restartDaemon: true,
       })
     })
-    expect(await screen.findByRole('button', { name: /Reload Studio/i })).toBeInTheDocument()
+    expect(await screen.findByText('Update Completed')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Reload Studio/i })).toBeInTheDocument()
   })
 
-  it('surfaces checkError warning even when cached releaseNotes exist and never falsely reports Up to Date', async () => {
+  it('triggers refresh=true on manual check and surfaces checkError warning without reporting Up to Date', async () => {
     vi.mocked(apiClient.checkUpdate).mockResolvedValue({
       currentVersion: 'v0.5.0',
       latestVersion: '0.5.0',
@@ -117,9 +133,26 @@ describe('UpdateDialog', () => {
     const checkButtons = screen.getAllByRole('button', { name: /Check updates/i })
     fireEvent.click(checkButtons[0])
     await waitFor(() => {
+      expect(apiClient.checkUpdate).toHaveBeenCalledWith('stable', undefined, true)
       const toast = useAppStore.getState().toast
       expect(toast?.kind).toBe('error')
       expect(toast?.text).toContain('HTTP 403 rate limit')
+    })
+  })
+
+  it('resets transient apply state when closed and reopened', async () => {
+    const { rerenderOpen } = renderUpdateDialog()
+
+    await screen.findByText('Manifest Verified')
+    fireEvent.click(screen.getByRole('button', { name: /Apply Update v0\.2\.0/i }))
+    expect(await screen.findByRole('button', { name: /Reload Studio/i })).toBeInTheDocument()
+
+    rerenderOpen(false)
+    rerenderOpen(true)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Reload Studio/i })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Apply Update v0\.2\.0/i })).toBeInTheDocument()
     })
   })
 })

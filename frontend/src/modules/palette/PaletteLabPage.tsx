@@ -74,6 +74,7 @@ export function PaletteLabPage() {
   })
 
   const draft = usePaletteDraft({
+    workspaceSlug: slug,
     sourceSpec: detailQuery.data?.spec,
     newBiomeDefaultName: t.palette.newBiomeDefaultName,
     copySuffix: t.palette.copySuffix,
@@ -89,6 +90,7 @@ export function PaletteLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['palettes', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/palette/${encodeURIComponent(created.spec.id)}`)
     },
+    onError: (err: Error) => showToast('error', err.message),
   })
 
   const saveMutation = useMutation({
@@ -119,6 +121,7 @@ export function PaletteLabPage() {
       })
     },
     onSuccess: (res) => setExtracted(res),
+    onError: (err: Error) => showToast('error', err.message),
   })
 
   const effectiveAudit = useMemo(

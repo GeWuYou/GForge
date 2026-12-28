@@ -1,6 +1,7 @@
 export {
   ConfirmDialog,
   Dialog as AppDialog,
+  DialogBody as AppDialogBody,
   DialogClose as AppDialogClose,
   DialogContent as AppDialogContent,
   DialogDescription as AppDialogDescription,
@@ -9,5 +10,8 @@ export {
   DialogTitle as AppDialogTitle,
   DialogTrigger as AppDialogTrigger,
   type ConfirmDialogProps,
+  type DialogBodyProps as AppDialogBodyProps,
   type DialogContentProps as AppDialogContentProps,
+  type DialogFooterProps as AppDialogFooterProps,
+  type DialogHeaderProps as AppDialogHeaderProps,
 } from '@gewuyou/gkit-ui'

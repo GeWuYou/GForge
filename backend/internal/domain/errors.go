@@ -87,6 +87,11 @@ func InvalidInputError(message string, params map[string]string) *AppError {
 	return NewAppError("invalid_input", message, KeyErrorInvalidInput, params, ErrInvalidInput)
 }
 
+// ConflictError constructs a structured conflict AppError.
+func ConflictError(message string, params map[string]string) *AppError {
+	return NewAppError("conflict", message, "", params, ErrConflict)
+}
+
 // PathEscapeError constructs a structured workspace path-escape AppError.
 func PathEscapeError(path string) *AppError {
 	return NewAppError(

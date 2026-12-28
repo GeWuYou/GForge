@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/adapters"
@@ -49,6 +50,19 @@ type Config struct {
 	RequestRestart func()
 }
 
+type strictSlugLookupKey struct{}
+
+// WithStrictSlugLookup marks ctx so ResolveWorkspace resolves strictly by registered slug
+// without auto-registering CWD directories or mutating SQLite.
+func WithStrictSlugLookup(ctx context.Context) context.Context {
+	return context.WithValue(ctx, strictSlugLookupKey{}, true)
+}
+
+func isStrictSlugLookup(ctx context.Context) bool {
+	v, _ := ctx.Value(strictSlugLookupKey{}).(bool)
+	return v
+}
+
 // App coordinates all GForge domain operations across CLI, MCP, and Studio HTTP surfaces.
 type App struct {
 	build          BuildInfo
@@ -61,6 +75,11 @@ type App struct {
 	ipc            *daemon.Client
 	inDaemon       bool
 	requestRestart func()
+
+	updateFlightMu sync.Mutex
+	updateFlights  map[string]*updateFlight
+	updateApplyMu  sync.Mutex
+	updateRunner   func(context.Context, selfupdate.Options) (selfupdate.Result, error)
 }
 
 // New constructs an App with explicit dependency injection.
@@ -91,6 +110,7 @@ func New(cfg Config) *App {
 		ipc:            ipc,
 		inDaemon:       cfg.InDaemon,
 		requestRestart: cfg.RequestRestart,
+		updateFlights:  make(map[string]*updateFlight),
 	}
 }
 

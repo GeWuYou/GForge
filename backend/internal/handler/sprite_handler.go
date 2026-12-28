@@ -46,7 +46,18 @@ func (s *Server) ImportSprite(ctx context.Context, req generated.ImportSpriteReq
 	if req.Body == nil {
 		return generated.ImportSprite400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("import request body is required", nil))}, nil
 	}
-	detail, err := s.app.ImportSprite(requestContext(ctx), req.Slug, unmapImportSpriteRequest(*req.Body))
+	reqCtx := requestContext(ctx)
+	in := unmapImportSpriteRequest(*req.Body)
+	if err := s.jailOptionalWorkspacePaths(reqCtx, req.Slug, &in.Path, &in.BlackPath, &in.WhitePath); err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return generated.ImportSprite404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if isBadRequest(err) {
+			return generated.ImportSprite400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		}
+		return nil, err
+	}
+	detail, err := s.app.ImportSprite(reqCtx, req.Slug, in)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.ImportSprite404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil

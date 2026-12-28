@@ -53,21 +53,7 @@ func SecurityMiddleware(policy SecurityPolicy) gin.HandlerFunc {
 	}
 	return func(c *gin.Context) {
 		if policy.Mode == SecurityModeBearer {
-			if !authorizeBearerRequest(c.Request, policy) {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-					"code":    "unauthorized",
-					"message": "valid Authorization: Bearer token required by remote security policy",
-				})
-				return
-			}
-			if isMutatingMethod(c.Request.Method) && !isAllowedRemoteOrigin(c.Request, policy.AllowedOrigins) {
-				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-					"code":    "forbidden_origin",
-					"message": "cross-origin mutation request rejected by security policy",
-				})
-				return
-			}
-			c.Next()
+			handleBearerSecurity(c, policy)
 			return
 		}
 
@@ -87,6 +73,49 @@ func SecurityMiddleware(policy SecurityPolicy) gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+func handleBearerSecurity(c *gin.Context, policy SecurityPolicy) {
+	origin := strings.TrimSpace(c.Request.Header.Get("Origin"))
+	originAllowed := isAllowedRemoteOrigin(c.Request, policy.AllowedOrigins)
+	if c.Request.Method == http.MethodOptions && origin != "" {
+		handleBearerPreflight(c, origin, originAllowed)
+		return
+	}
+	if origin != "" && originAllowed {
+		c.Header("Access-Control-Allow-Origin", origin)
+		c.Header("Vary", "Origin")
+	}
+	if !authorizeBearerRequest(c.Request, policy) {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+			"code":    "unauthorized",
+			"message": "valid Authorization: Bearer token required by remote security policy",
+		})
+		return
+	}
+	if isMutatingMethod(c.Request.Method) && !originAllowed {
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+			"code":    "forbidden_origin",
+			"message": "cross-origin mutation request rejected by security policy",
+		})
+		return
+	}
+	c.Next()
+}
+
+func handleBearerPreflight(c *gin.Context, origin string, allowed bool) {
+	if !allowed {
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+			"code":    "forbidden_origin",
+			"message": "cross-origin preflight request rejected by security policy",
+		})
+		return
+	}
+	c.Header("Access-Control-Allow-Origin", origin)
+	c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+	c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+	c.Header("Vary", "Origin")
+	c.AbortWithStatus(http.StatusNoContent)
 }
 
 func authorizeBearerRequest(r *http.Request, policy SecurityPolicy) bool {

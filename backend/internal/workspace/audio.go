@@ -74,11 +74,11 @@ func ListAudioPacks(root string) ([]AudioPackFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
-			return nil, err
+			continue
 		}
 		spec, err := readAndValidateAudioPack(fullPath, validator)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		sr := spec.SampleRate
 		if sr <= 0 {

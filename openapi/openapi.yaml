@@ -1228,6 +1228,12 @@ paths:
           schema:
             type: string
             enum: [stable, beta]
+        - name: refresh
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Update check result

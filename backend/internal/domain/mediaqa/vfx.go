@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -15,6 +14,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
 const (
@@ -85,7 +86,7 @@ func AuditSpecimenPNG(img image.Image, spec VfxSpecimenSpec, bgRGB [3]uint8, png
 // images (looked up by specimen key, falling back to specimen path).
 func AuditVfxManifest(manifest VfxPreviewManifest, images map[string][]byte) (VfxAuditReport, error) {
 	if len(manifest.Specimens) == 0 {
-		return VfxAuditReport{}, errors.New("vfx preview manifest contains no specimens")
+		return VfxAuditReport{}, domain.InvalidInputError("vfx preview manifest contains no specimens", nil)
 	}
 
 	report := VfxAuditReport{

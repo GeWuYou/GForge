@@ -86,12 +86,31 @@ func (s *Server) ExtractPalette(ctx context.Context, req generated.ExtractPalett
 	if req.Body == nil {
 		return generated.ExtractPalette400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("extract request body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	ws, wsErr := s.app.ResolveWorkspaceBySlug(reqCtx, req.Slug)
+	if wsErr != nil {
+		if errors.Is(wsErr, domain.ErrNotFound) {
+			return generated.ExtractPalette404JSONResponse{NotFoundJSONResponse: notFound(wsErr)}, nil
+		}
+		if isBadRequest(wsErr) {
+			return generated.ExtractPalette400JSONResponse{BadRequestJSONResponse: badReq(wsErr)}, nil
+		}
+		return nil, wsErr
+	}
 	images := make([]app.ExtractImageInput, 0, len(req.Body.Images))
 	for _, img := range req.Body.Images {
+		imgPath := derefString(img.Path)
+		if imgPath != "" {
+			safePath, pErr := jailHTTPWorkspacePath(ws.Path, imgPath)
+			if pErr != nil {
+				return generated.ExtractPalette400JSONResponse{BadRequestJSONResponse: badReq(pErr)}, nil
+			}
+			imgPath = safePath
+		}
 		images = append(images, app.ExtractImageInput{
 			BiomeID:    derefString(img.BiomeID),
 			BiomeName:  derefString(img.BiomeName),
-			Path:       derefString(img.Path),
+			Path:       imgPath,
 			Filename:   derefString(img.Filename),
 			DataBase64: derefString(img.DataBase64),
 		})
@@ -100,7 +119,7 @@ func (s *Server) ExtractPalette(ctx context.Context, req generated.ExtractPalett
 	if req.Body.ClusterCount != nil {
 		clusterCount = *req.Body.ClusterCount
 	}
-	res, err := s.app.ExtractPalette(requestContext(ctx), req.Slug, app.ExtractPaletteInput{
+	res, err := s.app.ExtractPalette(reqCtx, req.Slug, app.ExtractPaletteInput{
 		PaletteID:    derefString(req.Body.PaletteID),
 		PaletteName:  derefString(req.Body.PaletteName),
 		ClusterCount: clusterCount,

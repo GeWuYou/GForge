@@ -179,6 +179,9 @@ func (c *observeCatalogCache) InvalidateAll() {
 func (c *observeCatalogCache) setScanFunc(fn func(ctx context.Context, wsPath string) (workspace.ObservedCatalog, error)) {
 	c.mu.Lock()
 	c.scanFn = fn
+	c.globalGen++
+	clear(c.entries)
+	clear(c.inflight)
 	c.mu.Unlock()
 }
 

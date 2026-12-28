@@ -6,9 +6,10 @@ package portrait
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
+
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
 // AuditRig evaluates all hard portrait QA gates (A, B, C, F, U, S6) and advisory Gate G
@@ -21,10 +22,10 @@ func AuditRig(rig RigSpec, phases, grid int) (RigAuditReport, error) {
 		grid = DefaultGrid
 	}
 	if phases < 1 || grid < 1 {
-		return RigAuditReport{}, errors.New("phases and grid must be >= 1")
+		return RigAuditReport{}, domain.InvalidInputError("phases and grid must be >= 1", nil)
 	}
 	if rig.Layers == nil {
-		return RigAuditReport{}, errors.New("rig.layers must be a list")
+		return RigAuditReport{}, domain.InvalidInputError("rig.layers must be a list", nil)
 	}
 
 	canvasW := float64(rig.CanvasWidth)
@@ -72,11 +73,11 @@ func AuditRig(rig RigSpec, phases, grid int) (RigAuditReport, error) {
 func AuditRawJSON(raw []byte, phases, grid int) (RigAuditReport, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
-		return RigAuditReport{}, errors.New("portrait_rig.json root must be a JSON object")
+		return RigAuditReport{}, domain.InvalidInputError("portrait_rig.json root must be a JSON object", nil)
 	}
 	var rig RigSpec
 	if err := json.Unmarshal(trimmed, &rig); err != nil {
-		return RigAuditReport{}, fmt.Errorf("parse portrait rig JSON: %w", err)
+		return RigAuditReport{}, domain.InvalidInputError(fmt.Sprintf("parse portrait rig JSON: %v", err), nil)
 	}
 	return AuditRig(rig, phases, grid)
 }

@@ -8,11 +8,14 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"path"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
 // ObservedAsset represents one asset discovered in read-only observe mode across any domain.
@@ -42,6 +45,9 @@ type ObservedCatalog struct {
 func ObserveWorkspace(ctx context.Context, root string, domainFilter string) (ObservedCatalog, error) {
 	cfg, err := LoadConfig(root)
 	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return ObservedCatalog{Assets: []ObservedAsset{}}, nil
+		}
 		return ObservedCatalog{}, err
 	}
 	if len(cfg.Sources) == 0 {

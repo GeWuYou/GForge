@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AnchorRole,
   BiomeAtmosphere,
@@ -29,12 +29,14 @@ function uniqueBiomeId(existingIds: readonly string[], base: string): string {
 }
 
 export interface UsePaletteDraftOptions {
+  workspaceSlug?: string
   sourceSpec?: BiomeThemeSpec
   newBiomeDefaultName: string
   copySuffix: string
 }
 
 export function usePaletteDraft({
+  workspaceSlug = '',
   sourceSpec,
   newBiomeDefaultName,
   copySuffix,
@@ -45,26 +47,59 @@ export function usePaletteDraft({
   const [activeBiomeId, setActiveBiomeId] = useState<string>('')
   const [isDirty, setIsDirty] = useState(false)
   const [hasExternalConflict, setHasExternalConflict] = useState(false)
-  const [loadedSpecId, setLoadedSpecId] = useState<string | null>(null)
+
+  const isDirtyRef = useRef(false)
+  isDirtyRef.current = isDirty
+  const loadedKeyRef = useRef<string | null>(null)
+  const lastSeenSourceRef = useRef<BiomeThemeSpec | undefined>(undefined)
+  const lastWorkspaceRef = useRef<string>(workspaceSlug)
 
   useEffect(() => {
-    if (!sourceSpec) return
-    const isSameDoc = loadedSpecId === sourceSpec.id
-    if (isSameDoc && isDirty) {
+    const workspaceChanged = lastWorkspaceRef.current !== workspaceSlug
+    lastWorkspaceRef.current = workspaceSlug
+
+    if (!sourceSpec) {
+      if (workspaceChanged || lastSeenSourceRef.current !== undefined) {
+        setDraftSpec(null)
+        setPast([])
+        setFuture([])
+        setIsDirty(false)
+        setHasExternalConflict(false)
+        setActiveBiomeId('')
+        isDirtyRef.current = false
+        loadedKeyRef.current = null
+        lastSeenSourceRef.current = undefined
+      }
+      return
+    }
+
+    const nextKey = `${workspaceSlug}:${sourceSpec.id}`
+    if (
+      !workspaceChanged &&
+      lastSeenSourceRef.current === sourceSpec &&
+      loadedKeyRef.current === nextKey
+    ) {
+      return
+    }
+
+    lastSeenSourceRef.current = sourceSpec
+    if (!workspaceChanged && loadedKeyRef.current === nextKey && isDirtyRef.current) {
       setHasExternalConflict(true)
       return
     }
+
     setDraftSpec(structuredClone(sourceSpec))
     setPast([])
     setFuture([])
     setIsDirty(false)
     setHasExternalConflict(false)
-    setLoadedSpecId(sourceSpec.id)
+    isDirtyRef.current = false
+    loadedKeyRef.current = nextKey
     setActiveBiomeId((prev) => {
       const exists = sourceSpec.biomes.some((b) => b.id === prev)
       return exists ? prev : (sourceSpec.biomes[0]?.id ?? '')
     })
-  }, [sourceSpec, isDirty, loadedSpecId])
+  }, [workspaceSlug, sourceSpec])
 
   const keepLocalDraft = useCallback(() => {
     setHasExternalConflict(false)
@@ -77,8 +112,10 @@ export function usePaletteDraft({
     setFuture([])
     setIsDirty(false)
     setHasExternalConflict(false)
-    setLoadedSpecId(sourceSpec.id)
-  }, [sourceSpec])
+    isDirtyRef.current = false
+    loadedKeyRef.current = `${workspaceSlug}:${sourceSpec.id}`
+    lastSeenSourceRef.current = sourceSpec
+  }, [workspaceSlug, sourceSpec])
 
   const commitDraft = useCallback((next: BiomeThemeSpec) => {
     setDraftSpec((prev) => {
@@ -88,17 +125,23 @@ export function usePaletteDraft({
       return next
     })
     setFuture([])
+    isDirtyRef.current = true
     setIsDirty(true)
   }, [])
 
-  const syncSavedSpec = useCallback((saved: BiomeThemeSpec) => {
-    setDraftSpec(structuredClone(saved))
-    setPast([])
-    setFuture([])
-    setIsDirty(false)
-    setHasExternalConflict(false)
-    setLoadedSpecId(saved.id)
-  }, [])
+  const syncSavedSpec = useCallback(
+    (saved: BiomeThemeSpec) => {
+      setDraftSpec(structuredClone(saved))
+      setPast([])
+      setFuture([])
+      setIsDirty(false)
+      setHasExternalConflict(false)
+      isDirtyRef.current = false
+      loadedKeyRef.current = `${workspaceSlug}:${saved.id}`
+      lastSeenSourceRef.current = saved
+    },
+    [workspaceSlug],
+  )
 
   const undo = useCallback(() => {
     if (!draftSpec || past.length === 0) return
@@ -107,7 +150,9 @@ export function usePaletteDraft({
     setPast(nextPast)
     setFuture((stack) => [structuredClone(draftSpec), ...stack.slice(0, MAX_HISTORY - 1)])
     setDraftSpec(previous)
-    setIsDirty(nextPast.length > 0)
+    const nextDirty = nextPast.length > 0
+    isDirtyRef.current = nextDirty
+    setIsDirty(nextDirty)
     if (!previous.biomes.some((b) => b.id === activeBiomeId)) {
       setActiveBiomeId(previous.biomes[0]?.id ?? '')
     }
@@ -119,6 +164,7 @@ export function usePaletteDraft({
     setFuture(rest)
     setPast((stack) => [...stack.slice(-(MAX_HISTORY - 1)), structuredClone(draftSpec)])
     setDraftSpec(next)
+    isDirtyRef.current = true
     setIsDirty(true)
     if (!next.biomes.some((b) => b.id === activeBiomeId)) {
       setActiveBiomeId(next.biomes[0]?.id ?? '')
@@ -131,7 +177,9 @@ export function usePaletteDraft({
     setDraftSpec(fresh)
     setPast([])
     setFuture([])
+    isDirtyRef.current = false
     setIsDirty(false)
+    setHasExternalConflict(false)
     if (!fresh.biomes.some((b) => b.id === activeBiomeId)) {
       setActiveBiomeId(fresh.biomes[0]?.id ?? '')
     }

@@ -59,7 +59,7 @@ func ListSprites(root string) ([]SpriteFileInfo, error) {
 	for id, pngName := range pngFiles {
 		info, buildErr := buildSpriteFileInfo(root, dir, id, pngName, metaFiles[id], validator)
 		if buildErr != nil {
-			return nil, buildErr
+			continue
 		}
 		out = append(out, info)
 	}

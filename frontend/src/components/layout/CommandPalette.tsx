@@ -62,6 +62,8 @@ export function CommandPalette({
   const openTab = useTabStore((s) => s.openTab)
 
   const items = useMemo<CommandPaletteItem[]>(() => {
+    if (!open) return []
+
     const navItems: CommandPaletteItem[] = [
       {
         id: 'nav-palette',
@@ -168,50 +170,65 @@ export function CommandPalette({
       },
     ]
 
-    const cachedReviews = activeSlug
-      ? (queryClient.getQueryData<ReviewListResponse>(['reviews', activeSlug])?.reviews ?? [])
-      : []
-    const cachedObserved = activeSlug
-      ? (queryClient.getQueryData<ObservedCatalogResponse>(['observed', activeSlug, 'all'])
-          ?.assets ?? [])
-      : []
     const seenAssets = new Set<string>()
     const assetItems: CommandPaletteItem[] = []
-    for (const r of cachedReviews.slice(0, 40)) {
-      const key = `${r.domain}:${r.targetId}`
-      if (seenAssets.has(key)) continue
-      seenAssets.add(key)
-      const href = r.studioPath || buildLabHrefForRow(activeSlug, r.domain, r.targetId)
-      assetItems.push({
-        id: `asset-${key}`,
-        group: t.contextMeta.searchAssetsGroup,
-        label: `${r.name} (${r.relPath || r.targetId})`,
-        icon: Film,
-        onSelect: () => {
-          openTab({ path: href, title: r.name, workspaceSlug: activeSlug, domain: r.domain })
-          navigate(href)
-        },
+    if (activeSlug) {
+      let reviewCount = 0
+      const reviewQueries = queryClient.getQueriesData<ReviewListResponse>({
+        queryKey: ['reviews', activeSlug],
       })
-    }
-    for (const a of cachedObserved.slice(0, 40)) {
-      const key = `${a.domain}:${a.canonicalId}`
-      if (seenAssets.has(key)) continue
-      seenAssets.add(key)
-      const href = buildLabHrefForRow(activeSlug, a.domain, a.canonicalId)
-      assetItems.push({
-        id: `obs-${key}`,
-        group: t.contextMeta.searchAssetsGroup,
-        label: `${a.name} (${a.relPath})`,
-        icon: Layers,
-        onSelect: () => {
-          openTab({ path: href, title: a.name, workspaceSlug: activeSlug, domain: a.domain })
-          navigate(href)
-        },
+      for (const [, data] of reviewQueries) {
+        for (const r of data?.reviews ?? []) {
+          if (reviewCount >= 40) break
+          const key = `${r.domain}:${r.targetId}`
+          if (seenAssets.has(key)) continue
+          seenAssets.add(key)
+          reviewCount += 1
+          const href = r.studioPath || buildLabHrefForRow(activeSlug, r.domain, r.targetId)
+          assetItems.push({
+            id: `asset-${key}`,
+            group: t.contextMeta.searchAssetsGroup,
+            label: `${r.name} (${r.relPath || r.targetId})`,
+            icon: Film,
+            onSelect: () => {
+              openTab({ path: href, title: r.name, workspaceSlug: activeSlug, domain: r.domain })
+              navigate(href)
+            },
+          })
+        }
+        if (reviewCount >= 40) break
+      }
+
+      let observedCount = 0
+      const observedQueries = queryClient.getQueriesData<ObservedCatalogResponse>({
+        queryKey: ['observed', activeSlug],
       })
+      for (const [, data] of observedQueries) {
+        for (const a of data?.assets ?? []) {
+          if (observedCount >= 40) break
+          const key = `${a.domain}:${a.canonicalId}`
+          if (seenAssets.has(key)) continue
+          seenAssets.add(key)
+          observedCount += 1
+          const href = buildLabHrefForRow(activeSlug, a.domain, a.canonicalId)
+          assetItems.push({
+            id: `obs-${key}`,
+            group: t.contextMeta.searchAssetsGroup,
+            label: `${a.name} (${a.relPath})`,
+            icon: Layers,
+            onSelect: () => {
+              openTab({ path: href, title: a.name, workspaceSlug: activeSlug, domain: a.domain })
+              navigate(href)
+            },
+          })
+        }
+        if (observedCount >= 40) break
+      }
     }
 
     return [...navItems, ...workspaceItems, ...assetItems, ...actionItems]
   }, [
+    open,
     t,
     workspaces,
     activeSlug,

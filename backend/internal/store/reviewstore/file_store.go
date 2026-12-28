@@ -26,10 +26,30 @@ type fileEnvelope struct {
 	Reviews       []ReviewRecord `json:"reviews"`
 }
 
+var (
+	fileStoreLocksMu sync.Mutex
+	fileStoreLocks   = make(map[string]*sync.Mutex)
+)
+
+func lockForFilePath(cleanPath string) *sync.Mutex {
+	key := filepath.Clean(cleanPath)
+	if abs, err := filepath.Abs(key); err == nil {
+		key = filepath.Clean(abs)
+	}
+	fileStoreLocksMu.Lock()
+	defer fileStoreLocksMu.Unlock()
+	mu, ok := fileStoreLocks[key]
+	if !ok {
+		mu = &sync.Mutex{}
+		fileStoreLocks[key] = mu
+	}
+	return mu
+}
+
 // FileStore persists ReviewRecords in an atomic JSON file.
 // It backs local://project, repo://<relpath>, file://<path>, and dir://<path>.
 type FileStore struct {
-	mu       sync.Mutex
+	mu       *sync.Mutex
 	uri      string
 	filePath string
 }
@@ -42,9 +62,11 @@ func NewFileStore(uri, filePath string) (*FileStore, error) {
 	if clean == "" {
 		return nil, domain.InvalidInputError("review store file path is empty", nil)
 	}
+	cleaned := filepath.Clean(clean)
 	return &FileStore{
+		mu:       lockForFilePath(cleaned),
 		uri:      uri,
-		filePath: filepath.Clean(clean),
+		filePath: cleaned,
 	}, nil
 }
 
@@ -234,7 +256,7 @@ func (s *FileStore) readAllLocked() ([]ReviewRecord, error) {
 	}
 	var env fileEnvelope
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return nil, fmt.Errorf("parse review store %s: %w", s.filePath, err)
+		return nil, domain.InvalidInputError(fmt.Sprintf("parse review store %s: %v", filepath.Base(s.filePath), err), nil)
 	}
 	return env.Reviews, nil
 }

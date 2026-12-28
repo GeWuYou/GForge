@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
@@ -22,6 +22,7 @@ import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
+import { useSpecDraft } from '@/components/useSpecDraft'
 import { useI18n } from '@/locales'
 import { ObservedCelStripPanel } from './ObservedCelStripPanel'
 import { PortraitGatePanel } from './PortraitGatePanel'
@@ -39,10 +40,6 @@ export function PortraitLabPage() {
     portraitId?: string
   }>()
 
-  const [draftSpec, setDraftSpec] = useState<PortraitRigSpec | null>(null)
-  const [isDirty, setIsDirty] = useState(false)
-  const [hasConflict, setHasConflict] = useState(false)
-  const [loadedId, setLoadedId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activeLayerIdx, setActiveLayerIdx] = useState(1)
   const [mobileTab, setMobileTab] = useState('editor')
@@ -79,24 +76,19 @@ export function PortraitLabPage() {
     enabled: Boolean(slug && selectedPortraitId),
   })
 
-  useEffect(() => {
-    if (!detailQuery.data?.spec) return
-    const nextId = detailQuery.data.spec.id || selectedPortraitId
-    if (loadedId === nextId && isDirty) {
-      setHasConflict(true)
-      return
-    }
-    const cloned = structuredClone(detailQuery.data.spec)
-    setDraftSpec(cloned)
-    setIsDirty(false)
-    setHasConflict(false)
-    setLoadedId(nextId)
-    setActiveLayerIdx((prev) => {
-      if (prev < cloned.layers.length) return prev
-      const firstPart = cloned.layers.findIndex((l) => l.kind !== 'background')
-      return firstPart >= 0 ? firstPart : 0
+  const { draftSpec, isDirty, hasConflict, mutateSpec, syncSaved, keepLocal, reloadDisk } =
+    useSpecDraft<PortraitRigSpec>({
+      workspaceSlug: slug,
+      specId: detailQuery.data?.spec.id || selectedPortraitId,
+      sourceSpec: detailQuery.data?.spec,
+      onSync: (cloned) =>
+        setActiveLayerIdx((prev) => {
+          if (prev < cloned.layers.length) return prev
+          const firstPart = cloned.layers.findIndex((l) => l.kind !== 'background')
+          return firstPart >= 0 ? firstPart : 0
+        }),
+      onClear: () => setActiveLayerIdx(0),
     })
-  }, [detailQuery.data?.spec, selectedPortraitId, isDirty, loadedId])
 
   const activeLayer = useMemo(
     () => draftSpec?.layers[activeLayerIdx] ?? draftSpec?.layers[0] ?? null,
@@ -128,8 +120,7 @@ export function PortraitLabPage() {
     mutationFn: (spec: PortraitRigSpec) => savePortrait(slug, spec.id || selectedPortraitId, spec),
     onSuccess: (saved) => {
       const savedId = saved.spec.id || selectedPortraitId
-      setDraftSpec(structuredClone(saved.spec))
-      setIsDirty(false)
+      syncSaved(saved.spec, savedId)
       queryClient.setQueryData(['portrait', slug, savedId], saved)
       showToast('success', t.portrait.savedToDisk)
       void queryClient.invalidateQueries({ queryKey: ['portraits', slug] })
@@ -137,14 +128,6 @@ export function PortraitLabPage() {
     },
     onError: (err: Error) => showToast('error', err.message),
   })
-
-  const mutateSpec = (updater: (prev: PortraitRigSpec) => PortraitRigSpec) => {
-    setDraftSpec((prev) => {
-      if (!prev) return prev
-      setIsDirty(true)
-      return updater(prev)
-    })
-  }
 
   const updateActiveLayer = (patch: Partial<PortraitLayerSpec>) => {
     if (!activeLayer) return
@@ -223,19 +206,22 @@ export function PortraitLabPage() {
     )
   }
 
+  const errorBanner =
+    portraitsQuery.isError || detailQuery.isError ? (
+      <QueryErrorBanner
+        error={portraitsQuery.error ?? detailQuery.error}
+        title={t.errorBoundary.queryFailed}
+        retryLabel={t.errorBoundary.queryRetry}
+        onRetry={() => {
+          void portraitsQuery.refetch()
+          void detailQuery.refetch()
+        }}
+      />
+    ) : null
+
   const toolbar = draftSpec ? (
     <div className="space-y-2">
-      {hasConflict ? (
-        <ConflictBanner
-          onKeepLocal={() => setHasConflict(false)}
-          onReloadDisk={() => {
-            if (!detailQuery.data?.spec) return
-            setDraftSpec(structuredClone(detailQuery.data.spec))
-            setIsDirty(false)
-            setHasConflict(false)
-          }}
-        />
-      ) : null}
+      {hasConflict ? <ConflictBanner onKeepLocal={keepLocal} onReloadDisk={reloadDisk} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
         <AppBadge tone={isDirty ? 'warning' : 'success'}>
           {isDirty ? t.portrait.unsavedChanges : t.portrait.savedToDisk}
@@ -245,11 +231,7 @@ export function PortraitLabPage() {
             size="sm"
             variant="ghost"
             disabled={!isDirty || !detailQuery.data}
-            onClick={() => {
-              if (!detailQuery.data) return
-              setDraftSpec(structuredClone(detailQuery.data.spec))
-              setIsDirty(false)
-            }}
+            onClick={reloadDisk}
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t.portrait.resetDraft}
@@ -381,6 +363,7 @@ export function PortraitLabPage() {
           {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
         </AppButton>
       }
+      errorBanner={errorBanner}
       isLoading={portraitsQuery.isLoading || (Boolean(selectedPortraitId) && detailQuery.isLoading)}
       isEmpty={!draftSpec}
       emptyState={

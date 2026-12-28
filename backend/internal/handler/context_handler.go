@@ -16,11 +16,19 @@ import (
 
 // GetWorkspaceContext handles GET /api/v1/workspaces/{slug}/context.
 func (s *Server) GetWorkspaceContext(ctx context.Context, req generated.GetWorkspaceContextRequestObject) (generated.GetWorkspaceContextResponseObject, error) {
+	reviewStore := derefString(req.Params.ReviewStore)
+	previewStore := derefString(req.Params.PreviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return nil, err
+	}
+	if err := validateHTTPStoreURI(previewStore); err != nil {
+		return nil, err
+	}
 	wctx, err := s.app.GetWorkspaceContext(
 		requestContext(ctx),
 		req.Slug,
-		derefString(req.Params.ReviewStore),
-		derefString(req.Params.PreviewStore),
+		reviewStore,
+		previewStore,
 	)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -111,9 +119,13 @@ func (s *Server) ListObservedAssets(ctx context.Context, req generated.ListObser
 	if req.Params.Order != nil {
 		order = string(*req.Params.Order)
 	}
+	reviewStore := derefString(req.Params.ReviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return generated.ListObservedAssets400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+	}
 	catalog, err := s.app.ListObservedAssetsPage(requestContext(ctx), req.Slug, app.ObservedListOptions{
 		Domain:         domFilter,
-		ReviewStoreURI: derefString(req.Params.ReviewStore),
+		ReviewStoreURI: reviewStore,
 		ListQueryOptions: app.ListQueryOptions{
 			Query:    derefString(req.Params.Q),
 			Kind:     derefString(req.Params.Kind),
@@ -215,6 +227,29 @@ func (s *Server) CreateStagedBatch(ctx context.Context, req generated.CreateStag
 	if req.Body == nil {
 		return generated.CreateStagedBatch400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("stage request body is required", nil))}, nil
 	}
+	previewStore := derefString(req.Body.PreviewStore)
+	if err := validateHTTPStoreURI(previewStore); err != nil {
+		return generated.CreateStagedBatch400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+	}
+	reqCtx := requestContext(ctx)
+	ws, err := s.app.ResolveWorkspaceBySlug(reqCtx, req.Slug)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return generated.CreateStagedBatch404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if isBadRequest(err) {
+			return generated.CreateStagedBatch400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		}
+		return nil, err
+	}
+	jailedFiles := make([]string, 0, len(req.Body.Files))
+	for _, f := range req.Body.Files {
+		safePath, pErr := jailHTTPWorkspacePath(ws.Path, f)
+		if pErr != nil {
+			return generated.CreateStagedBatch400JSONResponse{BadRequestJSONResponse: badReq(pErr)}, nil
+		}
+		jailedFiles = append(jailedFiles, safePath)
+	}
 	dom := ""
 	if req.Body.Domain != nil {
 		dom = string(*req.Body.Domain)
@@ -223,13 +258,13 @@ func (s *Server) CreateStagedBatch(ctx context.Context, req generated.CreateStag
 	if req.Body.Mode != nil {
 		mode = string(*req.Body.Mode)
 	}
-	batch, err := s.app.StageAssets(requestContext(ctx), req.Slug, app.StageAssetsInput{
+	batch, err := s.app.StageAssets(reqCtx, req.Slug, app.StageAssetsInput{
 		BatchID:         derefString(req.Body.BatchID),
 		Domain:          dom,
 		Title:           derefString(req.Body.Title),
 		Origin:          derefString(req.Body.Origin),
-		Files:           req.Body.Files,
-		PreviewStoreURI: derefString(req.Body.PreviewStore),
+		Files:           jailedFiles,
+		PreviewStoreURI: previewStore,
 		Mode:            mode,
 	})
 	if err != nil {

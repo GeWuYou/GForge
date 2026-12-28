@@ -5,7 +5,6 @@ package handler
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -15,7 +14,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/GeWuYou/GForge/internal/app"
-	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/store/blobstore"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
@@ -31,7 +29,11 @@ func MakeBlobHandler(application *app.App) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": "workspace slug and blob ref are required"})
 			return
 		}
-		ctx := c.Request.Context()
+		if err := validateHTTPStoreURI(storeURI); err != nil {
+			WriteAPIError(c, err)
+			return
+		}
+		ctx := app.WithStrictSlugLookup(c.Request.Context())
 		rc, meta, err := application.OpenWorkspaceBlob(ctx, slug, ref, storeURI)
 		if err != nil {
 			writeBlobError(c, err)
@@ -42,6 +44,7 @@ func MakeBlobHandler(application *app.App) gin.HandlerFunc {
 		if meta.MIMEType != "" {
 			c.Header("Content-Type", meta.MIMEType)
 		}
+		setBlobSecurityHeaders(c, meta.MIMEType)
 		if writeETagAndCheckNotModified(c, meta.SHA256) {
 			return
 		}
@@ -63,15 +66,7 @@ func MakeBlobHandler(application *app.App) gin.HandlerFunc {
 }
 
 func writeBlobError(c *gin.Context, err error) {
-	if errors.Is(err, domain.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"code": "not_found", "message": err.Error()})
-		return
-	}
-	if errors.Is(err, domain.ErrPathEscape) || errors.Is(err, domain.ErrInvalidInput) {
-		c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": err.Error()})
-		return
-	}
-	c.JSON(http.StatusInternalServerError, gin.H{"code": "internal_error", "message": err.Error()})
+	WriteAPIError(c, err)
 }
 
 func writeETagAndCheckNotModified(c *gin.Context, sha string) bool {
@@ -97,9 +92,9 @@ func MakeGitHeadBlobHandler(application *app.App) gin.HandlerFunc {
 			return
 		}
 		ctx := c.Request.Context()
-		ws, err := application.ResolveWorkspace(ctx, slug)
+		ws, err := application.ResolveWorkspaceBySlug(ctx, slug)
 		if err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"code": "not_found", "message": err.Error()})
+			WriteAPIError(c, err)
 			return
 		}
 		data, err := workspace.ReadGitHeadBlob(ctx, ws.Path, rawPath)
@@ -109,6 +104,7 @@ func MakeGitHeadBlobHandler(application *app.App) gin.HandlerFunc {
 		}
 		mt := blobstore.DetectMIME(filepath.Base(rawPath), "", data)
 		c.Header("Content-Type", mt)
+		setBlobSecurityHeaders(c, mt)
 		c.Header("Cache-Control", "no-cache")
 		http.ServeContent(c.Writer, c.Request, filepath.Base(rawPath), time.Time{}, bytes.NewReader(data))
 	}

@@ -282,19 +282,21 @@ func (a *App) GetPaletteFeedback(ctx context.Context, slugOrPath, paletteID stri
 	if fb, loadErr := workspace.LoadFeedback(ws.Path, paletteID); loadErr == nil {
 		return fb, nil
 	}
-	if rec, dbErr := a.store.GetFeedback(ctx, ws.Slug, paletteID); dbErr == nil {
-		var notes []palette.FeedbackNote
-		if strings.TrimSpace(rec.BiomeNotesJSON) != "" {
-			_ = json.Unmarshal([]byte(rec.BiomeNotesJSON), &notes)
+	if a.store != nil {
+		if rec, dbErr := a.store.GetFeedback(ctx, ws.Slug, paletteID); dbErr == nil {
+			var notes []palette.FeedbackNote
+			if strings.TrimSpace(rec.BiomeNotesJSON) != "" {
+				_ = json.Unmarshal([]byte(rec.BiomeNotesJSON), &notes)
+			}
+			return palette.Feedback{
+				SchemaVersion: 1,
+				PaletteID:     paletteID,
+				UpdatedAt:     rec.UpdatedAt.UTC().Format(time.RFC3339),
+				Status:        rec.Status,
+				Notes:         rec.Notes,
+				BiomeNotes:    notes,
+			}, nil
 		}
-		return palette.Feedback{
-			SchemaVersion: 1,
-			PaletteID:     paletteID,
-			UpdatedAt:     rec.UpdatedAt.UTC().Format(time.RFC3339),
-			Status:        rec.Status,
-			Notes:         rec.Notes,
-			BiomeNotes:    notes,
-		}, nil
 	}
 	return palette.Feedback{
 		SchemaVersion: 1,

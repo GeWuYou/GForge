@@ -25,6 +25,14 @@ import { useI18n } from '@/locales'
 import { useAppStore } from './store'
 import { useTabStore, type WorkbenchTab } from './tabStore'
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 export function AppShell() {
   const { locale, t } = useI18n()
   const navigate = useNavigate()
@@ -218,7 +226,7 @@ export function AppShell() {
 
   useEffect(() => {
     const parts = location.pathname.split('/').filter(Boolean)
-    const leaf = parts.length >= 4 ? decodeURIComponent(parts[parts.length - 1]) : ''
+    const leaf = parts.length >= 4 ? safeDecodeURIComponent(parts[parts.length - 1]) : ''
     const shortTitle = leaf || currentPageLabel
     const workspaceName = isWorkspaceRoute && activeWorkspace ? activeWorkspace.name : undefined
     const tabTitle = workspaceName

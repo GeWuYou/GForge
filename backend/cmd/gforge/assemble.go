@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -46,6 +47,9 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 		host = daemon.DefaultHost
 	}
 	paths := opts.Paths
+	// Resolve canonical executable path at startup before any self-update replaces the binary on disk
+	// (on Linux, /proc/self/exe becomes "<path> (deleted)" after atomic rename).
+	exePath := resolveCanonicalExecutablePath()
 	waitForPreviousPID(ctx, opts.WaitPID)
 
 	st, err := sqlite.Open(ctx, paths.DBPath)
@@ -59,7 +63,7 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 		_ = st.Close()
 	}()
 
-	ln, actualPort, err := listenLoopback(host, opts.Port)
+	ln, actualPort, err := listenLoopback(ctx, host, opts.Port, opts.WaitPID > 0)
 	if err != nil {
 		return err
 	}
@@ -133,7 +137,7 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 		return serveErr
 	}
 
-	return shutdownDaemonServer(srv, watcher, broker, errCh, restarting, host, actualPort, paths)
+	return shutdownDaemonServer(srv, watcher, broker, errCh, restarting, exePath, host, actualPort, paths)
 }
 
 func shutdownDaemonServer(
@@ -142,12 +146,17 @@ func shutdownDaemonServer(
 	broker *realtime.Broker,
 	errCh <-chan error,
 	restarting bool,
+	exePath string,
 	host string,
 	actualPort int,
 	paths daemon.Paths,
 ) error {
+	var handoffErr error
 	if restarting && !daemon.IsManagedBySystemdProcess() {
-		_ = daemon.SpawnRestartHandoff("", host, actualPort, paths, os.Getpid())
+		if err := daemon.SpawnRestartHandoff(exePath, host, actualPort, paths, os.Getpid()); err != nil {
+			handoffErr = fmt.Errorf("restart handoff: %w", err)
+			_, _ = fmt.Fprintf(os.Stderr, "gforge daemon: %v\n", handoffErr)
+		}
 	}
 	// Close watcher and SSE broker BEFORE http.Server.Shutdown so open SSE streams exit immediately.
 	_ = watcher.Close()
@@ -157,12 +166,29 @@ func shutdownDaemonServer(
 	defer cancel()
 	_ = srv.Shutdown(shutCtx)
 	if serveErr := <-errCh; serveErr != nil {
+		if handoffErr != nil {
+			return errors.Join(serveErr, handoffErr)
+		}
 		return serveErr
+	}
+	if handoffErr != nil {
+		return handoffErr
 	}
 	if restarting && daemon.IsManagedBySystemdProcess() {
 		return errRestartRequested
 	}
 	return nil
+}
+
+func resolveCanonicalExecutablePath() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if resolved, evalErr := filepath.EvalSymlinks(exe); evalErr == nil {
+		return resolved
+	}
+	return filepath.Clean(exe)
 }
 
 func startRealtimeDeps() (*realtime.Broker, *realtime.HybridWatcher, error) {
@@ -179,7 +205,7 @@ func waitForPreviousPID(ctx context.Context, prevPID int) {
 	if prevPID <= 0 || prevPID == os.Getpid() {
 		return
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for daemon.IsProcessAlive(prevPID) && time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
@@ -189,13 +215,24 @@ func waitForPreviousPID(ctx context.Context, prevPID int) {
 	}
 }
 
-func listenLoopback(host string, port int) (net.Listener, int, error) {
+func listenLoopback(ctx context.Context, host string, port int, retryBind bool) (net.Listener, int, error) {
 	lc := net.ListenConfig{}
 	addr := fmt.Sprintf("%s:%d", host, port)
-	ln, err := lc.Listen(context.Background(), "tcp", addr)
+	ln, err := lc.Listen(ctx, "tcp", addr)
+	if err != nil && retryBind && port > 0 {
+		deadline := time.Now().Add(3 * time.Second)
+		for err != nil && time.Now().Before(deadline) {
+			select {
+			case <-ctx.Done():
+				return nil, 0, ctx.Err()
+			case <-time.After(100 * time.Millisecond):
+			}
+			ln, err = lc.Listen(ctx, "tcp", addr)
+		}
+	}
 	if err != nil && port == daemon.DefaultPort {
 		// Automatically fall back to an ephemeral port if the default Studio port is occupied.
-		ln, err = lc.Listen(context.Background(), "tcp", fmt.Sprintf("%s:0", host))
+		ln, err = lc.Listen(ctx, "tcp", fmt.Sprintf("%s:0", host))
 	}
 	if err != nil {
 		return nil, 0, fmt.Errorf("listen %s: %w", addr, err)

@@ -351,14 +351,23 @@ export function MediaQaPage() {
         secondaryActions={secondaryHeaderActions}
       />
 
-      {listQuery.isError || observed.isError ? (
+      {listQuery.isError ||
+      observed.isError ||
+      (mode === 'vfx' && vfxDetailQuery.isError) ||
+      (mode === 'trailer' && trailerDetailQuery.isError) ? (
         <QueryErrorBanner
-          error={listQuery.error ?? observed.error}
+          error={
+            listQuery.error ??
+            observed.error ??
+            (mode === 'vfx' ? vfxDetailQuery.error : trailerDetailQuery.error)
+          }
           title={t.errorBoundary.queryFailed}
           retryLabel={t.errorBoundary.queryRetry}
           onRetry={() => {
             void listQuery.refetch()
-            observed.refetch()
+            if (mode === 'observed') observed.refetch()
+            if (mode === 'vfx' && selectedVfxId) void vfxDetailQuery.refetch()
+            if (mode === 'trailer' && selectedTrailerId) void trailerDetailQuery.refetch()
           }}
         />
       ) : null}

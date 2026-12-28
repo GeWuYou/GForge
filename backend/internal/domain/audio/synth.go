@@ -8,6 +8,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"strings"
+
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
 const twoPi = 2.0 * math.Pi
@@ -408,7 +410,7 @@ func renderSampleLayer(
 	src, cached := sampleCache[sourceName]
 	if !cached {
 		if loader == nil {
-			return nil, fmt.Errorf("sample layer %q requires a SampleLoader", sourceName)
+			return nil, domain.InvalidInputError(fmt.Sprintf("sample layer %q requires a SampleLoader", sourceName), nil)
 		}
 		loaded, err := loader(sourceName, sr)
 		if err != nil {

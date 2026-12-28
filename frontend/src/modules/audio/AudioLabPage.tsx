@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
@@ -23,6 +23,7 @@ import { AssetDataTable } from '@/components/table/AssetDataTable'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
+import { useSpecDraft } from '@/components/useSpecDraft'
 import { useI18n } from '@/locales'
 import { AudioAuditExportPanel } from './AudioAuditExportPanel'
 import { AudioCueEditor } from './AudioCueEditor'
@@ -36,10 +37,6 @@ export function AudioLabPage() {
   const showToast = useAppStore((s) => s.showToast)
   const { slug = '', audioId: routeAudioId } = useParams<{ slug: string; audioId?: string }>()
 
-  const [draftSpec, setDraftSpec] = useState<AudioRecipePack | null>(null)
-  const [isDirty, setIsDirty] = useState(false)
-  const [hasConflict, setHasConflict] = useState(false)
-  const [loadedId, setLoadedId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activeCueIndex, setActiveCueIndex] = useState(0)
   const [mobileTab, setMobileTab] = useState('editor')
@@ -76,19 +73,14 @@ export function AudioLabPage() {
     enabled: Boolean(slug && selectedPackId),
   })
 
-  useEffect(() => {
-    if (!detailQuery.data?.spec) return
-    if (loadedId === detailQuery.data.spec.id && isDirty) {
-      setHasConflict(true)
-      return
-    }
-    const cloned = structuredClone(detailQuery.data.spec)
-    setDraftSpec(cloned)
-    setIsDirty(false)
-    setHasConflict(false)
-    setLoadedId(cloned.id)
-    setActiveCueIndex((prev) => (prev < cloned.cues.length ? prev : 0))
-  }, [detailQuery.data?.spec, isDirty, loadedId])
+  const { draftSpec, isDirty, hasConflict, mutateSpec, syncSaved, keepLocal, reloadDisk } =
+    useSpecDraft<AudioRecipePack>({
+      workspaceSlug: slug,
+      specId: detailQuery.data?.spec.id ?? selectedPackId,
+      sourceSpec: detailQuery.data?.spec,
+      onSync: (cloned) => setActiveCueIndex((prev) => (prev < cloned.cues.length ? prev : 0)),
+      onClear: () => setActiveCueIndex(0),
+    })
 
   const activeCue = useMemo(
     () => draftSpec?.cues[activeCueIndex] ?? draftSpec?.cues[0] ?? null,
@@ -113,8 +105,7 @@ export function AudioLabPage() {
   const saveMutation = useMutation({
     mutationFn: (spec: AudioRecipePack) => saveAudioPack(slug, spec.id, spec),
     onSuccess: (saved) => {
-      setDraftSpec(structuredClone(saved.spec))
-      setIsDirty(false)
+      syncSaved(saved.spec, saved.spec.id)
       queryClient.setQueryData(['audio-pack', slug, saved.spec.id], saved)
       showToast('success', t.audio.savedToDisk)
       void queryClient.invalidateQueries({ queryKey: ['audio-packs', slug] })
@@ -122,14 +113,6 @@ export function AudioLabPage() {
     },
     onError: (err: Error) => showToast('error', err.message),
   })
-
-  const mutateSpec = (updater: (prev: AudioRecipePack) => AudioRecipePack) => {
-    setDraftSpec((prev) => {
-      if (!prev) return prev
-      setIsDirty(true)
-      return updater(prev)
-    })
-  }
 
   const updateActiveCue = (patch: Partial<AudioCueSpec>) => {
     if (!activeCue) return
@@ -205,19 +188,22 @@ export function AudioLabPage() {
     )
   }
 
+  const errorBanner =
+    packsQuery.isError || detailQuery.isError ? (
+      <QueryErrorBanner
+        error={packsQuery.error ?? detailQuery.error}
+        title={t.errorBoundary.queryFailed}
+        retryLabel={t.errorBoundary.queryRetry}
+        onRetry={() => {
+          void packsQuery.refetch()
+          void detailQuery.refetch()
+        }}
+      />
+    ) : null
+
   const toolbar = draftSpec ? (
     <div className="space-y-2">
-      {hasConflict ? (
-        <ConflictBanner
-          onKeepLocal={() => setHasConflict(false)}
-          onReloadDisk={() => {
-            if (!detailQuery.data?.spec) return
-            setDraftSpec(structuredClone(detailQuery.data.spec))
-            setIsDirty(false)
-            setHasConflict(false)
-          }}
-        />
-      ) : null}
+      {hasConflict ? <ConflictBanner onKeepLocal={keepLocal} onReloadDisk={reloadDisk} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
         <AppBadge tone={isDirty ? 'warning' : 'success'}>
           {isDirty ? t.audio.unsavedChanges : t.audio.savedToDisk}
@@ -227,11 +213,7 @@ export function AudioLabPage() {
             size="sm"
             variant="ghost"
             disabled={!isDirty || !detailQuery.data}
-            onClick={() => {
-              if (!detailQuery.data) return
-              setDraftSpec(structuredClone(detailQuery.data.spec))
-              setIsDirty(false)
-            }}
+            onClick={reloadDisk}
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t.audio.resetDraft}
@@ -382,6 +364,7 @@ export function AudioLabPage() {
           {createSampleMutation.isPending ? t.audio.creatingSample : t.audio.newSample}
         </AppButton>
       }
+      errorBanner={errorBanner}
       isLoading={packsQuery.isLoading || (Boolean(selectedPackId) && detailQuery.isLoading)}
       isEmpty={!draftSpec || !activeCue}
       emptyState={

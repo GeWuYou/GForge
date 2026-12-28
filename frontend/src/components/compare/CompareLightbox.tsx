@@ -6,7 +6,10 @@ import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import {
   AppDialog,
+  AppDialogBody,
   AppDialogContent,
+  AppDialogDescription,
+  AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle,
 } from '@/components/AppDialog'
@@ -171,9 +174,9 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
 
   return (
     <AppDialog open={open} onOpenChange={onOpenChange}>
-      <AppDialogContent closeLabel={t.app.close} size="5xl">
-        <AppDialogHeader>
-          <AppDialogTitle className="flex flex-wrap items-center gap-2 pr-8">
+      <AppDialogContent scrollable={false} closeLabel={t.app.close} size="5xl">
+        <AppDialogHeader sticky>
+          <AppDialogTitle className="flex flex-wrap items-center gap-2">
             <span>{target?.name ?? t.compare.title}</span>
             {target?.relPath ? (
               <span className="font-mono text-xs font-normal text-[var(--app-fg-muted)]">
@@ -181,14 +184,15 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
               </span>
             ) : null}
           </AppDialogTitle>
+          <AppDialogDescription className="sr-only">{t.compare.title}</AppDialogDescription>
         </AppDialogHeader>
 
-        {target ? (
-          <div className="mt-3 space-y-3">
-            {/* Single-Row Controls Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)]/50 p-2">
+        <AppDialogBody>
+          {target ? (
+            <div className="space-y-3">
+              {/* Single-Row Controls Bar */}
               {!isAudio && !isVideo ? (
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)]/50 p-2">
                   <AppSegmentedControl
                     size="xs"
                     scrollable
@@ -216,188 +220,195 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
                     ]}
                   />
                 </div>
-              ) : (
-                <div />
-              )}
-
-              {onVerdict ? (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <AppButton size="sm" variant="soft" onClick={() => onVerdict('approved')}>
-                    <Check className="h-3.5 w-3.5" />
-                    {t.verdictBar.approve}
-                  </AppButton>
-                  <AppButton size="sm" variant="secondary" onClick={() => onVerdict('revise')}>
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    {t.verdictBar.revise}
-                  </AppButton>
-                  <AppButton size="sm" variant="ghost" onClick={() => onVerdict('dropped')}>
-                    <X className="h-3.5 w-3.5" />
-                    {t.verdictBar.drop}
-                  </AppButton>
-                </div>
               ) : null}
-            </div>
 
-            {/* Stage */}
-            {isAudio ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-4">
-                  <div className="text-xs font-semibold text-[var(--app-fg)]">
-                    {t.compare.audioBefore}
+              {/* Stage */}
+              {isAudio ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-4">
+                    <div className="text-xs font-semibold text-[var(--app-fg)]">
+                      {t.compare.audioBefore}
+                    </div>
+                    {target.headPreviewUrl ? (
+                      <audio controls src={target.headPreviewUrl} className="w-full" />
+                    ) : (
+                      <p className="text-xs text-[var(--app-fg-muted)]">
+                        {t.compare.noHeadBaseline}
+                      </p>
+                    )}
                   </div>
-                  {target.headPreviewUrl ? (
-                    <audio controls src={target.headPreviewUrl} className="w-full" />
-                  ) : (
-                    <p className="text-xs text-[var(--app-fg-muted)]">{t.compare.noHeadBaseline}</p>
-                  )}
+                  <div className="space-y-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-4">
+                    <div className="text-xs font-semibold text-[var(--app-fg)]">
+                      {t.compare.audioAfter}
+                    </div>
+                    {target.previewUrl ? (
+                      <audio controls src={target.previewUrl} className="w-full" />
+                    ) : null}
+                  </div>
                 </div>
-                <div className="space-y-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-4">
-                  <div className="text-xs font-semibold text-[var(--app-fg)]">
-                    {t.compare.audioAfter}
-                  </div>
+              ) : isVideo ? (
+                <div
+                  className="flex items-center justify-center rounded-lg border border-[var(--app-border)] p-3"
+                  style={getBackdropStyle('dark')}
+                >
                   {target.previewUrl ? (
-                    <audio controls src={target.previewUrl} className="w-full" />
+                    <video controls src={target.previewUrl} className="max-h-[56vh] max-w-full" />
                   ) : null}
                 </div>
-              </div>
-            ) : isVideo ? (
-              <div
-                className="flex items-center justify-center rounded-lg border border-[var(--app-border)] p-3"
-                style={getBackdropStyle('dark')}
-              >
-                {target.previewUrl ? (
-                  <video controls src={target.previewUrl} className="max-h-[56vh] max-w-full" />
-                ) : null}
-              </div>
-            ) : mode === 'side-by-side' ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
-                  <div className="flex items-center justify-between border-b border-[var(--app-border)] px-3 py-2">
-                    <AppBadge tone="neutral">{t.compare.beforeHead}</AppBadge>
+              ) : mode === 'side-by-side' ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
+                    <div className="flex items-center justify-between border-b border-[var(--app-border)] px-3 py-2">
+                      <AppBadge tone="neutral">{t.compare.beforeHead}</AppBadge>
+                    </div>
+                    <AppScrollArea
+                      orientation="both"
+                      className="h-[320px]"
+                      style={getBackdropStyle(backdrop)}
+                    >
+                      <div className="flex min-h-[320px] min-w-full items-center justify-center p-4">
+                        {hasHead ? (
+                          <img
+                            src={target.headPreviewUrl}
+                            alt={t.compare.beforeHead}
+                            style={imgStyle}
+                          />
+                        ) : (
+                          <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-1.5 text-xs text-[var(--app-fg-muted)] shadow-xs">
+                            {t.compare.noHeadBaseline}
+                          </span>
+                        )}
+                      </div>
+                    </AppScrollArea>
                   </div>
-                  <AppScrollArea
-                    orientation="both"
-                    className="h-[320px]"
+                  <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
+                    <div className="flex items-center justify-between border-b border-[var(--app-border)] px-3 py-2">
+                      <AppBadge tone="primary">{t.compare.afterCurrent}</AppBadge>
+                    </div>
+                    <AppScrollArea
+                      orientation="both"
+                      className="h-[320px]"
+                      style={getBackdropStyle(backdrop)}
+                    >
+                      <div className="flex min-h-[320px] min-w-full items-center justify-center p-4">
+                        {target.previewUrl ? (
+                          <img
+                            src={target.previewUrl}
+                            alt={t.compare.afterCurrent}
+                            style={imgStyle}
+                          />
+                        ) : null}
+                      </div>
+                    </AppScrollArea>
+                  </div>
+                </div>
+              ) : mode === 'split' ? (
+                <div className="space-y-2">
+                  <div
+                    className="relative flex min-h-[300px] items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] p-4"
                     style={getBackdropStyle(backdrop)}
                   >
-                    <div className="flex min-h-[320px] min-w-full items-center justify-center p-4">
-                      {hasHead ? (
+                    {target.previewUrl ? (
+                      <img src={target.previewUrl} alt={t.compare.afterCurrent} style={imgStyle} />
+                    ) : null}
+                    {hasHead ? (
+                      <div
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center p-4"
+                        style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
+                      >
                         <img
                           src={target.headPreviewUrl}
                           alt={t.compare.beforeHead}
                           style={imgStyle}
                         />
-                      ) : (
-                        <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-1.5 text-xs text-[var(--app-fg-muted)] shadow-xs">
-                          {t.compare.noHeadBaseline}
-                        </span>
-                      )}
-                    </div>
-                  </AppScrollArea>
+                      </div>
+                    ) : null}
+                  </div>
+                  <AppSlider
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={splitPct}
+                    onValueChange={setSplitPct}
+                    ariaLabel={t.compare.modeSplit}
+                  />
                 </div>
-                <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
-                  <div className="flex items-center justify-between border-b border-[var(--app-border)] px-3 py-2">
-                    <AppBadge tone="primary">{t.compare.afterCurrent}</AppBadge>
+              ) : mode === 'flicker' ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-[var(--app-fg-muted)]">
+                      {t.compare.flickerHint}
+                    </span>
+                    <AppButton
+                      size="sm"
+                      variant={holdingHead ? 'primary' : 'secondary'}
+                      disabled={!hasHead}
+                      onMouseDown={() => setHoldingHead(true)}
+                      onMouseUp={() => setHoldingHead(false)}
+                      onMouseLeave={() => setHoldingHead(false)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      {holdingHead && hasHead ? t.compare.holdingHead : t.compare.showingCurrent}
+                    </AppButton>
                   </div>
                   <AppScrollArea
                     orientation="both"
-                    className="h-[320px]"
+                    className="h-[340px] rounded-xl border border-[var(--app-border)]"
                     style={getBackdropStyle(backdrop)}
                   >
-                    <div className="flex min-h-[320px] min-w-full items-center justify-center p-4">
-                      {target.previewUrl ? (
-                        <img
-                          src={target.previewUrl}
-                          alt={t.compare.afterCurrent}
-                          style={imgStyle}
-                        />
-                      ) : null}
-                    </div>
-                  </AppScrollArea>
-                </div>
-              </div>
-            ) : mode === 'split' ? (
-              <div className="space-y-2">
-                <div
-                  className="relative flex min-h-[300px] items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] p-4"
-                  style={getBackdropStyle(backdrop)}
-                >
-                  {target.previewUrl ? (
-                    <img src={target.previewUrl} alt={t.compare.afterCurrent} style={imgStyle} />
-                  ) : null}
-                  {hasHead ? (
-                    <div
-                      className="pointer-events-none absolute inset-0 flex items-center justify-center p-4"
-                      style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
-                    >
+                    <div className="flex min-h-[340px] min-w-full items-center justify-center p-4">
                       <img
-                        src={target.headPreviewUrl}
-                        alt={t.compare.beforeHead}
+                        src={holdingHead && hasHead ? target.headPreviewUrl : target.previewUrl}
+                        alt={target.name}
                         style={imgStyle}
                       />
                     </div>
-                  ) : null}
+                  </AppScrollArea>
                 </div>
-                <AppSlider
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={splitPct}
-                  onValueChange={setSplitPct}
-                  ariaLabel={t.compare.modeSplit}
-                />
-              </div>
-            ) : mode === 'flicker' ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-[var(--app-fg-muted)]">
-                    {t.compare.flickerHint}
-                  </span>
-                  <AppButton
-                    size="sm"
-                    variant={holdingHead ? 'primary' : 'secondary'}
-                    disabled={!hasHead}
-                    onMouseDown={() => setHoldingHead(true)}
-                    onMouseUp={() => setHoldingHead(false)}
-                    onMouseLeave={() => setHoldingHead(false)}
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    {holdingHead && hasHead ? t.compare.holdingHead : t.compare.showingCurrent}
-                  </AppButton>
-                </div>
+              ) : (
                 <AppScrollArea
                   orientation="both"
                   className="h-[340px] rounded-xl border border-[var(--app-border)]"
                   style={getBackdropStyle(backdrop)}
                 >
                   <div className="flex min-h-[340px] min-w-full items-center justify-center p-4">
-                    <img
-                      src={holdingHead && hasHead ? target.headPreviewUrl : target.previewUrl}
-                      alt={target.name}
-                      style={imgStyle}
-                    />
+                    {diffError ? (
+                      <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-1.5 text-xs text-[var(--app-fg-muted)] shadow-xs">
+                        {diffError}
+                      </span>
+                    ) : (
+                      <canvas ref={diffCanvasRef} style={imgStyle} />
+                    )}
                   </div>
                 </AppScrollArea>
-              </div>
-            ) : (
-              <AppScrollArea
-                orientation="both"
-                className="h-[340px] rounded-xl border border-[var(--app-border)]"
-                style={getBackdropStyle(backdrop)}
-              >
-                <div className="flex min-h-[340px] min-w-full items-center justify-center p-4">
-                  {diffError ? (
-                    <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-1.5 text-xs text-[var(--app-fg-muted)] shadow-xs">
-                      {diffError}
-                    </span>
-                  ) : (
-                    <canvas ref={diffCanvasRef} style={imgStyle} />
-                  )}
-                </div>
-              </AppScrollArea>
-            )}
-          </div>
-        ) : null}
+              )}
+            </div>
+          ) : null}
+        </AppDialogBody>
+
+        <AppDialogFooter sticky className="justify-between">
+          {onVerdict ? (
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <AppButton size="sm" variant="soft" onClick={() => onVerdict('approved')}>
+                <Check className="h-3.5 w-3.5" />
+                {t.verdictBar.approve}
+              </AppButton>
+              <AppButton size="sm" variant="secondary" onClick={() => onVerdict('revise')}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                {t.verdictBar.revise}
+              </AppButton>
+              <AppButton size="sm" variant="ghost" onClick={() => onVerdict('dropped')}>
+                <X className="h-3.5 w-3.5" />
+                {t.verdictBar.drop}
+              </AppButton>
+            </div>
+          ) : (
+            <div />
+          )}
+          <AppButton size="sm" variant="secondary" onClick={() => onOpenChange(false)}>
+            {t.app.close}
+          </AppButton>
+        </AppDialogFooter>
       </AppDialogContent>
     </AppDialog>
   )

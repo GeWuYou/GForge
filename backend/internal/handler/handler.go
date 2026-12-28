@@ -31,12 +31,12 @@ func New(application *app.App, broker *realtime.Broker) *Server {
 }
 
 // requestContext unwraps *gin.Context to its underlying request context so pooled Gin contexts
-// never race with database/sql cancellation goroutines.
+// never race with database/sql cancellation goroutines, and marks strict slug-only workspace lookup.
 func requestContext(ctx context.Context) context.Context {
 	if gc, ok := ctx.(*gin.Context); ok && gc.Request != nil {
-		return gc.Request.Context()
+		return app.WithStrictSlugLookup(gc.Request.Context())
 	}
-	return ctx
+	return app.WithStrictSlugLookup(ctx)
 }
 
 // GetHealth handles GET /api/v1/health.
@@ -227,7 +227,7 @@ func (s *Server) CheckUpdate(ctx context.Context, req generated.CheckUpdateReque
 	if req.Params.Channel != nil {
 		channel = string(*req.Params.Channel)
 	}
-	res, err := s.app.CheckUpdate(requestContext(ctx), channel)
+	res, err := s.app.CheckUpdate(requestContext(ctx), channel, derefBool(req.Params.Refresh))
 	if err != nil {
 		return nil, err
 	}
@@ -247,55 +247,15 @@ func (s *Server) ApplyUpdate(ctx context.Context, req generated.ApplyUpdateReque
 	}
 	res, err := s.app.ApplyUpdate(requestContext(ctx), in)
 	if err != nil {
-		return generated.ApplyUpdate400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		if errors.Is(err, domain.ErrConflict) {
+			return nil, err
+		}
+		if isBadRequest(err) {
+			return generated.ApplyUpdate400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		}
+		return nil, err
 	}
 	return generated.ApplyUpdate200JSONResponse(mapUpdateResult(res)), nil
-}
-
-func badReq(err error) generated.BadRequestJSONResponse {
-	return generated.BadRequestJSONResponse(errorResponseFromErr(err))
-}
-
-func notFound(err error) generated.NotFoundJSONResponse {
-	return generated.NotFoundJSONResponse(errorResponseFromErr(err))
-}
-
-func isBadRequest(err error) bool {
-	return errors.Is(err, domain.ErrInvalidInput) ||
-		errors.Is(err, domain.ErrSchemaValidation) ||
-		errors.Is(err, domain.ErrPathEscape)
-}
-
-func errorResponseFromErr(err error) generated.ErrorResponse {
-	resp := generated.ErrorResponse{
-		Code:    "internal_error",
-		Message: err.Error(),
-	}
-	var appErr *domain.AppError
-	if errors.As(err, &appErr) {
-		resp.Code = appErr.Code
-		resp.Message = appErr.Message
-		if appErr.MessageKey != "" {
-			k := appErr.MessageKey
-			resp.MessageKey = &k
-		}
-		if len(appErr.MessageParams) > 0 {
-			params := appErr.MessageParams
-			resp.MessageParams = &params
-		}
-		return resp
-	}
-	switch {
-	case errors.Is(err, domain.ErrNotFound):
-		resp.Code = "not_found"
-	case errors.Is(err, domain.ErrInvalidInput):
-		resp.Code = "invalid_input"
-	case errors.Is(err, domain.ErrSchemaValidation):
-		resp.Code = "schema_invalid"
-	case errors.Is(err, domain.ErrPathEscape):
-		resp.Code = "path_escape"
-	}
-	return resp
 }
 
 func derefString(p *string) string {

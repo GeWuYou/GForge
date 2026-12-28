@@ -73,12 +73,12 @@ func ListPortraits(root string) ([]PortraitFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
-			return nil, err
+			continue
 		}
 		stem := strings.TrimSuffix(name, ".json")
 		spec, err := readAndValidatePortrait(fullPath, stem, validator)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		out = append(out, PortraitFileInfo{
 			ID:           spec.ID,

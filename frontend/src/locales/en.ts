@@ -101,6 +101,7 @@ export const en = {
     latestVersion: 'Latest Version',
     commit: 'Git Commit',
     newBadge: 'NEW',
+    availableTooltip: 'Update {version} is available — click below to upgrade',
     statusAvailable: 'Update Available',
     statusUpToDate: 'Up to Date',
     statusUnknown: 'Not Checked',
@@ -122,11 +123,15 @@ export const en = {
     assetSha256: 'Asset SHA-256',
     executablePath: 'Executable Path',
     progressTitle: 'Live Update Progress',
+    progressTitleSucceeded: 'Update Completed',
+    progressTitleFailed: 'Restart Timed Out',
     stageApplying: 'Download & Verify',
     stageRestarting: 'Restart Daemon',
     stageReady: 'Upgraded',
     reconnectingMessage: 'Waiting for the restarted Studio daemon to come back online...',
     succeededMessage: 'Update verified and daemon restarted on the new release.',
+    restartTimeoutMessage:
+      'Timed out waiting 60s for the restarted Studio daemon to come back online. Please reload or check daemon status.',
     reloadNow: 'Reload Studio',
     manualTitle: 'Manual Release Install / Upgrade',
     manualDesc:
