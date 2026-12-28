@@ -12,7 +12,7 @@ import {
   Server,
   Volume2,
 } from 'lucide-react'
-import type { DaemonStatusResponse, WorkspaceSummary } from '@/api/client'
+import type { DaemonStatusResponse, WorkspaceContextResponse, WorkspaceSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppScrollArea } from '@/components/AppScrollArea'
@@ -34,6 +34,8 @@ export interface AppShellSidebarProps {
   pendingReviewCount?: number
   workspaces: readonly WorkspaceSummary[]
   activeSlug: string
+  workspaceContext?: WorkspaceContextResponse
+  onSwitchCheckout?: (checkoutId: string) => void
   onWorkspaceSelect: (slug: string) => void
   onRegisterWorkspace: () => void
   onManageWorkspaces: () => void
@@ -60,6 +62,8 @@ export function AppShellSidebar({
   pendingReviewCount = 0,
   workspaces,
   activeSlug,
+  workspaceContext,
+  onSwitchCheckout,
   onWorkspaceSelect,
   onRegisterWorkspace,
   onManageWorkspaces,
@@ -166,8 +170,8 @@ export function AppShellSidebar({
       {/* Top-Left Brand vs Separated Version/Update Trigger (MergeRail pattern) */}
       <div
         className={cn(
-          'flex h-[var(--app-header-h)] shrink-0 items-center border-b border-[var(--app-border)]',
-          collapsed ? 'justify-center px-2' : 'gap-3 px-4',
+          'flex h-[var(--app-header-h)] shrink-0 items-center overflow-hidden border-b border-[var(--app-border)]',
+          collapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5',
         )}
       >
         {collapsed ? (
@@ -225,6 +229,8 @@ export function AppShellSidebar({
         <WorkspaceSwitcher
           workspaces={workspaces}
           activeSlug={activeSlug}
+          workspaceContext={workspaceContext}
+          onSwitchCheckout={onSwitchCheckout}
           collapsed={collapsed}
           onSelect={onWorkspaceSelect}
           onRegister={onRegisterWorkspace}

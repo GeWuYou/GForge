@@ -13,9 +13,17 @@ export type RealtimeTopic =
 
 export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unavailable'
 
+export interface RealtimeScope {
+  workspaceSlug?: string
+  projectId?: string
+  checkoutId?: string
+  domain?: string
+  targetId?: string
+}
+
 export interface ConnectEventStreamOptions {
   onStatus: (status: RealtimeConnectionStatus) => void
-  onInvalidate: (topics: RealtimeTopic[]) => void
+  onInvalidate: (topics: RealtimeTopic[], scopes?: RealtimeScope[]) => void
   onConnected?: (topics: RealtimeTopic[]) => void
   url?: string
   initialRetryMs?: number
@@ -55,6 +63,24 @@ function parseTopics(payload: Record<string, unknown>): RealtimeTopic[] {
     VALID_TOPICS.has(payload.topic as RealtimeTopic)
   ) {
     out.push(payload.topic as RealtimeTopic)
+  }
+  return out
+}
+
+function parseScopes(payload: Record<string, unknown>): RealtimeScope[] {
+  const raw = payload.scopes
+  if (!Array.isArray(raw)) return []
+  const out: RealtimeScope[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const rec = item as Record<string, unknown>
+    out.push({
+      workspaceSlug: typeof rec.workspaceSlug === 'string' ? rec.workspaceSlug : undefined,
+      projectId: typeof rec.projectId === 'string' ? rec.projectId : undefined,
+      checkoutId: typeof rec.checkoutId === 'string' ? rec.checkoutId : undefined,
+      domain: typeof rec.domain === 'string' ? rec.domain : undefined,
+      targetId: typeof rec.targetId === 'string' ? rec.targetId : undefined,
+    })
   }
   return out
 }
@@ -184,8 +210,9 @@ export function connectEventStream(options: ConnectEventStreamOptions): () => vo
         }
         if (eventName === 'invalidate' || eventName === 'message') {
           const topics = parseTopics(payload)
-          if (topics.length > 0) {
-            options.onInvalidate(topics)
+          const scopes = parseScopes(payload)
+          if (topics.length > 0 || scopes.length > 0) {
+            options.onInvalidate(topics, scopes)
           }
         }
       }

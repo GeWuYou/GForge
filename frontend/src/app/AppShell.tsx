@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  activateWorkspaceCheckout,
   checkUpdate,
   getDaemonStatus,
   getHealth,
-  listWorkspaceReviews,
+  getWorkspaceContext,
+  getWorkspaceReviewSummary,
   listWorkspaces,
 } from '@/api/client'
 import { useRealtimeStream } from '@/api/useRealtimeStream'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ToastBanner } from '@/components/ToastBanner'
 import { UpdateDialog } from '@/components/UpdateDialog'
 import { AppShellHeader } from '@/components/layout/AppShellHeader'
@@ -17,15 +20,20 @@ import { AppShellMobileBottomNav } from '@/components/layout/AppShellMobileBotto
 import { AppShellMobileDrawer } from '@/components/layout/AppShellMobileDrawer'
 import { AppShellSidebar } from '@/components/layout/AppShellSidebar'
 import { CommandPalette } from '@/components/layout/CommandPalette'
+import { WorkbenchTabBar } from '@/components/layout/WorkbenchTabBar'
 import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
 import { useAppStore } from './store'
+import { useTabStore, type WorkbenchTab } from './tabStore'
 
 export function AppShell() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
+  const queryClient = useQueryClient()
   const params = useParams<{ slug?: string }>()
+  const showToast = useAppStore((s) => s.showToast)
+  const syncRouteTab = useTabStore((s) => s.syncRouteTab)
 
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
@@ -96,20 +104,35 @@ export function AppShell() {
     [workspaces, effectiveSlug],
   )
 
-  const reviewsQuery = useQuery({
-    queryKey: ['reviews', effectiveSlug],
-    queryFn: ({ signal }) => listWorkspaceReviews(effectiveSlug, undefined, signal),
+  const reviewSummaryQuery = useQuery({
+    queryKey: ['review-summary', effectiveSlug],
+    queryFn: ({ signal }) => getWorkspaceReviewSummary(effectiveSlug, undefined, signal),
     enabled: Boolean(effectiveSlug),
     retry: false,
   })
 
-  const pendingReviewCount = useMemo(
-    () =>
-      (reviewsQuery.data?.reviews ?? []).filter(
-        (item) => item.status === 'pending' || item.status === 'revise',
-      ).length,
-    [reviewsQuery.data?.reviews],
-  )
+  const workspaceContextQuery = useQuery({
+    queryKey: ['workspace-context', effectiveSlug],
+    queryFn: ({ signal }) => getWorkspaceContext(effectiveSlug, undefined, signal),
+    enabled: Boolean(effectiveSlug),
+    retry: false,
+  })
+
+  const switchCheckoutMutation = useMutation({
+    mutationFn: (checkoutId: string) => activateWorkspaceCheckout(effectiveSlug, checkoutId),
+    onSuccess: () => {
+      showToast('success', t.contextMeta.switchedCheckout)
+      void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+      void queryClient.invalidateQueries({ queryKey: ['workspace-context', effectiveSlug] })
+      void queryClient.invalidateQueries({ queryKey: ['observed', effectiveSlug] })
+      void queryClient.invalidateQueries({ queryKey: ['reviews', effectiveSlug] })
+      void queryClient.invalidateQueries({ queryKey: ['review-summary', effectiveSlug] })
+    },
+    onError: (err: Error) => showToast('error', err.message),
+  })
+
+  const pendingReviewCount =
+    (reviewSummaryQuery.data?.pending ?? 0) + (reviewSummaryQuery.data?.revise ?? 0)
 
   useEffect(() => {
     if (params.slug && params.slug !== activeWorkspaceSlug) {
@@ -190,12 +213,48 @@ export function AppShell() {
                 ? t.nav.palette
                 : t.nav.doctor
 
+  const currentDomain: WorkbenchTab['domain'] = location.pathname.includes('/ui-chrome')
+    ? 'uichrome'
+    : location.pathname.includes('/sprites')
+      ? 'sprite'
+      : location.pathname.includes('/audio')
+        ? 'audio'
+        : location.pathname.includes('/portraits')
+          ? 'portrait'
+          : location.pathname.includes('/media-qa')
+            ? 'mediaqa'
+            : location.pathname.includes('/reviews')
+              ? 'reviews'
+              : location.pathname.includes('/palette')
+                ? 'palette'
+                : 'doctor'
+
   useEffect(() => {
     document.title =
       isLabRoute && activeWorkspace
         ? `${activeWorkspace.name} · ${currentPageLabel} — ${t.app.brand}`
         : `${currentPageLabel} — ${t.app.brand}`
   }, [currentPageLabel, t.app.brand, isLabRoute, activeWorkspace])
+
+  useEffect(() => {
+    const parts = location.pathname.split('/').filter(Boolean)
+    const leaf = parts.length >= 4 ? decodeURIComponent(parts[parts.length - 1]) : ''
+    const tabTitle =
+      isLabRoute && activeWorkspace
+        ? leaf
+          ? `${activeWorkspace.name}: ${leaf}`
+          : `${activeWorkspace.name} · ${currentPageLabel}`
+        : currentPageLabel
+    syncRouteTab(location.pathname, tabTitle, effectiveSlug || undefined, currentDomain)
+  }, [
+    location.pathname,
+    currentPageLabel,
+    currentDomain,
+    isLabRoute,
+    activeWorkspace,
+    effectiveSlug,
+    syncRouteTab,
+  ])
 
   return (
     <Tooltip.Provider delayDuration={200}>
@@ -213,6 +272,8 @@ export function AppShell() {
           pendingReviewCount={pendingReviewCount}
           workspaces={workspaces}
           activeSlug={effectiveSlug}
+          workspaceContext={workspaceContextQuery.data}
+          onSwitchCheckout={(id) => switchCheckoutMutation.mutate(id)}
           onWorkspaceSelect={handleWorkspaceSelect}
           onRegisterWorkspace={handleRegisterWorkspace}
           onManageWorkspaces={handleManageWorkspaces}
@@ -234,8 +295,16 @@ export function AppShell() {
             onOpenCommandPalette={() => setCommandOpen(true)}
           />
 
+          <WorkbenchTabBar reviewsHref={reviewsHref} />
+
           <main className="min-h-0 flex-1 overflow-hidden">
-            <Outlet />
+            <ErrorBoundary
+              title={t.errorBoundary.title}
+              retryLabel={t.errorBoundary.retry}
+              resetKey={location.pathname}
+            >
+              <Outlet />
+            </ErrorBoundary>
           </main>
 
           <AppShellMobileBottomNav
@@ -274,6 +343,7 @@ export function AppShell() {
 
         <CommandPalette
           workspaces={workspaces}
+          activeSlug={effectiveSlug}
           paletteHref={paletteHref}
           uiChromeHref={uiChromeHref}
           spriteHref={spriteHref}

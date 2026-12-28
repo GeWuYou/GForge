@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import * as Tooltip from '@radix-ui/react-tooltip'
-import { Check, ChevronsUpDown, FolderGit2, Plus, Search, Settings2 } from 'lucide-react'
-import type { WorkspaceSummary } from '@/api/client'
+import { Check, ChevronsUpDown, FolderGit2, GitBranch, Plus, Search, Settings2 } from 'lucide-react'
+import type { WorkspaceContextResponse, WorkspaceSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
@@ -10,6 +10,8 @@ import { useI18n } from '@/locales'
 export interface WorkspaceSwitcherProps {
   workspaces: readonly WorkspaceSummary[]
   activeSlug: string
+  workspaceContext?: WorkspaceContextResponse
+  onSwitchCheckout?: (checkoutId: string) => void
   collapsed?: boolean
   onSelect: (slug: string) => void
   onRegister: () => void
@@ -30,6 +32,8 @@ function getMonogram(name?: string): string {
 export function WorkspaceSwitcher({
   workspaces,
   activeSlug,
+  workspaceContext,
+  onSwitchCheckout,
   collapsed = false,
   onSelect,
   onRegister,
@@ -89,7 +93,9 @@ export function WorkspaceSwitcher({
         </span>
         <span className="block truncate text-[11px] text-[var(--app-fg-muted)]">
           {activeWorkspace
-            ? `${activeWorkspace.engine} · ${activeWorkspace.paletteCount} ${t.doctor.workspacePalettes}`
+            ? workspaceContext?.branch
+              ? `${activeWorkspace.engine} · ${workspaceContext.branch}`
+              : `${activeWorkspace.engine} · ${activeWorkspace.paletteCount} ${t.doctor.workspacePalettes}`
             : t.nav.registerWorkspaceShortcut}
         </span>
       </span>
@@ -196,6 +202,44 @@ export function WorkspaceSwitcher({
               })
             )}
           </div>
+
+          {workspaceContext && (workspaceContext.checkouts?.length ?? 0) > 0 ? (
+            <div className="mt-1.5 space-y-1 border-t border-[var(--app-border)] pt-1.5">
+              <div className="px-2 text-[10px] font-semibold tracking-wider text-[var(--app-fg-faint)] uppercase">
+                {t.contextMeta.checkoutsTitle}
+              </div>
+              {workspaceContext.checkouts?.map((co) => (
+                <button
+                  key={co.checkoutId}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false)
+                    onSwitchCheckout?.(co.checkoutId)
+                  }}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11px] transition-colors',
+                    co.isActive
+                      ? 'bg-[var(--app-primary-soft)] font-medium text-[var(--app-primary-text)]'
+                      : 'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-hover)] hover:text-[var(--app-fg)]',
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <GitBranch className="h-3 w-3 shrink-0" />
+                    <span className="truncate font-mono">{co.branch || co.checkoutId}</span>
+                  </span>
+                  <AppBadge tone={co.isActive ? 'primary' : 'neutral'}>{co.label}</AppBadge>
+                </button>
+              ))}
+              <div className="space-y-0.5 px-2 pt-1 font-mono text-[10px] text-[var(--app-fg-faint)]">
+                <div className="truncate" title={workspaceContext.reviewStoreUri}>
+                  {t.contextMeta.reviewStore}: {workspaceContext.reviewStoreUri}
+                </div>
+                <div className="truncate" title={workspaceContext.previewStoreUri}>
+                  {t.contextMeta.previewStore}: {workspaceContext.previewStoreUri}
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           <div className="mt-1.5 space-y-0.5 border-t border-[var(--app-border)] pt-1.5">
             <button

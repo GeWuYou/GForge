@@ -1,0 +1,175 @@
+import { useEffect, useState } from 'react'
+import { Eye, Pause, Play, ScanFace } from 'lucide-react'
+import type { FeedbackStatus } from '@/api/client'
+import { AppButton } from '@/components/AppButton'
+import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import {
+  BackdropSwitcher,
+  getBackdropStyle,
+  type PreviewBackdrop,
+} from '@/components/compare/BackdropSwitcher'
+import { AssetDataTable } from '@/components/table/AssetDataTable'
+import type { AssetTableRow } from '@/components/table/tableUtils'
+import { useI18n } from '@/locales'
+
+export interface ObservedCelStripPanelProps {
+  workspaceSlug: string
+  rows: readonly AssetTableRow[]
+  loading?: boolean
+  onUpdateRow: (row: AssetTableRow, status: FeedbackStatus, notes: string) => void
+  onBatchUpdate: (rows: readonly AssetTableRow[], status: FeedbackStatus) => void
+  onCopySuccess: (msg: string) => void
+}
+
+export function ObservedCelStripPanel({
+  workspaceSlug,
+  rows,
+  loading,
+  onUpdateRow,
+  onBatchUpdate,
+  onCopySuccess,
+}: ObservedCelStripPanelProps) {
+  const { t } = useI18n()
+  const [selected, setSelected] = useState<AssetTableRow | null>(rows[0] ?? null)
+  const [backdrop, setBackdrop] = useState<PreviewBackdrop>('dark')
+  const [playing, setPlaying] = useState(true)
+  const [fps, setFps] = useState(6)
+  const [frameIdx, setFrameIdx] = useState(0)
+  const [holdMaster, setHoldMaster] = useState(false)
+
+  const active = selected ?? rows[0] ?? null
+  const frameCount =
+    typeof active?.metadata?.frames === 'number' && active.metadata.frames > 1
+      ? active.metadata.frames
+      : 4
+  const masterRefUrl =
+    typeof active?.metadata?.masterRefUrl === 'string'
+      ? active.metadata.masterRefUrl
+      : active?.headPreviewUrl
+
+  useEffect(() => {
+    if (!playing || frameCount <= 1) return
+    const timer = setInterval(
+      () => {
+        setFrameIdx((prev) => (prev + 1) % frameCount)
+      },
+      Math.max(50, Math.round(1000 / fps)),
+    )
+    return () => clearInterval(timer)
+  }, [playing, fps, frameCount])
+
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'c' && !e.repeat) setHoldMaster(true)
+    }
+    const onUp = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'c') setHoldMaster(false)
+    }
+    window.addEventListener('keydown', onDown)
+    window.addEventListener('keyup', onUp)
+    return () => {
+      window.removeEventListener('keydown', onDown)
+      window.removeEventListener('keyup', onUp)
+    }
+  }, [])
+
+  const pct = frameCount > 1 ? (frameIdx / (frameCount - 1)) * 100 : 0
+
+  return (
+    <div className="space-y-4">
+      <AppCard>
+        <AppCardHeader>
+          <div className="flex items-center gap-2">
+            <ScanFace className="h-4 w-4 text-[var(--app-primary)]" />
+            <AppCardTitle>{t.observed.celStripTitle}</AppCardTitle>
+          </div>
+          <BackdropSwitcher value={backdrop} onChange={setBackdrop} />
+        </AppCardHeader>
+        <AppCardContent className="space-y-3">
+          {active?.previewUrl ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AppButton size="sm" variant="soft" onClick={() => setPlaying((prev) => !prev)}>
+                    {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                    {playing ? t.observed.celStripPause : t.observed.celStripPlay}
+                  </AppButton>
+                  <label className="flex items-center gap-1.5 text-xs text-[var(--app-fg-muted)]">
+                    <span>{t.observed.celStripFps}</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={24}
+                      value={fps}
+                      onChange={(e) => setFps(Number(e.target.value))}
+                      className="w-24"
+                    />
+                    <span className="font-mono">{fps}</span>
+                  </label>
+                </div>
+                {masterRefUrl ? (
+                  <AppButton
+                    size="sm"
+                    variant={holdMaster ? 'primary' : 'secondary'}
+                    onMouseDown={() => setHoldMaster(true)}
+                    onMouseUp={() => setHoldMaster(false)}
+                    onMouseLeave={() => setHoldMaster(false)}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    {t.observed.celStripHoldMaster}
+                  </AppButton>
+                ) : null}
+              </div>
+
+              <div
+                className="flex min-h-[200px] items-center justify-center rounded-lg border border-[var(--app-border)] p-4"
+                style={getBackdropStyle(backdrop)}
+              >
+                {holdMaster && masterRefUrl ? (
+                  <img
+                    src={masterRefUrl}
+                    alt={active.name}
+                    className="max-h-48 object-contain"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                ) : active.kind === 'cel_strip' ? (
+                  <div
+                    className="h-44 w-44 rounded border border-[var(--app-border)]"
+                    style={{
+                      backgroundImage: `url("${active.previewUrl}")`,
+                      backgroundRepeat: 'no-repeat',
+                      backgroundSize: `${frameCount * 100}% 100%`,
+                      backgroundPosition: `${pct}% 0%`,
+                      imageRendering: 'pixelated',
+                    }}
+                  />
+                ) : (
+                  <img
+                    src={active.previewUrl}
+                    alt={active.name}
+                    className="max-h-48 object-contain"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="py-4 text-center text-xs text-[var(--app-fg-muted)]">
+              {t.observed.celStripEmpty}
+            </p>
+          )}
+        </AppCardContent>
+      </AppCard>
+
+      <AssetDataTable
+        workspaceSlug={workspaceSlug}
+        rows={rows}
+        loading={loading}
+        onSelectRow={setSelected}
+        onUpdateRow={onUpdateRow}
+        onBatchUpdate={onBatchUpdate}
+        onCopySuccess={onCopySuccess}
+      />
+    </div>
+  )
+}

@@ -8,18 +8,49 @@ import {
 } from './eventStream'
 
 const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = {
-  workspace: [['workspaces'], ['daemon']],
-  palette: [['palettes'], ['palette'], ['palette-feedback'], ['reviews']],
-  uichrome: [['ui-chromes'], ['ui-chrome'], ['reviews']],
-  sprite: [['sprites'], ['sprite'], ['reviews']],
-  audio: [['audio-packs'], ['audio-pack'], ['reviews']],
-  portrait: [['portraits'], ['portrait'], ['reviews']],
-  mediaqa: [['media-qa'], ['vfx-manifest'], ['trailer-manifest'], ['reviews']],
-  delivery: [['deliveries'], ['reviews']],
+  workspace: [['workspaces'], ['daemon'], ['workspace-context'], ['checkouts']],
+  palette: [['palettes'], ['palette'], ['palette-feedback'], ['reviews'], ['review-summary']],
+  uichrome: [['ui-chromes'], ['ui-chrome'], ['observed'], ['reviews'], ['review-summary']],
+  sprite: [['sprites'], ['sprite'], ['observed'], ['reviews'], ['review-summary']],
+  audio: [['audio-packs'], ['audio-pack'], ['observed'], ['reviews'], ['review-summary']],
+  portrait: [['portraits'], ['portrait'], ['observed'], ['reviews'], ['review-summary']],
+  mediaqa: [
+    ['media-qa'],
+    ['vfx-manifest'],
+    ['trailer-manifest'],
+    ['observed'],
+    ['staged'],
+    ['reviews'],
+    ['review-summary'],
+  ],
+  delivery: [['deliveries'], ['reviews'], ['review-summary'], ['staged']],
   doctor: [['doctor'], ['daemon']],
   plugins: [['plugins'], ['doctor']],
   update: [['update']],
 }
+
+const WORKSPACE_SCOPED_PREFIXES = new Set([
+  'palettes',
+  'palette',
+  'palette-feedback',
+  'ui-chromes',
+  'ui-chrome',
+  'sprites',
+  'sprite',
+  'audio-packs',
+  'audio-pack',
+  'portraits',
+  'portrait',
+  'media-qa',
+  'vfx-manifest',
+  'trailer-manifest',
+  'observed',
+  'staged',
+  'reviews',
+  'review-summary',
+  'workspace-context',
+  'checkouts',
+])
 
 const reconnectListeners = new Set<() => void>()
 
@@ -55,11 +86,21 @@ export function useRealtimeStream(enabled = true): RealtimeConnectionStatus {
         setStatus(next)
         setRealtimeStatus(next)
       },
-      onInvalidate: (topics) => {
+      onInvalidate: (topics, scopes) => {
+        const slugs = new Set<string>()
+        for (const sc of scopes ?? []) {
+          if (sc.workspaceSlug) slugs.add(sc.workspaceSlug)
+        }
         for (const topic of topics) {
           const keys = TOPIC_QUERY_KEYS[topic]
           for (const queryKey of keys) {
-            void queryClient.invalidateQueries({ queryKey: [...queryKey] })
+            if (slugs.size > 0 && WORKSPACE_SCOPED_PREFIXES.has(queryKey[0])) {
+              for (const slug of slugs) {
+                void queryClient.invalidateQueries({ queryKey: [queryKey[0], slug] })
+              }
+            } else {
+              void queryClient.invalidateQueries({ queryKey: [...queryKey] })
+            }
           }
         }
       },

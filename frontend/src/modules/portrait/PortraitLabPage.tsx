@@ -16,9 +16,13 @@ import { AppCard, AppCardContent } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppSelect } from '@/components/AppSelect'
 import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
+import { ConflictBanner } from '@/components/ConflictBanner'
+import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
 import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
+import { ObservedCelStripPanel } from './ObservedCelStripPanel'
 import { PortraitGatePanel } from './PortraitGatePanel'
 import { PortraitLayerEditor } from './PortraitLayerEditor'
 import { PortraitRigCanvas } from './preview/PortraitRigCanvas'
@@ -39,10 +43,15 @@ export function PortraitLabPage() {
 
   const [draftSpec, setDraftSpec] = useState<PortraitRigSpec | null>(null)
   const [isDirty, setIsDirty] = useState(false)
+  const [hasConflict, setHasConflict] = useState(false)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activeLayerIdx, setActiveLayerIdx] = useState(1)
   const [mobileTab, setMobileTab] = useState('editor')
   const [compactTab, setCompactTab] = useState('editor')
   const [wideTab, setWideTab] = useState('editor')
+
+  const observed = useObservedDomainTable(slug, 'portrait')
 
   const portraitsQuery = useQuery({
     queryKey: ['portraits', slug],
@@ -51,6 +60,12 @@ export function PortraitLabPage() {
   })
 
   const portraits = portraitsQuery.data?.portraits ?? []
+  const effectiveView =
+    viewMode === 'auto'
+      ? portraits.length === 0 && observed.rows.length > 0
+        ? 'observed'
+        : 'managed'
+      : viewMode
   const selectedPortraitId = routePortraitId ?? portraits[0]?.id ?? ''
 
   const detailQuery = useQuery({
@@ -61,15 +76,22 @@ export function PortraitLabPage() {
 
   useEffect(() => {
     if (!detailQuery.data?.spec) return
+    const nextId = detailQuery.data.spec.id || selectedPortraitId
+    if (loadedId === nextId && isDirty) {
+      setHasConflict(true)
+      return
+    }
     const cloned = structuredClone(detailQuery.data.spec)
     setDraftSpec(cloned)
     setIsDirty(false)
+    setHasConflict(false)
+    setLoadedId(nextId)
     setActiveLayerIdx((prev) => {
       if (prev < cloned.layers.length) return prev
       const firstPart = cloned.layers.findIndex((l) => l.kind !== 'background')
       return firstPart >= 0 ? firstPart : 0
     })
-  }, [detailQuery.data?.spec])
+  }, [detailQuery.data?.spec, selectedPortraitId, isDirty, loadedId])
 
   const activeLayer = useMemo(
     () => draftSpec?.layers[activeLayerIdx] ?? draftSpec?.layers[0] ?? null,
@@ -140,34 +162,99 @@ export function PortraitLabPage() {
   const handleSelectPortrait = (id: string) =>
     navigate(`/w/${encodeURIComponent(slug)}/portraits/${encodeURIComponent(id)}`)
 
+  const modeSwitcher =
+    observed.rows.length > 0 ? (
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
+        <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
+          {(['observed', 'managed'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setViewMode(m)}
+              className={cn(
+                'cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium',
+                effectiveView === m
+                  ? 'bg-[var(--app-primary)] text-[var(--app-on-primary)]'
+                  : 'text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
+              )}
+            >
+              {m === 'observed'
+                ? `${t.observed.modeObserved} (${observed.rows.length})`
+                : `${t.observed.modeManaged} (${portraits.length})`}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : null
+
+  if (effectiveView === 'observed') {
+    return (
+      <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
+        <div className="mx-auto max-w-7xl space-y-3 p-4 sm:p-6">
+          {modeSwitcher}
+          {observed.isError ? (
+            <QueryErrorBanner
+              error={observed.error}
+              title={t.errorBoundary.queryFailed}
+              retryLabel={t.errorBoundary.queryRetry}
+              onRetry={observed.refetch}
+            />
+          ) : null}
+          <ObservedCelStripPanel
+            workspaceSlug={slug}
+            rows={observed.rows}
+            loading={observed.isLoading}
+            onUpdateRow={observed.onUpdateRow}
+            onBatchUpdate={observed.onBatchUpdate}
+            onCopySuccess={observed.onCopySuccess}
+          />
+        </div>
+      </AppScrollArea>
+    )
+  }
+
   const toolbar = draftSpec ? (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
-      <AppBadge tone={isDirty ? 'warning' : 'success'}>
-        {isDirty ? t.portrait.unsavedChanges : t.portrait.savedToDisk}
-      </AppBadge>
-      <div className="flex items-center gap-1.5">
-        <AppButton
-          size="sm"
-          variant="ghost"
-          disabled={!isDirty || !detailQuery.data}
-          onClick={() => {
-            if (!detailQuery.data) return
+    <div className="space-y-2">
+      {modeSwitcher}
+      {hasConflict ? (
+        <ConflictBanner
+          onKeepLocal={() => setHasConflict(false)}
+          onReloadDisk={() => {
+            if (!detailQuery.data?.spec) return
             setDraftSpec(structuredClone(detailQuery.data.spec))
             setIsDirty(false)
+            setHasConflict(false)
           }}
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          {t.portrait.resetDraft}
-        </AppButton>
-        <AppButton
-          size="sm"
-          variant="primary"
-          disabled={saveMutation.isPending}
-          onClick={() => saveMutation.mutate(draftSpec)}
-        >
-          <Save className="h-3.5 w-3.5" />
-          {saveMutation.isPending ? t.portrait.saving : t.portrait.saveToDisk}
-        </AppButton>
+        />
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
+        <AppBadge tone={isDirty ? 'warning' : 'success'}>
+          {isDirty ? t.portrait.unsavedChanges : t.portrait.savedToDisk}
+        </AppBadge>
+        <div className="flex items-center gap-1.5">
+          <AppButton
+            size="sm"
+            variant="ghost"
+            disabled={!isDirty || !detailQuery.data}
+            onClick={() => {
+              if (!detailQuery.data) return
+              setDraftSpec(structuredClone(detailQuery.data.spec))
+              setIsDirty(false)
+            }}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {t.portrait.resetDraft}
+          </AppButton>
+          <AppButton
+            size="sm"
+            variant="primary"
+            disabled={saveMutation.isPending}
+            onClick={() => saveMutation.mutate(draftSpec)}
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saveMutation.isPending ? t.portrait.saving : t.portrait.saveToDisk}
+          </AppButton>
+        </div>
       </div>
     </div>
   ) : null

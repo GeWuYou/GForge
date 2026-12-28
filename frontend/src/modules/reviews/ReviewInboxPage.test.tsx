@@ -8,6 +8,9 @@ import { ReviewInboxPage } from './ReviewInboxPage'
 
 vi.mock('@/api/client', () => ({
   listWorkspaceReviews: vi.fn(),
+  getWorkspaceReviewSummary: vi.fn(),
+  listStagedBatches: vi.fn(),
+  batchSaveAssetFeedback: vi.fn(),
   listDeliveries: vi.fn(),
   saveAssetFeedback: vi.fn(),
 }))
@@ -101,6 +104,19 @@ describe('ReviewInboxPage', () => {
       })
       return { reviews: filtered }
     })
+    vi.mocked(apiClient.getWorkspaceReviewSummary).mockResolvedValue({
+      total: sampleReviews.length,
+      pending: 3,
+      approved: 1,
+      revise: 2,
+      dropped: 0,
+      failedGates: 2,
+      changedVsHead: 0,
+      stale: 0,
+      storeUri: 'local://project',
+    })
+    vi.mocked(apiClient.listStagedBatches).mockResolvedValue({ batches: [] })
+    vi.mocked(apiClient.batchSaveAssetFeedback).mockResolvedValue({ saved: [] })
     vi.mocked(apiClient.listDeliveries).mockResolvedValue({
       deliveries: [
         {

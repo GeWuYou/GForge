@@ -1,0 +1,198 @@
+import type {
+  AssetDomain,
+  FeedbackStatus,
+  ObservedAssetItem,
+  ReviewItem,
+  StagedBatch,
+} from '@/api/client'
+
+export type TablePreset = 'all' | 'changed' | 'unreviewed' | 'revise' | 'failed' | 'staged'
+export type TableSortKey = 'name' | 'status' | 'gate' | 'updated'
+
+export interface AssetTableRow {
+  rowKey: string
+  domain: AssetDomain
+  targetId: string
+  name: string
+  relPath?: string
+  kind?: string
+  status: FeedbackStatus
+  notes: string
+  auditPassed: boolean
+  failCount: number
+  gitStatus?: string
+  stale?: boolean
+  origin?: string
+  contentSha256?: string
+  previewUrl?: string
+  headPreviewUrl?: string
+  mimeType?: string
+  updatedAt?: string
+  labHref?: string
+  metadata?: Record<string, unknown>
+}
+
+export function isImageRow(row: AssetTableRow): boolean {
+  if (row.mimeType?.startsWith('image/')) return true
+  return Boolean(row.previewUrl && /\.(?:png|jpg|jpeg|webp|gif|svg)(?:$|\?)/i.test(row.previewUrl))
+}
+
+export function isAudioRow(row: AssetTableRow): boolean {
+  if (row.mimeType?.startsWith('audio/')) return true
+  return Boolean(row.previewUrl && /\.(?:wav|ogg|mp3|flac|m4a)(?:$|\?)/i.test(row.previewUrl))
+}
+
+export function buildLabHrefForRow(slug: string, domain: AssetDomain, targetId: string): string {
+  const s = encodeURIComponent(slug)
+  const id = encodeURIComponent(targetId)
+  if (domain === 'uichrome') return `/w/${s}/ui-chrome/${id}`
+  if (domain === 'sprite') return `/w/${s}/sprites/${id}`
+  if (domain === 'audio') return `/w/${s}/audio/${id}`
+  if (domain === 'portrait') return `/w/${s}/portraits/${id}`
+  if (domain === 'mediaqa') return `/w/${s}/media-qa/${id}`
+  return `/w/${s}/palette/${id}`
+}
+
+export function reviewItemsToRows(slug: string, items: readonly ReviewItem[]): AssetTableRow[] {
+  return items.map((item) => ({
+    rowKey: `${item.domain}:${item.targetId}`,
+    domain: item.domain,
+    targetId: item.targetId,
+    name: item.name,
+    relPath: item.relPath,
+    kind: item.kind,
+    status: item.status,
+    notes: item.notes ?? '',
+    auditPassed: item.auditPassed,
+    failCount: item.failCount,
+    gitStatus: item.gitStatus,
+    stale: item.stale,
+    origin: item.origin,
+    contentSha256: item.contentSha256,
+    previewUrl: item.previewUrl,
+    headPreviewUrl: item.headPreviewUrl,
+    mimeType: item.mimeType,
+    updatedAt: item.updatedAt,
+    labHref: item.studioPath || buildLabHrefForRow(slug, item.domain, item.targetId),
+  }))
+}
+
+export function observedAssetsToRows(
+  slug: string,
+  items: readonly ObservedAssetItem[],
+): AssetTableRow[] {
+  return items.map((a) => ({
+    rowKey: `${a.domain}:${a.canonicalId}`,
+    domain: a.domain,
+    targetId: a.canonicalId,
+    name: a.name,
+    relPath: a.relPath,
+    kind: a.kind,
+    status: (a.reviewStatus as FeedbackStatus) || 'pending',
+    notes: a.reviewNotes ?? '',
+    auditPassed: a.auditPassed ?? a.failCount === 0,
+    failCount: a.failCount,
+    gitStatus: a.gitStatus,
+    stale: a.stale,
+    origin: 'observed',
+    contentSha256: a.sha256,
+    previewUrl: a.previewUrl,
+    headPreviewUrl: a.headPreviewUrl,
+    mimeType: a.mimeType,
+    labHref: buildLabHrefForRow(slug, a.domain, a.canonicalId),
+    metadata: a.metadata,
+  }))
+}
+
+export function stagedBatchesToRows(
+  slug: string,
+  batches: readonly StagedBatch[],
+): AssetTableRow[] {
+  const rows: AssetTableRow[] = []
+  for (const batch of batches) {
+    for (const item of batch.items) {
+      const targetId = `staged:${batch.id}:${item.id}`
+      rows.push({
+        rowKey: `${batch.domain}:${targetId}`,
+        domain: batch.domain,
+        targetId,
+        name: item.name,
+        relPath: item.relPath || `${batch.origin}/${item.name}`,
+        kind: `staged:${item.mode}`,
+        status: 'pending',
+        notes: batch.title,
+        auditPassed: true,
+        failCount: 0,
+        gitStatus: 'untracked',
+        origin: 'staged',
+        contentSha256: item.sha256,
+        previewUrl: item.previewUrl,
+        mimeType: item.mimeType,
+        updatedAt: batch.createdAt,
+        labHref: buildLabHrefForRow(slug, batch.domain, targetId),
+      })
+    }
+  }
+  return rows
+}
+
+const STATUS_RANK: Record<FeedbackStatus, number> = {
+  revise: 0,
+  pending: 1,
+  dropped: 2,
+  approved: 3,
+}
+
+export function filterAndSortRows(
+  rows: readonly AssetTableRow[],
+  opts: {
+    search: string
+    preset: TablePreset
+    domainFilter: 'all' | AssetDomain
+    sortKey: TableSortKey
+  },
+): AssetTableRow[] {
+  const q = opts.search.trim().toLowerCase()
+  const filtered = rows.filter((row) => {
+    if (opts.domainFilter !== 'all' && row.domain !== opts.domainFilter) return false
+    if (opts.preset === 'changed' && (!row.gitStatus || row.gitStatus === 'clean')) return false
+    if (opts.preset === 'unreviewed' && row.status !== 'pending') return false
+    if (opts.preset === 'revise' && row.status !== 'revise') return false
+    if (opts.preset === 'failed' && row.auditPassed && row.failCount === 0) return false
+    if (opts.preset === 'staged' && row.origin !== 'staged') return false
+    if (!q) return true
+    return (
+      row.name.toLowerCase().includes(q) ||
+      (row.relPath ?? '').toLowerCase().includes(q) ||
+      (row.kind ?? '').toLowerCase().includes(q) ||
+      row.targetId.toLowerCase().includes(q) ||
+      row.notes.toLowerCase().includes(q)
+    )
+  })
+
+  return [...filtered].sort((a, b) => {
+    if (opts.sortKey === 'gate') {
+      return b.failCount - a.failCount || a.name.localeCompare(b.name)
+    }
+    if (opts.sortKey === 'status') {
+      return STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.name.localeCompare(b.name)
+    }
+    if (opts.sortKey === 'updated') {
+      return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.name.localeCompare(b.name)
+    }
+    return a.name.localeCompare(b.name)
+  })
+}
+
+export function buildAiRevisionCommand(slug: string, selected: readonly AssetTableRow[]): string {
+  const lines = [
+    `gforge review inbox --workspace ${slug} --status revise --json`,
+    '# Selected assets for AI revision:',
+  ]
+  for (const row of selected) {
+    const pathPart = row.relPath ? ` (${row.relPath})` : ''
+    const notePart = row.notes ? ` — ${row.notes}` : ''
+    lines.push(`- [${row.domain}] ${row.targetId}${pathPart} [${row.status}]${notePart}`)
+  }
+  return lines.join('\n')
+}

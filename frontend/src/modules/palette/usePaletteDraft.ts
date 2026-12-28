@@ -44,18 +44,40 @@ export function usePaletteDraft({
   const [future, setFuture] = useState<BiomeThemeSpec[]>([])
   const [activeBiomeId, setActiveBiomeId] = useState<string>('')
   const [isDirty, setIsDirty] = useState(false)
+  const [hasExternalConflict, setHasExternalConflict] = useState(false)
+  const [loadedSpecId, setLoadedSpecId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (sourceSpec) {
-      setDraftSpec(structuredClone(sourceSpec))
-      setPast([])
-      setFuture([])
-      setIsDirty(false)
-      setActiveBiomeId((prev) => {
-        const exists = sourceSpec.biomes.some((b) => b.id === prev)
-        return exists ? prev : (sourceSpec.biomes[0]?.id ?? '')
-      })
+    if (!sourceSpec) return
+    const isSameDoc = loadedSpecId === sourceSpec.id
+    if (isSameDoc && isDirty) {
+      setHasExternalConflict(true)
+      return
     }
+    setDraftSpec(structuredClone(sourceSpec))
+    setPast([])
+    setFuture([])
+    setIsDirty(false)
+    setHasExternalConflict(false)
+    setLoadedSpecId(sourceSpec.id)
+    setActiveBiomeId((prev) => {
+      const exists = sourceSpec.biomes.some((b) => b.id === prev)
+      return exists ? prev : (sourceSpec.biomes[0]?.id ?? '')
+    })
+  }, [sourceSpec, isDirty, loadedSpecId])
+
+  const keepLocalDraft = useCallback(() => {
+    setHasExternalConflict(false)
+  }, [])
+
+  const reloadDiskSpec = useCallback(() => {
+    if (!sourceSpec) return
+    setDraftSpec(structuredClone(sourceSpec))
+    setPast([])
+    setFuture([])
+    setIsDirty(false)
+    setHasExternalConflict(false)
+    setLoadedSpecId(sourceSpec.id)
   }, [sourceSpec])
 
   const commitDraft = useCallback((next: BiomeThemeSpec) => {
@@ -74,6 +96,8 @@ export function usePaletteDraft({
     setPast([])
     setFuture([])
     setIsDirty(false)
+    setHasExternalConflict(false)
+    setLoadedSpecId(saved.id)
   }, [])
 
   const undo = useCallback(() => {
@@ -250,6 +274,9 @@ export function usePaletteDraft({
     activeBiomeId,
     setActiveBiomeId,
     isDirty,
+    hasExternalConflict,
+    keepLocalDraft,
+    reloadDiskSpec,
     canUndo: past.length > 0,
     canRedo: future.length > 0,
     undo,
