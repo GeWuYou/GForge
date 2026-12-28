@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:vite": "vite build",
     "typecheck": "tsc -b",
-    "lint": "eslint --max-warnings=0 src checks",
+    "lint": "eslint --max-warnings=0 src checks scripts",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\"",
     "stylelint": "stylelint \"src/**/*.css\"",
@@ -17,7 +18,7 @@
     "file-size:check": "bun run checks/check-file-size.ts",
     "gkit-governance:check": "bun run checks/check-gkit-governance.ts",
     "test": "vitest run",
-    "check:all": "bun run typecheck && bun run lint && bun run format:check && bun run stylelint && bun run theme-tokens:check && bun run i18n:check && bun run boundaries:check && bun run file-size:check && bun run gkit-governance:check && bun run test && bun run build",
+    "check:all": "bun run scripts/check-all.ts",
     "preview": "vite preview"
   },
   "dependencies": {
