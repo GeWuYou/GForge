@@ -179,8 +179,13 @@ describe('ReviewInboxPage', () => {
       expect.anything(),
     )
 
+    const selectDomain = (label: string) => {
+      fireEvent.click(screen.getByRole('combobox', { name: 'Domain' }))
+      fireEvent.click(screen.getByRole('option', { name: label }))
+    }
+
     // Filter to UI Chrome domain only
-    fireEvent.click(screen.getByRole('button', { name: 'UI Chrome' }))
+    selectDomain('UI Chrome')
     await waitFor(() => {
       const currentTable = screen.getByRole('table')
       expect(within(currentTable).queryByText('Highland Theme')).toBeNull()
@@ -192,7 +197,7 @@ describe('ReviewInboxPage', () => {
     expect(openLink).toHaveAttribute('href', '/w/demo-game/ui-chrome/hud-main')
 
     // Filter to Audio, Portrait, and Media QA domains
-    fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
+    selectDomain('Audio')
     await waitFor(() => {
       expect(within(screen.getByRole('table')).getByText('Starter SFX Pack')).toBeInTheDocument()
     })
@@ -200,7 +205,7 @@ describe('ReviewInboxPage', () => {
       within(screen.getByRole('table')).getByRole('link', { name: /Open in Lab/i }),
     ).toHaveAttribute('href', '/w/demo-game/audio/starter-sfx')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Portrait' }))
+    selectDomain('Portrait')
     await waitFor(() => {
       expect(within(screen.getByRole('table')).getByText('Commander Bust')).toBeInTheDocument()
     })
@@ -208,7 +213,7 @@ describe('ReviewInboxPage', () => {
       within(screen.getByRole('table')).getByRole('link', { name: /Open in Lab/i }),
     ).toHaveAttribute('href', '/w/demo-game/portraits/commander-bust')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Media QA' }))
+    selectDomain('Media QA')
     await waitFor(() => {
       expect(within(screen.getByRole('table')).getByText('Core VFX Manifest')).toBeInTheDocument()
     })

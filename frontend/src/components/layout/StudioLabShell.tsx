@@ -1,5 +1,6 @@
-import type { ComponentType, ReactNode } from 'react'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import { AppSkeletonSection, Skeleton, useMediaQuery } from '@gewuyou/gkit-ui'
+import { ChevronDown, ChevronRight, List } from 'lucide-react'
 import { AppCard, AppCardContent } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
@@ -69,6 +70,8 @@ export function StudioLabShell({
 }: StudioLabShellProps) {
   const isLg = useMediaQuery('(min-width: 1024px)', true)
   const is2xl = useMediaQuery('(min-width: 1440px)', true)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const mobileSidebarLabel = compactTabs?.[0]?.label ?? title
 
   const topBar = (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2.5 sm:px-5">
@@ -135,7 +138,36 @@ export function StudioLabShell({
             {errorBanner}
             {compactHeaderStrip ?? (
               <AppCard>
-                <AppCardContent className="p-3">{sidebar}</AppCardContent>
+                <button
+                  type="button"
+                  aria-expanded={mobileSidebarOpen}
+                  onClick={() => setMobileSidebarOpen((prev) => !prev)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left text-xs font-semibold text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)]"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <List
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--app-primary)]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{mobileSidebarLabel}</span>
+                  </span>
+                  {mobileSidebarOpen ? (
+                    <ChevronDown
+                      className="h-4 w-4 shrink-0 text-[var(--app-fg-muted)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-[var(--app-fg-muted)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+                {mobileSidebarOpen ? (
+                  <AppCardContent className="border-t border-[var(--app-border)] p-3">
+                    {sidebar}
+                  </AppCardContent>
+                ) : null}
               </AppCard>
             )}
             {toolbar}

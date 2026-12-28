@@ -173,13 +173,14 @@ export function auditSprite(
 }
 
 export type ListPresetFilter = 'all' | 'changed' | 'unreviewed' | 'revise' | 'failed' | 'staged'
-export type ListSortField = 'name' | 'status' | 'gate' | 'updated'
+export type ListSortField = 'name' | 'status' | 'gate' | 'updated' | 'kind' | 'domain'
 export type ListSortOrder = 'asc' | 'desc'
 
 export function listWorkspaceReviews(
   slug: string,
   params?: {
     domain?: AssetDomain
+    kind?: string
     status?: FeedbackStatus
     changedOnly?: boolean
     failedOnly?: boolean
@@ -197,6 +198,7 @@ export function listWorkspaceReviews(
   return requestJson<ReviewListResponse>(
     `/api/v1/workspaces/${encodeURIComponent(slug)}/reviews${buildQuery({
       domain: params?.domain,
+      kind: params?.kind,
       status: params?.status,
       changedOnly: params?.changedOnly ? 'true' : undefined,
       failedOnly: params?.failedOnly ? 'true' : undefined,

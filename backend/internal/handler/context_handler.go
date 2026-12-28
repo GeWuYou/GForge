@@ -116,6 +116,7 @@ func (s *Server) ListObservedAssets(ctx context.Context, req generated.ListObser
 		ReviewStoreURI: derefString(req.Params.ReviewStore),
 		ListQueryOptions: app.ListQueryOptions{
 			Query:    derefString(req.Params.Q),
+			Kind:     derefString(req.Params.Kind),
 			Preset:   preset,
 			Sort:     sortBy,
 			Order:    order,
@@ -173,6 +174,10 @@ func (s *Server) ListObservedAssets(ctx context.Context, req generated.ListObser
 	if len(catalog.PresetCounts) > 0 {
 		counts := catalog.PresetCounts
 		resp.PresetCounts = &counts
+	}
+	if len(catalog.KindCounts) > 0 {
+		kc := catalog.KindCounts
+		resp.KindCounts = &kc
 	}
 	if len(catalog.Warnings) > 0 {
 		w := catalog.Warnings

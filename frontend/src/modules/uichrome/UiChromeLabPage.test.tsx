@@ -293,8 +293,8 @@ describe('UiChromeLabPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /UI Chrome Lab/i }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Managed Specs/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Observed Assets \(Table\)/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Managed\s*\(0\)$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Observed\s*\(3\)$/i })).toBeInTheDocument()
     expect(await screen.findByText(/No UI chrome specs/i)).toBeInTheDocument()
   })
 })

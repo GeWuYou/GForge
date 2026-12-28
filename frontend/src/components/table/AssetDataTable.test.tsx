@@ -95,8 +95,11 @@ describe('AssetDataTable', () => {
     fireEvent.keyDown(window, { key: 'a' })
     expect(onUpdateRow).toHaveBeenCalledWith(SAMPLE_ROWS[0], 'approved', '')
 
-    // Select all and batch revise
-    fireEvent.click(screen.getByRole('checkbox', { name: /Select all visible rows/i }))
+    // Native <th> Select-All checkbox (no fake "Select" column header, no floating toolbar checkbox)
+    expect(within(table).queryByRole('columnheader', { name: 'Select' })).toBeNull()
+    const thSelectAll = within(table).getByRole('checkbox', { name: /Select all visible rows/i })
+    expect(thSelectAll.closest('th')).not.toBeNull()
+    fireEvent.click(thSelectAll)
     fireEvent.click(screen.getByRole('button', { name: /Batch Revise/i }))
     expect(onBatchUpdate).toHaveBeenCalledWith(SAMPLE_ROWS, 'revise')
 
@@ -105,6 +108,49 @@ describe('AssetDataTable', () => {
     fireEvent.change(input, { target: { value: 'sword' } })
     expect(within(table).queryByText('Hero Idle')).not.toBeInTheDocument()
     expect(within(table).getByText('Hit Sword')).toBeInTheDocument()
+  })
+
+  it('hides Domain column on single-domain tables, splits Domain/Kind on cross-domain tables, and uses icon-only toolbar actions with mobile filter sheet', () => {
+    const { rerender } = render(
+      <TooltipProvider>
+        <WorkbenchUiProvider locale="en">
+          <AssetDataTable workspaceSlug="demo" rows={SAMPLE_ROWS} onUpdateRow={vi.fn()} />
+        </WorkbenchUiProvider>
+      </TooltipProvider>,
+    )
+
+    const singleTable = screen.getByRole('table')
+    expect(within(singleTable).queryByRole('columnheader', { name: /Domain/i })).toBeNull()
+    expect(within(singleTable).getByRole('columnheader', { name: /Kind/i })).toBeInTheDocument()
+    expect(within(singleTable).getByText('SFX')).toBeInTheDocument()
+
+    // Copy AI Command and Column Settings are icon-only triggers
+    const copyBtn = screen.getByRole('button', { name: 'Copy AI Command' })
+    expect(copyBtn.textContent?.trim()).toBe('')
+    const colsBtn = screen.getByRole('button', { name: /Columns/i })
+    expect(colsBtn.textContent?.trim()).toBe('')
+
+    // Mobile filter sheet opens Filters & Sort dialog, then closes cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Filters/i }))
+    expect(screen.getByRole('heading', { name: 'Filters & Sort' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Apply|Done|OK/i }))
+
+    // Cross-domain table shows both atomic Domain and Kind columns
+    rerender(
+      <TooltipProvider>
+        <WorkbenchUiProvider locale="en">
+          <AssetDataTable
+            workspaceSlug="demo"
+            rows={SAMPLE_ROWS}
+            showDomainFilter
+            onUpdateRow={vi.fn()}
+          />
+        </WorkbenchUiProvider>
+      </TooltipProvider>,
+    )
+    const crossTable = screen.getByRole('table')
+    expect(within(crossTable).getByRole('columnheader', { name: /Domain/i })).toBeInTheDocument()
+    expect(within(crossTable).getByRole('columnheader', { name: /Kind/i })).toBeInTheDocument()
   })
 
   it('paginates at 25 rows/page, supports [/] page shortcuts, and resets to page 1 on search', () => {

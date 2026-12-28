@@ -4,11 +4,13 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
@@ -73,8 +75,9 @@ func (rt *Runtime) runObserve(ctx context.Context, args []string) error {
 	domFlag := fs.String("domain", "", "optional domain filter")
 	revStoreFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
 	qFlag := fs.String("q", "", "optional case-insensitive search substring")
+	kindFlag := fs.String("kind", "", "optional case-insensitive asset kind filter")
 	presetFlag := fs.String("preset", "", "optional preset filter: all|changed|unreviewed|revise|failed|staged")
-	sortFlag := fs.String("sort", "", "optional sort field: name|status|gate|updated")
+	sortFlag := fs.String("sort", "", "optional sort field: name|status|gate|updated|kind|domain")
 	orderFlag := fs.String("order", "", "optional sort order: asc|desc")
 	pageFlag := fs.Int("page", 0, "optional 1-based page number")
 	pageSizeFlag := fs.Int("page-size", 0, "optional page size (1..200)")
@@ -82,11 +85,13 @@ func (rt *Runtime) runObserve(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	cat, err := rt.App.ListObservedAssetsPage(ctx, defaultWorkspaceArg(*wsFlag), app.ObservedListOptions{
+	target := defaultWorkspaceArg(*wsFlag)
+	opts := app.ObservedListOptions{
 		Domain:         *domFlag,
 		ReviewStoreURI: *revStoreFlag,
 		ListQueryOptions: app.ListQueryOptions{
 			Query:    *qFlag,
+			Kind:     *kindFlag,
 			Preset:   *presetFlag,
 			Sort:     *sortFlag,
 			Order:    *orderFlag,
@@ -94,18 +99,90 @@ func (rt *Runtime) runObserve(ctx context.Context, args []string) error {
 			PageSize: *pageSizeFlag,
 			Refresh:  *refreshFlag,
 		},
-	})
+	}
+	if rt.Remote != nil {
+		return rt.runObserveRemote(ctx, target, opts, *jsonFlag)
+	}
+	cat, err := rt.App.ListObservedAssetsPage(ctx, target, opts)
 	if err != nil {
 		return err
 	}
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, cat)
 	}
+	rt.printObservedCatalog(cat)
+	return nil
+}
+
+func (rt *Runtime) runObserveRemote(ctx context.Context, target string, opts app.ObservedListOptions, jsonOut bool) error {
+	raw, err := rt.fetchRemoteObserved(ctx, target, opts)
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		return rt.writeRawJSON(raw)
+	}
+	var cat app.ObservedCatalogPage
+	if json.Unmarshal(raw, &cat) != nil {
+		return rt.writeRawJSON(raw)
+	}
+	rt.printObservedCatalog(cat)
+	return nil
+}
+
+func (rt *Runtime) printObservedCatalog(cat app.ObservedCatalogPage) {
 	_, _ = fmt.Fprintf(rt.Stdout, "Observed %d/%d assets (page %d/%d, %d warnings):\n", len(cat.Assets), cat.Total, cat.Page, cat.TotalPages, len(cat.Warnings))
 	for _, a := range cat.Assets {
 		_, _ = fmt.Fprintf(rt.Stdout, "  %-9s %-12s %-8s %s (%s)\n", a.Domain, a.Kind, a.GitStatus, a.CanonicalID, a.RelPath)
 	}
-	return nil
+}
+
+func (rt *Runtime) fetchRemoteObserved(ctx context.Context, target string, opts app.ObservedListOptions) ([]byte, error) {
+	q := url.Values{}
+	if opts.Domain != "" {
+		q.Set("domain", opts.Domain)
+	}
+	if opts.ReviewStoreURI != "" {
+		q.Set("reviewStore", opts.ReviewStoreURI)
+	}
+	appendListQueryValues(q, opts.ListQueryOptions)
+	ep := fmt.Sprintf("/api/v1/workspaces/%s/observed", url.PathEscape(target))
+	if enc := q.Encode(); enc != "" {
+		ep += "?" + enc
+	}
+	return rt.Remote.DoJSON(ctx, "GET", ep, nil)
+}
+
+func appendListQueryValues(q url.Values, opts app.ListQueryOptions) {
+	if opts.Query != "" {
+		q.Set("q", opts.Query)
+	}
+	if opts.Kind != "" {
+		q.Set("kind", opts.Kind)
+	}
+	if opts.Preset != "" {
+		q.Set("preset", opts.Preset)
+	}
+	if opts.Sort != "" {
+		q.Set("sort", opts.Sort)
+	}
+	if opts.Order != "" {
+		q.Set("order", opts.Order)
+	}
+	if opts.Page > 0 {
+		q.Set("page", strconv.Itoa(opts.Page))
+	}
+	if opts.PageSize > 0 {
+		q.Set("pageSize", strconv.Itoa(opts.PageSize))
+	}
+	if opts.Refresh {
+		q.Set("refresh", "true")
+	}
+}
+
+func (rt *Runtime) writeRawJSON(raw []byte) error {
+	_, err := rt.Stdout.Write(append(bytes.TrimRight(raw, "\n"), '\n'))
+	return err
 }
 
 func (rt *Runtime) runStage(ctx context.Context, args []string) error {

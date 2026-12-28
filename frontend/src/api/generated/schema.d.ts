@@ -1279,6 +1279,9 @@ export interface components {
             presetCounts?: {
                 [key: string]: number;
             };
+            kindCounts?: {
+                [key: string]: number;
+            };
         };
         UiChromePaletteRef: {
             paletteId: string;
@@ -2289,6 +2292,9 @@ export interface components {
             pageSize?: number;
             totalPages?: number;
             presetCounts?: {
+                [key: string]: number;
+            };
+            kindCounts?: {
                 [key: string]: number;
             };
         };
@@ -3560,8 +3566,9 @@ export interface operations {
                 domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
                 reviewStore?: string;
                 q?: string;
+                kind?: string;
                 preset?: "all" | "changed" | "unreviewed" | "revise" | "failed" | "staged";
-                sort?: "name" | "status" | "gate" | "updated";
+                sort?: "name" | "status" | "gate" | "updated" | "kind" | "domain";
                 order?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
@@ -3651,8 +3658,9 @@ export interface operations {
                 failedOnly?: boolean;
                 reviewStore?: string;
                 q?: string;
+                kind?: string;
                 preset?: "all" | "changed" | "unreviewed" | "revise" | "failed" | "staged";
-                sort?: "name" | "status" | "gate" | "updated";
+                sort?: "name" | "status" | "gate" | "updated" | "kind" | "domain";
                 order?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;

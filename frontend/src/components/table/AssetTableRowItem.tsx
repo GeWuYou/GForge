@@ -1,7 +1,17 @@
-import { memo, useRef, type CSSProperties, type MouseEvent } from 'react'
+import { memo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Tooltip } from '@gewuyou/gkit-ui'
-import { CheckCircle2, ExternalLink, Eye, Film, Pause, Play, Volume2, XCircle } from 'lucide-react'
+import {
+  CheckCircle2,
+  ExternalLink,
+  Eye,
+  Film,
+  MessageSquarePlus,
+  Pause,
+  Play,
+  Volume2,
+  XCircle,
+} from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
@@ -178,17 +188,29 @@ export const AssetNameCell = memo(function AssetNameCell({ row }: { row: AssetTa
   )
 })
 
+export function localizeAssetKind(
+  kind: string | undefined,
+  kindMap: Readonly<Record<string, string>>,
+): string {
+  if (!kind) return '—'
+  return kindMap[kind] ?? kind
+}
+
 export const AssetDomainCell = memo(function AssetDomainCell({ row }: { row: AssetTableRow }) {
   const { t } = useI18n()
+  return <AppBadge tone="primary">{t.reviews.domains[row.domain]}</AppBadge>
+})
+
+export const AssetKindCell = memo(function AssetKindCell({ row }: { row: AssetTableRow }) {
+  const { t } = useI18n()
+  const label = localizeAssetKind(row.kind, t.table.assetKinds)
+  if (!row.kind) {
+    return <span className="text-xs text-[var(--app-fg-faint)]">—</span>
+  }
   return (
-    <div className="flex flex-col gap-0.5">
-      <AppBadge tone="primary">{t.reviews.domains[row.domain]}</AppBadge>
-      {row.kind ? (
-        <span className="truncate font-mono text-[10px] text-[var(--app-fg-muted)]">
-          {row.kind}
-        </span>
-      ) : null}
-    </div>
+    <AppBadge tone="neutral" className="max-w-[130px] truncate">
+      {label}
+    </AppBadge>
   )
 })
 
@@ -289,6 +311,7 @@ export interface AssetMobileCardProps {
   isSelected: boolean
   isActive: boolean
   isPlaying: boolean
+  showDomainColumn?: boolean
   onActivate: (index: number, row: AssetTableRow) => void
   onToggleCheck: (idx: number, rowKey: string, shiftKey: boolean) => void
   onTogglePlay: (row: AssetTableRow) => void
@@ -304,6 +327,7 @@ export const AssetMobileCard = memo(function AssetMobileCard({
   isSelected,
   isActive,
   isPlaying,
+  showDomainColumn = false,
   onActivate,
   onToggleCheck,
   onTogglePlay,
@@ -313,6 +337,9 @@ export const AssetMobileCard = memo(function AssetMobileCard({
   onNoteCommit,
 }: AssetMobileCardProps) {
   const { t } = useI18n()
+  const [editingNote, setEditingNote] = useState(false)
+  const showNoteInput = row.notes.trim().length > 0 || editingNote
+
   return (
     <div
       role="group"
@@ -332,44 +359,68 @@ export const AssetMobileCard = memo(function AssetMobileCard({
           : 'border-[var(--app-border)] bg-[var(--app-surface)]',
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+      {/* Tier 1: Checkbox + Thumbnail/Play + Unobstructed Name & Path */}
+      <div className="flex items-start gap-2.5">
+        <div className="pt-1">
           <AssetSelectCell
             row={row}
             index={index}
             isSelected={isSelected}
             onToggleCheck={onToggleCheck}
           />
-          <AssetPreviewCell
-            row={row}
-            isPlaying={isPlaying}
-            onTogglePlay={onTogglePlay}
-            onOpenCompare={onOpenCompare}
-          />
+        </div>
+        <AssetPreviewCell
+          row={row}
+          isPlaying={isPlaying}
+          onTogglePlay={onTogglePlay}
+          onOpenCompare={onOpenCompare}
+        />
+        <div className="min-w-0 flex-1">
           <AssetNameCell row={row} />
         </div>
-        <AssetActionsCell row={row} onOpenCompare={onOpenCompare} onOpenRow={onOpenRow} />
       </div>
 
+      {/* Tier 2: Atomic Metadata Badges + Verdict Selector */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <AssetDomainCell row={row} />
+          {showDomainColumn ? <AssetDomainCell row={row} /> : null}
+          <AssetKindCell row={row} />
           <AssetGateCell row={row} />
         </div>
         <AssetStatusCell row={row} onStatusChange={onStatusChange} />
       </div>
 
+      {/* Tier 3: Progressive Note Area + Compare / Open-in-Lab Actions */}
       <div
         role="presentation"
+        className="flex items-center justify-between gap-2 border-t border-[var(--app-border)]/60 pt-2"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        <InlineNoteInput
-          value={row.notes}
-          placeholder={t.table.notesPlaceholder}
-          ariaLabel={`${t.table.colNotes} ${row.name}`}
-          onCommit={(nextNote) => onNoteCommit(row, nextNote)}
-        />
+        <div className="min-w-0 flex-1">
+          {showNoteInput ? (
+            <InlineNoteInput
+              value={row.notes}
+              placeholder={t.table.notesPlaceholder}
+              ariaLabel={`${t.table.colNotes} ${row.name}`}
+              onCommit={(nextNote) => {
+                onNoteCommit(row, nextNote)
+                if (!nextNote.trim()) setEditingNote(false)
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingNote(true)}
+              aria-label={`${t.table.editNote} ${row.name}`}
+              className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] text-[var(--app-fg-muted)] transition-colors hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t.table.editNote}</span>
+            </button>
+          )}
+        </div>
+        <AssetActionsCell row={row} onOpenCompare={onOpenCompare} onOpenRow={onOpenRow} />
       </div>
     </div>
   )

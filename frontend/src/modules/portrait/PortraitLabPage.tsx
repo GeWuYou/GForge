@@ -17,6 +17,7 @@ import { AppButton } from '@/components/AppButton'
 import { AppSelect } from '@/components/AppSelect'
 import { ConflictBanner } from '@/components/ConflictBanner'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
@@ -185,26 +186,20 @@ export function PortraitLabPage() {
   if (effectiveView === 'observed') {
     return (
       <AppResponsivePage measure="wide">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3.5 py-2.5 shadow-[var(--app-shadow-card)]">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
-              <ScanFace className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <h1 className="text-base font-semibold tracking-tight text-[var(--app-fg)]">
-              {t.portrait.title}
-            </h1>
-            {modeSwitcher}
-          </div>
-          <AppButton
-            size="sm"
-            variant="soft"
-            disabled={!slug || createSampleMutation.isPending}
-            onClick={() => createSampleMutation.mutate()}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
-          </AppButton>
-        </div>
+        <StudioLabHeader
+          icon={ScanFace}
+          title={t.portrait.title}
+          modeSwitcher={modeSwitcher}
+          primaryAction={{
+            key: 'new-sample',
+            label: createSampleMutation.isPending
+              ? t.portrait.creatingSample
+              : t.portrait.newSample,
+            icon: <Sparkles className="h-3.5 w-3.5" />,
+            disabled: !slug || createSampleMutation.isPending,
+            onClick: () => createSampleMutation.mutate(),
+          }}
+        />
 
         {observed.isError ? (
           <QueryErrorBanner

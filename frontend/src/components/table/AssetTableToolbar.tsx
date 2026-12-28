@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import {
   AppListFilterToolbar,
   AppTableColumnSettings,
@@ -9,9 +10,7 @@ import {
 import { Copy, Repeat } from 'lucide-react'
 import type { AssetDomain } from '@/api/client'
 import { AppButton } from '@/components/AppButton'
-import { AppCheckbox } from '@/components/AppCheckbox'
 import { AppSelect } from '@/components/AppSelect'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import type { AssetTableQueryState, AssetTableRow, TablePreset, TableSortKey } from './tableUtils'
 
@@ -31,11 +30,10 @@ export interface AssetTableToolbarProps {
   appliedFilters: readonly AppliedFilterChip[]
   showDomainFilter: boolean
   showAudioLoopToggle?: boolean
-  allPageSelected: boolean
+  selectedCount: number
   loopAudio: boolean
   columnSettings: TableColumnSettingsController<AssetTableRow>
   onQueryChange: (patch: Partial<AssetTableQueryState>) => void
-  onToggleSelectAll: (checked: boolean) => void
   onToggleLoopAudio: () => void
   onCopyAiCommand: () => void
 }
@@ -46,97 +44,163 @@ export function AssetTableToolbar({
   appliedFilters,
   showDomainFilter,
   showAudioLoopToggle = false,
-  allPageSelected,
+  selectedCount,
   loopAudio,
   columnSettings,
   onQueryChange,
-  onToggleSelectAll,
   onToggleLoopAudio,
   onCopyAiCommand,
 }: AssetTableToolbarProps) {
   const { t } = useI18n()
 
+  const domainOptions = useMemo(
+    () =>
+      DOMAIN_OPTIONS.map((dom) => ({
+        value: dom,
+        label: dom === 'all' ? t.reviews.allDomains : t.reviews.domains[dom],
+      })),
+    [t.reviews.allDomains, t.reviews.domains],
+  )
+
+  const sortOptions = useMemo(() => {
+    const base = [
+      { value: 'name', label: t.table.sortName },
+      { value: 'status', label: t.table.sortStatus },
+      { value: 'gate', label: t.table.sortGate },
+      { value: 'updated', label: t.table.sortUpdated },
+      { value: 'kind', label: t.table.sortKind },
+    ]
+    if (showDomainFilter) {
+      base.push({ value: 'domain', label: t.table.sortDomain })
+    }
+    return base
+  }, [showDomainFilter, t.table])
+
+  const presetOptions = useMemo(
+    () => quickFilters.map((qf) => ({ value: qf.id, label: qf.label })),
+    [quickFilters],
+  )
+
+  const mobileFilterActiveCount =
+    (showDomainFilter && query.domainFilter !== 'all' ? 1 : 0) +
+    (query.preset !== 'all' ? 1 : 0) +
+    (query.sortKey !== 'name' ? 1 : 0)
+
+  const copyTooltip =
+    selectedCount > 0
+      ? t.table.copyAiSelected.replace('{count}', String(selectedCount))
+      : t.table.copyAiRevise
+
   return (
-    <>
-      <AppListFilterToolbar
-        searchValue={query.search}
-        onSearchChange={(val) => onQueryChange({ search: val })}
-        searchPlaceholder={t.table.searchPlaceholder}
-        quickFilters={quickFilters}
-        activeQuickFilter={query.preset}
-        onQuickFilterChange={(id) => onQueryChange({ preset: id as TablePreset })}
-        filters={
+    <AppListFilterToolbar
+      searchValue={query.search}
+      onSearchChange={(val) => onQueryChange({ search: val })}
+      searchPlaceholder={t.table.searchPlaceholder}
+      quickFilters={quickFilters}
+      activeQuickFilter={query.preset}
+      onQuickFilterChange={(id) => onQueryChange({ preset: id as TablePreset })}
+      filters={
+        <>
+          {showDomainFilter ? (
+            <AppSelect
+              layout="compact"
+              value={query.domainFilter}
+              onValueChange={(v) => onQueryChange({ domainFilter: v as 'all' | AssetDomain })}
+              ariaLabel={t.table.domainFilterLabel}
+              className="h-9 text-xs"
+              options={domainOptions}
+            />
+          ) : null}
           <AppSelect
             layout="compact"
             value={query.sortKey}
             onValueChange={(v) => onQueryChange({ sortKey: v as TableSortKey })}
             ariaLabel={t.table.sortLabel}
             className="h-9 text-xs"
-            options={[
-              { value: 'name', label: t.table.sortName },
-              { value: 'status', label: t.table.sortStatus },
-              { value: 'gate', label: t.table.sortGate },
-              { value: 'updated', label: t.table.sortUpdated },
-            ]}
+            options={sortOptions}
           />
-        }
-        trailing={
-          <div className="flex items-center gap-1.5">
-            <Tooltip content={t.table.selectAll}>
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface)] px-2 text-xs text-[var(--app-fg-muted)]">
-                <AppCheckbox
-                  checked={allPageSelected}
-                  ariaLabel={t.table.selectAll}
-                  onCheckedChange={onToggleSelectAll}
+        </>
+      }
+      mobileFilterSheet={{
+        title: t.table.filtersTitle,
+        activeCount: mobileFilterActiveCount,
+        onReset: () =>
+          onQueryChange({ preset: 'all', domainFilter: 'all', sortKey: 'name', page: 1 }),
+        content: (
+          <div className="space-y-3">
+            {showDomainFilter ? (
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-[var(--app-fg-muted)]">
+                  {t.table.domainFilterLabel}
+                </span>
+                <AppSelect
+                  layout="field"
+                  value={query.domainFilter}
+                  onValueChange={(v) => onQueryChange({ domainFilter: v as 'all' | AssetDomain })}
+                  ariaLabel={t.table.domainFilterLabel}
+                  options={domainOptions}
                 />
-              </span>
-            </Tooltip>
-            {showAudioLoopToggle ? (
-              <Tooltip content={t.table.loopAudio}>
-                <AppButton
-                  size="sm"
-                  variant={loopAudio ? 'soft' : 'ghost'}
-                  aria-pressed={loopAudio}
-                  onClick={onToggleLoopAudio}
-                  aria-label={t.table.loopAudio}
-                >
-                  <Repeat className="h-3.5 w-3.5" />
-                </AppButton>
-              </Tooltip>
+              </div>
             ) : null}
-            <AppButton size="sm" variant="secondary" onClick={onCopyAiCommand}>
-              <Copy className="h-3.5 w-3.5" />
-              {t.table.copyAiCommand}
-            </AppButton>
-            <AppTableColumnSettings controller={columnSettings} />
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-[var(--app-fg-muted)]">
+                {t.table.colStatus}
+              </span>
+              <AppSelect
+                layout="field"
+                value={query.preset}
+                onValueChange={(v) => onQueryChange({ preset: v as TablePreset })}
+                ariaLabel={t.table.colStatus}
+                options={presetOptions}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-[var(--app-fg-muted)]">
+                {t.table.sortLabel}
+              </span>
+              <AppSelect
+                layout="field"
+                value={query.sortKey}
+                onValueChange={(v) => onQueryChange({ sortKey: v as TableSortKey })}
+                ariaLabel={t.table.sortLabel}
+                options={sortOptions}
+              />
+            </div>
           </div>
-        }
-        appliedFilters={appliedFilters}
-        onResetAll={() =>
-          onQueryChange({ search: '', preset: 'all', domainFilter: 'all', page: 1 })
-        }
-      />
-
-      {showDomainFilter ? (
-        <div className="flex flex-wrap items-center gap-1 border-b border-[var(--app-border)] bg-[var(--app-surface-muted)]/40 px-4 py-2">
-          {DOMAIN_OPTIONS.map((dom) => (
-            <button
-              key={dom}
-              type="button"
-              aria-pressed={query.domainFilter === dom}
-              onClick={() => onQueryChange({ domainFilter: dom })}
-              className={cn(
-                'cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
-                query.domainFilter === dom
-                  ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                  : 'border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-              )}
+        ),
+      }}
+      trailing={
+        <div className="flex items-center gap-1.5">
+          {showAudioLoopToggle ? (
+            <Tooltip content={t.table.loopAudio}>
+              <AppButton
+                size="icon"
+                variant={loopAudio ? 'soft' : 'outline'}
+                className="h-9 w-9 shrink-0"
+                aria-pressed={loopAudio}
+                onClick={onToggleLoopAudio}
+                aria-label={t.table.loopAudio}
+              >
+                <Repeat className="h-4 w-4" aria-hidden="true" />
+              </AppButton>
+            </Tooltip>
+          ) : null}
+          <Tooltip content={copyTooltip}>
+            <AppButton
+              size="icon"
+              variant="outline"
+              className="h-9 w-9 shrink-0"
+              onClick={onCopyAiCommand}
+              aria-label={t.table.copyAiCommand}
             >
-              {dom === 'all' ? t.reviews.allDomains : t.reviews.domains[dom]}
-            </button>
-          ))}
+              <Copy className="h-4 w-4" aria-hidden="true" />
+            </AppButton>
+          </Tooltip>
+          <AppTableColumnSettings controller={columnSettings} hideBelow="lg" />
         </div>
-      ) : null}
-    </>
+      }
+      appliedFilters={appliedFilters}
+      onResetAll={() => onQueryChange({ search: '', preset: 'all', domainFilter: 'all', page: 1 })}
+    />
   )
 }

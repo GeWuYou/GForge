@@ -16,24 +16,26 @@ const (
 	maxPageSize     = 200
 )
 
-// ListQueryOptions configures additive search, preset filtering, sorting, pagination, and cache refresh.
+// ListQueryOptions configures additive search, kind/preset filtering, sorting, pagination, and cache refresh.
 type ListQueryOptions struct {
 	Query    string
+	Kind     string
 	Preset   string // all | changed | unreviewed | revise | failed | staged
-	Sort     string // name | status | gate | updated
+	Sort     string // name | status | gate | updated | kind | domain
 	Order    string // asc | desc
 	Page     int
 	PageSize int
 	Refresh  bool
 }
 
-// PageMeta describes pagination bounds and pre-filter preset counts for list responses.
+// PageMeta describes pagination bounds, pre-filter preset counts, and pre-kind kind counts for list responses.
 type PageMeta struct {
 	Total        int            `json:"total"`
 	Page         int            `json:"page"`
 	PageSize     int            `json:"pageSize"`
 	TotalPages   int            `json:"totalPages"`
 	PresetCounts map[string]int `json:"presetCounts,omitempty"`
+	KindCounts   map[string]int `json:"kindCounts,omitempty"`
 }
 
 // ReviewListPage wraps paginated workspace review items and response metadata.
@@ -68,7 +70,7 @@ func validateListQueryOptions(q ListQueryOptions) error {
 		return domain.InvalidInputError("unsupported list preset: "+strings.TrimSpace(q.Preset), nil)
 	}
 	switch strings.TrimSpace(q.Sort) {
-	case "", "name", "status", "gate", "updated":
+	case "", "name", "status", "gate", "updated", "kind", "domain":
 	default:
 		return domain.InvalidInputError("unsupported list sort field: "+strings.TrimSpace(q.Sort), nil)
 	}
@@ -80,12 +82,17 @@ func validateListQueryOptions(q ListQueryOptions) error {
 	return nil
 }
 
+// applyReviewListQuery filters, sorts, and paginates domain-scoped review items.
+// PresetCounts cover the domain-filtered set before status/changed/failed/preset/search/kind filters.
+// KindCounts cover items matching domain/status/changed/failed/preset/search filters before opts.Kind is applied.
 func applyReviewListQuery(items []ReviewItem, opts ReviewListOptions) ReviewListPage {
 	counts := computeReviewPresetCounts(items)
 	stFilter := strings.TrimSpace(opts.Status)
 	preset := strings.TrimSpace(opts.Preset)
+	kindFilter := strings.TrimSpace(opts.Kind)
 	needle := strings.ToLower(strings.TrimSpace(opts.Query))
 
+	kindCounts := make(map[string]int)
 	filtered := make([]ReviewItem, 0, len(items))
 	for _, it := range items {
 		if stFilter != "" && it.Status != stFilter {
@@ -103,22 +110,33 @@ func applyReviewListQuery(items []ReviewItem, opts ReviewListOptions) ReviewList
 		if needle != "" && !matchesSearchNeedle(needle, it.Name, it.RelPath, it.Kind, it.TargetID, it.Notes) {
 			continue
 		}
+		if k := strings.ToLower(strings.TrimSpace(it.Kind)); k != "" {
+			kindCounts[k]++
+		}
+		if kindFilter != "" && !strings.EqualFold(strings.TrimSpace(it.Kind), kindFilter) {
+			continue
+		}
 		filtered = append(filtered, it)
 	}
 
 	sortReviewItems(filtered, strings.TrimSpace(opts.Sort), strings.TrimSpace(opts.Order))
-	paged, meta := paginateSlice(filtered, opts.Page, opts.PageSize, counts)
+	paged, meta := paginateSlice(filtered, opts.Page, opts.PageSize, counts, kindCounts)
 	return ReviewListPage{
 		Reviews:  paged,
 		PageMeta: meta,
 	}
 }
 
+// applyObservedListQuery filters, sorts, and paginates domain-scoped observed assets.
+// PresetCounts cover the domain-filtered set before preset/search/kind filters.
+// KindCounts cover items matching domain/preset/search filters before opts.Kind is applied.
 func applyObservedListQuery(entries []observedViewEntry, warnings []string, opts ObservedListOptions) ObservedCatalogPage {
 	counts := computeObservedPresetCounts(entries)
 	preset := strings.TrimSpace(opts.Preset)
+	kindFilter := strings.TrimSpace(opts.Kind)
 	needle := strings.ToLower(strings.TrimSpace(opts.Query))
 
+	kindCounts := make(map[string]int)
 	filtered := make([]observedViewEntry, 0, len(entries))
 	for _, e := range entries {
 		if !matchesObservedPreset(e.view, preset) {
@@ -127,11 +145,17 @@ func applyObservedListQuery(entries []observedViewEntry, warnings []string, opts
 		if needle != "" && !matchesSearchNeedle(needle, e.view.Name, e.view.RelPath, e.view.Kind, e.view.CanonicalID, e.view.ReviewNotes) {
 			continue
 		}
+		if k := strings.ToLower(strings.TrimSpace(e.view.Kind)); k != "" {
+			kindCounts[k]++
+		}
+		if kindFilter != "" && !strings.EqualFold(strings.TrimSpace(e.view.Kind), kindFilter) {
+			continue
+		}
 		filtered = append(filtered, e)
 	}
 
 	sortObservedEntries(filtered, strings.TrimSpace(opts.Sort), strings.TrimSpace(opts.Order))
-	pagedEntries, meta := paginateSlice(filtered, opts.Page, opts.PageSize, counts)
+	pagedEntries, meta := paginateSlice(filtered, opts.Page, opts.PageSize, counts, kindCounts)
 	assets := make([]ObservedAssetView, len(pagedEntries))
 	for i, e := range pagedEntries {
 		assets[i] = e.view
@@ -332,6 +356,10 @@ func compareReviewItems(a, b ReviewItem, sortBy string) int {
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	case "updated":
 		return strings.Compare(a.UpdatedAt, b.UpdatedAt)
+	case "kind":
+		return comparePrimaryThenNameID(a.Kind, b.Kind, a.Name, b.Name, a.TargetID, b.TargetID)
+	case "domain":
+		return comparePrimaryThenNameID(a.Domain, b.Domain, a.Name, b.Name, a.TargetID, b.TargetID)
 	default:
 		if a.Domain != b.Domain {
 			return strings.Compare(a.Domain, b.Domain)
@@ -378,12 +406,26 @@ func compareObservedEntries(a, b observedViewEntry, sortBy string) int {
 		return strings.Compare(strings.ToLower(a.view.Name), strings.ToLower(b.view.Name))
 	case "updated":
 		return strings.Compare(a.updatedAt, b.updatedAt)
+	case "kind":
+		return comparePrimaryThenNameID(a.view.Kind, b.view.Kind, a.view.Name, b.view.Name, a.view.CanonicalID, b.view.CanonicalID)
+	case "domain":
+		return comparePrimaryThenNameID(a.view.Domain, b.view.Domain, a.view.Name, b.view.Name, a.view.CanonicalID, b.view.CanonicalID)
 	default:
 		if a.view.Domain != b.view.Domain {
 			return strings.Compare(a.view.Domain, b.view.Domain)
 		}
 		return strings.Compare(a.view.CanonicalID, b.view.CanonicalID)
 	}
+}
+
+func comparePrimaryThenNameID(pa, pb, nameA, nameB, idA, idB string) int {
+	if c := strings.Compare(strings.ToLower(pa), strings.ToLower(pb)); c != 0 {
+		return c
+	}
+	if c := strings.Compare(strings.ToLower(nameA), strings.ToLower(nameB)); c != 0 {
+		return c
+	}
+	return strings.Compare(idA, idB)
 }
 
 func boolInt(b bool) int {
@@ -393,20 +435,17 @@ func boolInt(b bool) int {
 	return 0
 }
 
-func paginateSlice[T any](items []T, page, pageSize int, counts map[string]int) ([]T, PageMeta) {
+func paginateSlice[T any](items []T, page, pageSize int, counts, kindCounts map[string]int) ([]T, PageMeta) {
+	if len(kindCounts) == 0 {
+		kindCounts = nil
+	}
 	total := len(items)
 	if page <= 0 && pageSize <= 0 {
 		out := items
 		if out == nil {
 			out = []T{}
 		}
-		return out, PageMeta{
-			Total:        total,
-			Page:         1,
-			PageSize:     total,
-			TotalPages:   1,
-			PresetCounts: counts,
-		}
+		return out, PageMeta{Total: total, Page: 1, PageSize: total, TotalPages: 1, PresetCounts: counts, KindCounts: kindCounts}
 	}
 
 	ps := pageSize
@@ -420,29 +459,11 @@ func paginateSlice[T any](items []T, page, pageSize int, counts map[string]int) 
 	if total > 0 {
 		totalPages = (total + ps - 1) / ps
 	}
-	p := page
-	if p < 1 {
-		p = 1
-	}
-	if p > totalPages {
-		p = totalPages
-	}
+	p := min(max(page, 1), totalPages)
+	meta := PageMeta{Total: total, Page: p, PageSize: ps, TotalPages: totalPages, PresetCounts: counts, KindCounts: kindCounts}
 	start := (p - 1) * ps
 	if start >= total {
-		return []T{}, PageMeta{
-			Total:        total,
-			Page:         p,
-			PageSize:     ps,
-			TotalPages:   totalPages,
-			PresetCounts: counts,
-		}
+		return []T{}, meta
 	}
-	end := min(start+ps, total)
-	return items[start:end], PageMeta{
-		Total:        total,
-		Page:         p,
-		PageSize:     ps,
-		TotalPages:   totalPages,
-		PresetCounts: counts,
-	}
+	return items[start:min(start+ps, total)], meta
 }

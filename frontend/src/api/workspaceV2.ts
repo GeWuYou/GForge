@@ -12,6 +12,7 @@ export type BatchSaveAssetFeedbackRequest = components['schemas']['BatchSaveAsse
 export type BatchSaveAssetFeedbackResponse = components['schemas']['BatchSaveAssetFeedbackResponse']
 export type ObservedAssetItem = components['schemas']['ObservedAssetItem']
 export type ObservedCatalogResponse = components['schemas']['ObservedCatalogResponse']
+export type ObservedKindCounts = NonNullable<ObservedCatalogResponse['kindCounts']>
 export type StagedItem = components['schemas']['StagedItem']
 export type StagedBatch = components['schemas']['StagedBatch']
 export type StagedBatchListResponse = components['schemas']['StagedBatchListResponse']
@@ -58,6 +59,7 @@ export function listObservedAssets(
   slug: string,
   params?: {
     domain?: AssetDomain
+    kind?: string
     reviewStore?: string
     q?: string
     preset?: ListPresetFilter
@@ -72,6 +74,7 @@ export function listObservedAssets(
   return requestJson<ObservedCatalogResponse>(
     `/api/v1/workspaces/${encodeURIComponent(slug)}/observed${buildQuery({
       domain: params?.domain,
+      kind: params?.kind,
       reviewStore: params?.reviewStore,
       q: params?.q,
       preset: params?.preset,
