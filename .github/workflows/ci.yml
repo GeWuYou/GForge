@@ -99,10 +99,6 @@ jobs:
           cache-dependency-path: |
             backend/go.sum
             backend/tools/go.sum
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.3.14'
-      - uses: extractions/setup-just@v3
       - name: Preview next calculated SemVer on main
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
@@ -113,11 +109,27 @@ jobs:
             printf '%s\n' "$plan"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - run: just setup
-      - run: just check-api-generated
-      - run: just check-openapi
-      - run: just lint-backend
-      - run: just test-backend
+      - name: Verify generated OpenAPI Go server and schemas are fresh
+        run: |
+          mkdir -p backend/internal/api/generated backend/api/generated backend/internal/schemas/files
+          cp openapi/openapi.yaml backend/api/generated/openapi.yaml
+          cp schemas/*.json backend/internal/schemas/files/
+          go -C backend/tools tool oapi-codegen -config ../../openapi/oapi-codegen.yaml -o ../internal/api/generated/api.gen.go ../../openapi/openapi.yaml
+          git diff --exit-code -- backend/internal/api/generated/api.gen.go backend/internal/schemas/files
+      - name: Validate OpenAPI spec invariants
+        working-directory: backend
+        run: go run ./cmd/openapi-check -spec ../openapi/openapi.yaml
+      - name: Run go vet, zero-CGO build verification, and race tests
+        working-directory: backend
+        run: |
+          go vet ./...
+          CGO_ENABLED=0 go build ./...
+          go test -race -count=1 ./...
+      - name: Run pinned golangci-lint strict lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: backend
 
   frontend:
     name: Frontend (OpenAPI check, typecheck, tests, build)
@@ -130,32 +142,87 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.14'
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       - run: bun run generate:api && git diff --exit-code -- frontend/src/api/generated/schema.d.ts
       - run: cd frontend && bun run check:all
+      - name: Upload built frontend dist for binary builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+          if-no-files-found: error
 
   build:
-    name: Build Static Binaries (Linux & Windows)
-    needs: [governance, backend, frontend]
+    name: Build Static Binary (${{ matrix.target }})
+    needs: [governance, frontend]
     if: needs.governance.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            goos: linux
+            goarch: amd64
+            bin: gforge
+            smoke: true
+          - target: windows-amd64
+            goos: windows
+            goarch: amd64
+            bin: gforge-windows-amd64.exe
+            smoke: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
-          cache-dependency-path: |
-            backend/go.sum
-            backend/tools/go.sum
-      - uses: oven-sh/setup-bun@v2
+          cache: false
+      - name: Cache Go module downloads
+        uses: actions/cache@v4
         with:
-          bun-version: '1.3.14'
-      - uses: extractions/setup-just@v3
-      - run: just setup
-      - run: just build
-      - run: just build-windows
-      - run: ./backend/bin/gforge version
+          path: ~/go/pkg/mod
+          key: go-mod-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: |
+            go-mod-${{ runner.os }}-
+      - name: Cache Go build cache (${{ matrix.target }})
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: go-build-${{ matrix.goos }}-${{ matrix.goarch }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: |
+            go-build-${{ matrix.goos }}-${{ matrix.goarch }}-
+      - name: Clear embedded webui dist placeholder
+        run: find backend/internal/webui/dist -mindepth 1 ! -name 'index.html' -exec rm -rf {} +
+      - name: Download built frontend dist
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: backend/internal/webui/dist
+      - name: Build static binary (${{ matrix.target }})
+        env:
+          TARGET_OS: ${{ matrix.goos }}
+          TARGET_ARCH: ${{ matrix.goarch }}
+          BIN_NAME: ${{ matrix.bin }}
+        run: |
+          mkdir -p backend/bin
+          (
+            cd backend
+            CGO_ENABLED=0 GOOS="$TARGET_OS" GOARCH="$TARGET_ARCH" go build -trimpath \
+              -ldflags="-s -w" \
+              -o "bin/${BIN_NAME}" ./cmd/gforge
+          )
+      - name: Smoke test Linux binary
+        if: matrix.smoke
+        run: ./backend/bin/gforge version
 
   required-checks:
     name: CI Result

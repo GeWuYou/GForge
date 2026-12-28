@@ -97,8 +97,8 @@ clean-web-embed:
       git checkout -- backend/internal/webui/dist/index.html; \
     fi
 
-# Build static Linux Go binary with embedded React SPA and MergeRail-aligned version metadata.
-build: build-web
+# Build static Linux Go binary assuming backend/internal/webui/dist is already synced.
+build-go-linux:
     mkdir -p backend/bin
     tag="$(git describe --tags --exact-match 2>/dev/null || true)"; \
     if [ -z "$tag" ]; then \
@@ -112,8 +112,11 @@ build: build-web
       -ldflags="-s -w -X main.version=${tag} -X main.gitCommit=${commit} -X main.buildTime=${built}" \
       -o bin/gforge ./cmd/gforge
 
-# Cross-compile static Windows amd64 binary with embedded React SPA.
-build-windows: build-web
+# Build static Linux Go binary with embedded React SPA and MergeRail-aligned version metadata.
+build: build-web build-go-linux
+
+# Cross-compile static Windows amd64 binary assuming backend/internal/webui/dist is already synced.
+build-go-windows:
     mkdir -p backend/bin
     tag="$(git describe --tags --exact-match 2>/dev/null || true)"; \
     if [ -z "$tag" ]; then \
@@ -127,6 +130,9 @@ build-windows: build-web
       -ldflags="-s -w -X main.version=${tag} -X main.gitCommit=${commit} -X main.buildTime=${built}" \
       -o bin/gforge-windows-amd64.exe ./cmd/gforge
 
+# Cross-compile static Windows amd64 binary with embedded React SPA.
+build-windows: build-web build-go-windows
+
 # Install gforge static binary from local source into dir (default: ~/.local/bin).
 install dir="$HOME/.local/bin": build
     mkdir -p "{{dir}}"
@@ -138,4 +144,4 @@ install-service dir="$HOME/.local/bin":
     "{{dir}}/gforge" daemon install-service
 
 # Full local validation gate.
-check: check-openapi check-ai-native-parity check-backend-size check-sql-migrations check-doc-links test-release-scripts lint-backend test-backend check-frontend build build-windows
+check: check-openapi check-ai-native-parity check-backend-size check-sql-migrations check-doc-links test-release-scripts lint-backend test-backend check-frontend build-web build-go-linux build-go-windows
