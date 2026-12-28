@@ -5,6 +5,8 @@ export const domainZhCN: DomainLocaleMessages = {
     title: '界面装饰实验室',
     selectChrome: '界面装饰规范',
     noChromes: '当前工作区暂无界面装饰规范。',
+    noChromesDesc:
+      '托管界面装饰规范支持 4× 超采样九宫格烘焙与 UIB001–UIB005 门禁。你可以新建示例规范，或切回「仓库实景资产」直接审阅项目内已有贴图。',
     newSample: '新建示例装饰',
     creatingSample: '创建中...',
     platesTitle: '九宫格底板',
@@ -100,6 +102,8 @@ export const domainZhCN: DomainLocaleMessages = {
     title: '精灵动画沙盒',
     selectSprite: '精灵图集',
     noSprites: '当前工作区暂无精灵图集。',
+    noSpritesDesc:
+      '托管精灵沙盒支持 S1–S5 图层完整性与步态审计。你可以生成示例精灵、导入 PNG / 序列帧图集，或切回「仓库实景资产」审阅仓库内精灵。',
     newSample: '新建示例精灵',
     creatingSample: '生成中...',
     importButton: '导入 PNG / 图集',

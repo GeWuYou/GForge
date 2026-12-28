@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AppResponsivePage,
+  AppStatCard,
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  Tooltip,
+  useCopyWithFeedback,
+} from '@gewuyou/gkit-ui'
+import {
   Check,
   Copy,
   ExternalLink,
@@ -19,13 +28,14 @@ import {
   getDoctorReport,
   listDeliveries,
   listWorkspaces,
+  type WorkspaceListResponse,
+  type WorkspaceSummary,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useTabStore } from '@/app/tabStore'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppScrollArea } from '@/components/AppScrollArea'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { useI18n } from '@/locales'
 import { RegisterWorkspaceModal } from './RegisterWorkspaceModal'
@@ -43,12 +53,14 @@ export function DoctorPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const activeWorkspaceSlug = useAppStore((s) => s.activeWorkspaceSlug)
   const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
   const showToast = useAppStore((s) => s.showToast)
   const openTab = useTabStore((s) => s.openTab)
   const [searchParams, setSearchParams] = useSearchParams()
   const [registerOpen, setRegisterOpen] = useState(false)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<WorkspaceSummary | null>(null)
+  const { copiedKey, copy } = useCopyWithFeedback()
 
   useEffect(() => {
     if (searchParams.get('register') === '1') {
@@ -81,7 +93,16 @@ export function DoctorPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (slug: string) => deleteWorkspace(slug),
-    onSuccess: () => {
+    onSuccess: (_data, removedSlug) => {
+      queryClient.setQueryData<WorkspaceListResponse>(['workspaces'], (prev) => {
+        if (!prev) return prev
+        const remaining = prev.workspaces.filter((w) => w.slug !== removedSlug)
+        if (activeWorkspaceSlug === removedSlug) {
+          setActiveWorkspaceSlug(remaining[0]?.slug ?? null)
+        }
+        return { ...prev, workspaces: remaining }
+      })
+      setPendingDelete(null)
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       void queryClient.invalidateQueries({ queryKey: ['daemon'] })
       showToast('info', t.doctor.workspaceRemovedToast)
@@ -90,14 +111,8 @@ export function DoctorPage() {
   })
 
   const handleCopyLink = async (id: string, url: string) => {
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopiedId(id)
-      showToast('success', t.app.copied)
-      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800)
-    } catch {
-      // Ignore clipboard failures in restricted environments.
-    }
+    const ok = await copy(url, id)
+    if (ok) showToast('success', t.app.copied)
   }
 
   const daemon = daemonQuery.data
@@ -107,21 +122,17 @@ export function DoctorPage() {
   const plugins = doctorQuery.data?.plugins ?? []
 
   return (
-    <AppScrollArea className="h-full w-full">
-      <div className="mx-auto max-w-7xl space-y-5 p-3 sm:p-5 lg:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="app-section-heading text-xl font-semibold text-[var(--app-fg)]">
-              {t.doctor.title}
-            </h1>
-            <p className="mt-0.5 text-sm text-[var(--app-fg-muted)]">{t.doctor.subtitle}</p>
-          </div>
+    <>
+      <AppResponsivePage
+        measure="wide"
+        header={<PageHeader title={t.doctor.title} description={t.doctor.subtitle} />}
+        actions={
           <AppButton variant="primary" onClick={() => setRegisterOpen(true)}>
             <Plus className="h-4 w-4" />
             {t.doctor.registerWorkspace}
           </AppButton>
-        </div>
-
+        }
+      >
         {workspacesQuery.isError || doctorQuery.isError ? (
           <QueryErrorBanner
             error={workspacesQuery.error ?? doctorQuery.error}
@@ -139,7 +150,7 @@ export function DoctorPage() {
           <AppCardHeader>
             <div className="flex items-center gap-2">
               <Server className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.doctor.daemonTitle}</AppCardTitle>
+              <AppCardTitle as="h2">{t.doctor.daemonTitle}</AppCardTitle>
               {daemon?.managedBy ? (
                 <AppBadge tone={daemon.managedBy === 'systemd' ? 'primary' : 'neutral'}>
                   {daemon.managedBy === 'systemd'
@@ -154,73 +165,61 @@ export function DoctorPage() {
           </AppCardHeader>
           <AppCardContent>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
-                <div className="text-xs text-[var(--app-fg-muted)]">{t.doctor.daemonPid}</div>
-                <div className="mt-0.5 font-mono text-sm font-medium text-[var(--app-fg)]">
-                  {daemon?.pid ?? '—'}
-                </div>
-              </div>
-              <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
-                <div className="text-xs text-[var(--app-fg-muted)]">{t.doctor.daemonUrl}</div>
-                <div className="mt-0.5 truncate font-mono text-sm font-medium text-[var(--app-fg)]">
-                  {daemon?.url ?? '—'}
-                </div>
-              </div>
-              <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
-                <div className="text-xs text-[var(--app-fg-muted)]">{t.doctor.daemonWatched}</div>
-                <div className="mt-0.5 font-mono text-sm font-medium text-[var(--app-fg)]">
-                  {daemon ? daemon.watchedWorkspaces.length : '—'}
-                </div>
-              </div>
-              <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
-                <div className="text-xs text-[var(--app-fg-muted)]">{t.doctor.daemonVersion}</div>
-                <div className="mt-0.5 flex items-center gap-2 font-mono text-sm font-medium text-[var(--app-fg)]">
-                  <span>{daemon?.version ?? doctorQuery.data?.version ?? '—'}</span>
-                  {daemon?.gitCommit && daemon.gitCommit !== 'unknown' ? (
-                    <span className="text-xs text-[var(--app-fg-faint)]">
-                      ({daemon.gitCommit.slice(0, 7)})
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
-                <div className="text-xs text-[var(--app-fg-muted)]">{t.doctor.daemonDataDir}</div>
-                <div className="mt-0.5 truncate font-mono text-xs text-[var(--app-fg)]">
-                  {daemon?.dataDir ?? '—'}
-                </div>
-              </div>
-              <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
-                <div className="text-xs text-[var(--app-fg-muted)]">{t.doctor.daemonStateDir}</div>
-                <div className="mt-0.5 truncate font-mono text-xs text-[var(--app-fg)]">
-                  {daemon?.stateDir ?? '—'}
-                </div>
-              </div>
+              <AppStatCard label={t.doctor.daemonPid} value={daemon?.pid ?? '—'} mono />
+              <AppStatCard label={t.doctor.daemonUrl} value={daemon?.url ?? '—'} mono />
+              <AppStatCard
+                label={t.doctor.daemonWatched}
+                value={daemon ? daemon.watchedWorkspaces.length : '—'}
+                mono
+              />
+              <AppStatCard
+                label={t.doctor.daemonVersion}
+                value={daemon?.version ?? doctorQuery.data?.version ?? '—'}
+                hint={
+                  daemon?.gitCommit && daemon.gitCommit !== 'unknown'
+                    ? daemon.gitCommit.slice(0, 7)
+                    : undefined
+                }
+                mono
+              />
+              <AppStatCard label={t.doctor.daemonDataDir} value={daemon?.dataDir ?? '—'} mono />
+              <AppStatCard label={t.doctor.daemonStateDir} value={daemon?.stateDir ?? '—'} mono />
             </div>
           </AppCardContent>
         </AppCard>
 
         {/* Workspaces & Deliveries */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           <AppCard>
             <AppCardHeader>
               <div className="flex items-center gap-2">
                 <FolderGit2 className="h-4 w-4 text-[var(--app-primary)]" />
-                <AppCardTitle>{t.doctor.workspacesTitle}</AppCardTitle>
+                <AppCardTitle as="h2">{t.doctor.workspacesTitle}</AppCardTitle>
               </div>
               <AppBadge tone="neutral">{workspaces.length}</AppBadge>
             </AppCardHeader>
             <AppCardContent className="space-y-2.5">
               {workspaces.length === 0 ? (
-                <p className="text-sm text-[var(--app-fg-muted)]">{t.doctor.workspacesEmpty}</p>
+                <EmptyState
+                  size="sm"
+                  icon={FolderGit2}
+                  title={t.doctor.workspacesEmpty}
+                  action={
+                    <AppButton size="sm" variant="soft" onClick={() => setRegisterOpen(true)}>
+                      <Plus className="h-3.5 w-3.5" />
+                      {t.doctor.registerWorkspace}
+                    </AppButton>
+                  }
+                />
               ) : (
                 workspaces.map((ws) => (
                   <div
                     key={ws.slug}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-[var(--app-fg)]">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="max-w-full truncate text-sm font-semibold text-[var(--app-fg)]">
                           {ws.name}
                         </span>
                         <AppBadge tone="info">{ws.engine}</AppBadge>
@@ -228,11 +227,11 @@ export function DoctorPage() {
                           {ws.paletteCount} {t.doctor.workspacePalettes}
                         </AppBadge>
                       </div>
-                      <div className="mt-1 truncate font-mono text-xs text-[var(--app-fg-muted)]">
+                      <div className="truncate font-mono text-xs text-[var(--app-fg-muted)]">
                         {ws.path}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <AppButton
                         size="sm"
                         variant="soft"
@@ -244,15 +243,17 @@ export function DoctorPage() {
                           {t.doctor.openPaletteLab}
                         </Link>
                       </AppButton>
-                      <AppButton
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`${t.doctor.unregister} ${ws.name}`}
-                        onClick={() => deleteMutation.mutate(ws.slug)}
-                        disabled={deleteMutation.isPending}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-[var(--app-danger)]" />
-                      </AppButton>
+                      <Tooltip content={`${t.doctor.unregister} ${ws.name}`} side="top">
+                        <AppButton
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`${t.doctor.unregister} ${ws.name}`}
+                          onClick={() => setPendingDelete(ws)}
+                          disabled={deleteMutation.isPending}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-[var(--app-danger)]" />
+                        </AppButton>
+                      </Tooltip>
                     </div>
                   </div>
                 ))
@@ -264,22 +265,22 @@ export function DoctorPage() {
             <AppCardHeader>
               <div className="flex items-center gap-2">
                 <ExternalLink className="h-4 w-4 text-[var(--app-primary)]" />
-                <AppCardTitle>{t.doctor.deliveriesTitle}</AppCardTitle>
+                <AppCardTitle as="h2">{t.doctor.deliveriesTitle}</AppCardTitle>
               </div>
               <AppBadge tone="neutral">{deliveries.length}</AppBadge>
             </AppCardHeader>
             <AppCardContent className="space-y-2.5">
               {deliveries.length === 0 ? (
-                <p className="text-sm text-[var(--app-fg-muted)]">{t.doctor.deliveriesEmpty}</p>
+                <EmptyState size="sm" icon={ExternalLink} title={t.doctor.deliveriesEmpty} />
               ) : (
                 deliveries.map((item) => (
                   <div
                     key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3"
+                    className="space-y-2 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3"
                   >
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-sm font-medium text-[var(--app-fg)]">
+                        <span className="text-sm font-medium break-words text-[var(--app-fg)]">
                           {item.title}
                         </span>
                         <AppBadge tone="primary">{item.domain}</AppBadge>
@@ -291,23 +292,23 @@ export function DoctorPage() {
                         ) : null}
                       </div>
                       {item.summary ? (
-                        <p className="mt-1 truncate text-xs text-[var(--app-fg-muted)]">
+                        <p className="text-xs leading-relaxed text-[var(--app-fg-muted)]">
                           {item.summary}
                         </p>
                       ) : null}
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--app-border)] pt-2">
                       <AppButton
                         size="sm"
                         variant="secondary"
                         onClick={() => void handleCopyLink(item.id, item.studioUrl)}
                       >
-                        {copiedId === item.id ? (
+                        {copiedKey === item.id ? (
                           <Check className="h-3.5 w-3.5 text-[var(--app-success)]" />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
-                        {copiedId === item.id ? t.app.copied : t.doctor.deliveryCopy}
+                        {copiedKey === item.id ? t.app.copied : t.doctor.deliveryCopy}
                       </AppButton>
                       <AppButton
                         size="sm"
@@ -338,7 +339,7 @@ export function DoctorPage() {
           <AppCardHeader>
             <div className="flex items-center gap-2">
               <Wrench className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.doctor.toolsTitle}</AppCardTitle>
+              <AppCardTitle as="h2">{t.doctor.toolsTitle}</AppCardTitle>
             </div>
             <AppBadge tone="neutral">{tools.length}</AppBadge>
           </AppCardHeader>
@@ -368,12 +369,11 @@ export function DoctorPage() {
                     ) : null}
                   </div>
                   {tool.path ? (
-                    <div
-                      title={tool.path}
-                      className="mt-1.5 truncate font-mono text-[11px] text-[var(--app-fg-faint)]"
-                    >
-                      {tool.path}
-                    </div>
+                    <Tooltip content={tool.path} side="bottom">
+                      <div className="mt-1.5 truncate font-mono text-[11px] text-[var(--app-fg-faint)]">
+                        {tool.path}
+                      </div>
+                    </Tooltip>
                   ) : null}
                 </div>
               ))}
@@ -386,13 +386,13 @@ export function DoctorPage() {
           <AppCardHeader>
             <div className="flex items-center gap-2">
               <Plug className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.doctor.pluginsTitle}</AppCardTitle>
+              <AppCardTitle as="h2">{t.doctor.pluginsTitle}</AppCardTitle>
             </div>
             <AppBadge tone="neutral">{plugins.length}</AppBadge>
           </AppCardHeader>
           <AppCardContent>
             {plugins.length === 0 ? (
-              <p className="text-sm text-[var(--app-fg-muted)]">{t.doctor.pluginsEmpty}</p>
+              <EmptyState minimal title={t.doctor.pluginsEmpty} />
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {plugins.map((plugin) => (
@@ -428,13 +428,33 @@ export function DoctorPage() {
             )}
           </AppCardContent>
         </AppCard>
-      </div>
+      </AppResponsivePage>
 
       <RegisterWorkspaceModal
         open={registerOpen}
         onOpenChange={setRegisterOpen}
         onRegistered={(ws) => setActiveWorkspaceSlug(ws.slug)}
       />
-    </AppScrollArea>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
+        title={
+          pendingDelete
+            ? `${t.doctor.unregisterConfirmTitle} (${pendingDelete.name})`
+            : t.doctor.unregisterConfirmTitle
+        }
+        description={t.doctor.unregisterConfirmDesc}
+        confirmLabel={t.doctor.unregisterConfirmAction}
+        cancelLabel={t.app.cancel}
+        danger
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (pendingDelete) deleteMutation.mutate(pendingDelete.slug)
+        }}
+      />
+    </>
   )
 }

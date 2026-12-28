@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AppFormValidationFeedback, Input } from '@gewuyou/gkit-ui'
 import {
   registerWorkspace,
   type RegisterWorkspaceRequest,
+  type WorkspaceListResponse,
   type WorkspaceSummary,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
@@ -41,6 +43,11 @@ export function RegisterWorkspaceModal({
   const mutation = useMutation({
     mutationFn: (payload: RegisterWorkspaceRequest) => registerWorkspace(payload),
     onSuccess: (created) => {
+      queryClient.setQueryData<WorkspaceListResponse>(['workspaces'], (prev) => {
+        const existing = prev?.workspaces ?? []
+        const filtered = existing.filter((w) => w.slug !== created.slug)
+        return { workspaces: [...filtered, created] }
+      })
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       void queryClient.invalidateQueries({ queryKey: ['daemon'] })
       showToast('success', `${t.doctor.workspaceRegisteredToast}: ${created.name}`)
@@ -80,14 +87,14 @@ export function RegisterWorkspaceModal({
               >
                 {t.doctor.workspacePath}
               </label>
-              <input
+              <Input
                 id="ws-path-input"
                 type="text"
                 required
                 value={path}
                 onChange={(e) => setPath(e.target.value)}
                 placeholder={t.doctor.workspacePathPlaceholder}
-                className="h-9 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-3 font-mono text-sm text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+                className="font-mono"
               />
             </div>
 
@@ -98,13 +105,12 @@ export function RegisterWorkspaceModal({
               >
                 {t.doctor.workspaceName}
               </label>
-              <input
+              <Input
                 id="ws-name-input"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t.doctor.workspaceNamePlaceholder}
-                className="h-9 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-3 text-sm text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
               />
             </div>
 
@@ -138,11 +144,10 @@ export function RegisterWorkspaceModal({
               <span>{t.doctor.workspaceInitIfMissing}</span>
             </label>
 
-            {mutation.error instanceof Error ? (
-              <div className="rounded-[var(--app-radius-control)] border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2.5 text-xs text-[var(--app-danger)]">
-                {mutation.error.message}
-              </div>
-            ) : null}
+            <AppFormValidationFeedback
+              error={mutation.error instanceof Error ? mutation.error.message : null}
+              fieldId="ws-path-input"
+            />
           </div>
 
           <AppDialogFooter>

@@ -1,4 +1,4 @@
-import { cn } from '@/components/cn'
+import { AppSegmentedControl } from '@gewuyou/gkit-ui'
 import { useI18n } from '@/locales'
 
 export interface ObservedModeSwitchProps {
@@ -6,6 +6,8 @@ export interface ObservedModeSwitchProps {
   observedCount: number
   managedCount: number
   onChange: (next: 'observed' | 'managed') => void
+  /** Render inline inside a lab header bar (no outer card wrapper). */
+  inline?: boolean
 }
 
 export function ObservedModeSwitch({
@@ -13,30 +15,29 @@ export function ObservedModeSwitch({
   observedCount,
   managedCount,
   onChange,
+  inline = false,
 }: ObservedModeSwitchProps) {
   const { t } = useI18n()
-  if (observedCount === 0) return null
+  if (observedCount === 0 && effectiveView === 'managed') return null
+
+  const control = (
+    <AppSegmentedControl
+      size="xs"
+      scrollable
+      value={effectiveView}
+      onValueChange={onChange}
+      options={[
+        { value: 'observed', label: t.observed.modeObserved, count: observedCount },
+        { value: 'managed', label: t.observed.modeManaged, count: managedCount },
+      ]}
+    />
+  )
+
+  if (inline) return control
+
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
-      <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
-        {(['observed', 'managed'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => onChange(m)}
-            className={cn(
-              'cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium',
-              effectiveView === m
-                ? 'bg-[var(--app-primary)] text-[var(--app-on-primary)]'
-                : 'text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-            )}
-          >
-            {m === 'observed'
-              ? `${t.observed.modeObserved} (${observedCount})`
-              : `${t.observed.modeManaged} (${managedCount})`}
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
+      {control}
     </div>
   )
 }

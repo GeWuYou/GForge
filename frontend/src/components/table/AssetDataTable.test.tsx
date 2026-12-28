@@ -1,4 +1,4 @@
-import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLocaleStore } from '@/locales'
@@ -73,15 +73,17 @@ describe('AssetDataTable', () => {
     const onBatchUpdate = vi.fn()
 
     render(
-      <WorkbenchUiProvider locale="en">
-        <AssetDataTable
-          workspaceSlug="demo"
-          rows={SAMPLE_ROWS}
-          showDomainFilter
-          onUpdateRow={onUpdateRow}
-          onBatchUpdate={onBatchUpdate}
-        />
-      </WorkbenchUiProvider>,
+      <TooltipProvider>
+        <WorkbenchUiProvider locale="en">
+          <AssetDataTable
+            workspaceSlug="demo"
+            rows={SAMPLE_ROWS}
+            showDomainFilter
+            onUpdateRow={onUpdateRow}
+            onBatchUpdate={onBatchUpdate}
+          />
+        </WorkbenchUiProvider>
+      </TooltipProvider>,
     )
 
     const table = screen.getByRole('table')
@@ -108,9 +110,11 @@ describe('AssetDataTable', () => {
   it('paginates at 25 rows/page, supports [/] page shortcuts, and resets to page 1 on search', () => {
     const rows = makeRows(30)
     render(
-      <WorkbenchUiProvider locale="en">
-        <AssetDataTable workspaceSlug="demo" rows={rows} onUpdateRow={vi.fn()} />
-      </WorkbenchUiProvider>,
+      <TooltipProvider>
+        <WorkbenchUiProvider locale="en">
+          <AssetDataTable workspaceSlug="demo" rows={rows} onUpdateRow={vi.fn()} />
+        </WorkbenchUiProvider>
+      </TooltipProvider>,
     )
 
     const table = screen.getByRole('table')
@@ -138,9 +142,11 @@ describe('AssetDataTable', () => {
   it('isolates InlineNoteInput draft typing and commits only on Enter or blur', () => {
     const onUpdateRow = vi.fn()
     render(
-      <WorkbenchUiProvider locale="en">
-        <AssetDataTable workspaceSlug="demo" rows={SAMPLE_ROWS} onUpdateRow={onUpdateRow} />
-      </WorkbenchUiProvider>,
+      <TooltipProvider>
+        <WorkbenchUiProvider locale="en">
+          <AssetDataTable workspaceSlug="demo" rows={SAMPLE_ROWS} onUpdateRow={onUpdateRow} />
+        </WorkbenchUiProvider>
+      </TooltipProvider>,
     )
 
     const table = screen.getByRole('table')
@@ -151,5 +157,17 @@ describe('AssetDataTable', () => {
     fireEvent.keyDown(noteInput, { key: 'Enter' })
     expect(onUpdateRow).toHaveBeenCalledTimes(1)
     expect(onUpdateRow).toHaveBeenCalledWith(SAMPLE_ROWS[0], 'pending', 'Needs brighter rim')
+  })
+
+  it('suppresses empty state flash while initial rows are still loading inside deferred pending window', () => {
+    render(
+      <TooltipProvider>
+        <WorkbenchUiProvider locale="en">
+          <AssetDataTable workspaceSlug="demo" rows={[]} loading onUpdateRow={vi.fn()} />
+        </WorkbenchUiProvider>
+      </TooltipProvider>,
+    )
+
+    expect(screen.queryByText(/No assets match the current filters/i)).not.toBeInTheDocument()
   })
 })

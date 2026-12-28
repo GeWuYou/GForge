@@ -23,6 +23,11 @@ const report = await runAllGovernanceChecks(frontendRoot, {
     checkDocumentLangSync: true,
     checkI18n: true,
   },
+  a11y: {
+    forbidNativeTitle: true,
+    forbidNestedTooltipProvider: true,
+    tooltipProviderRootFiles: ['src/app/AppShell.tsx'],
+  },
 })
 
 if (report.totalViolations > 0) {

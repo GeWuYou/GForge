@@ -5,6 +5,8 @@ export const mediaZhCN: MediaLocaleMessages = {
     title: '音频实验室',
     selectPack: '音频配方包',
     noPacks: '当前工作区暂无音频配方包。',
+    noPacksDesc:
+      '托管音频配方包支持程序化多层合成、实时波形试听与声学 QA 门禁。你可以新建示例音频包，或切回「仓库实景资产」试听与审阅已有音效。',
     newSample: '新建示例音频包',
     creatingSample: '创建中...',
     cuesTitle: '音效条目',
@@ -101,6 +103,8 @@ export const mediaZhCN: MediaLocaleMessages = {
     title: '立绘绑定实验室',
     selectRig: '立绘绑定规范',
     noRigs: '当前工作区暂无分层立绘绑定规范。',
+    noRigsDesc:
+      '立绘绑定规范用于预览零 SDK 网格形变、遮挡预留预算与 Gate A–G 门禁。你可以新建示例立绘绑定开始调校。',
     newSample: '新建示例立绘绑定',
     creatingSample: '创建中...',
     layersTitle: '绑定图层',
@@ -191,7 +195,12 @@ export const mediaZhCN: MediaLocaleMessages = {
     selectVfx: 'VFX 预览清单',
     selectTrailer: '预告片交付清单',
     noVfxManifests: '当前工作区暂无 VFX 预览清单。',
+    noVfxManifestsDesc:
+      'VFX 预览清单记录特效样本与 VFX001–VFX005 工艺门禁基线。你可以立即生成示例清单体验审计面板，或通过 CLI 在项目中输出清单后自动同步。',
     noTrailerManifests: '当前工作区暂无预告片交付清单。',
+    noTrailerManifestsDesc:
+      '预告片清单用于验证多平台成片规格、响度与 TRL001–TRL005 原始镜头完整性。可在项目内生成预告片清单或切换查看仓库实景媒体。',
+    cliHintLabel: 'CLI 快速开始',
     newSampleVfx: '新建示例 VFX 清单',
     creatingSample: '创建中...',
     reAudit: '重新审计',

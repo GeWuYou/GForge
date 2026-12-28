@@ -48,10 +48,12 @@ export const dailiesEn = {
     notesPlaceholder: 'Add note and press Enter...',
     playAudio: 'Play audio',
     pauseAudio: 'Pause audio',
-    loopAudio: 'Toggle loop',
+    playVideo: 'Preview video',
+    loopAudio: 'Loop audio audition',
     compareBtn: 'Compare',
     openTabBtn: 'Open Tab',
     emptyFiltered: 'No assets match the current filters.',
+    resetFilters: 'Clear filters',
     shortcutsHint:
       'Keys: J/K select · [/] page · Space play/compare · A approve · R revise · X drop · C compare',
     staleBadge: 'Stale',
@@ -84,6 +86,7 @@ export const dailiesEn = {
   observed: {
     modeObserved: 'Observed Assets (Table)',
     modeManaged: 'Managed Specs',
+    switchToObserved: 'Browse Observed Assets',
     modeStaged: 'Staged Batches',
     asepriteLinked: 'Aseprite',
     nineSliceTitle: '9-Slice Stretch Inspector',

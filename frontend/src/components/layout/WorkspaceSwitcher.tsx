@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import * as Tooltip from '@radix-ui/react-tooltip'
+import { Tooltip } from '@gewuyou/gkit-ui'
 import { Check, ChevronsUpDown, FolderGit2, GitBranch, Plus, Search, Settings2 } from 'lucide-react'
 import type { WorkspaceContextResponse, WorkspaceSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
@@ -121,22 +121,9 @@ export function WorkspaceSwitcher({
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
       {collapsed ? (
-        <Tooltip.Provider delayDuration={200}>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Popover.Trigger asChild>{collapsedTrigger}</Popover.Trigger>
-            </Tooltip.Trigger>
-            <Tooltip.Portal>
-              <Tooltip.Content
-                side="right"
-                sideOffset={8}
-                className="z-50 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-raised)] px-2.5 py-1.5 text-xs font-medium text-[var(--app-fg)] shadow-[var(--app-shadow-floating)]"
-              >
-                {triggerLabel}
-              </Tooltip.Content>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-        </Tooltip.Provider>
+        <Tooltip content={triggerLabel} side="right" disabled={open}>
+          <Popover.Trigger asChild>{collapsedTrigger}</Popover.Trigger>
+        </Tooltip>
       ) : (
         <Popover.Trigger asChild>{expandedTrigger}</Popover.Trigger>
       )}
@@ -232,12 +219,16 @@ export function WorkspaceSwitcher({
                 </button>
               ))}
               <div className="space-y-0.5 px-2 pt-1 font-mono text-[10px] text-[var(--app-fg-faint)]">
-                <div className="truncate" title={workspaceContext.reviewStoreUri}>
-                  {t.contextMeta.reviewStore}: {workspaceContext.reviewStoreUri}
-                </div>
-                <div className="truncate" title={workspaceContext.previewStoreUri}>
-                  {t.contextMeta.previewStore}: {workspaceContext.previewStoreUri}
-                </div>
+                <Tooltip content={workspaceContext.reviewStoreUri} side="right">
+                  <div className="truncate">
+                    {t.contextMeta.reviewStore}: {workspaceContext.reviewStoreUri}
+                  </div>
+                </Tooltip>
+                <Tooltip content={workspaceContext.previewStoreUri} side="right">
+                  <div className="truncate">
+                    {t.contextMeta.previewStore}: {workspaceContext.previewStoreUri}
+                  </div>
+                </Tooltip>
               </div>
             </div>
           ) : null}

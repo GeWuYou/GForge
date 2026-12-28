@@ -1,3 +1,4 @@
+import { AppTagInput } from '@gewuyou/gkit-ui'
 import { Sliders } from 'lucide-react'
 import type { PortraitLayerSpec, PortraitSwayMode } from '@/api/client'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
@@ -20,6 +21,7 @@ const SWAY_MODES: readonly PortraitSwayMode[] = ['rigid', 'linear', 'strand_flow
 
 export interface PortraitLayerEditorProps {
   layer: PortraitLayerSpec
+  siblingLayerIds?: readonly string[]
   onUpdateLayer: (patch: Partial<PortraitLayerSpec>) => void
 }
 
@@ -28,7 +30,11 @@ function parseNum(raw: string, fallback = 0): number {
   return Number.isFinite(v) ? v : fallback
 }
 
-export function PortraitLayerEditor({ layer, onUpdateLayer }: PortraitLayerEditorProps) {
+export function PortraitLayerEditor({
+  layer,
+  siblingLayerIds = [],
+  onUpdateLayer,
+}: PortraitLayerEditorProps) {
   const { t } = useI18n()
 
   const sway = layer.sway ?? {
@@ -314,25 +320,20 @@ export function PortraitLayerEditor({ layer, onUpdateLayer }: PortraitLayerEdito
                 className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-[11px] text-[var(--app-fg)]"
               />
             </label>
-            <label className="block space-y-0.5">
-              <span className="text-[10px] text-[var(--app-fg-faint)]">
+            <div className="space-y-1">
+              <span className="block text-[10px] text-[var(--app-fg-faint)]">
                 {t.portrait.occludedBy}
               </span>
-              <input
-                type="text"
-                aria-label={t.portrait.occludedBy}
-                value={(layer.occludedBy ?? []).join(', ')}
+              <AppTagInput
+                label={t.portrait.occludedBy}
+                value={layer.occludedBy ?? []}
                 placeholder={t.portrait.occludedByPlaceholder}
-                onChange={(e) => {
-                  const list = e.target.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean)
+                suggestions={siblingLayerIds.filter((id) => id !== layer.id)}
+                onChange={(list) =>
                   onUpdateLayer({ occludedBy: list.length > 0 ? list : undefined })
-                }}
-                className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-[11px] text-[var(--app-fg)]"
+                }
               />
-            </label>
+            </div>
           </div>
         </AppCardContent>
       </AppCard>

@@ -70,7 +70,7 @@ export function AppShellMobileBottomNav({
             {pendingReviewCount > 0 ? (
               <span
                 aria-label={`${pendingReviewCount} ${t.nav.pendingReviewsAria}`}
-                className="absolute -top-1.5 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--app-primary)] px-1 font-mono text-[9px] font-semibold text-[var(--app-on-primary)]"
+                className="absolute -top-1.5 left-3 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--app-primary)] px-1 font-mono text-[9px] font-semibold text-[var(--app-on-primary)]"
               >
                 {pendingReviewCount > 99 ? '99+' : pendingReviewCount}
               </span>

@@ -3,6 +3,8 @@ export const mediaEn = {
     title: 'Audio Lab',
     selectPack: 'Audio Recipe Pack',
     noPacks: 'No audio recipe packs in this workspace yet.',
+    noPacksDesc:
+      'Managed audio recipe packs support layered procedural synthesis, waveform auditioning, and acoustic QA. Create a starter pack or switch to Observed Assets to audition repository SFX.',
     newSample: 'New Sample Audio Pack',
     creatingSample: 'Creating...',
     cuesTitle: 'Audio Cues',
@@ -99,6 +101,8 @@ export const mediaEn = {
     title: 'Portrait Rig Lab',
     selectRig: 'Portrait Rig Spec',
     noRigs: 'No layered portrait rigs in this workspace yet.',
+    noRigsDesc:
+      'Portrait rig specs drive live zero-SDK mesh preview, underlap budgets, and Gate A–G checks. Create a starter rig to begin tuning.',
     newSample: 'New Sample Portrait Rig',
     creatingSample: 'Creating...',
     layersTitle: 'Rig Layers',
@@ -189,7 +193,12 @@ export const mediaEn = {
     selectVfx: 'VFX Preview Manifest',
     selectTrailer: 'Trailer Deliverable Manifest',
     noVfxManifests: 'No VFX preview manifests in this workspace yet.',
+    noVfxManifestsDesc:
+      'VFX preview manifests track craft specimens and VFX001–VFX005 baselines. Create a starter manifest to inspect the audit grid, or generate one from CLI.',
     noTrailerManifests: 'No trailer manifests in this workspace yet.',
+    noTrailerManifestsDesc:
+      'Trailer manifests verify multi-platform deliverables, loudness, and TRL001–TRL005 raw shot integrity. Generate a manifest from CLI or browse Observed Assets.',
+    cliHintLabel: 'CLI Quickstart',
     newSampleVfx: 'New Sample VFX Manifest',
     creatingSample: 'Creating...',
     reAudit: 'Re-Audit',

@@ -3,6 +3,8 @@ export const domainEn = {
     title: 'UI Chrome Lab',
     selectChrome: 'UI Chrome Spec',
     noChromes: 'No UI chrome specs in this workspace yet.',
+    noChromesDesc:
+      'Managed UI chrome specs support 4× supersampled 9-slice baking and UIB001–UIB005 gates. Create a starter spec or switch to Observed Assets to review repository textures directly.',
     newSample: 'New Sample Chrome',
     creatingSample: 'Creating...',
     platesTitle: '9-Slice Plates',
@@ -98,6 +100,8 @@ export const domainEn = {
     title: 'Sprite Sandbox',
     selectSprite: 'Sprite Sheet',
     noSprites: 'No sprite sheets in this workspace yet.',
+    noSpritesDesc:
+      'Managed sprite sheets support S1–S5 layer integrity and walk gait audits. Generate a sample sprite, import a PNG/sheet, or switch to Observed Assets.',
     newSample: 'New Sample Sprite',
     creatingSample: 'Generating...',
     importButton: 'Import PNG / Sheet',

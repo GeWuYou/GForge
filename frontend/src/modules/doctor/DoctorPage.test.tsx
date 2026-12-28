@@ -1,7 +1,9 @@
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as apiClient from '@/api/client'
 import { useLocaleStore } from '@/locales'
 import { DoctorPage } from './DoctorPage'
 
@@ -91,11 +93,15 @@ function renderDoctorPage() {
     defaultOptions: { queries: { retry: false } },
   })
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/doctor']}>
-        <DoctorPage />
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <TooltipProvider>
+      <WorkbenchUiProvider locale="en">
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/doctor']}>
+            <DoctorPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </WorkbenchUiProvider>
+    </TooltipProvider>,
   )
 }
 
@@ -126,6 +132,30 @@ describe('DoctorPage', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Register Local Workspace')).toBeInTheDocument()
+    })
+  })
+
+  it('requires ConfirmDialog confirmation before unregistering a workspace', async () => {
+    renderDoctorPage()
+    const unregBtn = await screen.findByRole('button', { name: /Unregister Sample Game/i })
+    fireEvent.click(unregBtn)
+
+    expect(apiClient.deleteWorkspace).not.toHaveBeenCalled()
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+
+    // Cancel closes the confirmation without deleting
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(apiClient.deleteWorkspace).not.toHaveBeenCalled()
+
+    // Re-open and confirm triggers deleteWorkspace
+    fireEvent.click(unregBtn)
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(
+      dialog.querySelector('button[class*="danger"]') ??
+        screen.getByRole('button', { name: 'Unregister' }),
+    )
+    await waitFor(() => {
+      expect(apiClient.deleteWorkspace).toHaveBeenCalledWith('sample-game')
     })
   })
 })

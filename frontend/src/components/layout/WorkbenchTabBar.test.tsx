@@ -1,4 +1,4 @@
-import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -10,11 +10,13 @@ import { WorkbenchTabBar } from './WorkbenchTabBar'
 
 function renderTabBar() {
   return render(
-    <WorkbenchUiProvider locale="en">
-      <MemoryRouter>
-        <WorkbenchTabBar reviewsHref="/w/demo/reviews" />
-      </MemoryRouter>
-    </WorkbenchUiProvider>,
+    <TooltipProvider>
+      <WorkbenchUiProvider locale="en">
+        <MemoryRouter>
+          <WorkbenchTabBar reviewsHref="/w/demo/reviews" />
+        </MemoryRouter>
+      </WorkbenchUiProvider>
+    </TooltipProvider>,
   )
 }
 
@@ -64,11 +66,13 @@ describe('WorkbenchTabBar', () => {
         workspaceName: 'Beta',
       })
     rerender(
-      <WorkbenchUiProvider locale="en">
-        <MemoryRouter>
-          <WorkbenchTabBar reviewsHref="/w/ws-b/reviews" />
-        </MemoryRouter>
-      </WorkbenchUiProvider>,
+      <TooltipProvider>
+        <WorkbenchUiProvider locale="en">
+          <MemoryRouter>
+            <WorkbenchTabBar reviewsHref="/w/ws-b/reviews" />
+          </MemoryRouter>
+        </WorkbenchUiProvider>
+      </TooltipProvider>,
     )
 
     expect(screen.getByRole('button', { name: 'Alpha · Palette Lab' })).toBeInTheDocument()
@@ -116,12 +120,14 @@ describe('WorkbenchTabBar', () => {
     })
 
     render(
-      <WorkbenchUiProvider locale="en">
-        <MemoryRouter>
-          <AppearanceMenu />
-          <WorkbenchTabBar reviewsHref="/w/demo/reviews" />
-        </MemoryRouter>
-      </WorkbenchUiProvider>,
+      <TooltipProvider>
+        <WorkbenchUiProvider locale="en">
+          <MemoryRouter>
+            <AppearanceMenu />
+            <WorkbenchTabBar reviewsHref="/w/demo/reviews" />
+          </MemoryRouter>
+        </WorkbenchUiProvider>
+      </TooltipProvider>,
     )
 
     expect(screen.getByTestId('workbench-tab-bar')).toBeInTheDocument()

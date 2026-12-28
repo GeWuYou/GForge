@@ -1,0 +1,254 @@
+import type { ComponentType, ReactNode } from 'react'
+import { AppSkeletonSection, Skeleton, useMediaQuery } from '@gewuyou/gkit-ui'
+import { AppCard, AppCardContent } from '@/components/AppCard'
+import { AppScrollArea } from '@/components/AppScrollArea'
+import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
+import { cn } from '@/components/cn'
+
+export interface StudioLabTab {
+  value: string
+  label: string
+  content: ReactNode
+}
+
+export interface StudioLabShellProps {
+  title: string
+  icon: ComponentType<{ className?: string }>
+  headerControls?: ReactNode
+  headerActions?: ReactNode
+  errorBanner?: ReactNode
+  isLoading?: boolean
+  isEmpty: boolean
+  emptyState: ReactNode
+  /** Optional mobile/compact selector strip shown above the stage (e.g. Palette Lab). */
+  compactHeaderStrip?: ReactNode
+  sidebar: ReactNode
+  stage: ReactNode
+  toolbar?: ReactNode
+  mobileTabs?: readonly StudioLabTab[]
+  mobileTabValue?: string
+  onMobileTabChange?: (next: string) => void
+  compactTabs?: readonly StudioLabTab[]
+  compactTabValue?: string
+  onCompactTabChange?: (next: string) => void
+  wideTabs?: readonly StudioLabTab[]
+  wideTabValue?: string
+  onWideTabChange?: (next: string) => void
+  wideInspector?: ReactNode
+}
+
+/**
+ * Shared 3-tier responsive studio workbench layout for GForge authoring labs.
+ * Guarantees a persistent semantic `<h1>` + mode-switcher bar (preventing P0 mode-switch traps)
+ * and collapses empty/loading states to a centered single-column onboarding surface without
+ * rendering phantom blank inspector columns.
+ */
+export function StudioLabShell({
+  title,
+  icon: Icon,
+  headerControls,
+  headerActions,
+  errorBanner,
+  isLoading = false,
+  isEmpty,
+  emptyState,
+  compactHeaderStrip,
+  sidebar,
+  stage,
+  toolbar,
+  mobileTabs,
+  mobileTabValue,
+  onMobileTabChange,
+  compactTabs,
+  compactTabValue,
+  onCompactTabChange,
+  wideTabs,
+  wideTabValue,
+  onWideTabChange,
+  wideInspector,
+}: StudioLabShellProps) {
+  const isLg = useMediaQuery('(min-width: 1024px)', true)
+  const is2xl = useMediaQuery('(min-width: 1440px)', true)
+
+  const topBar = (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2.5 sm:px-5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <h1 className="truncate text-sm font-semibold tracking-tight text-[var(--app-fg)] sm:text-base">
+          {title}
+        </h1>
+        {headerControls ? <div className="min-w-0 max-w-full">{headerControls}</div> : null}
+      </div>
+      {headerActions ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">{headerActions}</div>
+      ) : null}
+    </div>
+  )
+
+  if (isLoading && isEmpty) {
+    return (
+      <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
+        {topBar}
+        <AppScrollArea className="min-h-0 flex-1">
+          <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-8">
+            {errorBanner}
+            <AppSkeletonSection className="space-y-4" minHeight="16rem">
+              <Skeleton className="h-10 w-56" />
+              <Skeleton className="h-48 w-full rounded-xl" />
+              <div className="grid grid-cols-2 gap-3">
+                <Skeleton className="h-24 w-full rounded-xl" />
+                <Skeleton className="h-24 w-full rounded-xl" />
+              </div>
+            </AppSkeletonSection>
+          </div>
+        </AppScrollArea>
+      </div>
+    )
+  }
+
+  if (isEmpty) {
+    return (
+      <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
+        {topBar}
+        <AppScrollArea className="min-h-0 flex-1">
+          <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-8">
+            {errorBanner}
+            {emptyState}
+          </div>
+        </AppScrollArea>
+      </div>
+    )
+  }
+
+  const gridColsClass = (count: number) =>
+    count >= 4 ? 'grid-cols-4' : count === 3 ? 'grid-cols-3' : 'grid-cols-2'
+
+  // Tier 1: < 1024px
+  if (!isLg) {
+    return (
+      <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
+        {topBar}
+        <AppScrollArea className="min-h-0 flex-1">
+          <div className="min-w-0 space-y-4 p-3 sm:p-4">
+            {errorBanner}
+            {compactHeaderStrip ?? (
+              <AppCard>
+                <AppCardContent className="p-3">{sidebar}</AppCardContent>
+              </AppCard>
+            )}
+            {toolbar}
+            {stage}
+            {mobileTabs && mobileTabs.length > 0 && mobileTabValue && onMobileTabChange ? (
+              <AppTabs
+                value={mobileTabValue}
+                onValueChange={onMobileTabChange}
+                className="space-y-3"
+              >
+                <AppTabsList className="w-max min-w-full">
+                  {mobileTabs.map((tab) => (
+                    <AppTabsTrigger key={tab.value} value={tab.value}>
+                      {tab.label}
+                    </AppTabsTrigger>
+                  ))}
+                </AppTabsList>
+                {mobileTabs.map((tab) => (
+                  <AppTabsContent key={tab.value} value={tab.value}>
+                    {tab.content}
+                  </AppTabsContent>
+                ))}
+              </AppTabs>
+            ) : null}
+          </div>
+        </AppScrollArea>
+      </div>
+    )
+  }
+
+  // Tier 2: 1024px..1439px
+  if (!is2xl) {
+    return (
+      <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
+        {topBar}
+        <div className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_348px] overflow-hidden">
+          <AppScrollArea className="h-full min-w-0 bg-[var(--app-bg)]">
+            <div className="min-w-0 space-y-4 p-4">
+              {errorBanner}
+              {compactHeaderStrip}
+              {stage}
+            </div>
+          </AppScrollArea>
+          <AppScrollArea className="h-full min-w-0 border-l border-[var(--app-border)] bg-[var(--app-surface)]">
+            <div className="min-w-0 space-y-4 p-4">
+              {toolbar}
+              {compactTabs && compactTabs.length > 0 && compactTabValue && onCompactTabChange ? (
+                <AppTabs
+                  value={compactTabValue}
+                  onValueChange={onCompactTabChange}
+                  className="space-y-3"
+                >
+                  <AppTabsList className={cn('grid w-full', gridColsClass(compactTabs.length))}>
+                    {compactTabs.map((tab) => (
+                      <AppTabsTrigger key={tab.value} value={tab.value}>
+                        {tab.label}
+                      </AppTabsTrigger>
+                    ))}
+                  </AppTabsList>
+                  {compactTabs.map((tab) => (
+                    <AppTabsContent key={tab.value} value={tab.value}>
+                      {tab.content}
+                    </AppTabsContent>
+                  ))}
+                </AppTabs>
+              ) : (
+                wideInspector
+              )}
+            </div>
+          </AppScrollArea>
+        </div>
+      </div>
+    )
+  }
+
+  // Tier 3: >= 1440px (3-pane desktop studio)
+  return (
+    <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
+      {topBar}
+      <div className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-[256px_minmax(0,1fr)_368px] overflow-hidden">
+        <AppScrollArea className="h-full min-w-0 border-r border-[var(--app-border)] bg-[var(--app-surface)]">
+          <div className="min-w-0 p-4">{sidebar}</div>
+        </AppScrollArea>
+        <AppScrollArea className="h-full min-w-0 bg-[var(--app-bg)]">
+          <div className="min-w-0 space-y-4 p-4">
+            {errorBanner}
+            {stage}
+          </div>
+        </AppScrollArea>
+        <AppScrollArea className="h-full min-w-0 border-l border-[var(--app-border)] bg-[var(--app-surface)]">
+          <div className="min-w-0 space-y-4 p-4">
+            {toolbar}
+            {wideTabs && wideTabs.length > 0 && wideTabValue && onWideTabChange ? (
+              <AppTabs value={wideTabValue} onValueChange={onWideTabChange} className="space-y-3">
+                <AppTabsList className={cn('grid w-full', gridColsClass(wideTabs.length))}>
+                  {wideTabs.map((tab) => (
+                    <AppTabsTrigger key={tab.value} value={tab.value}>
+                      {tab.label}
+                    </AppTabsTrigger>
+                  ))}
+                </AppTabsList>
+                {wideTabs.map((tab) => (
+                  <AppTabsContent key={tab.value} value={tab.value} className="space-y-4">
+                    {tab.content}
+                  </AppTabsContent>
+                ))}
+              </AppTabs>
+            ) : (
+              wideInspector
+            )}
+          </div>
+        </AppScrollArea>
+      </div>
+    </div>
+  )
+}

@@ -1,7 +1,7 @@
-import { memo, useRef, type MouseEvent } from 'react'
+import { memo, useRef, type CSSProperties, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Tooltip } from '@gewuyou/gkit-ui'
-import { CheckCircle2, ExternalLink, Eye, Pause, Play, Volume2, XCircle } from 'lucide-react'
+import { CheckCircle2, ExternalLink, Eye, Film, Pause, Play, Volume2, XCircle } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
@@ -11,6 +11,22 @@ import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { InlineNoteInput } from './InlineNoteInput'
 import { isAudioRow, isImageRow, type AssetTableRow } from './tableUtils'
+
+const THUMB_CHECKER_STYLE: CSSProperties = {
+  backgroundColor: 'var(--app-backdrop-checker-a)',
+  backgroundImage:
+    'linear-gradient(45deg, var(--app-backdrop-checker-b) 25%, transparent 25%), ' +
+    'linear-gradient(-45deg, var(--app-backdrop-checker-b) 25%, transparent 25%), ' +
+    'linear-gradient(45deg, transparent 75%, var(--app-backdrop-checker-b) 75%), ' +
+    'linear-gradient(-45deg, transparent 75%, var(--app-backdrop-checker-b) 75%)',
+  backgroundSize: '8px 8px',
+  backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0px',
+}
+
+function isVideoRow(row: AssetTableRow): boolean {
+  if (row.mimeType?.startsWith('video/')) return true
+  return /\.(?:mp4|webm|mov)(?:$|\?)/i.test(row.previewUrl ?? row.relPath ?? '')
+}
 
 const STATUS_OPTIONS: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
 
@@ -74,7 +90,8 @@ export const AssetPreviewCell = memo(function AssetPreviewCell({
           e.stopPropagation()
           onOpenCompare(row)
         }}
-        className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)]"
+        style={THUMB_CHECKER_STYLE}
+        className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded border border-[var(--app-border)] p-0.5"
       >
         <img
           src={row.previewUrl}
@@ -82,6 +99,21 @@ export const AssetPreviewCell = memo(function AssetPreviewCell({
           loading="lazy"
           className="max-h-full max-w-full object-contain"
         />
+      </button>
+    )
+  }
+  if (isVideoRow(row) && row.previewUrl) {
+    return (
+      <button
+        type="button"
+        aria-label={`${t.table.playVideo} ${row.name}`}
+        onClick={(e) => {
+          e.stopPropagation()
+          onOpenCompare(row)
+        }}
+        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded border border-[var(--app-border-control)] bg-[var(--app-surface-muted)] text-[var(--app-primary-text)] transition-colors hover:border-[var(--app-primary)] hover:bg-[var(--app-primary-soft)]"
+      >
+        <Film className="h-4 w-4" aria-hidden="true" />
       </button>
     )
   }

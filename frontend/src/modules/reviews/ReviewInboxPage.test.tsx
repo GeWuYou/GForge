@@ -1,4 +1,4 @@
-import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -83,15 +83,17 @@ const sampleReviews: apiClient.ReviewItem[] = [
 function renderReviews() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <WorkbenchUiProvider locale="en">
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/w/demo-game/reviews']}>
-          <Routes>
-            <Route path="/w/:slug/reviews" element={<ReviewInboxPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
-    </WorkbenchUiProvider>,
+    <TooltipProvider>
+      <WorkbenchUiProvider locale="en">
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/w/demo-game/reviews']}>
+            <Routes>
+              <Route path="/w/:slug/reviews" element={<ReviewInboxPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </WorkbenchUiProvider>
+    </TooltipProvider>,
   )
 }
 

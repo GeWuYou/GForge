@@ -164,6 +164,10 @@ export const en = {
     workspaceRemovedToast: 'Workspace removed from index',
     openPaletteLab: 'Open Palette Lab',
     unregister: 'Unregister',
+    unregisterConfirmTitle: 'Unregister workspace?',
+    unregisterConfirmDesc:
+      'This removes the workspace from the GForge Studio index only. No files on disk will be deleted.',
+    unregisterConfirmAction: 'Unregister',
     deliveriesTitle: 'Recent Deliveries',
     deliveriesEmpty:
       'No deliveries recorded yet. Export a palette with delivery tracking to see deep links here.',
@@ -182,6 +186,8 @@ export const en = {
     title: 'Palette Lab',
     selectPalette: 'Palette Spec',
     noPalettes: 'No palettes in this workspace yet.',
+    noPalettesDesc:
+      'Palette specs use OKLCH semantic anchors to drive biome ramps, 3D LUT grading, and PAL001–PAL004 gates. Create a starter palette to get started.',
     newSamplePalette: 'New Sample Palette',
     creatingSample: 'Creating...',
     biomesTitle: 'Biomes',
@@ -238,7 +244,7 @@ export const en = {
     compareBaseline: 'Baseline',
     saveSnap1: 'Save 1',
     saveSnap2: 'Save 2',
-    toggleAbHint: 'Tab: A/B · Hold C: Baseline',
+    toggleAbHint: 'Tab: A/B',
     holdBaseline: 'Hold C: Baseline',
     baselinePinned: 'Baseline Locked',
     dioramaTitle: 'Interactive Diorama & 9-Slice HUD Preview',

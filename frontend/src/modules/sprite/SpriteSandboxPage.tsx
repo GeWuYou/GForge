@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Sparkles, Upload } from 'lucide-react'
+import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
+import { Film, Sparkles, Table2, Upload } from 'lucide-react'
 import {
   adjustSprite,
   getSprite,
@@ -13,15 +14,12 @@ import {
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent } from '@/components/AppCard'
-import { AppScrollArea } from '@/components/AppScrollArea'
-import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
-import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
 import { SpriteAuditPanel } from './SpriteAuditPanel'
 import { SpriteImportModal } from './SpriteImportModal'
@@ -33,9 +31,6 @@ export function SpriteSandboxPage() {
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
   const { slug = '', spriteId: routeSpriteId } = useParams<{ slug: string; spriteId?: string }>()
-
-  const isLg = useMediaQuery('(min-width: 1024px)', true)
-  const is2xl = useMediaQuery('(min-width: 1440px)', true)
 
   const [importOpen, setImportOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
@@ -90,6 +85,7 @@ export function SpriteSandboxPage() {
         id: `sample-hero-${Date.now().toString(36).slice(-4)}`,
       }),
     onSuccess: (created) => {
+      setViewMode('managed')
       void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
       void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/sprites/${encodeURIComponent(created.id)}`)
@@ -102,14 +98,9 @@ export function SpriteSandboxPage() {
       if (!detail) throw new Error('No sprite selected')
       const cleanOffsets: Record<string, number[]> = {}
       for (const [k, [dx, dy]] of Object.entries(offsets)) {
-        if (dx !== 0 || dy !== 0) {
-          cleanOffsets[k] = [dx, dy]
-        }
+        if (dx !== 0 || dy !== 0) cleanOffsets[k] = [dx, dy]
       }
-      return adjustSprite(slug, detail.id, {
-        offsets: cleanOffsets,
-        excluded,
-      })
+      return adjustSprite(slug, detail.id, { offsets: cleanOffsets, excluded })
     },
     onSuccess: (updated) => {
       setOffsets({})
@@ -146,6 +137,7 @@ export function SpriteSandboxPage() {
 
   const modeSwitcher = (
     <ObservedModeSwitch
+      inline
       effectiveView={effectiveView}
       observedCount={observed.observedCount}
       managedCount={sprites.length}
@@ -153,70 +145,112 @@ export function SpriteSandboxPage() {
     />
   )
 
-  const sidebarContent = (
-    <div className="space-y-3">
-      {modeSwitcher}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <AppButton
-          size="sm"
-          variant="soft"
-          className="flex-1"
-          disabled={!slug || createSampleMutation.isPending}
-          onClick={() => createSampleMutation.mutate()}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {createSampleMutation.isPending ? t.sprite.creatingSample : t.sprite.newSample}
-        </AppButton>
-        <AppButton
-          size="sm"
-          variant="secondary"
-          className="flex-1"
-          disabled={!slug}
-          onClick={() => setImportOpen(true)}
-        >
-          <Upload className="h-3.5 w-3.5" />
-          {t.sprite.importButton}
-        </AppButton>
-      </div>
+  const headerActions = (
+    <>
+      <AppButton
+        size="sm"
+        variant="soft"
+        disabled={!slug || createSampleMutation.isPending}
+        onClick={() => createSampleMutation.mutate()}
+      >
+        <Sparkles className="h-3.5 w-3.5" />
+        {createSampleMutation.isPending ? t.sprite.creatingSample : t.sprite.newSample}
+      </AppButton>
+      <AppButton size="sm" variant="secondary" disabled={!slug} onClick={() => setImportOpen(true)}>
+        <Upload className="h-3.5 w-3.5" />
+        {t.sprite.importButton}
+      </AppButton>
+    </>
+  )
 
-      <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-[var(--app-fg-muted)]">
-          {t.sprite.selectSprite} ({sprites.length})
-        </div>
-        {sprites.length === 0 ? (
-          <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3 text-xs text-[var(--app-fg-muted)]">
-            {t.sprite.noSprites}
+  const importModal = (
+    <SpriteImportModal
+      workspaceSlug={slug}
+      open={importOpen}
+      onOpenChange={setImportOpen}
+      onImported={(created) => {
+        setViewMode('managed')
+        void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
+        void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
+        navigate(`/w/${encodeURIComponent(slug)}/sprites/${encodeURIComponent(created.id)}`)
+      }}
+    />
+  )
+
+  if (effectiveView === 'observed') {
+    return (
+      <>
+        <AppResponsivePage measure="wide">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3.5 py-2.5 shadow-[var(--app-shadow-card)]">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
+                <Film className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h1 className="text-base font-semibold tracking-tight text-[var(--app-fg)]">
+                {t.sprite.title}
+              </h1>
+              {modeSwitcher}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">{headerActions}</div>
           </div>
-        ) : (
-          <div className="space-y-1">
-            {sprites.map((sp) => {
-              const selected = sp.id === selectedSpriteId
-              return (
-                <button
-                  key={sp.id}
-                  type="button"
-                  onClick={() => handleSelectSprite(sp.id)}
-                  className={cn(
-                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors',
-                    selected
-                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                      : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg)] hover:bg-[var(--app-surface-hover)]',
-                  )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{sp.id}</div>
-                    <div className="truncate font-mono text-[10px] text-[var(--app-fg-muted)]">
-                      {sp.cols}×{sp.rows} · {sp.cellWidth}×{sp.cellHeight}
-                    </div>
-                  </div>
-                  <AppBadge tone={sp.layerAuditPassed ? 'success' : 'danger'}>
-                    {sp.layerAuditPassed ? 'OK' : 'FAIL'}
-                  </AppBadge>
-                </button>
-              )
-            })}
-          </div>
-        )}
+
+          {observed.isError ? (
+            <QueryErrorBanner
+              error={observed.error}
+              title={t.errorBoundary.queryFailed}
+              retryLabel={t.errorBoundary.queryRetry}
+              onRetry={observed.refetch}
+            />
+          ) : null}
+
+          <AssetDataTable
+            workspaceSlug={slug}
+            tableId="sprite-observed-table"
+            rows={observed.rows}
+            loading={observed.isLoading}
+            serverMode={observed.serverMode}
+            onUpdateRow={observed.onUpdateRow}
+            onBatchUpdate={observed.onBatchUpdate}
+            onCopySuccess={observed.onCopySuccess}
+          />
+        </AppResponsivePage>
+        {importModal}
+      </>
+    )
+  }
+
+  const sidebarContent = (
+    <div className="space-y-2">
+      <div className="text-xs font-semibold text-[var(--app-fg-muted)]">
+        {t.sprite.selectSprite} ({sprites.length})
+      </div>
+      <div className="space-y-1">
+        {sprites.map((sp) => {
+          const selected = sp.id === selectedSpriteId
+          return (
+            <button
+              key={sp.id}
+              type="button"
+              onClick={() => handleSelectSprite(sp.id)}
+              className={cn(
+                'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors',
+                selected
+                  ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
+                  : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg)] hover:bg-[var(--app-surface-hover)]',
+              )}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{sp.id}</div>
+                <div className="truncate font-mono text-[10px] text-[var(--app-fg-muted)]">
+                  {sp.cols}×{sp.rows} · {sp.cellWidth}×{sp.cellHeight}
+                </div>
+              </div>
+              <AppBadge tone={sp.layerAuditPassed ? 'success' : 'danger'}>
+                {sp.layerAuditPassed ? 'OK' : 'FAIL'}
+              </AppBadge>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -238,13 +272,7 @@ export function SpriteSandboxPage() {
       }}
       onSaveAdjustments={() => adjustMutation.mutate()}
     />
-  ) : (
-    <AppCard>
-      <AppCardContent className="py-12 text-center text-sm text-[var(--app-fg-muted)]">
-        {spritesQuery.isLoading || detailQuery.isLoading ? t.app.loading : t.sprite.noSprites}
-      </AppCardContent>
-    </AppCard>
-  )
+  ) : null
 
   const auditPanel = detail ? (
     <SpriteAuditPanel
@@ -255,130 +283,99 @@ export function SpriteSandboxPage() {
     />
   ) : null
 
-  const importModal = (
-    <SpriteImportModal
-      workspaceSlug={slug}
-      open={importOpen}
-      onOpenChange={setImportOpen}
-      onImported={(created) => {
-        void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
-        void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
-        navigate(`/w/${encodeURIComponent(slug)}/sprites/${encodeURIComponent(created.id)}`)
-      }}
-    />
-  )
-
-  if (effectiveView === 'observed') {
-    return (
-      <>
-        <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
-          <div className="mx-auto max-w-7xl space-y-3 p-4 sm:p-6">
-            {modeSwitcher}
-            {observed.isError ? (
-              <QueryErrorBanner
-                error={observed.error}
-                title={t.errorBoundary.queryFailed}
-                retryLabel={t.errorBoundary.queryRetry}
-                onRetry={observed.refetch}
-              />
-            ) : null}
-            <AssetDataTable
-              workspaceSlug={slug}
-              tableId="sprite-observed-table"
-              rows={observed.rows}
-              loading={observed.isLoading}
-              serverMode={observed.serverMode}
-              onUpdateRow={observed.onUpdateRow}
-              onBatchUpdate={observed.onBatchUpdate}
-              onCopySuccess={observed.onCopySuccess}
-            />
-          </div>
-        </AppScrollArea>
-        {importModal}
-      </>
-    )
-  }
-
-  if (!isLg) {
-    return (
-      <>
-        <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
-          <div className="space-y-4 p-3 sm:p-4">
-            <AppCard>
-              <AppCardContent className="p-3">{sidebarContent}</AppCardContent>
-            </AppCard>
-            {mainStage}
-            {detail ? (
-              <AppTabs value={mobileTab} onValueChange={setMobileTab} className="space-y-3">
-                <AppTabsList className="grid w-full grid-cols-2">
-                  <AppTabsTrigger value="audit">{t.sprite.tabAudit}</AppTabsTrigger>
-                  <AppTabsTrigger value="feedback">{t.sprite.tabFeedback}</AppTabsTrigger>
-                </AppTabsList>
-                <AppTabsContent value="audit">
-                  <SpriteAuditPanel
-                    workspaceSlug={slug}
-                    detail={detail}
-                    activeRow={activeRow}
-                    onDetailUpdated={handleDetailUpdated}
-                    section="audit"
-                  />
-                </AppTabsContent>
-                <AppTabsContent value="feedback">
-                  <SpriteAuditPanel
-                    workspaceSlug={slug}
-                    detail={detail}
-                    activeRow={activeRow}
-                    onDetailUpdated={handleDetailUpdated}
-                    section="feedback"
-                  />
-                </AppTabsContent>
-              </AppTabs>
-            ) : null}
-          </div>
-        </AppScrollArea>
-        {importModal}
-      </>
-    )
-  }
-
-  if (!is2xl) {
-    return (
-      <>
-        <div className="grid h-full w-full grid-cols-[minmax(0,1fr)_360px] overflow-hidden">
-          <AppScrollArea className="h-full bg-[var(--app-bg)]">
-            <div className="space-y-4 p-4">{mainStage}</div>
-          </AppScrollArea>
-          <AppScrollArea className="h-full border-l border-[var(--app-border)] bg-[var(--app-surface)]">
-            <div className="space-y-4 p-4">
-              <AppTabs value={compactTab} onValueChange={setCompactTab} className="space-y-3">
-                <AppTabsList className="grid w-full grid-cols-2">
-                  <AppTabsTrigger value="sprites">{t.sprite.selectSprite}</AppTabsTrigger>
-                  <AppTabsTrigger value="audit">{t.sprite.tabAudit}</AppTabsTrigger>
-                </AppTabsList>
-                <AppTabsContent value="sprites">{sidebarContent}</AppTabsContent>
-                <AppTabsContent value="audit">{auditPanel}</AppTabsContent>
-              </AppTabs>
-            </div>
-          </AppScrollArea>
-        </div>
-        {importModal}
-      </>
-    )
-  }
-
   return (
     <>
-      <div className="grid h-full w-full grid-cols-[260px_minmax(520px,1fr)_372px] overflow-hidden">
-        <AppScrollArea className="h-full border-r border-[var(--app-border)] bg-[var(--app-surface)]">
-          <div className="p-4">{sidebarContent}</div>
-        </AppScrollArea>
-        <AppScrollArea className="h-full bg-[var(--app-bg)]">
-          <div className="space-y-4 p-4">{mainStage}</div>
-        </AppScrollArea>
-        <AppScrollArea className="h-full border-l border-[var(--app-border)] bg-[var(--app-surface)]">
-          <div className="p-4">{auditPanel}</div>
-        </AppScrollArea>
-      </div>
+      <StudioLabShell
+        title={t.sprite.title}
+        icon={Film}
+        headerControls={modeSwitcher}
+        headerActions={headerActions}
+        isLoading={spritesQuery.isLoading || (Boolean(selectedSpriteId) && detailQuery.isLoading)}
+        isEmpty={!detail}
+        emptyState={
+          <EmptyState
+            size="lg"
+            tone="primary"
+            reserve
+            icon={Film}
+            title={t.sprite.noSprites}
+            description={t.sprite.noSpritesDesc}
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <AppButton
+                  size="sm"
+                  variant="primary"
+                  disabled={!slug || createSampleMutation.isPending}
+                  onClick={() => createSampleMutation.mutate()}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {createSampleMutation.isPending ? t.sprite.creatingSample : t.sprite.newSample}
+                </AppButton>
+                <AppButton
+                  size="sm"
+                  variant="secondary"
+                  disabled={!slug}
+                  onClick={() => setImportOpen(true)}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {t.sprite.importButton}
+                </AppButton>
+              </div>
+            }
+            secondaryAction={
+              observed.observedCount > 0 ? (
+                <AppButton size="sm" variant="ghost" onClick={() => setViewMode('observed')}>
+                  <Table2 className="h-3.5 w-3.5" />
+                  {`${t.observed.switchToObserved} (${observed.observedCount})`}
+                </AppButton>
+              ) : undefined
+            }
+          />
+        }
+        sidebar={sidebarContent}
+        stage={mainStage}
+        wideInspector={auditPanel}
+        mobileTabValue={mobileTab}
+        onMobileTabChange={setMobileTab}
+        mobileTabs={
+          detail
+            ? [
+                {
+                  value: 'audit',
+                  label: t.sprite.tabAudit,
+                  content: (
+                    <SpriteAuditPanel
+                      workspaceSlug={slug}
+                      detail={detail}
+                      activeRow={activeRow}
+                      onDetailUpdated={handleDetailUpdated}
+                      section="audit"
+                    />
+                  ),
+                },
+                {
+                  value: 'feedback',
+                  label: t.sprite.tabFeedback,
+                  content: (
+                    <SpriteAuditPanel
+                      workspaceSlug={slug}
+                      detail={detail}
+                      activeRow={activeRow}
+                      onDetailUpdated={handleDetailUpdated}
+                      section="feedback"
+                    />
+                  ),
+                },
+              ]
+            : undefined
+        }
+        compactTabValue={compactTab}
+        onCompactTabChange={setCompactTab}
+        compactTabs={[
+          { value: 'sprites', label: t.sprite.selectSprite, content: sidebarContent },
+          { value: 'audit', label: t.sprite.tabAudit, content: auditPanel },
+        ]}
+      />
       {importModal}
     </>
   )

@@ -1,4 +1,4 @@
-import { Tooltip, TooltipProvider } from '@gewuyou/gkit-ui'
+import { Tooltip } from '@gewuyou/gkit-ui'
 import { Plus, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react'
 import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
@@ -32,60 +32,58 @@ export function PaletteActionToolbar({
 }: PaletteActionToolbarProps) {
   const { t } = useI18n()
   return (
-    <TooltipProvider delayDuration={200}>
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <AppButton
+          variant="primary"
+          size="sm"
+          className="min-w-0 flex-1"
+          disabled={saving}
+          onClick={onSave}
+        >
+          <Save className="h-3.5 w-3.5" />
+          {saving ? t.palette.saving : t.palette.saveToDisk}
+        </AppButton>
+        <Tooltip content={t.palette.undo}>
           <AppButton
-            variant="primary"
-            size="sm"
-            className="min-w-0 flex-1"
-            disabled={saving}
-            onClick={onSave}
+            size="icon"
+            variant="secondary"
+            disabled={!canUndo}
+            aria-label={t.palette.undo}
+            onClick={onUndo}
           >
-            <Save className="h-3.5 w-3.5" />
-            {saving ? t.palette.saving : t.palette.saveToDisk}
+            <Undo2 className="h-3.5 w-3.5" />
           </AppButton>
-          <Tooltip content={t.palette.undo}>
-            <AppButton
-              size="icon"
-              variant="secondary"
-              disabled={!canUndo}
-              aria-label={t.palette.undo}
-              onClick={onUndo}
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-            </AppButton>
-          </Tooltip>
-          <Tooltip content={t.palette.redo}>
-            <AppButton
-              size="icon"
-              variant="secondary"
-              disabled={!canRedo}
-              aria-label={t.palette.redo}
-              onClick={onRedo}
-            >
-              <Redo2 className="h-3.5 w-3.5" />
-            </AppButton>
-          </Tooltip>
-          <Tooltip content={t.palette.resetDraft}>
-            <AppButton
-              size="icon"
-              variant="ghost"
-              disabled={!canReset}
-              aria-label={t.palette.resetDraft}
-              onClick={onReset}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </AppButton>
-          </Tooltip>
-        </div>
-        {errorMessage ? (
-          <div className="rounded-[var(--app-radius-control)] border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2.5 text-xs text-[var(--app-danger)]">
-            {errorMessage}
-          </div>
-        ) : null}
+        </Tooltip>
+        <Tooltip content={t.palette.redo}>
+          <AppButton
+            size="icon"
+            variant="secondary"
+            disabled={!canRedo}
+            aria-label={t.palette.redo}
+            onClick={onRedo}
+          >
+            <Redo2 className="h-3.5 w-3.5" />
+          </AppButton>
+        </Tooltip>
+        <Tooltip content={t.palette.resetDraft}>
+          <AppButton
+            size="icon"
+            variant="ghost"
+            disabled={!canReset}
+            aria-label={t.palette.resetDraft}
+            onClick={onReset}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </AppButton>
+        </Tooltip>
       </div>
-    </TooltipProvider>
+      {errorMessage ? (
+        <div className="rounded-[var(--app-radius-control)] border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2.5 text-xs text-[var(--app-danger)]">
+          {errorMessage}
+        </div>
+      ) : null}
+    </div>
   )
 }
 

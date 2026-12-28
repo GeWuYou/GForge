@@ -9,20 +9,24 @@
   --app-header-h: 56px;
   --app-mobile-nav-h: 58px;
 
-  /* Asset Preview Backdrops (4-Backdrop Switcher) */
+  /* Asset Preview Backdrops (4/5-Backdrop Switcher) */
   --app-backdrop-dark: #121417;
+  --app-backdrop-clay: #565a62;
   --app-backdrop-mid: #808080;
   --app-backdrop-light: #eceae4;
+  --app-backdrop-white: #ffffff;
   --app-backdrop-checker-a: #cfd5e0;
   --app-backdrop-checker-b: #a5aec0;
 }
 
 :root[data-theme='dark'],
 :root.dark {
-  /* Asset Preview Backdrops (4-Backdrop Switcher, Dark) */
+  /* Asset Preview Backdrops (4/5-Backdrop Switcher, Dark) */
   --app-backdrop-dark: #0c0e12;
+  --app-backdrop-clay: #4a4f5a;
   --app-backdrop-mid: #737780;
   --app-backdrop-light: #eceae4;
+  --app-backdrop-white: #ffffff;
   --app-backdrop-checker-a: #2c3445;
   --app-backdrop-checker-b: #1e2432;
 }

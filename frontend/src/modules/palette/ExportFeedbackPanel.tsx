@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AppIdentifier, Textarea } from '@gewuyou/gkit-ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Download, ExternalLink, MessageSquare, ShieldCheck } from 'lucide-react'
 import {
@@ -264,8 +265,14 @@ export function ExportFeedbackPanel({
                       <div className="truncate font-mono text-[11px] text-[var(--app-fg)]">
                         {art.path}
                       </div>
-                      <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] text-[var(--app-fg-faint)]">
-                        <span title={art.sha256}>sha256: {art.sha256.slice(0, 12)}…</span>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[10px] text-[var(--app-fg-faint)]">
+                        <AppIdentifier
+                          value={art.sha256}
+                          label="SHA-256"
+                          head={8}
+                          tail={4}
+                          className="text-[10px]"
+                        />
                         <span>{art.bytes} B</span>
                       </div>
                     </div>
@@ -327,13 +334,13 @@ export function ExportFeedbackPanel({
               >
                 {t.palette.feedbackNotes}
               </label>
-              <textarea
+              <Textarea
                 id="palette-feedback-notes"
                 rows={3}
                 value={fbNotes}
                 onChange={(e) => setFbNotes(e.target.value)}
                 placeholder={t.palette.feedbackNotesPlaceholder}
-                className="w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] p-2.5 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+                className="text-xs"
               />
             </div>
 
@@ -344,13 +351,13 @@ export function ExportFeedbackPanel({
               >
                 {t.palette.biomeNoteLabel} ({activeBiomeId})
               </label>
-              <textarea
+              <Textarea
                 id="palette-biome-note"
                 rows={2}
                 value={biomeNote}
                 onChange={(e) => setBiomeNote(e.target.value)}
                 placeholder={t.palette.biomeNotePlaceholder}
-                className="w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] p-2.5 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+                className="text-xs"
               />
             </div>
 

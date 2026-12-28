@@ -1,3 +1,4 @@
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -18,20 +19,35 @@ vi.mock('@/api/client', () => ({
   auditTrailerManifest: vi.fn(),
   createDelivery: vi.fn(),
   saveAssetFeedback: vi.fn(),
+  batchSaveAssetFeedback: vi.fn(),
+  listObservedAssets: vi.fn(),
+  listStagedBatches: vi.fn(),
 }))
 
-function renderMediaQa(initialPath = '/w/demo-game/media-qa/vfx/vfx-core') {
+function renderMediaQa(
+  initialPath = '/w/demo-game/media-qa/vfx/vfx-core',
+  contextObservedCount = 0,
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (contextObservedCount > 0) {
+    queryClient.setQueryData(['workspace-context', 'demo-game'], {
+      countsByDomain: { mediaqa: contextObservedCount },
+    })
+  }
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <Routes>
-          <Route path="/w/:slug/media-qa" element={<MediaQaPage />} />
-          <Route path="/w/:slug/media-qa/:id" element={<MediaQaPage />} />
-          <Route path="/w/:slug/media-qa/:kind/:id" element={<MediaQaPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <TooltipProvider>
+      <WorkbenchUiProvider locale="en">
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={[initialPath]}>
+            <Routes>
+              <Route path="/w/:slug/media-qa" element={<MediaQaPage />} />
+              <Route path="/w/:slug/media-qa/:id" element={<MediaQaPage />} />
+              <Route path="/w/:slug/media-qa/:kind/:id" element={<MediaQaPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </WorkbenchUiProvider>
+    </TooltipProvider>,
   )
 }
 
@@ -215,6 +231,15 @@ describe('MediaQaPage', () => {
       notes: 'Clean silhouette contrast',
       updatedAt: '2026-01-01T00:00:00Z',
     })
+    vi.mocked(apiClient.listObservedAssets).mockResolvedValue({
+      assets: [],
+      total: 0,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+      presetCounts: { all: 0, changed: 0, unreviewed: 0, revise: 0, failed: 0, staged: 0 },
+    })
+    vi.mocked(apiClient.listStagedBatches).mockResolvedValue({ batches: [] })
   })
 
   afterEach(() => {
@@ -251,11 +276,55 @@ describe('MediaQaPage', () => {
     renderMediaQa()
     await screen.findByText('Plasma Slash Arc')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Trailer QA' }))
+    fireEvent.click(screen.getByRole('button', { name: /Trailer QA/i }))
     expect(await screen.findByText('master_16x9')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Run Trailer Audit/i }))
     expect(await screen.findByText('TRL001')).toBeInTheDocument()
     expect(screen.getByText(/TRL005: 6 Raw Shots Scanned/i)).toBeInTheDocument()
+  })
+
+  it('auto-switches to Observed once when manifests are empty and allows switching back to VFX empty state', async () => {
+    vi.mocked(apiClient.listMediaQa).mockResolvedValue({
+      vfxManifests: [],
+      trailerManifests: [],
+    })
+    vi.mocked(apiClient.listObservedAssets).mockResolvedValue({
+      assets: [
+        {
+          canonicalId: 'obs-1',
+          sourceId: 'src-1',
+          domain: 'mediaqa',
+          name: 'explosion_preview.mp4',
+          relPath: 'vfx/explosion_preview.mp4',
+          kind: 'video',
+          mimeType: 'video/mp4',
+          byteSize: 1024,
+          previewUrl: '/api/v1/workspaces/demo-game/blobs/deadbeef',
+          sha256: 'deadbeef',
+          gitStatus: 'clean',
+          reviewStatus: 'pending',
+          auditPassed: true,
+          failCount: 0,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+      presetCounts: { all: 1, changed: 0, unreviewed: 1, revise: 0, failed: 0, staged: 0 },
+    })
+
+    renderMediaQa('/w/demo-game/media-qa', 1)
+
+    // Auto-selects observed once when manifests are empty and observedCount > 0
+    expect((await screen.findAllByText('explosion_preview.mp4')).length).toBeGreaterThanOrEqual(1)
+
+    // User explicitly switches back to VFX -> stays on VFX empty state with CLI hint
+    fireEvent.click(screen.getByRole('button', { name: /VFX Craft QA/i }))
+    expect(await screen.findByText(/No VFX preview manifests/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/gforge observe --workspace demo-game --domain mediaqa --json/),
+    ).toBeInTheDocument()
   })
 })
