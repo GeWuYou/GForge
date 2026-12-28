@@ -132,6 +132,7 @@ func mapUpdateResult(r selfupdate.Result) generated.UpdateResult {
 	manifestVerified := r.ManifestVerified
 	canApply := r.CanApply
 	restarting := r.RestartScheduled
+	fromCache := r.FromCache
 	return generated.UpdateResult{
 		CurrentVersion:   r.CurrentVersion,
 		LatestVersion:    r.LatestVersion,
@@ -152,6 +153,8 @@ func mapUpdateResult(r selfupdate.Result) generated.UpdateResult {
 		Restarting:       &restarting,
 		Action:           r.Action,
 		Message:          r.Message,
+		CheckError:       ptrString(r.CheckError),
+		FromCache:        &fromCache,
 	}
 }
 

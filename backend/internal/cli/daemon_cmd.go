@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/daemon"
+	"github.com/GeWuYou/GForge/internal/selfupdate"
 )
 
 func (rt *Runtime) runDaemon(ctx context.Context, args []string) error {
@@ -330,8 +332,7 @@ func (rt *Runtime) runUpdateCheck(ctx context.Context, args []string) error {
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, res)
 	}
-	_, err = fmt.Fprintln(rt.Stdout, res.Message)
-	return err
+	return printUpdateResult(rt.Stdout, res)
 }
 
 func (rt *Runtime) runUpdateApply(ctx context.Context, args []string) error {
@@ -355,8 +356,7 @@ func (rt *Runtime) runUpdateApply(ctx context.Context, args []string) error {
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, res)
 	}
-	_, err = fmt.Fprintln(rt.Stdout, res.Message)
-	return err
+	return printUpdateResult(rt.Stdout, res)
 }
 
 func (rt *Runtime) runUpdateShorthand(ctx context.Context, args []string) error {
@@ -377,8 +377,7 @@ func (rt *Runtime) runUpdateShorthand(ctx context.Context, args []string) error 
 		if *jsonFlag {
 			return writeJSON(rt.Stdout, res)
 		}
-		_, err = fmt.Fprintln(rt.Stdout, res.Message)
-		return err
+		return printUpdateResult(rt.Stdout, res)
 	}
 	res, err := rt.App.ApplyUpdate(ctx, app.ApplyUpdateInput{
 		Channel:       *chFlag,
@@ -392,6 +391,17 @@ func (rt *Runtime) runUpdateShorthand(ctx context.Context, args []string) error 
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, res)
 	}
-	_, err = fmt.Fprintln(rt.Stdout, res.Message)
-	return err
+	return printUpdateResult(rt.Stdout, res)
+}
+
+func printUpdateResult(w io.Writer, res selfupdate.Result) error {
+	if _, err := fmt.Fprintln(w, res.Message); err != nil {
+		return err
+	}
+	if errMsg := strings.TrimSpace(res.CheckError); errMsg != "" {
+		if _, err := fmt.Fprintf(w, "Warning: update check error: %s\n", errMsg); err != nil {
+			return err
+		}
+	}
+	return nil
 }

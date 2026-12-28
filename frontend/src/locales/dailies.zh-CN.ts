@@ -36,6 +36,7 @@ export const dailiesZhCN = {
     selectRow: '选择',
     domainFilterLabel: '领域',
     selectedCount: '项已选',
+    clearSelection: '清空选择',
     batchApprove: '批量通过',
     batchRevise: '批量返修',
     batchDrop: '批量废弃',

@@ -134,6 +134,8 @@ func TestInspectStatusCleansStalePIDAndDetectsHealthyDaemon(t *testing.T) {
 }
 
 func TestRenderAndInstallSystemdUserService(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
 	paths := ResolvePaths("/tmp/gforge data", "/tmp/gforge-state")
 	unit := RenderSystemdUserUnit("/usr/local/bin/gforge", paths, 4173)
 	for _, want := range []string{
@@ -141,6 +143,7 @@ func TestRenderAndInstallSystemdUserService(t *testing.T) {
 		"[Service]",
 		"[Install]",
 		"Environment=GFORGE_MANAGED_SERVICE=systemd",
+		"EnvironmentFile=-" + quoteSystemdArg(filepath.Join(xdg, "gforge", "daemon.env")),
 		"RestartForceExitStatus=42",
 		"ExecStart=/usr/local/bin/gforge daemon run --foreground --host 127.0.0.1 --port 4173",
 		`--data-dir "/tmp/gforge data"`,
@@ -151,23 +154,83 @@ func TestRenderAndInstallSystemdUserService(t *testing.T) {
 			t.Fatalf("rendered unit missing %q:\n%s", want, unit)
 		}
 	}
+}
 
-	if runtime.GOOS == "linux" {
-		xdg := t.TempDir()
-		t.Setenv("XDG_CONFIG_HOME", xdg)
-		unitPath, err := InstallUserService("/usr/local/bin/gforge", paths, 4173)
-		if err != nil {
-			t.Fatalf("InstallUserService failed: %v", err)
-		}
-		if _, err := os.Stat(unitPath); err != nil {
-			t.Fatalf("expected installed unit at %s: %v", unitPath, err)
-		}
-		if _, err := UninstallUserService(); err != nil {
-			t.Fatalf("UninstallUserService failed: %v", err)
-		}
-		if _, err := os.Stat(unitPath); !os.IsNotExist(err) {
-			t.Fatalf("expected uninstalled unit to be removed, err=%v", err)
-		}
+func TestInstallUserServiceSeedsProxyEnvOnly(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("systemd user service installation is Linux-only")
+	}
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:7890")
+	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
+	t.Setenv("GITHUB_TOKEN", "ghp_must_never_be_written")
+	t.Setenv("GH_TOKEN", "gho_must_never_be_written")
+
+	paths := ResolvePaths("/tmp/gforge data", "/tmp/gforge-state")
+	unitPath, err := InstallUserService("/usr/local/bin/gforge", paths, 4173)
+	if err != nil {
+		t.Fatalf("InstallUserService failed: %v", err)
+	}
+	if _, err := os.Stat(unitPath); err != nil {
+		t.Fatalf("expected installed unit at %s: %v", unitPath, err)
+	}
+
+	envPath := EnvPath()
+	info, err := os.Stat(envPath)
+	if err != nil {
+		t.Fatalf("expected seeded daemon.env at %s: %v", envPath, err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("daemon.env perm = %o, want 0600", perm)
+	}
+	envRaw, err := os.ReadFile(envPath)
+	if err != nil {
+		t.Fatalf("read daemon.env: %v", err)
+	}
+	envText := string(envRaw)
+	if !strings.Contains(envText, `HTTPS_PROXY="http://127.0.0.1:7890"`) ||
+		!strings.Contains(envText, `NO_PROXY="127.0.0.1,localhost"`) {
+		t.Fatalf("expected proxy vars in daemon.env, got:\n%s", envText)
+	}
+	if strings.Contains(envText, "GITHUB_TOKEN") || strings.Contains(envText, "GH_TOKEN") {
+		t.Fatalf("secrets leaked into daemon.env:\n%s", envText)
+	}
+
+	// Existing daemon.env must not be overwritten on re-install.
+	custom := []byte("HTTPS_PROXY=\"http://custom:8080\"\n")
+	if err := os.WriteFile(envPath, custom, 0o600); err != nil {
+		t.Fatalf("overwrite custom daemon.env: %v", err)
+	}
+	if _, err := InstallUserService("/usr/local/bin/gforge", paths, 4173); err != nil {
+		t.Fatalf("re-InstallUserService failed: %v", err)
+	}
+	afterRaw, _ := os.ReadFile(envPath)
+	if string(afterRaw) != string(custom) {
+		t.Fatalf("existing daemon.env was overwritten: got %q", string(afterRaw))
+	}
+
+	if _, err := UninstallUserService(); err != nil {
+		t.Fatalf("UninstallUserService failed: %v", err)
+	}
+	if _, err := os.Stat(unitPath); !os.IsNotExist(err) {
+		t.Fatalf("expected uninstalled unit to be removed, err=%v", err)
+	}
+}
+
+func TestSeedProxyEnvFileNoProxyDoesNotCreateFile(t *testing.T) {
+	envPath := filepath.Join(t.TempDir(), "gforge", "daemon.env")
+	err := seedProxyEnvFile(envPath, []string{
+		"GITHUB_TOKEN=ghp_secret",
+		"GH_TOKEN=gho_secret",
+		"HTTP_PROXY=   ",
+		"PATH=/usr/bin",
+	})
+	if err != nil {
+		t.Fatalf("seedProxyEnvFile failed: %v", err)
+	}
+	if _, err := os.Stat(envPath); !os.IsNotExist(err) {
+		t.Fatalf("expected no daemon.env when no proxy vars are set, stat err=%v", err)
 	}
 }
 

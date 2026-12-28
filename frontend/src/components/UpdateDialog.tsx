@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AppErrorFeedback, AppIdentifier } from '@gewuyou/gkit-ui'
 import {
   ArrowUpCircle,
   Check,
@@ -111,6 +112,7 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
   const info = appliedResult ?? checkQuery.data
   const displayCommit = (info?.gitCommit ?? gitCommit ?? '').trim()
   const shortCommit = displayCommit && displayCommit !== 'unknown' ? displayCommit.slice(0, 7) : '—'
+  const hasCheckIssue = Boolean(info?.checkError || info?.fromCache)
   const canOneClickApply = Boolean(info?.updateAvailable && info?.canApply !== false)
 
   const progressStage: UpdateStage | null = applyMutation.isPending
@@ -149,6 +151,10 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
     setAppliedResult(null)
     setUpgradedReady(false)
     const res = await checkQuery.refetch()
+    if (res.data?.checkError) {
+      showToast('error', res.data.checkError)
+      return
+    }
     if (res.data) {
       showToast(
         'info',
@@ -232,8 +238,19 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
               {checkQuery.isFetching ? (
                 <AppBadge tone="neutral">{t.update.checking}</AppBadge>
               ) : info?.updateAvailable ? (
+                <>
+                  <AppBadge tone="warning">
+                    {t.update.statusAvailable}: {info.latestTag}
+                  </AppBadge>
+                  {hasCheckIssue ? (
+                    <AppBadge tone="warning">
+                      {info.fromCache ? t.update.statusCached : t.update.statusCheckFailed}
+                    </AppBadge>
+                  ) : null}
+                </>
+              ) : hasCheckIssue ? (
                 <AppBadge tone="warning">
-                  {t.update.statusAvailable}: {info.latestTag}
+                  {info?.fromCache ? t.update.statusCached : t.update.statusCheckFailed}
                 </AppBadge>
               ) : info ? (
                 <AppBadge tone="success">{t.update.statusUpToDate}</AppBadge>
@@ -278,6 +295,18 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
               reconnecting={reconnecting}
               targetVersion={info?.latestTag ?? currentVersion}
               message={info?.message}
+            />
+          ) : null}
+
+          {/* Upstream Check Warning (independent of release notes visibility) */}
+          {info?.checkError ? (
+            <AppErrorFeedback
+              tone="warning"
+              title={t.update.checkFailedTitle}
+              message={info.checkError}
+              details={info.fromCache ? t.update.cachedNotice : undefined}
+              onRetry={() => void handleCheckNow()}
+              retryLabel={t.update.checkNow}
             />
           ) : null}
 
@@ -328,11 +357,9 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
           ) : null}
 
           {info?.assetSha256 ? (
-            <div className="space-y-1 text-xs text-[var(--app-fg-muted)]">
-              <div className="font-medium">{t.update.assetSha256}</div>
-              <code className="block break-all rounded-lg bg-[var(--app-surface-muted)] px-2.5 py-1.5 text-[11px] text-[var(--app-fg)]">
-                {info.assetSha256}
-              </code>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2 text-xs text-[var(--app-fg-muted)]">
+              <span className="font-medium">{t.update.assetSha256}</span>
+              <AppIdentifier value={info.assetSha256} label={t.update.assetSha256} />
             </div>
           ) : null}
 
@@ -361,11 +388,7 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
             </div>
           ) : null}
 
-          {errorMsg ? (
-            <div className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-3 text-xs text-[var(--app-danger)]">
-              {errorMsg}
-            </div>
-          ) : null}
+          {errorMsg ? <AppErrorFeedback tone="error" message={errorMsg} /> : null}
         </div>
 
         <AppDialogFooter>

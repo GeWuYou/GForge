@@ -39,6 +39,9 @@ func InstallUserService(exePath string, paths Paths, port int) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(unitPath), 0o750); err != nil {
 		return "", fmt.Errorf("create systemd user dir: %w", err)
 	}
+	if err := seedProxyEnvFile(EnvPath(), os.Environ()); err != nil {
+		return "", err
+	}
 	content := RenderSystemdUserUnit(exePath, paths, port)
 	if err := os.WriteFile(unitPath, []byte(content), 0o600); err != nil {
 		return "", fmt.Errorf("write systemd user unit %s: %w", unitPath, err)

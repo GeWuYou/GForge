@@ -105,7 +105,11 @@ export function useAssetTableColumns({
         headerClassName: 'min-w-[180px]',
         cellClassName: 'py-2',
         render: (row) => (
-          <div onClick={(e) => e.stopPropagation()}>
+          <div
+            role="presentation"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
             <InlineNoteInput
               value={row.notes}
               placeholder={t.table.notesPlaceholder}

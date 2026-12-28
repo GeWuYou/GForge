@@ -6,6 +6,7 @@ package selfupdate
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -47,6 +48,7 @@ type Options struct {
 	CheckOnly         bool
 	GitHubToken       string
 	GitHubAPIBase     string
+	GitHubWebBase     string
 	AllowInsecureHTTP bool
 	GOOS              string
 	GOARCH            string
@@ -76,6 +78,8 @@ type Result struct {
 	RestartScheduled bool       `json:"restarting,omitempty"`
 	Action           string     `json:"action"`
 	Message          string     `json:"message"`
+	CheckError       string     `json:"checkError,omitempty"`
+	FromCache        bool       `json:"fromCache,omitempty"`
 }
 
 // Run checks GitHub Releases for a newer GForge binary and, unless CheckOnly or skipped,
@@ -100,9 +104,20 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, fmt.Errorf("upstream release tag %q is not a valid SemVer", targetTag)
 	}
 
-	manifestVerified, err := verifyOptionalManifest(ctx, client, opts, rel)
+	manifest, manifestVerified, err := verifyOptionalManifest(ctx, client, opts, rel)
+	var checkErr string
 	if err != nil {
-		return Result{}, fmt.Errorf("verify release manifest for %s: %w", targetTag, err)
+		var integrityErr *ManifestIntegrityError
+		if !opts.CheckOnly || errors.As(err, &integrityErr) {
+			return Result{}, fmt.Errorf("verify release manifest for %s: %w", targetTag, err)
+		}
+		manifestVerified = false
+		checkErr = fmt.Sprintf("manifest check failed: %v", err)
+	}
+	if rel.PublishedAt.IsZero() && manifest != nil && strings.TrimSpace(manifest.PublishedAt) != "" {
+		if parsed, parseErr := time.Parse(time.RFC3339, strings.TrimSpace(manifest.PublishedAt)); parseErr == nil {
+			rel.PublishedAt = parsed.UTC()
+		}
 	}
 
 	assetName, expectedBinary := expectedArtifact(targetTag, opts.GOOS, opts.GOARCH)
@@ -130,6 +145,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		ExecutablePath:   resolvedExe,
 		UpdateAvailable:  !isRelease || Compare(targetSV, curSV) > 0,
 		CanApply:         isRelease || opts.Force || opts.TargetVersion != "",
+		CheckError:       checkErr,
 	}
 
 	if handled := applyCheckOrSkipOutcome(&res, opts, isRelease, targetTag); handled {
@@ -253,10 +269,15 @@ func normalizeOptions(opts Options) Options {
 	} else {
 		opts.Channel = "stable"
 	}
-	if strings.TrimSpace(opts.GitHubAPIBase) == "" {
+	apiBaseProvided := strings.TrimSpace(opts.GitHubAPIBase) != ""
+	if !apiBaseProvided {
 		opts.GitHubAPIBase = defaultGitHubAPIBase
 	}
 	opts.GitHubAPIBase = strings.TrimRight(strings.TrimSpace(opts.GitHubAPIBase), "/")
+	if strings.TrimSpace(opts.GitHubWebBase) == "" && (!apiBaseProvided || opts.GitHubAPIBase == defaultGitHubAPIBase) {
+		opts.GitHubWebBase = defaultGitHubWebBase
+	}
+	opts.GitHubWebBase = strings.TrimRight(strings.TrimSpace(opts.GitHubWebBase), "/")
 	if strings.TrimSpace(opts.GitHubToken) == "" {
 		opts.GitHubToken = firstNonEmpty(os.Getenv("GITHUB_TOKEN"), os.Getenv("GH_TOKEN"))
 	}

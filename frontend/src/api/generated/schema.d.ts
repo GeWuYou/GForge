@@ -1178,6 +1178,8 @@ export interface components {
             restarting?: boolean;
             action: string;
             message: string;
+            checkError?: string;
+            fromCache?: boolean;
         };
         AssetFeedback: {
             /** @enum {string} */

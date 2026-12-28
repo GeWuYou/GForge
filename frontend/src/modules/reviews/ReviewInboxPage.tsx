@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePageBounds } from '@gewuyou/gkit-ui'
 import { Copy, ExternalLink, Inbox, Link2 } from 'lucide-react'
 import {
   batchSaveAssetFeedback,
@@ -150,6 +151,24 @@ export function ReviewInboxPage() {
   const handleQueryChange = useCallback((patch: Partial<AssetTableQueryState>) => {
     setQuery((prev) => mergeTableQuery(prev, patch))
   }, [])
+
+  const serverPagination = useMemo(() => {
+    const data = reviewsQuery.data
+    if (reviewsQuery.isPlaceholderData || !data || typeof data.total !== 'number') {
+      return undefined
+    }
+    return {
+      page: data.page ?? query.page,
+      pageSize: data.pageSize ?? query.pageSize,
+      total: data.total,
+    }
+  }, [reviewsQuery.isPlaceholderData, reviewsQuery.data, query.page, query.pageSize])
+  usePageBounds({
+    page: query.page,
+    pageSize: query.pageSize,
+    pagination: serverPagination,
+    onPageChange: (targetPage) => handleQueryChange({ page: targetPage }),
+  })
 
   const serverMode = useMemo<AssetTableServerMode>(
     () => ({
