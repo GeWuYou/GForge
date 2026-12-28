@@ -24,23 +24,34 @@ type MCPMessageHandler interface {
 
 // Options configures the GForge Studio Gin router.
 type Options struct {
-	App    *app.App
-	Broker *realtime.Broker
-	MCP    MCPMessageHandler
+	App      *app.App
+	Broker   *realtime.Broker
+	MCP      MCPMessageHandler
+	Security *SecurityPolicy
 }
 
 const maxMCPBodyBytes = 4 << 20
 
-// New builds the Gin engine serving OpenAPI /api/v1/*, loopback /api/v1/daemon/notify,
-// Streamable HTTP /mcp, and the embedded React SPA.
+// New builds the Gin engine serving OpenAPI /api/v1/*, binary blob streaming,
+// loopback /api/v1/daemon/notify, Streamable HTTP /mcp, and the embedded React SPA.
 func New(opts Options) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.ContextWithFallback = true
-	r.Use(gin.Recovery(), LocalSecurityMiddleware())
+	policy := DefaultSecurityPolicy()
+	if opts.Security != nil {
+		policy = *opts.Security
+	}
+	r.Use(gin.Recovery(), SecurityMiddleware(policy))
 
 	strict := handler.New(opts.App, opts.Broker)
 	generated.RegisterHandlers(r, generated.NewStrictHandler(strict, nil))
+
+	// Binary media streaming endpoints with ETag & HTTP Range support (zero inline base64).
+	if opts.App != nil {
+		r.GET("/api/v1/workspaces/:slug/blobs/head/*relPath", handler.MakeGitHeadBlobHandler(opts.App))
+		r.GET("/api/v1/workspaces/:slug/blobs/:ref", handler.MakeBlobHandler(opts.App))
+	}
 
 	// Internal loopback IPC endpoint used by CLI invocations to wake Studio SSE clients.
 	r.POST("/api/v1/daemon/notify", makeDaemonNotifyHandler(opts))

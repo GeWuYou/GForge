@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -22,6 +23,9 @@ import (
 	"github.com/GeWuYou/GForge/internal/realtime"
 	"github.com/GeWuYou/GForge/internal/selfupdate"
 	"github.com/GeWuYou/GForge/internal/store"
+	"github.com/GeWuYou/GForge/internal/store/blobstore"
+	"github.com/GeWuYou/GForge/internal/store/reviewstore"
+	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
 // BuildInfo carries compile-time version metadata injected into cmd/gforge.
@@ -108,11 +112,16 @@ func (a *App) StudioBaseURL(ctx context.Context) string {
 
 // PublishTopics notifies in-process SSE subscribers and, in CLI/MCP mode, nudges any live daemon.
 func (a *App) PublishTopics(ctx context.Context, topics ...realtime.Topic) {
+	a.PublishScoped(ctx, realtime.ScopedScope{}, topics...)
+}
+
+// PublishScoped notifies in-process SSE subscribers with optional workspace/domain scope metadata.
+func (a *App) PublishScoped(ctx context.Context, scope realtime.ScopedScope, topics ...realtime.Topic) {
 	if len(topics) == 0 {
 		return
 	}
 	if a.broker != nil {
-		a.broker.Publish(topics...)
+		a.broker.PublishScoped(scope, topics...)
 	}
 	if !a.inDaemon && a.ipc != nil {
 		st := daemon.InspectStatus(ctx, a.paths)
@@ -124,6 +133,100 @@ func (a *App) PublishTopics(ctx context.Context, topics ...realtime.Topic) {
 			_ = a.ipc.NotifyTopics(ctx, st.URL, raw)
 		}
 	}
+}
+
+// OpenReviewStore opens the active pluggable ReviewStore for a project using strict URI precedence.
+func (a *App) OpenReviewStore(projectID, wsPath, explicitURI string) (reviewstore.ReviewStore, string, error) {
+	wsURI := ""
+	if cfg, err := workspace.LoadConfig(wsPath); err == nil && cfg.Review != nil {
+		wsURI = cfg.Review.Store
+	}
+	uri := reviewstore.ResolveURI(reviewstore.ResolveInput{
+		ExplicitURI:  explicitURI,
+		WorkspaceURI: wsURI,
+	})
+	rs, err := reviewstore.Open(reviewstore.OpenOptions{
+		URI:           uri,
+		ProjectID:     projectID,
+		WorkspaceRoot: wsPath,
+		DataDir:       a.paths.DataDir,
+		SQLiteStore:   a.store,
+	})
+	if err != nil {
+		return nil, uri, err
+	}
+	return rs, rs.URI(), nil
+}
+
+// OpenBlobStore opens the active pluggable BlobStore/PreviewStore using strict URI precedence.
+func (a *App) OpenBlobStore(wsPath, explicitURI string) (blobstore.BlobStore, string, error) {
+	wsURI := ""
+	if cfg, err := workspace.LoadConfig(wsPath); err == nil && cfg.Preview != nil {
+		wsURI = cfg.Preview.Store
+	}
+	uri := blobstore.ResolveURI(blobstore.ResolveInput{
+		ExplicitURI:  explicitURI,
+		WorkspaceURI: wsURI,
+	})
+	bs, err := blobstore.Open(blobstore.OpenOptions{
+		URI:           uri,
+		WorkspaceRoot: wsPath,
+		DataDir:       a.paths.DataDir,
+	})
+	if err != nil {
+		return nil, uri, err
+	}
+	return bs, bs.URI(), nil
+}
+
+// PutWorkspaceBlob stores preview bytes into the workspace BlobStore and returns its relative URL & metadata.
+func (a *App) PutWorkspaceBlob(ctx context.Context, slug, wsPath string, data []byte, filename, mimeType string) (string, blobstore.BlobMeta) {
+	bs, _, err := a.OpenBlobStore(wsPath, "")
+	if err != nil {
+		return "", blobstore.BlobMeta{}
+	}
+	meta, err := bs.Put(ctx, data, filename, mimeType)
+	if err != nil {
+		return "", blobstore.BlobMeta{}
+	}
+	return blobPreviewURL(slug, meta.SHA256, ""), meta
+}
+
+func blobPreviewURL(slug, ref, storeURI string) string {
+	u := fmt.Sprintf("/api/v1/workspaces/%s/blobs/%s", slug, ref)
+	if strings.TrimSpace(storeURI) != "" && storeURI != blobstore.DefaultURI {
+		u += "?store=" + url.QueryEscape(storeURI)
+	}
+	return u
+}
+
+func headBlobPreviewURL(slug, relPath string) string {
+	return fmt.Sprintf("/api/v1/workspaces/%s/blobs/head/%s", slug, strings.TrimPrefix(filepath.ToSlash(relPath), "/"))
+}
+
+// RelativeStudioPath builds a transport-independent relative Studio route path (cloud-ready seam).
+func RelativeStudioPath(slug, domainName, targetID, deliveryID string) string {
+	segment := "palette"
+	switch domainName {
+	case "uichrome":
+		segment = "ui-chrome"
+	case "sprite":
+		segment = "sprites"
+	case "audio":
+		segment = "audio"
+	case "portrait":
+		segment = "portraits"
+	case "mediaqa":
+		segment = "media-qa"
+	}
+	p := fmt.Sprintf("/w/%s/%s", slug, segment)
+	if strings.TrimSpace(targetID) != "" {
+		p += "/" + targetID
+	}
+	if strings.TrimSpace(deliveryID) != "" {
+		p += "?delivery=" + deliveryID
+	}
+	return p
 }
 
 // DoctorReport aggregates environment probes and discovered external plugins.
@@ -172,27 +275,12 @@ func (a *App) pluginDirsForWorkspace(ctx context.Context, slugOrPath string) []s
 
 // Helper conversions shared across service files.
 func assetStudioURL(baseURL, slug, domainName, targetID, deliveryID string) string {
-	segment := "palette"
-	switch domainName {
-	case "uichrome":
-		segment = "ui-chrome"
-	case "sprite":
-		segment = "sprites"
-	case "audio":
-		segment = "audio"
-	case "portrait":
-		segment = "portraits"
-	case "mediaqa":
-		segment = "media-qa"
+	rel := RelativeStudioPath(slug, domainName, targetID, deliveryID)
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if base == "" {
+		return rel
 	}
-	url := fmt.Sprintf("%s/w/%s/%s", strings.TrimRight(baseURL, "/"), slug, segment)
-	if strings.TrimSpace(targetID) != "" {
-		url += "/" + targetID
-	}
-	if strings.TrimSpace(deliveryID) != "" {
-		url += "?delivery=" + deliveryID
-	}
-	return url
+	return base + rel
 }
 
 func paletteStudioURL(baseURL, slug, paletteID, deliveryID string) string {

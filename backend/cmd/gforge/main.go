@@ -94,14 +94,21 @@ func runMain(rawArgs []string) error {
 	}
 	defer cleanup()
 
+	var remote *cli.RemoteClient
+	if globalOpts.ServerURL != "" {
+		remote = cli.NewRemoteClient(globalOpts.ServerURL, globalOpts.Token)
+	}
 	rt := &cli.Runtime{
-		App:     application,
-		Build:   build,
-		Paths:   paths,
-		Stdout:  os.Stdout,
-		Stderr:  os.Stderr,
-		Stdin:   os.Stdin,
-		JSONOut: globalOpts.JSONOut,
+		App:          application,
+		Build:        build,
+		Paths:        paths,
+		Remote:       remote,
+		ReviewStore:  globalOpts.ReviewStore,
+		PreviewStore: globalOpts.PreviewStore,
+		Stdout:       os.Stdout,
+		Stderr:       os.Stderr,
+		Stdin:        os.Stdin,
+		JSONOut:      globalOpts.JSONOut,
 		RunDaemon: func(dCtx context.Context, opts cli.DaemonRunOptions) error {
 			return serveDaemon(dCtx, build, opts)
 		},
@@ -117,7 +124,7 @@ func runMain(rawArgs []string) error {
 
 func isFastPathCmd(cmd string) bool {
 	switch cmd {
-	case "version", "-v", "--version", "help", "-h", "--help", "completion":
+	case "version", "-v", "--version", "help", "-h", "--help", "completion", "schema":
 		return true
 	default:
 		return false

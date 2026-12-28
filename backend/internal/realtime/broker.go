@@ -29,6 +29,21 @@ const (
 	TopicUpdate    Topic = "update"
 )
 
+// ScopedScope identifies an optional workspace/project/checkout/domain/target invalidation scope.
+type ScopedScope struct {
+	WorkspaceSlug string `json:"workspaceSlug,omitempty"`
+	ProjectID     string `json:"projectId,omitempty"`
+	CheckoutID    string `json:"checkoutId,omitempty"`
+	Domain        string `json:"domain,omitempty"`
+	TargetID      string `json:"targetId,omitempty"`
+}
+
+// InvalidationBatch represents one coalesced SSE invalidation delivery.
+type InvalidationBatch struct {
+	Topics []Topic       `json:"topics"`
+	Scopes []ScopedScope `json:"scopes,omitempty"`
+}
+
 const (
 	defaultMaxSubscribers = 128
 	defaultCoalesceWindow = 120 * time.Millisecond
@@ -88,20 +103,26 @@ type Subscriber struct {
 	allowed        map[Topic]bool
 	coalesceWindow time.Duration
 	ch             chan []Topic
+	batchCh        chan InvalidationBatch
 
 	mu     sync.Mutex
 	dirty  map[Topic]bool
+	scopes map[ScopedScope]struct{}
 	timer  *time.Timer
 	closed bool
 }
 
-// Events returns the channel delivering sorted topic invalidation batches.
-// The channel closes when the subscriber unsubscribes or the broker shuts down.
+// Events returns the legacy topic-slice channel delivering sorted topic invalidation batches.
 func (s *Subscriber) Events() <-chan []Topic {
 	return s.ch
 }
 
-func (s *Subscriber) enqueue(topics []Topic) {
+// Batches returns the scoped invalidation channel delivering topics + optional workspace/domain scopes.
+func (s *Subscriber) Batches() <-chan InvalidationBatch {
+	return s.batchCh
+}
+
+func (s *Subscriber) enqueue(topics []Topic, scope *ScopedScope) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -116,6 +137,9 @@ func (s *Subscriber) enqueue(topics []Topic) {
 	}
 	if !matched {
 		return
+	}
+	if scope != nil && (*scope != ScopedScope{}) {
+		s.scopes[*scope] = struct{}{}
 	}
 	if s.coalesceWindow == 0 {
 		s.flushLocked()
@@ -140,7 +164,7 @@ func (s *Subscriber) flushLocked() {
 	if s.closed || len(s.dirty) == 0 {
 		return
 	}
-	// Merge any unread queued batch so slow clients never block publishers or lose topics.
+	// Merge any unread queued batches so slow clients never block publishers or lose topics.
 	select {
 	case prev := <-s.ch:
 		for _, t := range prev {
@@ -148,16 +172,39 @@ func (s *Subscriber) flushLocked() {
 		}
 	default:
 	}
-
-	batch := make([]Topic, 0, len(s.dirty))
-	for t := range s.dirty {
-		batch = append(batch, t)
+	select {
+	case prevBatch := <-s.batchCh:
+		for _, t := range prevBatch.Topics {
+			s.dirty[t] = true
+		}
+		for _, sc := range prevBatch.Scopes {
+			s.scopes[sc] = struct{}{}
+		}
+	default:
 	}
-	slices.Sort(batch)
+
+	topics := make([]Topic, 0, len(s.dirty))
+	for t := range s.dirty {
+		topics = append(topics, t)
+	}
+	slices.Sort(topics)
 	clear(s.dirty)
 
+	var scopes []ScopedScope
+	if len(s.scopes) > 0 {
+		scopes = make([]ScopedScope, 0, len(s.scopes))
+		for sc := range s.scopes {
+			scopes = append(scopes, sc)
+		}
+		clear(s.scopes)
+	}
+
 	select {
-	case s.ch <- batch:
+	case s.ch <- topics:
+	default:
+	}
+	select {
+	case s.batchCh <- InvalidationBatch{Topics: topics, Scopes: scopes}:
 	default:
 	}
 }
@@ -174,6 +221,7 @@ func (s *Subscriber) close() {
 		s.timer = nil
 	}
 	close(s.ch)
+	close(s.batchCh)
 }
 
 // Broker fans out lightweight invalidation topic batches to active SSE subscribers.
@@ -201,7 +249,6 @@ func NewBroker(opts ...Option) *Broker {
 }
 
 // Subscribe registers a subscriber for the specified topics.
-// When no topics are provided, the subscriber receives all supported topics.
 func (b *Broker) Subscribe(topics ...Topic) (*Subscriber, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -226,7 +273,9 @@ func (b *Broker) Subscribe(topics ...Topic) (*Subscriber, error) {
 		allowed:        allowed,
 		coalesceWindow: b.coalesceWindow,
 		ch:             make(chan []Topic, 1),
+		batchCh:        make(chan InvalidationBatch, 1),
 		dirty:          make(map[Topic]bool),
+		scopes:         make(map[ScopedScope]struct{}),
 	}
 	b.subs[sub] = struct{}{}
 	return sub, nil
@@ -252,6 +301,11 @@ func (b *Broker) Unsubscribe(sub *Subscriber) {
 
 // Publish broadcasts one or more invalidated topics to matching subscribers without blocking.
 func (b *Broker) Publish(topics ...Topic) {
+	b.PublishScoped(ScopedScope{}, topics...)
+}
+
+// PublishScoped broadcasts invalidated topics annotated with workspace/project/domain scope.
+func (b *Broker) PublishScoped(scope ScopedScope, topics ...Topic) {
 	if len(topics) == 0 {
 		return
 	}
@@ -266,8 +320,13 @@ func (b *Broker) Publish(topics ...Topic) {
 	}
 	b.mu.RUnlock()
 
+	var scopePtr *ScopedScope
+	if scope != (ScopedScope{}) {
+		sc := scope
+		scopePtr = &sc
+	}
 	for _, sub := range snapshot {
-		sub.enqueue(topics)
+		sub.enqueue(topics, scopePtr)
 	}
 }
 

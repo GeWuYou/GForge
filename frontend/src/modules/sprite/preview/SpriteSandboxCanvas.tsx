@@ -79,9 +79,14 @@ export function SpriteSandboxCanvas({
   const playerRef = useRef({ x: 0, y: 0, facing: 1, moving: false })
   const keysRef = useRef<Set<string>>(new Set())
 
-  const pngSrc = detail.pngDataUrl.startsWith('data:')
-    ? detail.pngDataUrl
-    : `data:image/png;base64,${detail.pngDataUrl}`
+  const rawPngSrc = detail.previewUrl || detail.pngDataUrl || ''
+  const pngSrc =
+    rawPngSrc.startsWith('data:') ||
+    rawPngSrc.startsWith('/') ||
+    rawPngSrc.startsWith('http://') ||
+    rawPngSrc.startsWith('https://')
+      ? rawPngSrc
+      : `data:image/png;base64,${rawPngSrc}`
 
   const rowFrameCount = getRowFrameCount(detail, activeRow)
 

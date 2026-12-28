@@ -54,7 +54,7 @@ func TestPhaseCMediaHTTPEndpoints(t *testing.T) {
 	pack := audio.SampleAudioPack("combat-sfx", "Combat SFX")
 	packRaw, _ := json.Marshal(pack)
 	saveAu := doJSONReq(t, engine, http.MethodPut, "/api/v1/workspaces/phasec-game/audio/combat-sfx", packRaw, http.StatusOK)
-	if !strings.Contains(saveAu, `data:audio/wav;base64,`) || !strings.Contains(saveAu, `"passed":true`) {
+	if !strings.Contains(saveAu, `/blobs/`) || !strings.Contains(saveAu, `"passed":true`) {
 		t.Fatalf("saveAudioPack unexpected response: %s", saveAu)
 	}
 	listAu := doJSONReq(t, engine, http.MethodGet, "/api/v1/workspaces/phasec-game/audio", nil, http.StatusOK)
@@ -99,7 +99,7 @@ func TestPhaseCMediaHTTPEndpoints(t *testing.T) {
 	// 3. MediaQA: VFX sample, get, audit; Trailer sample (via app), list, get, audit (graceful missing MP4 -> TRL001).
 	vfxSample := doJSONReq(t, engine, http.MethodPost, "/api/v1/workspaces/phasec-game/media-qa/vfx/sample",
 		[]byte(`{"id":"combat-vfx","name":"Combat VFX"}`), http.StatusOK)
-	if !strings.Contains(vfxSample, `data:image/png;base64,`) || !strings.Contains(vfxSample, `"passed":true`) {
+	if !strings.Contains(vfxSample, `/blobs/`) || !strings.Contains(vfxSample, `"passed":true`) {
 		t.Fatalf("createSampleVfx unexpected response: %s", vfxSample)
 	}
 	getVfx := doJSONReq(t, engine, http.MethodGet, "/api/v1/workspaces/phasec-game/media-qa/vfx/combat-vfx", nil, http.StatusOK)

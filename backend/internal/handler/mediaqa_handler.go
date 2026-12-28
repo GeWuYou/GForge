@@ -161,12 +161,15 @@ func mapVfxManifestDetail(d app.VfxManifestDetail) generated.VfxManifestDetailRe
 	previews := make([]generated.VfxSpecimenPreview, 0, len(d.Specimens))
 	for _, p := range d.Specimens {
 		previews = append(previews, generated.VfxSpecimenPreview{
-			Key:      p.Key,
-			Name:     p.Name,
-			Category: p.Category,
-			Path:     p.Path,
-			DataURL:  ptrString(p.DataURL),
-			Sha256:   ptrString(p.SHA256),
+			Key:        p.Key,
+			Name:       p.Name,
+			Category:   p.Category,
+			Path:       p.Path,
+			PreviewURL: ptrString(p.PreviewURL),
+			DataURL:    ptrString(p.DataURL),
+			Sha256:     ptrString(p.SHA256),
+			ByteSize:   ptrInt64(p.ByteSize),
+			MimeType:   ptrString(p.MIMEType),
 		})
 	}
 	return generated.VfxManifestDetailResponse{

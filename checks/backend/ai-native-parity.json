@@ -173,9 +173,41 @@
       "cli": "review list",
       "mcp": "gf_list_reviews"
     },
+    "getWorkspaceReviewSummary": {
+      "cli": "review summary",
+      "mcp": "gf_review_summary"
+    },
+    "batchSaveAssetFeedback": {
+      "cli": "review batch",
+      "mcp": "gf_batch_feedback"
+    },
     "saveAssetFeedback": {
       "cli": "review set",
       "mcp": "gf_save_asset_feedback"
+    },
+    "getWorkspaceContext": {
+      "cli": "context",
+      "mcp": "gf_context"
+    },
+    "listWorkspaceCheckouts": {
+      "cli": "workspace checkouts",
+      "mcp": "gf_list_checkouts"
+    },
+    "activateWorkspaceCheckout": {
+      "cli": "workspace switch-checkout",
+      "mcp": "gf_activate_checkout"
+    },
+    "listObservedAssets": {
+      "cli": "observe",
+      "mcp": "gf_list_observed"
+    },
+    "listStagedBatches": {
+      "cli": "staged list",
+      "mcp": "gf_list_staged"
+    },
+    "createStagedBatch": {
+      "cli": "stage",
+      "mcp": "gf_stage_assets"
     },
     "getDaemonStatus": {
       "cli": "daemon status",

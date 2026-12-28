@@ -5,7 +5,6 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -52,14 +51,17 @@ type MediaQAList struct {
 	TrailerManifests []TrailerManifestSummary `json:"trailerManifests"`
 }
 
-// VfxSpecimenPreview bundles one specimen's metadata and PNG preview data URL.
+// VfxSpecimenPreview bundles one specimen's metadata and blob preview URL.
 type VfxSpecimenPreview struct {
-	Key      string `json:"key"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	Path     string `json:"path"`
-	DataURL  string `json:"dataUrl,omitempty"`
-	SHA256   string `json:"sha256,omitempty"`
+	Key        string `json:"key"`
+	Name       string `json:"name"`
+	Category   string `json:"category"`
+	Path       string `json:"path"`
+	PreviewURL string `json:"previewUrl,omitempty"`
+	DataURL    string `json:"dataUrl,omitempty"`
+	SHA256     string `json:"sha256,omitempty"`
+	ByteSize   int64  `json:"byteSize,omitempty"`
+	MIMEType   string `json:"mimeType,omitempty"`
 }
 
 // VfxManifestDetail bundles a VFX preview manifest, specimen previews, live audit, and feedback.
@@ -357,17 +359,22 @@ func (a *App) buildVfxManifestDetail(
 	}
 	previews := make([]VfxSpecimenPreview, 0, len(manifest.Specimens))
 	for _, spec := range manifest.Specimens {
-		dataURL := ""
+		prevURL := ""
+		var byteSize int64
 		if raw := images[spec.Key]; len(raw) > 0 {
-			dataURL = "data:image/png;base64," + base64.StdEncoding.EncodeToString(raw)
+			u, blobMeta := a.PutWorkspaceBlob(ctx, ws.Slug, ws.Path, raw, spec.Key+".png", "image/png")
+			prevURL = u
+			byteSize = blobMeta.ByteSize
 		}
 		previews = append(previews, VfxSpecimenPreview{
-			Key:      spec.Key,
-			Name:     spec.Name,
-			Category: spec.Category,
-			Path:     spec.Path,
-			DataURL:  dataURL,
-			SHA256:   shaByKey[spec.Key],
+			Key:        spec.Key,
+			Name:       spec.Name,
+			Category:   spec.Category,
+			Path:       spec.Path,
+			PreviewURL: prevURL,
+			SHA256:     shaByKey[spec.Key],
+			ByteSize:   byteSize,
+			MIMEType:   "image/png",
 		})
 	}
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, manifest.ID)

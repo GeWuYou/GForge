@@ -126,9 +126,9 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
                   className="flex h-44 items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] p-3"
                   style={backdropStyle(backdrop)}
                 >
-                  {spec.dataUrl ? (
+                  {spec.previewUrl || spec.dataUrl ? (
                     <img
-                      src={spec.dataUrl}
+                      src={spec.previewUrl || spec.dataUrl}
                       alt={spec.name}
                       className="max-h-full max-w-full object-contain [image-rendering:pixelated]"
                     />

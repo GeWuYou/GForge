@@ -92,22 +92,33 @@ func (a *App) ResolveWorkspace(ctx context.Context, slugOrPath string) (store.Wo
 	if rec, err := a.store.GetWorkspace(ctx, trimmed); err == nil {
 		return rec, nil
 	}
-	abs, err := filepath.Abs(trimmed)
-	if err == nil {
-		if rec, byPathErr := a.store.GetWorkspaceByPath(ctx, abs); byPathErr == nil {
-			return rec, nil
-		}
-		if info, statErr := os.Stat(abs); statErr == nil && info.IsDir() {
-			summary, regErr := a.RegisterWorkspace(ctx, RegisterWorkspaceInput{
-				Path:          abs,
-				InitIfMissing: false,
-			})
-			if regErr == nil {
-				return a.store.GetWorkspace(ctx, summary.Slug)
-			}
-		}
+	if rec, ok := a.resolveWorkspaceByDir(ctx, trimmed); ok {
+		return rec, nil
 	}
 	return store.WorkspaceRecord{}, domain.NotFoundError("workspace not found: "+trimmed, map[string]string{"resource": "workspace", "id": trimmed})
+}
+
+func (a *App) resolveWorkspaceByDir(ctx context.Context, raw string) (store.WorkspaceRecord, bool) {
+	abs, err := filepath.Abs(raw)
+	if err != nil {
+		return store.WorkspaceRecord{}, false
+	}
+	if cfgRoot, found := workspace.FindConfigRoot(abs); found {
+		abs = cfgRoot
+	}
+	if rec, err := a.store.GetWorkspaceByPath(ctx, abs); err == nil {
+		return rec, true
+	}
+	info, statErr := os.Stat(abs)
+	if statErr != nil || !info.IsDir() {
+		return store.WorkspaceRecord{}, false
+	}
+	summary, regErr := a.RegisterWorkspace(ctx, RegisterWorkspaceInput{Path: abs})
+	if regErr != nil {
+		return store.WorkspaceRecord{}, false
+	}
+	rec, err := a.store.GetWorkspace(ctx, summary.Slug)
+	return rec, err == nil
 }
 
 // RegisterWorkspace validates, optionally initializes, registers, and starts watching a workspace.
@@ -138,11 +149,54 @@ func (a *App) RegisterWorkspace(ctx context.Context, in RegisterWorkspaceInput) 
 	if err != nil {
 		return WorkspaceSummary{}, err
 	}
+	a.recordProjectCheckout(ctx, rec, absPath)
 	if a.watcher != nil {
 		_ = a.watcher.Watch(rec.Slug, rec.Path)
 	}
-	a.PublishTopics(ctx, realtime.TopicWorkspace)
+	a.PublishScoped(ctx, realtime.ScopedScope{
+		WorkspaceSlug: rec.Slug,
+		ProjectID:     rec.Slug,
+	}, realtime.TopicWorkspace)
 	return a.summarizeWorkspace(rec, a.StudioBaseURL(ctx)), nil
+}
+
+func (a *App) recordProjectCheckout(ctx context.Context, rec store.WorkspaceRecord, absPath string) {
+	if a.store == nil {
+		return
+	}
+	checkoutID, label, isPrimary := inferCheckoutIdentity(absPath)
+	cfg, _ := workspace.LoadConfig(absPath)
+	reviewURI := ""
+	if cfg.Review != nil {
+		reviewURI = cfg.Review.Store
+	}
+	previewURI := ""
+	if cfg.Preview != nil {
+		previewURI = cfg.Preview.Store
+	}
+	_, _ = a.store.UpsertProjectCheckout(ctx, store.ProjectCheckoutRecord{
+		ProjectID:       rec.Slug,
+		CheckoutID:      checkoutID,
+		Label:           label,
+		Path:            absPath,
+		Branch:          workspace.CurrentGitBranch(ctx, absPath),
+		IsActive:        true,
+		IsPrimary:       isPrimary,
+		ReviewStoreURI:  reviewURI,
+		PreviewStoreURI: previewURI,
+	})
+}
+
+func inferCheckoutIdentity(absPath string) (string, string, bool) {
+	slash := filepath.ToSlash(filepath.Clean(absPath))
+	if idx := strings.LastIndex(slash, "/.worktrees/"); idx >= 0 {
+		slot := strings.Trim(slash[idx+len("/.worktrees/"):], "/")
+		if slot != "" {
+			id := "wt-" + normalizeSlug(slot)
+			return id, "wt/" + slot, false
+		}
+	}
+	return "primary", "primary", true
 }
 
 func resolveWorkspaceIdentity(absPath string, in RegisterWorkspaceInput) (string, string, string, error) {
@@ -226,7 +280,8 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 	if wsSlug == "" {
 		return store.DeliveryRecord{}, domain.InvalidInputError("workspaceSlug or workspacePath is required", nil)
 	}
-	if _, err := a.store.GetWorkspace(ctx, wsSlug); err != nil {
+	wsRec, err := a.store.GetWorkspace(ctx, wsSlug)
+	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return store.DeliveryRecord{}, domain.NotFoundError("workspace not found: "+wsSlug, map[string]string{"resource": "workspace", "id": wsSlug})
 		}
@@ -237,11 +292,23 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 	if title == "" {
 		title = fmt.Sprintf("%s / %s", wsSlug, targetID)
 	}
-	base := a.StudioBaseURL(ctx)
 	deliveryID := ""
 	if u, idErr := uuid.NewV7(); idErr == nil {
 		deliveryID = u.String()
 	}
+	relArtifacts := make([]string, 0, len(in.ArtifactPaths))
+	for _, ap := range in.ArtifactPaths {
+		trimmed := strings.TrimSpace(ap)
+		if trimmed == "" {
+			continue
+		}
+		if rel, rErr := filepath.Rel(wsRec.Path, trimmed); rErr == nil && !strings.HasPrefix(rel, "..") {
+			relArtifacts = append(relArtifacts, filepath.ToSlash(rel))
+		} else {
+			relArtifacts = append(relArtifacts, filepath.ToSlash(trimmed))
+		}
+	}
+	// Persist transport-independent relative studioPath; HTTP/CLI callers may resolve against StudioBaseURL.
 	created, err := a.store.CreateDelivery(ctx, store.DeliveryRecord{
 		ID:            deliveryID,
 		WorkspaceSlug: wsSlug,
@@ -249,13 +316,18 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 		TargetID:      targetID,
 		Title:         title,
 		Summary:       strings.TrimSpace(in.Summary),
-		StudioURL:     assetStudioURL(base, wsSlug, dom, targetID, deliveryID),
-		ArtifactPaths: in.ArtifactPaths,
+		StudioURL:     RelativeStudioPath(wsSlug, dom, targetID, deliveryID),
+		ArtifactPaths: relArtifacts,
 	})
 	if err != nil {
 		return store.DeliveryRecord{}, err
 	}
-	a.PublishTopics(ctx, realtime.TopicDelivery)
+	a.PublishScoped(ctx, realtime.ScopedScope{
+		WorkspaceSlug: wsSlug,
+		ProjectID:     wsSlug,
+		Domain:        dom,
+		TargetID:      targetID,
+	}, realtime.TopicDelivery)
 	return created, nil
 }
 
@@ -313,6 +385,24 @@ func (a *App) summarizeWorkspace(rec store.WorkspaceRecord, baseURL string) Work
 	}
 	if items, err := workspace.ListTrailerManifests(rec.Path); err == nil {
 		mediaQaCount += len(items)
+	}
+	if cat, err := workspace.ObserveWorkspace(context.Background(), rec.Path, ""); err == nil {
+		for _, a := range cat.Assets {
+			switch a.Domain {
+			case DomainPalette:
+				paletteCount++
+			case DomainUIChrome:
+				uiChromeCount++
+			case DomainSprite:
+				spriteCount++
+			case DomainAudio:
+				audioCount++
+			case DomainPortrait:
+				portraitCount++
+			case DomainMediaQA:
+				mediaQaCount++
+			}
+		}
 	}
 	return WorkspaceSummary{
 		Slug:          rec.Slug,

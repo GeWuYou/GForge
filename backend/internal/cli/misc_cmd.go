@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
 func (rt *Runtime) runInit(ctx context.Context, args []string) error {
@@ -18,6 +19,8 @@ func (rt *Runtime) runInit(ctx context.Context, args []string) error {
 	slugFlag := fs.String("slug", "", "workspace slug")
 	nameFlag := fs.String("name", "", "workspace display name")
 	engineFlag := fs.String("engine", "gframework", "engine target: godot4, gframework, generic")
+	detectFlag := fs.Bool("detect", false, "auto-detect existing repo assets and write observe-mode gforge.toml v2")
+	forceFlag := fs.Bool("force", false, "overwrite existing gforge.toml when used with --detect")
 	pos, err := splitFlagsAndPositionals(fs, args)
 	if err != nil {
 		return err
@@ -25,6 +28,14 @@ func (rt *Runtime) runInit(ctx context.Context, args []string) error {
 	target := *pathFlag
 	if len(pos) > 0 {
 		target = pos[0]
+	}
+	if *detectFlag {
+		if _, loadErr := workspace.LoadConfig(target); loadErr != nil || *forceFlag {
+			detected := workspace.DetectConfig(target, *slugFlag, *nameFlag, *engineFlag)
+			if saveErr := workspace.SaveConfig(target, detected); saveErr != nil {
+				return saveErr
+			}
+		}
 	}
 	summary, err := rt.App.RegisterWorkspace(ctx, app.RegisterWorkspaceInput{
 		Path:          target,
@@ -103,9 +114,59 @@ func (rt *Runtime) runWorkspace(ctx context.Context, args []string) error {
 		return rt.runWorkspaceShow(ctx, args[1:])
 	case "remove":
 		return rt.runWorkspaceRemove(ctx, args[1:])
+	case "checkouts":
+		return rt.runWorkspaceCheckouts(ctx, args[1:])
+	case "switch-checkout":
+		return rt.runWorkspaceSwitchCheckout(ctx, args[1:])
 	default:
 		return fmt.Errorf("unknown workspace subcommand %q", args[0])
 	}
+}
+
+func (rt *Runtime) runWorkspaceCheckouts(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("workspace checkouts", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil {
+		return err
+	}
+	wsArg := *wsFlag
+	if wsArg == "" && len(pos) > 0 {
+		wsArg = pos[0]
+	}
+	items, err := rt.App.ListProjectCheckouts(ctx, defaultWorkspaceArg(wsArg))
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"checkouts": items})
+	}
+	for _, c := range items {
+		mark := " "
+		if c.IsActive {
+			mark = "*"
+		}
+		_, _ = fmt.Fprintf(rt.Stdout, "%s %-14s %-18s %s\n", mark, c.CheckoutID, c.Branch, c.Path)
+	}
+	return nil
+}
+
+func (rt *Runtime) runWorkspaceSwitchCheckout(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("workspace switch-checkout", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil || len(pos) == 0 {
+		return errors.New("workspace switch-checkout requires <checkoutId>")
+	}
+	rec, err := rt.App.ActivateProjectCheckout(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, rec)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Activated checkout %s (%s) -> %s\n", rec.CheckoutID, rec.Branch, rec.Path)
+	return err
 }
 
 func (rt *Runtime) runWorkspaceList(ctx context.Context, args []string) error {

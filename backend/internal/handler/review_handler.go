@@ -23,7 +23,13 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 	if req.Params.Status != nil {
 		statusFilter = string(*req.Params.Status)
 	}
-	items, err := s.app.ListWorkspaceReviews(requestContext(ctx), req.Slug, domFilter, statusFilter)
+	items, err := s.app.ListWorkspaceReviewsWithOptions(requestContext(ctx), req.Slug, app.ReviewListOptions{
+		Domain:         domFilter,
+		Status:         statusFilter,
+		ChangedOnly:    derefBool(req.Params.ChangedOnly),
+		FailedOnly:     derefBool(req.Params.FailedOnly),
+		ReviewStoreURI: derefString(req.Params.ReviewStore),
+	})
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.ListWorkspaceReviews404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -39,19 +45,89 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 		if parseErr != nil {
 			ts = time.Now().UTC()
 		}
-		out = append(out, generated.ReviewItem{
-			Domain:      generated.ReviewItemDomain(it.Domain),
-			TargetID:    it.TargetID,
-			Name:        it.Name,
-			Status:      generated.ReviewItemStatus(it.Status),
-			Notes:       ptrString(it.Notes),
-			AuditPassed: it.AuditPassed,
-			FailCount:   it.FailCount,
-			StudioURL:   it.StudioURL,
-			UpdatedAt:   ts,
-		})
+		item := generated.ReviewItem{
+			Domain:         generated.ReviewItemDomain(it.Domain),
+			TargetID:       it.TargetID,
+			Name:           it.Name,
+			RelPath:        ptrString(it.RelPath),
+			Kind:           ptrString(it.Kind),
+			Status:         generated.ReviewItemStatus(it.Status),
+			Notes:          ptrString(it.Notes),
+			AuditPassed:    it.AuditPassed,
+			FailCount:      it.FailCount,
+			ContentSha256:  ptrString(it.ContentSHA256),
+			GitStatus:      ptrString(it.GitStatus),
+			Origin:         ptrString(it.Origin),
+			PreviewURL:     ptrString(it.PreviewURL),
+			HeadPreviewURL: ptrString(it.HeadPreviewURL),
+			MimeType:       ptrString(it.MIMEType),
+			StoreURI:       ptrString(it.StoreURI),
+			StudioPath:     ptrString(it.StudioPath),
+			StudioURL:      it.StudioURL,
+			UpdatedAt:      ts,
+		}
+		if it.Stale {
+			st := true
+			item.Stale = &st
+		}
+		if len(it.SubTarget) > 0 {
+			sub := it.SubTarget
+			item.SubTarget = &sub
+		}
+		out = append(out, item)
 	}
 	return generated.ListWorkspaceReviews200JSONResponse(generated.ReviewListResponse{Reviews: out}), nil
+}
+
+// GetWorkspaceReviewSummary handles GET /api/v1/workspaces/{slug}/reviews/summary.
+func (s *Server) GetWorkspaceReviewSummary(ctx context.Context, req generated.GetWorkspaceReviewSummaryRequestObject) (generated.GetWorkspaceReviewSummaryResponseObject, error) {
+	sum, err := s.app.GetWorkspaceReviewSummary(requestContext(ctx), req.Slug, derefString(req.Params.ReviewStore))
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return generated.GetWorkspaceReviewSummary404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		return nil, err
+	}
+	return generated.GetWorkspaceReviewSummary200JSONResponse(mapReviewSummary(sum)), nil
+}
+
+// BatchSaveAssetFeedback handles POST /api/v1/workspaces/{slug}/reviews/batch.
+func (s *Server) BatchSaveAssetFeedback(ctx context.Context, req generated.BatchSaveAssetFeedbackRequestObject) (generated.BatchSaveAssetFeedbackResponseObject, error) {
+	if req.Body == nil {
+		return generated.BatchSaveAssetFeedback400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("batch items are required", nil))}, nil
+	}
+	items := make([]app.BatchFeedbackItem, 0, len(req.Body.Items))
+	for _, raw := range req.Body.Items {
+		var sub map[string]any
+		if raw.SubTarget != nil {
+			sub = *raw.SubTarget
+		}
+		items = append(items, app.BatchFeedbackItem{
+			Domain:        string(raw.Domain),
+			TargetID:      raw.TargetID,
+			Status:        string(raw.Status),
+			Notes:         derefString(raw.Notes),
+			DetailJSON:    derefString(raw.DetailJSON),
+			ContentSHA256: derefString(raw.ContentSha256),
+			Origin:        derefString(raw.Origin),
+			SubTarget:     sub,
+		})
+	}
+	saved, err := s.app.BatchSaveAssetFeedback(requestContext(ctx), req.Slug, items, derefString(req.Body.ReviewStore))
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return generated.BatchSaveAssetFeedback404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if isBadRequest(err) {
+			return generated.BatchSaveAssetFeedback400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		}
+		return nil, err
+	}
+	out := make([]generated.AssetFeedback, 0, len(saved))
+	for _, fb := range saved {
+		out = append(out, mapAssetFeedback(fb))
+	}
+	return generated.BatchSaveAssetFeedback200JSONResponse(generated.BatchSaveAssetFeedbackResponse{Saved: out}), nil
 }
 
 // SaveAssetFeedback handles PUT /api/v1/workspaces/{slug}/reviews/{domain}/{id}.
@@ -59,7 +135,11 @@ func (s *Server) SaveAssetFeedback(ctx context.Context, req generated.SaveAssetF
 	if req.Body == nil {
 		return generated.SaveAssetFeedback400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("feedback body is required", nil))}, nil
 	}
-	saved, err := s.app.SaveAssetFeedback(
+	var sub map[string]any
+	if req.Body.SubTarget != nil {
+		sub = *req.Body.SubTarget
+	}
+	saved, err := s.app.SaveAssetFeedbackWithOptions(
 		requestContext(ctx),
 		req.Slug,
 		string(req.Domain),
@@ -67,6 +147,12 @@ func (s *Server) SaveAssetFeedback(ctx context.Context, req generated.SaveAssetF
 		string(req.Body.Status),
 		derefString(req.Body.Notes),
 		derefString(req.Body.DetailJSON),
+		app.SaveFeedbackOptions{
+			ContentSHA256:  derefString(req.Body.ContentSha256),
+			Origin:         derefString(req.Body.Origin),
+			SubTarget:      sub,
+			ReviewStoreURI: derefString(req.Body.ReviewStore),
+		},
 	)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -85,12 +171,20 @@ func mapAssetFeedback(fb app.AssetFeedback) generated.AssetFeedback {
 	if err != nil {
 		ts = time.Now().UTC()
 	}
-	return generated.AssetFeedback{
-		Domain:     generated.AssetFeedbackDomain(fb.Domain),
-		TargetID:   fb.TargetID,
-		Status:     generated.AssetFeedbackStatus(fb.Status),
-		Notes:      ptrString(fb.Notes),
-		DetailJSON: ptrString(fb.DetailJSON),
-		UpdatedAt:  ts,
+	out := generated.AssetFeedback{
+		Domain:        generated.AssetFeedbackDomain(fb.Domain),
+		TargetID:      fb.TargetID,
+		Status:        generated.AssetFeedbackStatus(fb.Status),
+		Notes:         ptrString(fb.Notes),
+		DetailJSON:    ptrString(fb.DetailJSON),
+		ContentSha256: ptrString(fb.ContentSHA256),
+		Origin:        ptrString(fb.Origin),
+		StoreURI:      ptrString(fb.StoreURI),
+		UpdatedAt:     ts,
 	}
+	if len(fb.SubTarget) > 0 {
+		sub := fb.SubTarget
+		out.SubTarget = &sub
+	}
+	return out
 }

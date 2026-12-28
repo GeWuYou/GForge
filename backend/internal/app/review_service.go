@@ -11,14 +11,10 @@ import (
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/domain"
-	"github.com/GeWuYou/GForge/internal/domain/audio"
-	"github.com/GeWuYou/GForge/internal/domain/mediaqa"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
-	"github.com/GeWuYou/GForge/internal/domain/portrait"
-	"github.com/GeWuYou/GForge/internal/domain/sprite"
-	"github.com/GeWuYou/GForge/internal/domain/uichrome"
 	"github.com/GeWuYou/GForge/internal/realtime"
 	"github.com/GeWuYou/GForge/internal/store"
+	"github.com/GeWuYou/GForge/internal/store/reviewstore"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
@@ -34,67 +30,122 @@ const (
 
 // AssetFeedback represents unified human review feedback for any asset domain.
 type AssetFeedback struct {
-	Domain     string `json:"domain"`
-	TargetID   string `json:"targetId"`
-	Status     string `json:"status"`
-	Notes      string `json:"notes,omitempty"`
-	DetailJSON string `json:"detailJson,omitempty"`
-	UpdatedAt  string `json:"updatedAt"`
+	Domain        string         `json:"domain"`
+	TargetID      string         `json:"targetId"`
+	Status        string         `json:"status"`
+	Notes         string         `json:"notes,omitempty"`
+	DetailJSON    string         `json:"detailJson,omitempty"`
+	ContentSHA256 string         `json:"contentSha256,omitempty"`
+	Origin        string         `json:"origin,omitempty"`
+	SubTarget     map[string]any `json:"subTarget,omitempty"`
+	StoreURI      string         `json:"storeUri,omitempty"`
+	UpdatedAt     string         `json:"updatedAt"`
 }
 
-// ReviewItem aggregates status, audit outcome, and Studio deep-link for any workspace asset.
+// ReviewItem aggregates status, audit outcome, preview URL, git diff status, and deep-link for any asset.
 type ReviewItem struct {
-	Domain      string `json:"domain"`
-	TargetID    string `json:"targetId"`
-	Name        string `json:"name"`
-	Status      string `json:"status"`
-	Notes       string `json:"notes,omitempty"`
-	AuditPassed bool   `json:"auditPassed"`
-	FailCount   int    `json:"failCount"`
-	StudioURL   string `json:"studioUrl"`
-	UpdatedAt   string `json:"updatedAt"`
+	Domain         string         `json:"domain"`
+	TargetID       string         `json:"targetId"`
+	Name           string         `json:"name"`
+	RelPath        string         `json:"relPath,omitempty"`
+	Kind           string         `json:"kind,omitempty"`
+	Status         string         `json:"status"`
+	Notes          string         `json:"notes,omitempty"`
+	AuditPassed    bool           `json:"auditPassed"`
+	FailCount      int            `json:"failCount"`
+	ContentSHA256  string         `json:"contentSha256,omitempty"`
+	Stale          bool           `json:"stale,omitempty"`
+	GitStatus      string         `json:"gitStatus,omitempty"`
+	Origin         string         `json:"origin,omitempty"`
+	PreviewURL     string         `json:"previewUrl,omitempty"`
+	HeadPreviewURL string         `json:"headPreviewUrl,omitempty"`
+	MIMEType       string         `json:"mimeType,omitempty"`
+	SubTarget      map[string]any `json:"subTarget,omitempty"`
+	StoreURI       string         `json:"storeUri,omitempty"`
+	StudioPath     string         `json:"studioPath,omitempty"`
+	StudioURL      string         `json:"studioUrl"`
+	UpdatedAt      string         `json:"updatedAt"`
 }
 
-// ListWorkspaceReviews aggregates palette, ui-chrome, and sprite assets in a workspace
-// into a unified review queue optionally filtered by domain and review status.
+// ReviewSummary provides fast aggregate review counts for sidebar badges and AI context snapshots.
+type ReviewSummary struct {
+	Total         int    `json:"total"`
+	Pending       int    `json:"pending"`
+	Approved      int    `json:"approved"`
+	Revise        int    `json:"revise"`
+	Dropped       int    `json:"dropped"`
+	FailedGates   int    `json:"failedGates"`
+	ChangedVsHead int    `json:"changedVsHead"`
+	Stale         int    `json:"stale"`
+	StoreURI      string `json:"storeUri"`
+}
+
+// ReviewListOptions configures filtering and pluggable store selection for review queries.
+type ReviewListOptions struct {
+	Domain         string
+	Status         string
+	ChangedOnly    bool
+	FailedOnly     bool
+	ReviewStoreURI string
+}
+
+// SaveFeedbackOptions configures optional structured anchors and pluggable review store target.
+type SaveFeedbackOptions struct {
+	ContentSHA256  string
+	Origin         string
+	SubTarget      map[string]any
+	ReviewStoreURI string
+}
+
+// BatchFeedbackItem describes one verdict inside a batch update request.
+type BatchFeedbackItem struct {
+	Domain        string         `json:"domain"`
+	TargetID      string         `json:"targetId"`
+	Status        string         `json:"status"`
+	Notes         string         `json:"notes,omitempty"`
+	DetailJSON    string         `json:"detailJson,omitempty"`
+	ContentSHA256 string         `json:"contentSha256,omitempty"`
+	Origin        string         `json:"origin,omitempty"`
+	SubTarget     map[string]any `json:"subTarget,omitempty"`
+}
+
+// ListWorkspaceReviews aggregates managed, observed, and staged assets into a fast cached review queue.
 func (a *App) ListWorkspaceReviews(ctx context.Context, slugOrPath, domainFilter, statusFilter string) ([]ReviewItem, error) {
+	return a.ListWorkspaceReviewsWithOptions(ctx, slugOrPath, ReviewListOptions{
+		Domain: domainFilter,
+		Status: statusFilter,
+	})
+}
+
+// ListWorkspaceReviewsWithOptions lists workspace reviews with git-diff, failure, and custom ReviewStore filters.
+func (a *App) ListWorkspaceReviewsWithOptions(ctx context.Context, slugOrPath string, opts ReviewListOptions) ([]ReviewItem, error) {
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return nil, err
 	}
-	domFilter := strings.TrimSpace(domainFilter)
+	domFilter := strings.TrimSpace(opts.Domain)
 	if domFilter != "" && !isValidAssetDomain(domFilter) {
 		return nil, domain.InvalidInputError("unsupported review domain filter: "+domFilter, nil)
 	}
-	stFilter := strings.TrimSpace(statusFilter)
+	stFilter := strings.TrimSpace(opts.Status)
 	if stFilter != "" && !isValidReviewStatus(stFilter) {
 		return nil, domain.InvalidInputError("unsupported review status filter: "+stFilter, nil)
 	}
 
-	base := a.StudioBaseURL(ctx)
-	items := make([]ReviewItem, 0)
-	if domFilter == "" || domFilter == DomainPalette {
-		items = append(items, a.collectPaletteReviews(ctx, ws, base)...)
-	}
-	if domFilter == "" || domFilter == DomainUIChrome {
-		items = append(items, a.collectUIChromeReviews(ctx, ws, base)...)
-	}
-	if domFilter == "" || domFilter == DomainSprite {
-		items = append(items, a.collectSpriteReviews(ctx, ws, base)...)
-	}
-	if domFilter == "" || domFilter == DomainAudio {
-		items = append(items, a.collectAudioReviews(ctx, ws, base)...)
-	}
-	if domFilter == "" || domFilter == DomainPortrait {
-		items = append(items, a.collectPortraitReviews(ctx, ws, base)...)
-	}
-	if domFilter == "" || domFilter == DomainMediaQA {
-		items = append(items, a.collectMediaQAReviews(ctx, ws, base)...)
+	_, items, _, err := a.collectAllWorkspaceReviewItems(ctx, ws, domFilter, opts.ReviewStoreURI)
+	if err != nil {
+		return nil, err
 	}
 
 	filtered := items[:0]
 	for _, it := range items {
 		if stFilter != "" && it.Status != stFilter {
+			continue
+		}
+		if opts.ChangedOnly && (it.GitStatus == "" || it.GitStatus == "clean") {
+			continue
+		}
+		if opts.FailedOnly && it.AuditPassed && it.FailCount == 0 {
 			continue
 		}
 		filtered = append(filtered, it)
@@ -108,9 +159,95 @@ func (a *App) ListWorkspaceReviews(ctx context.Context, slugOrPath, domainFilter
 	return filtered, nil
 }
 
+// GetWorkspaceReviewSummary returns lightweight aggregate review counts for sidebar badges and context digests.
+func (a *App) GetWorkspaceReviewSummary(ctx context.Context, slugOrPath, reviewStoreURI string) (ReviewSummary, error) {
+	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
+	if err != nil {
+		return ReviewSummary{}, err
+	}
+	summary, _, _, err := a.computeReviewSummaryAndCounts(ctx, ws, reviewStoreURI)
+	return summary, err
+}
+
+func (a *App) computeReviewSummaryAndCounts(ctx context.Context, ws store.WorkspaceRecord, reviewStoreURI string) (ReviewSummary, []ReviewItem, []string, error) {
+	storeURI, items, warnings, err := a.collectAllWorkspaceReviewItems(ctx, ws, "", reviewStoreURI)
+	if err != nil {
+		return ReviewSummary{}, nil, nil, err
+	}
+	sum := ReviewSummary{Total: len(items), StoreURI: storeURI}
+	for _, it := range items {
+		switch it.Status {
+		case palette.FeedbackApproved:
+			sum.Approved++
+		case palette.FeedbackRevise:
+			sum.Revise++
+		case palette.FeedbackDropped:
+			sum.Dropped++
+		default:
+			sum.Pending++
+		}
+		if !it.AuditPassed || it.FailCount > 0 {
+			sum.FailedGates++
+		}
+		if it.GitStatus != "" && it.GitStatus != "clean" {
+			sum.ChangedVsHead++
+		}
+		if it.Stale {
+			sum.Stale++
+		}
+	}
+	return sum, items, warnings, nil
+}
+
+func (a *App) collectAllWorkspaceReviewItems(ctx context.Context, ws store.WorkspaceRecord, domFilter, reviewStoreURI string) (string, []ReviewItem, []string, error) {
+	_, resolvedStoreURI, _ := a.OpenReviewStore(ws.Slug, ws.Path, reviewStoreURI)
+	revMap := a.loadReviewMap(ctx, ws, reviewStoreURI)
+	base := a.StudioBaseURL(ctx)
+
+	items := make([]ReviewItem, 0)
+	seen := make(map[string]struct{})
+	appendUnique := func(batch []ReviewItem) {
+		for _, it := range batch {
+			k := it.Domain + "\x00" + it.TargetID
+			if _, dup := seen[k]; dup {
+				continue
+			}
+			seen[k] = struct{}{}
+			items = append(items, it)
+		}
+	}
+
+	if domFilter == "" || domFilter == DomainPalette {
+		appendUnique(a.collectPaletteReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+	}
+	if domFilter == "" || domFilter == DomainUIChrome {
+		appendUnique(a.collectUIChromeReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+	}
+	if domFilter == "" || domFilter == DomainSprite {
+		appendUnique(a.collectSpriteReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+	}
+	if domFilter == "" || domFilter == DomainAudio {
+		appendUnique(a.collectAudioReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+	}
+	if domFilter == "" || domFilter == DomainPortrait {
+		appendUnique(a.collectPortraitReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+	}
+	if domFilter == "" || domFilter == DomainMediaQA {
+		appendUnique(a.collectMediaQAReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+	}
+
+	obsItems, warnings := a.collectObservedAndStagedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap)
+	appendUnique(obsItems)
+	return resolvedStoreURI, items, warnings, nil
+}
+
 // SaveAssetFeedback saves human review feedback for any supported asset domain.
-// For palettes, it delegates to SavePaletteFeedback so disk JSON and SQLite remain synchronized.
 func (a *App) SaveAssetFeedback(ctx context.Context, slugOrPath, domainName, targetID, status, notes, detailJSON string) (AssetFeedback, error) {
+	return a.SaveAssetFeedbackWithOptions(ctx, slugOrPath, domainName, targetID, status, notes, detailJSON, SaveFeedbackOptions{})
+}
+
+// SaveAssetFeedbackWithOptions persists structured review feedback to the active pluggable ReviewStore.
+func (a *App) SaveAssetFeedbackWithOptions(ctx context.Context, slugOrPath, domainName, targetID, status, notes, detailJSON string, opts SaveFeedbackOptions) (AssetFeedback, error) {
 	dom := strings.TrimSpace(domainName)
 	if !isValidAssetDomain(dom) {
 		return AssetFeedback{}, domain.InvalidInputError("unsupported review domain: "+dom, nil)
@@ -127,36 +264,49 @@ func (a *App) SaveAssetFeedback(ctx context.Context, slugOrPath, domainName, tar
 		return AssetFeedback{}, domain.InvalidInputError("unsupported review status: "+st, nil)
 	}
 
-	if dom == DomainPalette {
-		var biomeNotes []palette.FeedbackNote
-		if strings.TrimSpace(detailJSON) != "" {
-			_ = json.Unmarshal([]byte(detailJSON), &biomeNotes)
-		}
-		saved, err := a.SavePaletteFeedback(ctx, slugOrPath, tid, palette.Feedback{
-			Status:     st,
-			Notes:      notes,
-			BiomeNotes: biomeNotes,
-		})
-		if err != nil {
-			return AssetFeedback{}, err
-		}
-		return AssetFeedback{
-			Domain:     DomainPalette,
-			TargetID:   tid,
-			Status:     saved.Status,
-			Notes:      saved.Notes,
-			DetailJSON: detailJSON,
-			UpdatedAt:  saved.UpdatedAt,
-		}, nil
-	}
-
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return AssetFeedback{}, err
 	}
-	updatedAt := time.Now().UTC().Format(time.RFC3339)
-	if a.store != nil {
-		rec, upErr := a.store.UpsertAssetFeedback(ctx, store.AssetFeedbackRecord{
+
+	// Keep palette feedback disk JSON in sync when saving a managed palette.
+	if dom == DomainPalette {
+		if _, _, pErr := workspace.LoadPalette(ws.Path, tid); pErr == nil {
+			var biomeNotes []palette.FeedbackNote
+			if strings.TrimSpace(detailJSON) != "" {
+				_ = json.Unmarshal([]byte(detailJSON), &biomeNotes)
+			}
+			_, _ = a.SavePaletteFeedback(ctx, slugOrPath, tid, palette.Feedback{
+				Status:     st,
+				Notes:      notes,
+				BiomeNotes: biomeNotes,
+			})
+		}
+	}
+
+	rs, storeURI, err := a.OpenReviewStore(ws.Slug, ws.Path, opts.ReviewStoreURI)
+	if err != nil {
+		return AssetFeedback{}, err
+	}
+	rec, err := rs.Upsert(ctx, reviewstore.ReviewRecord{
+		ProjectID:     ws.Slug,
+		Domain:        dom,
+		RelAssetID:    tid,
+		ContentSHA256: strings.TrimSpace(opts.ContentSHA256),
+		Status:        st,
+		Notes:         notes,
+		Origin:        strings.TrimSpace(opts.Origin),
+		SubTarget:     opts.SubTarget,
+		DetailJSON:    detailJSON,
+		UpdatedAt:     time.Now().UTC(),
+	})
+	if err != nil {
+		return AssetFeedback{}, err
+	}
+
+	// Also mirror into legacy SQLite index when using default local store for compatibility.
+	if a.store != nil && storeURI == reviewstore.DefaultURI {
+		_, _ = a.store.UpsertAssetFeedback(ctx, store.AssetFeedbackRecord{
 			WorkspaceSlug: ws.Slug,
 			Domain:        dom,
 			TargetID:      tid,
@@ -164,24 +314,142 @@ func (a *App) SaveAssetFeedback(ctx context.Context, slugOrPath, domainName, tar
 			Notes:         notes,
 			DetailJSON:    detailJSON,
 		})
-		if upErr != nil {
-			return AssetFeedback{}, upErr
-		}
-		updatedAt = rec.UpdatedAt.UTC().Format(time.RFC3339)
 	}
 
-	a.PublishTopics(ctx, topicForDomain(dom), realtime.TopicDelivery)
+	a.PublishScoped(ctx, realtime.ScopedScope{
+		WorkspaceSlug: ws.Slug,
+		ProjectID:     ws.Slug,
+		Domain:        dom,
+		TargetID:      tid,
+	}, topicForDomain(dom), realtime.TopicDelivery)
+
 	return AssetFeedback{
-		Domain:     dom,
-		TargetID:   tid,
-		Status:     st,
-		Notes:      notes,
-		DetailJSON: detailJSON,
-		UpdatedAt:  updatedAt,
+		Domain:        dom,
+		TargetID:      tid,
+		Status:        rec.Status,
+		Notes:         rec.Notes,
+		DetailJSON:    rec.DetailJSON,
+		ContentSHA256: rec.ContentSHA256,
+		Origin:        rec.Origin,
+		SubTarget:     rec.SubTarget,
+		StoreURI:      storeURI,
+		UpdatedAt:     rec.UpdatedAt.UTC().Format(time.RFC3339),
 	}, nil
 }
 
+// BatchSaveAssetFeedback persists multiple review verdicts in one atomic store operation.
+func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, items []BatchFeedbackItem, reviewStoreURI string) ([]AssetFeedback, error) {
+	if len(items) == 0 {
+		return []AssetFeedback{}, nil
+	}
+	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
+	if err != nil {
+		return nil, err
+	}
+	rs, storeURI, err := a.OpenReviewStore(ws.Slug, ws.Path, reviewStoreURI)
+	if err != nil {
+		return nil, err
+	}
+	recs := make([]reviewstore.ReviewRecord, 0, len(items))
+	topicsSet := map[realtime.Topic]struct{}{realtime.TopicDelivery: {}}
+	now := time.Now().UTC()
+	for _, it := range items {
+		dom := strings.TrimSpace(it.Domain)
+		if !isValidAssetDomain(dom) {
+			return nil, domain.InvalidInputError("unsupported review domain: "+dom, nil)
+		}
+		tid := strings.TrimSpace(it.TargetID)
+		if tid == "" {
+			return nil, domain.InvalidInputError("review targetId is required", nil)
+		}
+		st := strings.TrimSpace(it.Status)
+		if st == "" {
+			st = palette.FeedbackPending
+		}
+		if !isValidReviewStatus(st) {
+			return nil, domain.InvalidInputError("unsupported review status: "+st, nil)
+		}
+		recs = append(recs, reviewstore.ReviewRecord{
+			ProjectID:     ws.Slug,
+			Domain:        dom,
+			RelAssetID:    tid,
+			ContentSHA256: strings.TrimSpace(it.ContentSHA256),
+			Status:        st,
+			Notes:         it.Notes,
+			Origin:        strings.TrimSpace(it.Origin),
+			SubTarget:     it.SubTarget,
+			DetailJSON:    it.DetailJSON,
+			UpdatedAt:     now,
+		})
+		topicsSet[topicForDomain(dom)] = struct{}{}
+	}
+
+	saved, err := rs.BatchUpsert(ctx, recs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AssetFeedback, 0, len(saved))
+	for _, r := range saved {
+		out = append(out, AssetFeedback{
+			Domain:        r.Domain,
+			TargetID:      r.RelAssetID,
+			Status:        r.Status,
+			Notes:         r.Notes,
+			DetailJSON:    r.DetailJSON,
+			ContentSHA256: r.ContentSHA256,
+			Origin:        r.Origin,
+			SubTarget:     r.SubTarget,
+			StoreURI:      storeURI,
+			UpdatedAt:     r.UpdatedAt.UTC().Format(time.RFC3339),
+		})
+	}
+	topics := make([]realtime.Topic, 0, len(topicsSet))
+	for t := range topicsSet {
+		topics = append(topics, t)
+	}
+	a.PublishScoped(ctx, realtime.ScopedScope{
+		WorkspaceSlug: ws.Slug,
+		ProjectID:     ws.Slug,
+	}, topics...)
+	return out, nil
+}
+
+// SyncWorkspaceReviews copies review records from fromURI to toURI for a workspace.
+func (a *App) SyncWorkspaceReviews(ctx context.Context, slugOrPath, fromURI, toURI string) (int, error) {
+	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
+	if err != nil {
+		return 0, err
+	}
+	src, _, err := a.OpenReviewStore(ws.Slug, ws.Path, fromURI)
+	if err != nil {
+		return 0, err
+	}
+	dst, _, err := a.OpenReviewStore(ws.Slug, ws.Path, toURI)
+	if err != nil {
+		return 0, err
+	}
+	return reviewstore.Sync(ctx, ws.Slug, src, dst)
+}
+
 func (a *App) getStoredAssetFeedback(ctx context.Context, slug, domainName, targetID string) AssetFeedback {
+	if ws, err := a.store.GetWorkspace(ctx, slug); err == nil {
+		if rs, uri, rErr := a.OpenReviewStore(ws.Slug, ws.Path, ""); rErr == nil {
+			if rec, ok, gErr := rs.Get(ctx, ws.Slug, domainName, targetID); gErr == nil && ok {
+				return AssetFeedback{
+					Domain:        domainName,
+					TargetID:      targetID,
+					Status:        rec.Status,
+					Notes:         rec.Notes,
+					DetailJSON:    rec.DetailJSON,
+					ContentSHA256: rec.ContentSHA256,
+					Origin:        rec.Origin,
+					SubTarget:     rec.SubTarget,
+					StoreURI:      uri,
+					UpdatedAt:     rec.UpdatedAt.UTC().Format(time.RFC3339),
+				}
+			}
+		}
+	}
 	if a.store != nil {
 		if rec, err := a.store.GetAssetFeedback(ctx, slug, domainName, targetID); err == nil {
 			return AssetFeedback{
@@ -190,6 +458,7 @@ func (a *App) getStoredAssetFeedback(ctx context.Context, slug, domainName, targ
 				Status:     rec.Status,
 				Notes:      rec.Notes,
 				DetailJSON: rec.DetailJSON,
+				StoreURI:   "sqlite://",
 				UpdatedAt:  rec.UpdatedAt.UTC().Format(time.RFC3339),
 			}
 		}
@@ -199,243 +468,5 @@ func (a *App) getStoredAssetFeedback(ctx context.Context, slug, domainName, targ
 		TargetID:  targetID,
 		Status:    palette.FeedbackPending,
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
-	}
-}
-
-func (a *App) collectPaletteReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
-	files, err := workspace.ListPalettes(ws.Path)
-	if err != nil {
-		return nil
-	}
-	out := make([]ReviewItem, 0, len(files))
-	for _, f := range files {
-		audit := palette.AuditTheme(f.Spec)
-		fb, _ := a.GetPaletteFeedback(ctx, ws.Slug, f.ID)
-		out = append(out, ReviewItem{
-			Domain:      DomainPalette,
-			TargetID:    f.ID,
-			Name:        f.Name,
-			Status:      fb.Status,
-			Notes:       fb.Notes,
-			AuditPassed: audit.Passed,
-			FailCount:   audit.FailCount,
-			StudioURL:   paletteStudioURL(base, ws.Slug, f.ID, ""),
-			UpdatedAt:   fb.UpdatedAt,
-		})
-	}
-	return out
-}
-
-func (a *App) collectUIChromeReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
-	files, err := workspace.ListUIChromes(ws.Path)
-	if err != nil {
-		return nil
-	}
-	out := make([]ReviewItem, 0, len(files))
-	for _, f := range files {
-		ramp := resolveChromeRamp(ws.Path, f.Spec)
-		audit := uichrome.AuditChromeSpec(f.Spec, ramp)
-		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainUIChrome, f.ID)
-		out = append(out, ReviewItem{
-			Domain:      DomainUIChrome,
-			TargetID:    f.ID,
-			Name:        f.Name,
-			Status:      fb.Status,
-			Notes:       fb.Notes,
-			AuditPassed: audit.Passed,
-			FailCount:   audit.FailCount,
-			StudioURL:   uiChromeStudioURL(base, ws.Slug, f.ID, ""),
-			UpdatedAt:   fb.UpdatedAt,
-		})
-	}
-	return out
-}
-
-func (a *App) collectSpriteReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
-	files, err := workspace.ListSprites(ws.Path)
-	if err != nil {
-		return nil
-	}
-	out := make([]ReviewItem, 0, len(files))
-	for _, f := range files {
-		passed, failCount := spriteReviewAuditCounts(ws.Path, f.ID)
-		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainSprite, f.ID)
-		out = append(out, ReviewItem{
-			Domain:      DomainSprite,
-			TargetID:    f.ID,
-			Name:        f.ID,
-			Status:      fb.Status,
-			Notes:       fb.Notes,
-			AuditPassed: passed,
-			FailCount:   failCount,
-			StudioURL:   spriteStudioURL(base, ws.Slug, f.ID, ""),
-			UpdatedAt:   fb.UpdatedAt,
-		})
-	}
-	return out
-}
-
-func spriteReviewAuditCounts(wsRoot, id string) (bool, int) {
-	pngBytes, meta, _, err := workspace.LoadSprite(wsRoot, id)
-	if err != nil {
-		return false, 1
-	}
-	img, err := sprite.DecodePNG(pngBytes)
-	if err != nil {
-		return false, 1
-	}
-	layerRep, err := sprite.AuditLayerIntegrity(img, nil, sprite.DefaultLayerAuditOptions())
-	if err != nil {
-		return false, 1
-	}
-	failCount := len(layerRep.Failures)
-	passed := layerRep.Passed
-	if rowIdx, ok := resolveWalkRow(meta, nil); ok {
-		walkOpts := sprite.DefaultWalkGaitOptions()
-		walkOpts.RowIndex = rowIdx
-		wr := sprite.AuditWalkGait(img, meta, walkOpts)
-		failCount += len(wr.Failures)
-		if !wr.Passed {
-			passed = false
-		}
-	}
-	return passed, failCount
-}
-
-func (a *App) collectAudioReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
-	files, err := workspace.ListAudioPacks(ws.Path)
-	if err != nil {
-		return nil
-	}
-	loader := a.workspaceAudioLoader(ctx, ws.Path)
-	out := make([]ReviewItem, 0, len(files))
-	for _, f := range files {
-		passed, failCount := false, 1
-		if variants, _, rErr := audio.RenderPack(f.Spec, loader); rErr == nil {
-			rep := audio.AuditRenderedPack(f.Spec, variants, nil)
-			passed = rep.Passed
-			failCount = rep.FailCount
-		}
-		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainAudio, f.ID)
-		out = append(out, ReviewItem{
-			Domain:      DomainAudio,
-			TargetID:    f.ID,
-			Name:        f.Name,
-			Status:      fb.Status,
-			Notes:       fb.Notes,
-			AuditPassed: passed,
-			FailCount:   failCount,
-			StudioURL:   audioStudioURL(base, ws.Slug, f.ID, ""),
-			UpdatedAt:   fb.UpdatedAt,
-		})
-	}
-	return out
-}
-
-func (a *App) collectPortraitReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
-	files, err := workspace.ListPortraits(ws.Path)
-	if err != nil {
-		return nil
-	}
-	out := make([]ReviewItem, 0, len(files))
-	for _, f := range files {
-		passed, failCount := false, 1
-		if rep, rErr := portrait.AuditRig(f.Spec, portrait.DefaultPhases, portrait.DefaultGrid); rErr == nil {
-			_, failCount = countPortraitAuditStats(rep)
-			passed = rep.Passed
-		}
-		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainPortrait, f.ID)
-		out = append(out, ReviewItem{
-			Domain:      DomainPortrait,
-			TargetID:    f.ID,
-			Name:        f.Name,
-			Status:      fb.Status,
-			Notes:       fb.Notes,
-			AuditPassed: passed,
-			FailCount:   failCount,
-			StudioURL:   portraitStudioURL(base, ws.Slug, f.ID, ""),
-			UpdatedAt:   fb.UpdatedAt,
-		})
-	}
-	return out
-}
-
-func (a *App) collectMediaQAReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
-	out := make([]ReviewItem, 0)
-	if vfxFiles, err := workspace.ListVfxManifests(ws.Path); err == nil {
-		for _, f := range vfxFiles {
-			passed, failCount := false, 1
-			if manifest, imgs, _, lErr := workspace.LoadVfxManifest(ws.Path, f.ID); lErr == nil {
-				if rep, aErr := mediaqa.AuditVfxManifest(manifest, imgs); aErr == nil {
-					passed = rep.Passed
-					failCount = rep.FailCount
-				}
-			}
-			fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, f.ID)
-			out = append(out, ReviewItem{
-				Domain:      DomainMediaQA,
-				TargetID:    f.ID,
-				Name:        f.Name,
-				Status:      fb.Status,
-				Notes:       fb.Notes,
-				AuditPassed: passed,
-				FailCount:   failCount,
-				StudioURL:   mediaQAStudioURL(base, ws.Slug, f.ID, ""),
-				UpdatedAt:   fb.UpdatedAt,
-			})
-		}
-	}
-	if trlFiles, err := workspace.ListTrailerManifests(ws.Path); err == nil {
-		for _, f := range trlFiles {
-			passed, failCount := a.latestTrailerAuditSummary(ctx, ws.Slug, f.ID)
-			fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, f.ID)
-			out = append(out, ReviewItem{
-				Domain:      DomainMediaQA,
-				TargetID:    f.ID,
-				Name:        f.Name,
-				Status:      fb.Status,
-				Notes:       fb.Notes,
-				AuditPassed: passed,
-				FailCount:   failCount,
-				StudioURL:   mediaQAStudioURL(base, ws.Slug, f.ID, ""),
-				UpdatedAt:   fb.UpdatedAt,
-			})
-		}
-	}
-	return out
-}
-
-func topicForDomain(d string) realtime.Topic {
-	switch d {
-	case DomainUIChrome:
-		return realtime.TopicUIChrome
-	case DomainSprite:
-		return realtime.TopicSprite
-	case DomainAudio:
-		return realtime.TopicAudio
-	case DomainPortrait:
-		return realtime.TopicPortrait
-	case DomainMediaQA:
-		return realtime.TopicMediaQA
-	default:
-		return realtime.TopicPalette
-	}
-}
-
-func isValidAssetDomain(d string) bool {
-	switch d {
-	case DomainPalette, DomainUIChrome, DomainSprite, DomainAudio, DomainPortrait, DomainMediaQA:
-		return true
-	default:
-		return false
-	}
-}
-
-func isValidReviewStatus(s string) bool {
-	switch s {
-	case palette.FeedbackPending, palette.FeedbackApproved, palette.FeedbackRevise, palette.FeedbackDropped:
-		return true
-	default:
-		return false
 	}
 }

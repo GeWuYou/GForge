@@ -5,7 +5,6 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -31,14 +30,17 @@ type UIChromeSummary struct {
 	StudioURL      string               `json:"studioUrl"`
 }
 
-// BakedPlatePreview carries one baked 9-slice plate/state preview encoded as a PNG data URL.
+// BakedPlatePreview carries one baked 9-slice plate/state preview descriptor backed by BlobStore.
 type BakedPlatePreview struct {
-	PlateID string `json:"plateId"`
-	State   string `json:"state"`
-	Width   int    `json:"width"`
-	Height  int    `json:"height"`
-	DataURL string `json:"dataUrl"`
-	SHA256  string `json:"sha256"`
+	PlateID    string `json:"plateId"`
+	State      string `json:"state"`
+	Width      int    `json:"width"`
+	Height     int    `json:"height"`
+	PreviewURL string `json:"previewUrl"`
+	DataURL    string `json:"dataUrl,omitempty"`
+	SHA256     string `json:"sha256"`
+	ByteSize   int64  `json:"byteSize,omitempty"`
+	MIMEType   string `json:"mimeType,omitempty"`
 }
 
 // UIChromeDetail bundles a UI chrome spec, resolved 7-stop ramp, baked previews, audit report, and feedback.
@@ -228,13 +230,16 @@ func (a *App) buildUIChromeDetail(ctx context.Context, ws store.WorkspaceRecord,
 	}
 	previews := make([]BakedPlatePreview, 0, len(baked))
 	for _, b := range baked {
+		prevURL, blobMeta := a.PutWorkspaceBlob(ctx, ws.Slug, ws.Path, b.PNGBytes, fmt.Sprintf("%s_%s.png", b.PlateID, b.State), "image/png")
 		previews = append(previews, BakedPlatePreview{
-			PlateID: b.PlateID,
-			State:   b.State,
-			Width:   b.Width,
-			Height:  b.Height,
-			DataURL: "data:image/png;base64," + base64.StdEncoding.EncodeToString(b.PNGBytes),
-			SHA256:  b.SHA256,
+			PlateID:    b.PlateID,
+			State:      b.State,
+			Width:      b.Width,
+			Height:     b.Height,
+			PreviewURL: prevURL,
+			SHA256:     b.SHA256,
+			ByteSize:   blobMeta.ByteSize,
+			MIMEType:   "image/png",
 		})
 	}
 	audit := uichrome.AuditChromeSpec(spec, ramp)

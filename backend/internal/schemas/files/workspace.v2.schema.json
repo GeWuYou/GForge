@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/workspace.v2.schema.json",
+  "title": "GForge Workspace Configuration (v2)",
+  "type": "object",
+  "required": ["schemaVersion", "project"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 2 },
+    "project": {
+      "type": "object",
+      "required": ["id", "name", "engine"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "engine": { "type": "string", "enum": ["godot4", "gframework", "generic"] },
+        "godot_res_root": { "type": "string", "minLength": 1 },
+        "style_bible": { "type": "string", "minLength": 1 },
+        "provenance": { "type": "string", "minLength": 1 },
+        "theme": { "type": "string", "minLength": 1 }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "store": { "type": "string", "minLength": 1 }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "store": { "type": "string", "minLength": 1 },
+        "mode": { "type": "string", "enum": ["copy", "ref"] }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "palettes": { "type": "string", "minLength": 1 },
+        "exports": { "type": "string", "minLength": 1 },
+        "references": { "type": "string", "minLength": 1 },
+        "uiChrome": { "type": "string", "minLength": 1 },
+        "sprites": { "type": "string", "minLength": 1 },
+        "audio": { "type": "string", "minLength": 1 },
+        "portraits": { "type": "string", "minLength": 1 },
+        "vfx": { "type": "string", "minLength": 1 },
+        "trailers": { "type": "string", "minLength": 1 }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "domain", "mode", "kind"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+          "domain": {
+            "type": "string",
+            "enum": ["palette", "uichrome", "sprite", "audio", "portrait", "mediaqa"]
+          },
+          "mode": { "type": "string", "enum": ["observe", "managed"] },
+          "kind": { "type": "string", "enum": ["images", "audio", "media"] },
+          "paths": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "globs": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "exclude": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "manifests": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "recipes": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "sourceDirs": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "theme": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

@@ -50,11 +50,19 @@ func (r *sseStreamResponse) VisitGetEventStreamResponse(w http.ResponseWriter) e
 		select {
 		case <-r.ctx.Done():
 			return nil
-		case topics, ok := <-sub.Events():
+		case batch, ok := <-sub.Batches():
 			if !ok {
 				return nil
 			}
-			writeSSEEvent(w, "invalidate", map[string]any{"topics": topics})
+			payload := map[string]any{"topics": batch.Topics}
+			if len(batch.Scopes) > 0 {
+				payload["scopes"] = batch.Scopes
+				payload["workspaceSlug"] = batch.Scopes[0].WorkspaceSlug
+				payload["projectId"] = batch.Scopes[0].ProjectID
+				payload["domain"] = batch.Scopes[0].Domain
+				payload["targetId"] = batch.Scopes[0].TargetID
+			}
+			writeSSEEvent(w, "invalidate", payload)
 			if canFlush {
 				flusher.Flush()
 			}

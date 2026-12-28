@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestInitLoadAndPaletteLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadConfig failed: %v", err)
 	}
-	if loaded != cfg {
+	if !reflect.DeepEqual(loaded, cfg) {
 		t.Fatalf("loaded config mismatch: got %+v want %+v", loaded, cfg)
 	}
 

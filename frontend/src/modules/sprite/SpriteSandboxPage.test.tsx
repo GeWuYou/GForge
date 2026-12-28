@@ -53,6 +53,7 @@ const sampleDetail: apiClient.SpriteDetailResponse = {
     animations: { idle: 0, walk: 1 },
     fps: 9,
   },
+  previewUrl: TINY_PNG,
   pngDataUrl: TINY_PNG,
   layerAudit: {
     size: [256, 128],

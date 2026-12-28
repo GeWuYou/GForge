@@ -6,7 +6,6 @@ package app
 import (
 	"archive/zip"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -37,13 +36,16 @@ type AudioPackSummary struct {
 	StudioURL      string `json:"studioUrl"`
 }
 
-// RenderedVariantPreview carries one synthesized WAV variant preview and 64-bin waveform.
+// RenderedVariantPreview carries one synthesized WAV variant preview descriptor and 64-bin waveform.
 type RenderedVariantPreview struct {
 	CueID        string    `json:"cueId"`
 	VariantIndex int       `json:"variantIndex"`
 	Filename     string    `json:"filename"`
-	DataURL      string    `json:"dataUrl"`
+	PreviewURL   string    `json:"previewUrl"`
+	DataURL      string    `json:"dataUrl,omitempty"`
 	SHA256       string    `json:"sha256"`
+	ByteSize     int64     `json:"byteSize,omitempty"`
+	MIMEType     string    `json:"mimeType,omitempty"`
 	DurationMs   float64   `json:"durationMs"`
 	Waveform     []float64 `json:"waveform"`
 }
@@ -87,15 +89,18 @@ func (a *App) ListAudioPacks(ctx context.Context, slugOrPath string) ([]AudioPac
 		return nil, err
 	}
 	base := a.StudioBaseURL(ctx)
-	loader := a.workspaceAudioLoader(ctx, ws.Path)
 	out := make([]AudioPackSummary, 0, len(files))
 	for _, f := range files {
-		passed, failCount := false, 1
-		if variants, _, rErr := audio.RenderPack(f.Spec, loader); rErr == nil {
+		sha := jsonSHA256(f.Spec)
+		passed, failCount := a.cachedAuditOutcome(ctx, ws.Slug, DomainAudio, f.ID, sha, func() (bool, int, int) {
+			loader := a.workspaceAudioLoader(ctx, ws.Path)
+			variants, _, rErr := audio.RenderPack(f.Spec, loader)
+			if rErr != nil {
+				return false, 0, 1
+			}
 			rep := audio.AuditRenderedPack(f.Spec, variants, nil)
-			passed = rep.Passed
-			failCount = rep.FailCount
-		}
+			return rep.Passed, rep.PassCount, rep.FailCount
+		})
 		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainAudio, f.ID)
 		out = append(out, AudioPackSummary{
 			ID:             f.ID,
@@ -244,12 +249,15 @@ func (a *App) buildAudioPackDetail(ctx context.Context, ws store.WorkspaceRecord
 	}
 	previews := make([]RenderedVariantPreview, 0, len(variants))
 	for _, v := range variants {
+		prevURL, meta := a.PutWorkspaceBlob(ctx, ws.Slug, ws.Path, v.WAVBytes, v.Filename, "audio/wav")
 		previews = append(previews, RenderedVariantPreview{
 			CueID:        v.CueID,
 			VariantIndex: v.VariantIndex,
 			Filename:     v.Filename,
-			DataURL:      "data:audio/wav;base64," + base64.StdEncoding.EncodeToString(v.WAVBytes),
+			PreviewURL:   prevURL,
 			SHA256:       v.SHA256,
+			ByteSize:     meta.ByteSize,
+			MIMEType:     "audio/wav",
 			DurationMs:   v.DurationMs,
 			Waveform:     v.Waveform,
 		})
