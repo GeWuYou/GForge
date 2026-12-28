@@ -158,7 +158,7 @@ describe('SpriteSandboxPage', () => {
     expect(screen.getByText('Alternating')).toBeInTheDocument()
 
     // Nudge frame #0 by dX +1 and save adjustments
-    fireEvent.click(screen.getByRole('button', { name: 'Nudge dX +1' }))
+    fireEvent.click(screen.getByRole('button', { name: /dX \+1/i }))
     fireEvent.click(screen.getByRole('button', { name: /Save Adjustments/i }))
 
     await waitFor(() => {

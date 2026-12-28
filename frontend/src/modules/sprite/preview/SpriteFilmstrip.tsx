@@ -3,6 +3,7 @@ import type { SpriteSheetMeta } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { AppHorizontalScroll } from '@/components/AppScrollArea'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
@@ -82,7 +83,7 @@ export function SpriteFilmstrip({
       </AppCardHeader>
       <AppCardContent className="space-y-3">
         {/* Scrollable Frame Strip */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <AppHorizontalScroll trackClassName="flex gap-2 pb-1">
           {Array.from({ length: rowFrameCount }, (_, col) => {
             const key = `${activeRow}:${col}`
             const isSelected = col === activeFrame
@@ -130,7 +131,7 @@ export function SpriteFilmstrip({
               </button>
             )
           })}
-        </div>
+        </AppHorizontalScroll>
 
         {/* Selected Frame Nudge & Exclude Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2 text-xs">
@@ -149,7 +150,7 @@ export function SpriteFilmstrip({
               <AppButton
                 size="sm"
                 variant="secondary"
-                aria-label="Nudge dX -1"
+                aria-label={`${t.sprite.nudgeDx} -1`}
                 onClick={() => onNudge(activeRow, activeFrame, -1, 0)}
               >
                 -1
@@ -157,7 +158,7 @@ export function SpriteFilmstrip({
               <AppButton
                 size="sm"
                 variant="secondary"
-                aria-label="Nudge dX +1"
+                aria-label={`${t.sprite.nudgeDx} +1`}
                 onClick={() => onNudge(activeRow, activeFrame, 1, 0)}
               >
                 +1
@@ -171,7 +172,7 @@ export function SpriteFilmstrip({
               <AppButton
                 size="sm"
                 variant="secondary"
-                aria-label="Nudge dY -1"
+                aria-label={`${t.sprite.nudgeDy} -1`}
                 onClick={() => onNudge(activeRow, activeFrame, 0, -1)}
               >
                 -1
@@ -179,7 +180,7 @@ export function SpriteFilmstrip({
               <AppButton
                 size="sm"
                 variant="secondary"
-                aria-label="Nudge dY +1"
+                aria-label={`${t.sprite.nudgeDy} +1`}
                 onClick={() => onNudge(activeRow, activeFrame, 0, 1)}
               >
                 +1

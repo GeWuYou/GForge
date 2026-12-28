@@ -108,20 +108,20 @@ export function PortraitLayerEditor({ layer, onUpdateLayer }: PortraitLayerEdito
             <div className="space-y-1">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.portrait.layerKind}</span>
               <AppSelect
+                layout="field"
                 value={layer.kind ?? 'part'}
                 onValueChange={(v) => onUpdateLayer({ kind: v })}
                 ariaLabel={t.portrait.layerKind}
-                className="w-full"
                 options={KINDS.map((k) => ({ value: k, label: t.portrait.kinds[k] }))}
               />
             </div>
             <div className="space-y-1">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.portrait.layerRole}</span>
               <AppSelect
+                layout="field"
                 value={layer.role ?? 'accessory'}
                 onValueChange={(v) => onUpdateLayer({ role: v })}
                 ariaLabel={t.portrait.layerRole}
-                className="w-full"
                 options={ROLES.map((r) => ({ value: r, label: t.portrait.roles[r] }))}
               />
             </div>
@@ -133,10 +133,10 @@ export function PortraitLayerEditor({ layer, onUpdateLayer }: PortraitLayerEdito
               {t.portrait.swayTitle}
             </div>
             <AppSelect
+              layout="field"
               value={sway.mode}
               onValueChange={(v) => updateSway({ mode: v as PortraitSwayMode })}
               ariaLabel={t.portrait.swayMode}
-              className="w-full"
               options={SWAY_MODES.map((m) => ({ value: m, label: t.portrait.swayModes[m] }))}
             />
             <div className="grid grid-cols-3 gap-2">

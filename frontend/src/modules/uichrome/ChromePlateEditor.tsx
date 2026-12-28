@@ -105,10 +105,10 @@ export function ChromePlateEditor({
         </AppCardHeader>
         <AppCardContent className="space-y-3">
           <AppSelect
+            layout="field"
             value={currentPaletteId}
             onValueChange={handlePaletteSelect}
             ariaLabel={t.uiChrome.paletteLinkTitle}
-            className="w-full"
             options={[
               { value: CUSTOM_SENTINEL, label: t.uiChrome.customRamp },
               ...palettes.map((p) => ({ value: p.id, label: p.name, hint: p.id })),
@@ -117,12 +117,12 @@ export function ChromePlateEditor({
 
           {spec.paletteRef && linkedBiomes.length > 0 ? (
             <AppSelect
+              layout="field"
               value={currentBiomeId}
               onValueChange={(biomeId) =>
                 onUpdatePaletteRef({ paletteId: spec.paletteRef!.paletteId, biomeId })
               }
               ariaLabel={t.palette.biomesTitle}
-              className="w-full"
               options={linkedBiomes.map((b) => ({ value: b.id, label: b.name, hint: b.id }))}
             />
           ) : null}
@@ -202,10 +202,10 @@ export function ChromePlateEditor({
               {t.uiChrome.plateKind}
             </span>
             <AppSelect
+              layout="field"
               value={plate.kind}
               onValueChange={(val) => onUpdatePlate({ kind: val as UiChromePlateKind })}
               ariaLabel={t.uiChrome.plateKind}
-              className="w-full"
               options={PLATE_KINDS.map((k) => ({ value: k, label: t.uiChrome.kinds[k] }))}
             />
           </div>

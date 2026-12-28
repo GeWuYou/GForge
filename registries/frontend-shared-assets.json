@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared UI primitives, workbench shells, data tables, and design tokens reused across GForge Studio",
+  "upstreamPackage": {
+    "name": "@gewuyou/gkit-ui",
+    "version": "0.1.0",
+    "exports": [
+      "WorkbenchUiProvider",
+      "AppScrollArea",
+      "AppHorizontalScroll",
+      "WorkbenchTabStrip",
+      "AppDataTable",
+      "AppListPanel",
+      "AppListFilterToolbar",
+      "AppAppliedFilters",
+      "AppTableColumnSettings",
+      "useTableColumnSettings",
+      "AppPagination",
+      "AppSelect",
+      "AppCheckbox",
+      "AppSlider",
+      "Button",
+      "Badge",
+      "Card",
+      "Dialog",
+      "ConfirmDialog",
+      "DropdownMenu",
+      "Tooltip",
+      "TooltipProvider",
+      "Switch",
+      "Tabs",
+      "Skeleton",
+      "EmptyState"
+    ],
+    "styles": [
+      "@gewuyou/gkit-ui/tokens.css",
+      "@gewuyou/gkit-ui/styles.css"
+    ],
+    "governanceChecks": "@gewuyou/gkit-ui/checks"
+  },
+  "localAdapters": [
+    {
+      "name": "StudioTokens",
+      "path": "frontend/src/styles/tokens.css",
+      "role": "GForge extension tokens layered over @gewuyou/gkit-ui/tokens.css (header/mobile nav geometry and 4-backdrop preview colors)"
+    },
+    {
+      "name": "WorkbenchTabBar",
+      "path": "frontend/src/components/layout/WorkbenchTabBar.tsx",
+      "role": "Controlled workbench tab strip built on WorkbenchTabStrip + AppHorizontalScroll with dirty-tab ConfirmDialog and closed-tab history"
+    },
+    {
+      "name": "AssetDataTable",
+      "path": "frontend/src/components/table/AssetDataTable.tsx",
+      "role": "Paginated, memoized review & observed-asset table composed on AppListPanel, AppListFilterToolbar, AppDataTable, AppPagination, and AppTableColumnSettings"
+    },
+    {
+      "name": "CompareLightbox",
+      "path": "frontend/src/components/compare/CompareLightbox.tsx",
+      "role": "2-up, split-slider, flicker, and pixel-diff media comparison modal using AppDialog, AppScrollArea, and AppSlider"
+    },
+    {
+      "name": "ThinPrimitiveWrappers",
+      "path": "frontend/src/components/App{Badge,Button,Card,Checkbox,Dialog,ScrollArea,Select,Slider,Tabs}.tsx",
+      "role": "Thin GForge-compatible re-exports and variant adapters over @gewuyou/gkit-ui primitives"
+    }
+  ],
+  "gates": [
+    "bun run gkit-governance:check",
+    "bun run theme-tokens:check",
+    "bun run i18n:check",
+    "bun run boundaries:check",
+    "bun run file-size:check"
+  ]
+}

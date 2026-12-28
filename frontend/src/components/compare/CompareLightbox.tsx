@@ -9,6 +9,8 @@ import {
   AppDialogHeader,
   AppDialogTitle,
 } from '@/components/AppDialog'
+import { AppScrollArea } from '@/components/AppScrollArea'
+import { AppSlider } from '@/components/AppSlider'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { BackdropSwitcher, getBackdropStyle, type PreviewBackdrop } from './BackdropSwitcher'
@@ -281,8 +283,10 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <AppBadge tone="neutral">{t.compare.beforeHead}</AppBadge>
-                  <div
-                    className="flex min-h-[260px] items-center justify-center overflow-auto rounded-lg border border-[var(--app-border)] p-4"
+                  <AppScrollArea
+                    orientation="both"
+                    className="h-[280px] rounded-lg border border-[var(--app-border)]"
+                    viewportClassName="flex items-center justify-center p-4"
                     style={getBackdropStyle(backdrop)}
                   >
                     {hasHead ? (
@@ -296,18 +300,20 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
                         {t.compare.noHeadBaseline}
                       </span>
                     )}
-                  </div>
+                  </AppScrollArea>
                 </div>
                 <div className="space-y-1.5">
                   <AppBadge tone="primary">{t.compare.afterCurrent}</AppBadge>
-                  <div
-                    className="flex min-h-[260px] items-center justify-center overflow-auto rounded-lg border border-[var(--app-border)] p-4"
+                  <AppScrollArea
+                    orientation="both"
+                    className="h-[280px] rounded-lg border border-[var(--app-border)]"
+                    viewportClassName="flex items-center justify-center p-4"
                     style={getBackdropStyle(backdrop)}
                   >
                     {target.previewUrl ? (
                       <img src={target.previewUrl} alt={t.compare.afterCurrent} style={imgStyle} />
                     ) : null}
-                  </div>
+                  </AppScrollArea>
                 </div>
               </div>
             ) : mode === 'split' ? (
@@ -332,14 +338,13 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
                     </div>
                   ) : null}
                 </div>
-                <input
-                  type="range"
+                <AppSlider
                   min={0}
                   max={100}
+                  step={1}
                   value={splitPct}
-                  onChange={(e) => setSplitPct(Number(e.target.value))}
-                  aria-label={t.compare.modeSplit}
-                  className="w-full"
+                  onValueChange={setSplitPct}
+                  ariaLabel={t.compare.modeSplit}
                 />
               </div>
             ) : mode === 'flicker' ? (
@@ -360,8 +365,10 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
                     {holdingHead && hasHead ? t.compare.holdingHead : t.compare.showingCurrent}
                   </AppButton>
                 </div>
-                <div
-                  className="flex min-h-[300px] items-center justify-center overflow-auto rounded-lg border border-[var(--app-border)] p-4"
+                <AppScrollArea
+                  orientation="both"
+                  className="h-[320px] rounded-lg border border-[var(--app-border)]"
+                  viewportClassName="flex items-center justify-center p-4"
                   style={getBackdropStyle(backdrop)}
                 >
                   <img
@@ -369,11 +376,13 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
                     alt={target.name}
                     style={imgStyle}
                   />
-                </div>
+                </AppScrollArea>
               </div>
             ) : (
-              <div
-                className="flex min-h-[300px] items-center justify-center overflow-auto rounded-lg border border-[var(--app-border)] p-4"
+              <AppScrollArea
+                orientation="both"
+                className="h-[320px] rounded-lg border border-[var(--app-border)]"
+                viewportClassName="flex items-center justify-center p-4"
                 style={getBackdropStyle(backdrop)}
               >
                 {diffError ? (
@@ -383,7 +392,7 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
                 ) : (
                   <canvas ref={diffCanvasRef} style={imgStyle} />
                 )}
-              </div>
+              </AppScrollArea>
             )}
           </div>
         ) : null}

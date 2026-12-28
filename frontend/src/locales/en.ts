@@ -69,6 +69,8 @@ export const en = {
       astral: 'Astral',
       emerald: 'Emerald',
     },
+    pageTabs: 'Workbench Tabs',
+    pageTabsHint: 'Show multi-tab strip below header',
   },
   command: {
     title: 'Quick Command Palette',

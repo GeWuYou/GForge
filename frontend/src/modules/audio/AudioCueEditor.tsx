@@ -90,10 +90,10 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
             <div className="space-y-1">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.audio.category}</span>
               <AppSelect
+                layout="field"
                 value={cue.category}
                 onValueChange={(v) => onUpdateCue({ category: v as AudioCueCategory })}
                 ariaLabel={t.audio.category}
-                className="w-full"
                 options={CATEGORIES.map((c) => ({ value: c, label: t.audio.categories[c] }))}
               />
             </div>
@@ -192,10 +192,10 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <AppSelect
+                    layout="field"
                     value={layer.type}
                     onValueChange={(val) => changeLayerType(idx, val as AudioLayerType)}
                     ariaLabel={`${t.audio.layerType} ${idx + 1}`}
-                    className="w-full"
                     options={LAYER_TYPES.map((lt) => ({
                       value: lt,
                       label: t.audio.layerTypes[lt],
@@ -261,10 +261,10 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
                       {t.audio.waveform}
                     </span>
                     <AppSelect
+                      layout="field"
                       value={layer.waveform ?? 'sine'}
                       onValueChange={(v) => updateLayer(idx, { waveform: v as AudioWaveform })}
                       ariaLabel={`${t.audio.waveform} ${idx + 1}`}
-                      className="w-full"
                       options={WAVEFORMS.map((w) => ({ value: w, label: t.audio.waveforms[w] }))}
                     />
                   </div>
@@ -301,10 +301,10 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
                     {t.audio.noiseColor}
                   </span>
                   <AppSelect
+                    layout="field"
                     value={layer.color ?? 'pink'}
                     onValueChange={(v) => updateLayer(idx, { color: v as AudioNoiseColor })}
                     ariaLabel={`${t.audio.noiseColor} ${idx + 1}`}
-                    className="w-full"
                     options={NOISE_COLORS.map((c) => ({
                       value: c,
                       label: t.audio.noiseColors[c],

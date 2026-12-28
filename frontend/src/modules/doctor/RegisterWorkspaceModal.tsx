@@ -71,8 +71,8 @@ export function RegisterWorkspaceModal({
           <AppDialogDescription>{t.doctor.registerModalDesc}</AppDialogDescription>
         </AppDialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-0.5">
+        <form onSubmit={handleSubmit} className="space-y-4 pt-3">
+          <div className="space-y-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="ws-path-input"
@@ -113,6 +113,7 @@ export function RegisterWorkspaceModal({
                 {t.doctor.workspaceEngine}
               </span>
               <AppSelect
+                layout="field"
                 value={engine}
                 onValueChange={(val) => {
                   if (val === 'godot4' || val === 'gframework' || val === 'generic') {
@@ -120,7 +121,6 @@ export function RegisterWorkspaceModal({
                   }
                 }}
                 ariaLabel={t.doctor.workspaceEngine}
-                className="w-full"
                 options={[
                   { value: 'godot4', label: 'Godot 4' },
                   { value: 'gframework', label: 'GFramework' },

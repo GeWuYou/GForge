@@ -24,7 +24,7 @@ import {
   AppDialogHeader,
   AppDialogTitle,
 } from './AppDialog'
-import { AppScrollArea } from './AppScrollArea'
+import { AppHorizontalScroll, AppScrollArea } from './AppScrollArea'
 import { AppSelect } from './AppSelect'
 import { UpdateProgressPanel, type UpdateStage } from './UpdateProgressPanel'
 
@@ -181,7 +181,7 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
           </div>
         </AppDialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-0.5">
+        <div className="space-y-4 pt-3">
           {/* 4-Card Version Summary Grid (aligned with MergeRail) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
@@ -209,13 +209,14 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
               <div className="text-xs text-[var(--app-fg-muted)]">{t.update.channelLabel}</div>
               <div className="mt-1">
                 <AppSelect
+                  layout="inline"
                   value={channel}
                   onValueChange={(val) => {
                     setAppliedResult(null)
                     setChannel(val === 'beta' ? 'beta' : 'stable')
                   }}
                   ariaLabel={t.update.channelLabel}
-                  className="h-7 w-full px-2 text-xs"
+                  className="h-7 px-2 text-xs"
                   options={[
                     { value: 'stable', label: t.update.channelStable },
                     { value: 'beta', label: t.update.channelBeta },
@@ -343,9 +344,11 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
               </div>
               <p className="text-xs text-[var(--app-fg-muted)]">{t.update.manualDesc}</p>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <code className="block min-w-0 flex-1 overflow-x-auto rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap text-[var(--app-fg)]">
-                  {manualCommand}
-                </code>
+                <AppHorizontalScroll className="min-w-0 flex-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
+                  <code className="block px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap text-[var(--app-fg)]">
+                    {manualCommand}
+                  </code>
+                </AppHorizontalScroll>
                 <AppButton size="sm" variant="secondary" onClick={() => void handleCopyManual()}>
                   {copied ? (
                     <Check className="h-3.5 w-3.5 text-[var(--app-success)]" />

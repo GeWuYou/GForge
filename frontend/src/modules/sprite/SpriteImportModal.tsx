@@ -139,14 +139,14 @@ export function SpriteImportModal({
           <AppDialogDescription>{t.sprite.importDesc}</AppDialogDescription>
         </AppDialogHeader>
 
-        <div className="space-y-3 overflow-y-auto pr-1 text-xs">
+        <div className="space-y-3 pt-3 text-xs">
           <div className="space-y-1">
             <span className="font-medium text-[var(--app-fg-muted)]">{t.sprite.importMode}</span>
             <AppSelect
+              layout="field"
               value={mode}
               onValueChange={(v) => setMode(v as SpriteImportMode)}
               ariaLabel={t.sprite.importMode}
-              className="w-full"
               options={IMPORT_MODES.map((m) => ({ value: m, label: t.sprite.importModes[m] }))}
             />
           </div>
@@ -262,10 +262,10 @@ export function SpriteImportModal({
                   {t.sprite.importKeyColor}
                 </span>
                 <AppSelect
+                  layout="field"
                   value={keyColor}
                   onValueChange={(v) => setKeyColor(v as SpriteKeyColor)}
                   ariaLabel={t.sprite.importKeyColor}
-                  className="w-full"
                   options={KEY_COLORS.map((k) => ({ value: k, label: t.sprite.keyColors[k] }))}
                 />
               </div>
@@ -274,10 +274,10 @@ export function SpriteImportModal({
                   {t.sprite.importAnchorMode}
                 </span>
                 <AppSelect
+                  layout="field"
                   value={anchorMode}
                   onValueChange={(v) => setAnchorMode(v as SpriteAnchorMode)}
                   ariaLabel={t.sprite.importAnchorMode}
-                  className="w-full"
                   options={ANCHOR_MODES.map((a) => ({ value: a, label: t.sprite.anchorModes[a] }))}
                 />
               </div>

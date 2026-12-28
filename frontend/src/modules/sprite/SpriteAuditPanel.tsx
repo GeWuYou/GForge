@@ -306,20 +306,20 @@ export function SpriteAuditPanel({
             <AppCardContent className="space-y-2.5 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <AppSelect
+                  layout="field"
                   value={String(sourceRow)}
                   onValueChange={(v) => setSourceRow(Number(v))}
                   ariaLabel={t.sprite.mirrorSourceRow}
-                  className="w-full"
                   options={Array.from({ length: Math.max(1, detail.meta.rows) }, (_, r) => ({
                     value: String(r),
                     label: `Row ${r}`,
                   }))}
                 />
                 <AppSelect
+                  layout="field"
                   value={flipMode}
                   onValueChange={(v) => setFlipMode(v as SpriteFlipMode)}
                   ariaLabel={t.sprite.mirrorFlipMode}
-                  className="w-full"
                   options={FLIP_MODES.map((m) => ({ value: m, label: t.sprite.flipModes[m] }))}
                 />
               </div>
@@ -372,10 +372,10 @@ export function SpriteAuditPanel({
           </AppCardHeader>
           <AppCardContent className="space-y-3">
             <AppSelect
+              layout="field"
               value={fbStatus}
               onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
               ariaLabel={t.palette.feedbackStatus}
-              className="w-full"
               options={FEEDBACK_STATUSES.map((status) => ({
                 value: status,
                 label: t.palette.feedbackStatuses[status],

@@ -3,12 +3,13 @@ import { Eye, Pause, Play, ScanFace } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { AppSlider } from '@/components/AppSlider'
 import {
   BackdropSwitcher,
   getBackdropStyle,
   type PreviewBackdrop,
 } from '@/components/compare/BackdropSwitcher'
-import { AssetDataTable } from '@/components/table/AssetDataTable'
+import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import type { AssetTableRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
 
@@ -16,6 +17,7 @@ export interface ObservedCelStripPanelProps {
   workspaceSlug: string
   rows: readonly AssetTableRow[]
   loading?: boolean
+  serverMode?: AssetTableServerMode
   onUpdateRow: (row: AssetTableRow, status: FeedbackStatus, notes: string) => void
   onBatchUpdate: (rows: readonly AssetTableRow[], status: FeedbackStatus) => void
   onCopySuccess: (msg: string) => void
@@ -25,6 +27,7 @@ export function ObservedCelStripPanel({
   workspaceSlug,
   rows,
   loading,
+  serverMode,
   onUpdateRow,
   onBatchUpdate,
   onCopySuccess,
@@ -94,18 +97,19 @@ export function ObservedCelStripPanel({
                     {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                     {playing ? t.observed.celStripPause : t.observed.celStripPlay}
                   </AppButton>
-                  <label className="flex items-center gap-1.5 text-xs text-[var(--app-fg-muted)]">
+                  <div className="flex items-center gap-2 text-xs text-[var(--app-fg-muted)]">
                     <span>{t.observed.celStripFps}</span>
-                    <input
-                      type="range"
+                    <AppSlider
                       min={1}
                       max={24}
+                      step={1}
                       value={fps}
-                      onChange={(e) => setFps(Number(e.target.value))}
+                      onValueChange={setFps}
+                      ariaLabel={t.observed.celStripFps}
                       className="w-24"
                     />
                     <span className="font-mono">{fps}</span>
-                  </label>
+                  </div>
                 </div>
                 {masterRefUrl ? (
                   <AppButton
@@ -163,8 +167,10 @@ export function ObservedCelStripPanel({
 
       <AssetDataTable
         workspaceSlug={workspaceSlug}
+        tableId="portrait-observed-table"
         rows={rows}
         loading={loading}
+        serverMode={serverMode}
         onSelectRow={setSelected}
         onUpdateRow={onUpdateRow}
         onBatchUpdate={onBatchUpdate}

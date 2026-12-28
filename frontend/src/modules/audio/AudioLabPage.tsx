@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, RotateCcw, Save, Sparkles, Trash2 } from 'lucide-react'
 import {
   getAudioPack,
@@ -8,6 +8,7 @@ import {
   saveAudioPack,
   type AudioCueSpec,
   type AudioRecipePack,
+  type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
@@ -48,21 +49,28 @@ export function AudioLabPage() {
   const [compactTab, setCompactTab] = useState('editor')
   const [wideTab, setWideTab] = useState('editor')
 
-  const observed = useObservedDomainTable(slug, 'audio')
-
   const packsQuery = useQuery({
     queryKey: ['audio-packs', slug],
     queryFn: ({ signal }) => listAudioPacks(slug, signal),
     enabled: Boolean(slug),
   })
 
+  const workspaceContextQuery = useQuery<WorkspaceContextResponse | undefined>({
+    queryKey: ['workspace-context', slug],
+    queryFn: skipToken,
+  })
+  const contextObservedCount = workspaceContextQuery.data?.countsByDomain?.audio ?? 0
+
   const packs = packsQuery.data?.audioPacks ?? []
   const effectiveView =
     viewMode === 'auto'
-      ? packs.length === 0 && observed.rows.length > 0
+      ? packs.length === 0 && contextObservedCount > 0
         ? 'observed'
         : 'managed'
       : viewMode
+  const observed = useObservedDomainTable(slug, 'audio', {
+    enabled: effectiveView === 'observed',
+  })
   const selectedPackId = routeAudioId ?? packs[0]?.id ?? ''
 
   const detailQuery = useQuery({
@@ -151,7 +159,7 @@ export function AudioLabPage() {
     navigate(`/w/${encodeURIComponent(slug)}/audio/${encodeURIComponent(id)}`)
 
   const modeSwitcher =
-    observed.rows.length > 0 ? (
+    observed.observedCount > 0 ? (
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
         <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
           {(['observed', 'managed'] as const).map((m) => (
@@ -167,7 +175,7 @@ export function AudioLabPage() {
               )}
             >
               {m === 'observed'
-                ? `${t.observed.modeObserved} (${observed.rows.length})`
+                ? `${t.observed.modeObserved} (${observed.observedCount})`
                 : `${t.observed.modeManaged} (${packs.length})`}
             </button>
           ))}
@@ -190,8 +198,10 @@ export function AudioLabPage() {
           ) : null}
           <AssetDataTable
             workspaceSlug={slug}
+            tableId="audio-observed-table"
             rows={observed.rows}
             loading={observed.isLoading}
+            serverMode={observed.serverMode}
             onUpdateRow={observed.onUpdateRow}
             onBatchUpdate={observed.onBatchUpdate}
             onCopySuccess={observed.onCopySuccess}
@@ -268,10 +278,10 @@ export function AudioLabPage() {
         </div>
         {packs.length > 0 ? (
           <AppSelect
+            layout="field"
             value={selectedPackId}
             onValueChange={handleSelectPack}
             ariaLabel={t.audio.selectPack}
-            className="w-full"
             options={packs.map((p) => ({
               value: p.id,
               label: p.name,

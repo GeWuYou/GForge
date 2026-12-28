@@ -1,27 +1,48 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { Check, Copy, Repeat, RotateCcw, Search, X } from 'lucide-react'
-import type { AssetDomain, FeedbackStatus } from '@/api/client'
-import { AppButton } from '@/components/AppButton'
-import { AppSelect } from '@/components/AppSelect'
-import { cn } from '@/components/cn'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  AppDataTable,
+  AppListPanel,
+  TooltipProvider,
+  useTableColumnSettings,
+  type AppliedFilterChip,
+} from '@gewuyou/gkit-ui'
+import type { FeedbackStatus } from '@/api/client'
 import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
 import { useI18n } from '@/locales'
-import { AssetTableRowItem } from './AssetTableRowItem'
+import { AssetMobileCard } from './AssetTableRowItem'
+import { AssetTableToolbar } from './AssetTableToolbar'
 import {
   buildAiRevisionCommand,
+  computePresetCounts,
+  createInitialTableQuery,
   filterAndSortRows,
-  isAudioRow,
+  mergeTableQuery,
+  TABLE_PAGE_SIZES,
+  type AssetTableQueryState,
   type AssetTableRow,
   type TablePreset,
-  type TableSortKey,
 } from './tableUtils'
+import { useAssetTableColumns } from './useAssetTableColumns'
+import { useAssetTableKeyboard } from './useAssetTableKeyboard'
+
+export interface AssetTableServerMode {
+  query: AssetTableQueryState
+  total: number
+  presetCounts?: Record<string, number>
+  fetching?: boolean
+  onQueryChange: (patch: Partial<AssetTableQueryState>) => void
+}
 
 export interface AssetDataTableProps {
   workspaceSlug: string
   rows: readonly AssetTableRow[]
   loading?: boolean
+  error?: string
+  onRetry?: () => void
   showDomainFilter?: boolean
   initialPreset?: TablePreset
+  serverMode?: AssetTableServerMode
+  tableId?: string
   onUpdateRow: (row: AssetTableRow, status: FeedbackStatus, notes: string) => void
   onBatchUpdate?: (rows: readonly AssetTableRow[], status: FeedbackStatus) => void
   onOpenRow?: (row: AssetTableRow) => void
@@ -29,28 +50,16 @@ export interface AssetDataTableProps {
   onCopySuccess?: (msg: string) => void
 }
 
-const DOMAIN_OPTIONS: readonly ('all' | AssetDomain)[] = [
-  'all',
-  'palette',
-  'uichrome',
-  'sprite',
-  'audio',
-  'portrait',
-  'mediaqa',
-]
-
-function isEditableElement(el: EventTarget | null): boolean {
-  if (!(el instanceof HTMLElement)) return false
-  const tag = el.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
-}
-
 export function AssetDataTable({
   workspaceSlug,
   rows,
   loading = false,
+  error,
+  onRetry,
   showDomainFilter = false,
   initialPreset = 'all',
+  serverMode,
+  tableId = 'asset-data-table',
   onUpdateRow,
   onBatchUpdate,
   onOpenRow,
@@ -58,13 +67,24 @@ export function AssetDataTable({
   onCopySuccess,
 }: AssetDataTableProps) {
   const { t } = useI18n()
-  const [search, setSearch] = useState('')
-  const [preset, setPreset] = useState<TablePreset>(initialPreset)
-  const [domainFilter, setDomainFilter] = useState<'all' | AssetDomain>('all')
-  const [sortKey, setSortKey] = useState<TableSortKey>('name')
+  const [clientQuery, setClientQuery] = useState<AssetTableQueryState>(() =>
+    createInitialTableQuery(initialPreset),
+  )
+  const query = serverMode ? serverMode.query : clientQuery
+
+  const updateQuery = useCallback(
+    (patch: Partial<AssetTableQueryState>) => {
+      if (serverMode) {
+        serverMode.onQueryChange(patch)
+      } else {
+        setClientQuery((prev) => mergeTableQuery(prev, patch))
+      }
+    },
+    [serverMode],
+  )
+
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set())
   const [activeIndex, setActiveIndex] = useState(0)
-  const [draftNotes, setDraftNotes] = useState<Record<string, string>>({})
   const [compareTarget, setCompareTarget] = useState<CompareTarget | null>(null)
   const [compareRow, setCompareRow] = useState<AssetTableRow | null>(null)
   const [playingKey, setPlayingKey] = useState<string | null>(null)
@@ -72,12 +92,40 @@ export function AssetDataTable({
   const lastClickedIdxRef = useRef<number | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
-  const visibleRows = useMemo(
-    () => filterAndSortRows(rows, { search, preset, domainFilter, sortKey }),
-    [rows, search, preset, domainFilter, sortKey],
+  const filteredClientRows = useMemo(
+    () =>
+      serverMode
+        ? rows
+        : filterAndSortRows(rows, {
+            search: query.search,
+            preset: query.preset,
+            domainFilter: query.domainFilter,
+            sortKey: query.sortKey,
+          }),
+    [serverMode, rows, query.search, query.preset, query.domainFilter, query.sortKey],
   )
-  const clampedIndex = visibleRows.length > 0 ? Math.min(activeIndex, visibleRows.length - 1) : 0
-  const activeRow = visibleRows[clampedIndex] ?? null
+
+  const totalCount = serverMode ? serverMode.total : filteredClientRows.length
+  const totalPages = Math.max(1, Math.ceil(totalCount / Math.max(1, query.pageSize)))
+  const safePage = Math.min(Math.max(1, query.page), totalPages)
+
+  const pageRows = useMemo(() => {
+    if (serverMode) return rows
+    const start = (safePage - 1) * query.pageSize
+    return filteredClientRows.slice(start, start + query.pageSize)
+  }, [serverMode, rows, filteredClientRows, safePage, query.pageSize])
+
+  const presetCounts = useMemo(
+    () => serverMode?.presetCounts ?? computePresetCounts(rows, query.domainFilter),
+    [serverMode?.presetCounts, rows, query.domainFilter],
+  )
+
+  useEffect(() => {
+    setActiveIndex(0)
+  }, [safePage])
+
+  const clampedIndex = pageRows.length > 0 ? Math.min(activeIndex, pageRows.length - 1) : 0
+  const activeRow = pageRows[clampedIndex] ?? null
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.loop = loopAudio
@@ -91,31 +139,34 @@ export function AssetDataTable({
     [],
   )
 
-  const stopAudio = () => {
+  const stopAudio = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause()
       audioRef.current.currentTime = 0
     }
     setPlayingKey(null)
-  }
+  }, [])
 
-  const togglePlayAudio = (row: AssetTableRow) => {
-    if (!row.previewUrl) return
-    if (playingKey === row.rowKey && audioRef.current) {
-      audioRef.current.pause()
-      setPlayingKey(null)
-      return
-    }
-    audioRef.current?.pause()
-    const el = new Audio(row.previewUrl)
-    el.loop = loopAudio
-    el.onended = () => setPlayingKey((cur) => (cur === row.rowKey ? null : cur))
-    audioRef.current = el
-    setPlayingKey(row.rowKey)
-    void el.play().catch(() => setPlayingKey(null))
-  }
+  const togglePlayAudio = useCallback(
+    (row: AssetTableRow) => {
+      if (!row.previewUrl) return
+      if (playingKey === row.rowKey && audioRef.current) {
+        audioRef.current.pause()
+        setPlayingKey(null)
+        return
+      }
+      audioRef.current?.pause()
+      const el = new Audio(row.previewUrl)
+      el.loop = loopAudio
+      el.onended = () => setPlayingKey((cur) => (cur === row.rowKey ? null : cur))
+      audioRef.current = el
+      setPlayingKey(row.rowKey)
+      void el.play().catch(() => setPlayingKey(null))
+    },
+    [loopAudio, playingKey],
+  )
 
-  const openCompare = (row: AssetTableRow) => {
+  const openCompare = useCallback((row: AssetTableRow) => {
     setCompareRow(row)
     setCompareTarget({
       id: row.targetId,
@@ -126,314 +177,291 @@ export function AssetDataTable({
       headPreviewUrl: row.headPreviewUrl,
       status: row.status,
     })
-  }
+  }, [])
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (compareTarget || isEditableElement(e.target) || visibleRows.length === 0) return
-      const key = e.key.toLowerCase()
-      if (key === 'j' || e.key === 'ArrowDown') {
-        e.preventDefault()
-        setActiveIndex((prev) => {
-          const next = Math.min(visibleRows.length - 1, prev + 1)
-          const row = visibleRows[next]
-          if (row && onSelectRow) onSelectRow(row)
-          return next
-        })
-      } else if (key === 'k' || e.key === 'ArrowUp') {
-        e.preventDefault()
-        setActiveIndex((prev) => {
-          const next = Math.max(0, prev - 1)
-          const row = visibleRows[next]
-          if (row && onSelectRow) onSelectRow(row)
-          return next
-        })
-      } else if (e.key === ' ' && activeRow) {
-        e.preventDefault()
-        if (isAudioRow(activeRow)) togglePlayAudio(activeRow)
-        else if (activeRow.previewUrl) openCompare(activeRow)
-      } else if (key === 's') {
-        stopAudio()
-      } else if (key === 'l') {
-        setLoopAudio((prev) => !prev)
-      } else if (key === 'c' && activeRow) {
-        e.preventDefault()
-        openCompare(activeRow)
-      } else if (key === 'a' && activeRow) {
-        e.preventDefault()
-        onUpdateRow(activeRow, 'approved', draftNotes[activeRow.rowKey] ?? activeRow.notes)
-      } else if (key === 'r' && activeRow) {
-        e.preventDefault()
-        onUpdateRow(activeRow, 'revise', draftNotes[activeRow.rowKey] ?? activeRow.notes)
-      } else if (key === 'x' && activeRow) {
-        e.preventDefault()
-        onUpdateRow(activeRow, 'dropped', draftNotes[activeRow.rowKey] ?? activeRow.notes)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  })
-
-  const toggleRowCheck = (idx: number, rowKey: string, e: MouseEvent) => {
-    setSelectedKeys((prev) => {
-      const next = new Set(prev)
-      if (e.shiftKey && lastClickedIdxRef.current !== null) {
-        const start = Math.min(lastClickedIdxRef.current, idx)
-        const end = Math.max(lastClickedIdxRef.current, idx)
-        for (let i = start; i <= end; i++) {
-          const item = visibleRows[i]
-          if (item) next.add(item.rowKey)
-        }
-      } else if (next.has(rowKey)) {
-        next.delete(rowKey)
-      } else {
-        next.add(rowKey)
-      }
-      return next
-    })
-    lastClickedIdxRef.current = idx
-  }
-
-  const allVisibleSelected =
-    visibleRows.length > 0 && visibleRows.every((r) => selectedKeys.has(r.rowKey))
-  const selectedRows = useMemo(
-    () => visibleRows.filter((r) => selectedKeys.has(r.rowKey)),
-    [visibleRows, selectedKeys],
+  const handlePageChange = useCallback(
+    (targetPage: number) => {
+      setActiveIndex(0)
+      updateQuery({ page: targetPage })
+    },
+    [updateQuery],
   )
 
-  const applyBatch = (status: FeedbackStatus) => {
-    if (selectedRows.length === 0) return
-    if (onBatchUpdate) {
-      onBatchUpdate(selectedRows, status)
-    } else {
-      for (const row of selectedRows) {
-        onUpdateRow(row, status, draftNotes[row.rowKey] ?? row.notes)
-      }
-    }
-    setSelectedKeys(new Set())
-  }
+  const handlePageSizeChange = useCallback(
+    (targetSize: number) => {
+      setActiveIndex(0)
+      updateQuery({ pageSize: targetSize, page: 1 })
+    },
+    [updateQuery],
+  )
 
-  const handleCopyAiCmd = async () => {
+  useAssetTableKeyboard({
+    compareOpen: Boolean(compareTarget),
+    pageRows,
+    activeRow,
+    safePage,
+    totalPages,
+    setActiveIndex,
+    setLoopAudio,
+    onSelectRow,
+    onUpdateRow,
+    togglePlayAudio,
+    stopAudio,
+    openCompare,
+    onPageChange: handlePageChange,
+  })
+
+  const toggleRowCheck = useCallback(
+    (idx: number, rowKey: string, shiftKey: boolean) => {
+      setSelectedKeys((prev) => {
+        const next = new Set(prev)
+        if (shiftKey && lastClickedIdxRef.current !== null) {
+          const start = Math.min(lastClickedIdxRef.current, idx)
+          const end = Math.max(lastClickedIdxRef.current, idx)
+          for (let i = start; i <= end; i++) {
+            const item = pageRows[i]
+            if (item) next.add(item.rowKey)
+          }
+        } else if (next.has(rowKey)) {
+          next.delete(rowKey)
+        } else {
+          next.add(rowKey)
+        }
+        return next
+      })
+      lastClickedIdxRef.current = idx
+    },
+    [pageRows],
+  )
+
+  const handleActivate = useCallback(
+    (idx: number, row: AssetTableRow) => {
+      setActiveIndex(idx)
+      onSelectRow?.(row)
+    },
+    [onSelectRow],
+  )
+
+  const handleStatusChange = useCallback(
+    (row: AssetTableRow, nextStatus: FeedbackStatus) => onUpdateRow(row, nextStatus, row.notes),
+    [onUpdateRow],
+  )
+
+  const handleNoteCommit = useCallback(
+    (row: AssetTableRow, nextNote: string) => onUpdateRow(row, row.status, nextNote),
+    [onUpdateRow],
+  )
+
+  const allPageSelected = pageRows.length > 0 && pageRows.every((r) => selectedKeys.has(r.rowKey))
+  const selectedRows = useMemo(
+    () => pageRows.filter((r) => selectedKeys.has(r.rowKey)),
+    [pageRows, selectedKeys],
+  )
+
+  const handleToggleSelectAll = useCallback(
+    (checked: boolean) =>
+      setSelectedKeys(checked ? new Set(pageRows.map((r) => r.rowKey)) : new Set()),
+    [pageRows],
+  )
+
+  const applyBatch = useCallback(
+    (status: FeedbackStatus) => {
+      if (selectedRows.length === 0) return
+      if (onBatchUpdate) {
+        onBatchUpdate(selectedRows, status)
+      } else {
+        for (const row of selectedRows) onUpdateRow(row, status, row.notes)
+      }
+      setSelectedKeys(new Set())
+    },
+    [selectedRows, onBatchUpdate, onUpdateRow],
+  )
+
+  const handleCopyAiCmd = useCallback(async () => {
     const targets =
-      selectedRows.length > 0 ? selectedRows : visibleRows.filter((r) => r.status === 'revise')
+      selectedRows.length > 0 ? selectedRows : pageRows.filter((r) => r.status === 'revise')
     try {
       await navigator.clipboard.writeText(buildAiRevisionCommand(workspaceSlug, targets))
       onCopySuccess?.(t.table.aiCommandCopied)
     } catch {
       // Ignore clipboard failures.
     }
-  }
+  }, [selectedRows, pageRows, workspaceSlug, onCopySuccess, t.table.aiCommandCopied])
 
-  const presetItems: readonly { id: TablePreset; label: string }[] = [
-    { id: 'all', label: t.table.presetAll },
-    { id: 'changed', label: t.table.presetChanged },
-    { id: 'unreviewed', label: t.table.presetUnreviewed },
-    { id: 'revise', label: t.table.presetRevise },
-    { id: 'failed', label: t.table.presetFailed },
-    { id: 'staged', label: t.table.presetStaged },
-  ]
+  const presetLabels: Record<TablePreset, string> = useMemo(
+    () => ({
+      all: t.table.presetAll,
+      changed: t.table.presetChanged,
+      unreviewed: t.table.presetUnreviewed,
+      revise: t.table.presetRevise,
+      failed: t.table.presetFailed,
+      staged: t.table.presetStaged,
+    }),
+    [t.table],
+  )
+
+  const quickFilters = useMemo(
+    () =>
+      (['all', 'changed', 'unreviewed', 'revise', 'failed', 'staged'] as const).map((id) => {
+        const count = presetCounts[id]
+        return {
+          id,
+          label: typeof count === 'number' ? `${presetLabels[id]} (${count})` : presetLabels[id],
+        }
+      }),
+    [presetCounts, presetLabels],
+  )
+
+  const appliedFilters = useMemo<AppliedFilterChip[]>(() => {
+    const chips: AppliedFilterChip[] = []
+    if (query.search.trim()) {
+      chips.push({
+        key: 'search',
+        label: t.table.colAsset,
+        value: query.search.trim(),
+        onRemove: () => updateQuery({ search: '' }),
+      })
+    }
+    if (query.preset !== 'all') {
+      chips.push({
+        key: 'preset',
+        label: t.table.colStatus,
+        value: presetLabels[query.preset],
+        onRemove: () => updateQuery({ preset: 'all' }),
+      })
+    }
+    if (showDomainFilter && query.domainFilter !== 'all') {
+      chips.push({
+        key: 'domain',
+        label: t.table.domainFilterLabel,
+        value: t.reviews.domains[query.domainFilter],
+        onRemove: () => updateQuery({ domainFilter: 'all' }),
+      })
+    }
+    return chips
+  }, [query, showDomainFilter, presetLabels, t.table, t.reviews.domains, updateQuery])
+
+  const columns = useAssetTableColumns({
+    selectedKeys,
+    playingKey,
+    onToggleCheck: toggleRowCheck,
+    onTogglePlay: togglePlayAudio,
+    onOpenCompare: openCompare,
+    onOpenRow,
+    onStatusChange: handleStatusChange,
+    onNoteCommit: handleNoteCommit,
+  })
+
+  const columnSettings = useTableColumnSettings(tableId, columns, {
+    storagePrefix: 'gforge.table-columns.v1.',
+  })
+
+  const renderMobileCard = useCallback(
+    (row: AssetTableRow, idx: number) => (
+      <AssetMobileCard
+        row={row}
+        index={idx}
+        isSelected={selectedKeys.has(row.rowKey)}
+        isActive={idx === clampedIndex}
+        isPlaying={playingKey === row.rowKey}
+        onActivate={handleActivate}
+        onToggleCheck={toggleRowCheck}
+        onTogglePlay={togglePlayAudio}
+        onOpenCompare={openCompare}
+        onOpenRow={onOpenRow}
+        onStatusChange={handleStatusChange}
+        onNoteCommit={handleNoteCommit}
+      />
+    ),
+    [
+      selectedKeys,
+      clampedIndex,
+      playingKey,
+      handleActivate,
+      toggleRowCheck,
+      togglePlayAudio,
+      openCompare,
+      onOpenRow,
+      handleStatusChange,
+      handleNoteCommit,
+    ],
+  )
 
   return (
-    <div className="space-y-2.5" data-testid="asset-data-table">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-[var(--app-fg-muted)]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.table.searchPlaceholder}
-              aria-label={t.table.searchPlaceholder}
-              className="h-7 w-56 rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface-muted)] pr-2 pl-8 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+    <TooltipProvider delayDuration={200}>
+      <div className="space-y-2.5" data-testid="asset-data-table">
+        <AppListPanel
+          toolbar={
+            <AssetTableToolbar
+              query={query}
+              quickFilters={quickFilters}
+              appliedFilters={appliedFilters}
+              showDomainFilter={showDomainFilter}
+              allPageSelected={allPageSelected}
+              selectedCount={selectedRows.length}
+              loopAudio={loopAudio}
+              columnSettings={columnSettings}
+              onQueryChange={updateQuery}
+              onToggleSelectAll={handleToggleSelectAll}
+              onToggleLoopAudio={() => setLoopAudio((prev) => !prev)}
+              onCopyAiCommand={() => void handleCopyAiCmd()}
+              onApplyBatch={applyBatch}
             />
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {presetItems.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={preset === p.id}
-                onClick={() => setPreset(p.id)}
-                className={cn(
-                  'cursor-pointer rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors',
-                  preset === p.id
-                    ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                    : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-                )}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
+          }
+          footer={
+            <div className="px-4 py-2 text-[11px] text-[var(--app-fg-faint)]">
+              {t.table.shortcutsHint}
+            </div>
+          }
+        >
+          <AppDataTable
+            columns={columns}
+            columnSettings={columnSettings}
+            rows={serverMode ? rows : filteredClientRows}
+            rowKey={(row) => row.rowKey}
+            renderMobileCard={renderMobileCard}
+            mobileCardsTestId="asset-table-mobile-cards"
+            loading={loading}
+            error={error}
+            onRetry={onRetry}
+            empty={
+              <p className="py-6 text-center text-sm text-[var(--app-fg-muted)]">
+                {t.table.emptyFiltered}
+              </p>
+            }
+            onRowClick={(row, idx) => handleActivate(idx, row)}
+            isRowSelected={(_row, idx) => idx === clampedIndex}
+            getRowDataAttributes={(_row, idx) => ({ active: idx === clampedIndex })}
+            tableClassName="text-xs"
+            pagination={{
+              mode: serverMode ? 'server' : 'client',
+              page: safePage,
+              pageSize: query.pageSize,
+              total: serverMode ? serverMode.total : undefined,
+              pageSizes: TABLE_PAGE_SIZES,
+              disabled: Boolean(serverMode?.fetching),
+              onPageChange: handlePageChange,
+              onPageSizeChange: handlePageSizeChange,
+            }}
+          />
+        </AppListPanel>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="w-32">
-            <AppSelect
-              value={sortKey}
-              onValueChange={(v) => setSortKey(v as TableSortKey)}
-              ariaLabel={t.table.sortLabel}
-              className="h-7 w-full text-xs"
-              options={[
-                { value: 'name', label: t.table.sortName },
-                { value: 'status', label: t.table.sortStatus },
-                { value: 'gate', label: t.table.sortGate },
-                { value: 'updated', label: t.table.sortUpdated },
-              ]}
-            />
-          </div>
-          <AppButton
-            size="sm"
-            variant={loopAudio ? 'soft' : 'ghost'}
-            onClick={() => setLoopAudio((prev) => !prev)}
-            title={t.table.loopAudio}
-            aria-label={t.table.loopAudio}
-          >
-            <Repeat className="h-3.5 w-3.5" />
-          </AppButton>
-          <AppButton size="sm" variant="secondary" onClick={() => void handleCopyAiCmd()}>
-            <Copy className="h-3.5 w-3.5" />
-            {t.table.copyAiCommand}
-          </AppButton>
-        </div>
-      </div>
-
-      {showDomainFilter ? (
-        <div className="flex flex-wrap items-center gap-1 px-0.5">
-          {DOMAIN_OPTIONS.map((dom) => (
-            <button
-              key={dom}
-              type="button"
-              aria-pressed={domainFilter === dom}
-              onClick={() => setDomainFilter(dom)}
-              className={cn(
-                'cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
-                domainFilter === dom
-                  ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                  : 'border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-              )}
-            >
-              {dom === 'all' ? t.reviews.allDomains : t.reviews.domains[dom]}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {selectedRows.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-control)] border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] px-3 py-1.5 text-xs">
-          <span className="font-semibold text-[var(--app-primary-text)]">
-            {selectedRows.length} {t.table.selectedCount}
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <AppButton size="sm" variant="soft" onClick={() => applyBatch('approved')}>
-              <Check className="h-3.5 w-3.5" />
-              {t.table.batchApprove}
-            </AppButton>
-            <AppButton size="sm" variant="secondary" onClick={() => applyBatch('revise')}>
-              <RotateCcw className="h-3.5 w-3.5" />
-              {t.table.batchRevise}
-            </AppButton>
-            <AppButton size="sm" variant="ghost" onClick={() => applyBatch('dropped')}>
-              <X className="h-3.5 w-3.5" />
-              {t.table.batchDrop}
-            </AppButton>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="overflow-x-auto rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)]">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead className="border-b border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[11px] font-semibold text-[var(--app-fg-muted)]">
-            <tr>
-              <th className="w-9 px-2.5 py-2">
-                <input
-                  type="checkbox"
-                  checked={allVisibleSelected}
-                  aria-label="Select all"
-                  onChange={(e) =>
-                    setSelectedKeys(
-                      e.target.checked ? new Set(visibleRows.map((r) => r.rowKey)) : new Set(),
-                    )
-                  }
-                />
-              </th>
-              <th className="w-16 px-2 py-2">{t.table.colPreview}</th>
-              <th className="min-w-[200px] px-2.5 py-2">{t.table.colAsset}</th>
-              <th className="w-32 px-2 py-2">{t.table.colDomain}</th>
-              <th className="w-24 px-2 py-2">{t.table.colGate}</th>
-              <th className="w-32 px-2 py-2">{t.table.colStatus}</th>
-              <th className="min-w-[180px] px-2 py-2">{t.table.colNotes}</th>
-              <th className="w-28 px-2.5 py-2 text-right">{t.table.colActions}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--app-border)]">
-            {loading ? (
-              <tr>
-                <td colSpan={8} className="py-10 text-center text-sm text-[var(--app-fg-muted)]">
-                  {t.app.loading}
-                </td>
-              </tr>
-            ) : visibleRows.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="py-10 text-center text-sm text-[var(--app-fg-muted)]">
-                  {t.table.emptyFiltered}
-                </td>
-              </tr>
-            ) : (
-              visibleRows.map((row, idx) => {
-                const noteVal = draftNotes[row.rowKey] ?? row.notes
-                return (
-                  <AssetTableRowItem
-                    key={row.rowKey}
-                    row={row}
-                    index={idx}
-                    isSelected={selectedKeys.has(row.rowKey)}
-                    isActive={idx === clampedIndex}
-                    isPlaying={playingKey === row.rowKey}
-                    noteVal={noteVal}
-                    onActivate={() => {
-                      setActiveIndex(idx)
-                      onSelectRow?.(row)
-                    }}
-                    onToggleCheck={toggleRowCheck}
-                    onTogglePlay={togglePlayAudio}
-                    onOpenCompare={openCompare}
-                    onOpenRow={onOpenRow}
-                    onStatusChange={(next) => onUpdateRow(row, next, noteVal)}
-                    onNoteChange={(val) =>
-                      setDraftNotes((prev) => ({ ...prev, [row.rowKey]: val }))
-                    }
-                    onNoteCommit={() => {
-                      if (noteVal !== row.notes) onUpdateRow(row, row.status, noteVal)
-                    }}
-                  />
-                )
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="px-1 text-[11px] text-[var(--app-fg-faint)]">{t.table.shortcutsHint}</div>
-
-      <CompareLightbox
-        open={Boolean(compareTarget)}
-        onOpenChange={(open) => {
-          if (!open) {
+        <CompareLightbox
+          open={Boolean(compareTarget)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setCompareTarget(null)
+              setCompareRow(null)
+            }
+          }}
+          target={compareTarget}
+          onVerdict={(status) => {
+            if (compareRow) onUpdateRow(compareRow, status, compareRow.notes)
             setCompareTarget(null)
             setCompareRow(null)
-          }
-        }}
-        target={compareTarget}
-        onVerdict={(status) => {
-          if (compareRow) {
-            onUpdateRow(compareRow, status, draftNotes[compareRow.rowKey] ?? compareRow.notes)
-          }
-          setCompareTarget(null)
-          setCompareRow(null)
-        }}
-      />
-    </div>
+          }}
+        />
+      </div>
+    </TooltipProvider>
   )
 }

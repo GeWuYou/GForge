@@ -1,3 +1,4 @@
+import { Tooltip, TooltipProvider } from '@gewuyou/gkit-ui'
 import { Plus, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react'
 import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
@@ -31,55 +32,60 @@ export function PaletteActionToolbar({
 }: PaletteActionToolbarProps) {
   const { t } = useI18n()
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <AppButton
-          variant="primary"
-          size="sm"
-          className="min-w-0 flex-1"
-          disabled={saving}
-          onClick={onSave}
-        >
-          <Save className="h-3.5 w-3.5" />
-          {saving ? t.palette.saving : t.palette.saveToDisk}
-        </AppButton>
-        <AppButton
-          size="icon"
-          variant="secondary"
-          disabled={!canUndo}
-          aria-label={t.palette.undo}
-          title={t.palette.undo}
-          onClick={onUndo}
-        >
-          <Undo2 className="h-3.5 w-3.5" />
-        </AppButton>
-        <AppButton
-          size="icon"
-          variant="secondary"
-          disabled={!canRedo}
-          aria-label={t.palette.redo}
-          title={t.palette.redo}
-          onClick={onRedo}
-        >
-          <Redo2 className="h-3.5 w-3.5" />
-        </AppButton>
-        <AppButton
-          size="icon"
-          variant="ghost"
-          disabled={!canReset}
-          aria-label={t.palette.resetDraft}
-          title={t.palette.resetDraft}
-          onClick={onReset}
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </AppButton>
-      </div>
-      {errorMessage ? (
-        <div className="rounded-[var(--app-radius-control)] border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2.5 text-xs text-[var(--app-danger)]">
-          {errorMessage}
+    <TooltipProvider delayDuration={200}>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <AppButton
+            variant="primary"
+            size="sm"
+            className="min-w-0 flex-1"
+            disabled={saving}
+            onClick={onSave}
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving ? t.palette.saving : t.palette.saveToDisk}
+          </AppButton>
+          <Tooltip content={t.palette.undo}>
+            <AppButton
+              size="icon"
+              variant="secondary"
+              disabled={!canUndo}
+              aria-label={t.palette.undo}
+              onClick={onUndo}
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </AppButton>
+          </Tooltip>
+          <Tooltip content={t.palette.redo}>
+            <AppButton
+              size="icon"
+              variant="secondary"
+              disabled={!canRedo}
+              aria-label={t.palette.redo}
+              onClick={onRedo}
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </AppButton>
+          </Tooltip>
+          <Tooltip content={t.palette.resetDraft}>
+            <AppButton
+              size="icon"
+              variant="ghost"
+              disabled={!canReset}
+              aria-label={t.palette.resetDraft}
+              onClick={onReset}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </AppButton>
+          </Tooltip>
         </div>
-      ) : null}
-    </div>
+        {errorMessage ? (
+          <div className="rounded-[var(--app-radius-control)] border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2.5 text-xs text-[var(--app-danger)]">
+            {errorMessage}
+          </div>
+        ) : null}
+      </div>
+    </TooltipProvider>
   )
 }
 
@@ -146,10 +152,11 @@ export function CompactPaletteSelectorStrip({
     <div className="flex flex-wrap items-center gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
       {palettes.length > 0 ? (
         <AppSelect
+          layout="compact"
           value={selectedPaletteId}
           onValueChange={onSelectPalette}
           ariaLabel={t.palette.selectPalette}
-          className="h-8 min-w-[140px] flex-1 text-xs"
+          className="h-8 text-xs"
           options={palettes.map((p) => ({
             value: p.id,
             label: p.name,
@@ -159,10 +166,11 @@ export function CompactPaletteSelectorStrip({
       ) : null}
       {draftSpec && activeBiome ? (
         <AppSelect
+          layout="compact"
           value={activeBiome.id}
           onValueChange={onSelectBiome}
           ariaLabel={t.palette.biomesTitle}
-          className="h-8 min-w-[140px] flex-1 text-xs"
+          className="h-8 text-xs"
           options={draftSpec.biomes.map((b) => ({
             value: b.id,
             label: b.name,

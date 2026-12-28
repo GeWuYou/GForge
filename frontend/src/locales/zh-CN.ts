@@ -70,6 +70,8 @@ export const zhCN: LocaleMessages = {
       astral: '星紫',
       emerald: '翠绿',
     },
+    pageTabs: '工作台标签栏',
+    pageTabsHint: '在顶栏下方显示多标签切换栏',
   },
   command: {
     title: '快捷命令面板',

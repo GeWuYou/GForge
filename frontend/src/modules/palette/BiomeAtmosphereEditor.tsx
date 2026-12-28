@@ -68,6 +68,7 @@ export function BiomeAtmosphereEditor({
             {t.palette.styleProfile}
           </span>
           <AppSelect
+            layout="field"
             value={styleProfile}
             onValueChange={(val) => {
               if (
@@ -79,7 +80,6 @@ export function BiomeAtmosphereEditor({
               }
             }}
             ariaLabel={t.palette.styleProfile}
-            className="w-full"
             options={STYLE_PROFILES.map((profile) => ({
               value: profile,
               label: t.palette.styleProfiles[profile],
@@ -152,6 +152,7 @@ export function BiomeAtmosphereEditor({
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.palette.lutSize}</span>
               <AppSelect
+                layout="inline"
                 value={String(biome.lut.size)}
                 onValueChange={(val) => {
                   const n = Number(val)

@@ -23,8 +23,10 @@ Contributor and AI agent guide for `GForge` (`github.com/GeWuYou/GForge`), an AI
   - `backend/internal/app/`: unified application services shared directly in-process by HTTP handlers, CLI commands, and MCP tools.
   - `backend/internal/handler/` & `backend/internal/router/`: OpenAPI strict handlers (always unwrap `*gin.Context` to `c.Request.Context()` before SQLite calls), `127.0.0.1` `Host` & same-origin `Origin` local security middleware, `/api/v1/stream`, `/mcp`, and embedded SPA fallback.
   - `backend/internal/webui/`: `//go:embed all:dist` SPA handler. Keep the tracked placeholder `backend/internal/webui/dist/index.html` clean in Git.
-- **Frontend (`frontend/`)**: React 19, TypeScript, Vite, Tailwind CSS v4, Radix UI Primitives (`shadcn/ui`), TanStack Query, React Router v7, Zustand, Lucide React, Vitest, managed with Bun.
-  - `frontend/src/styles/tokens.css` is the single color authority for Studio chrome UI. User-authored game palette preview surfaces are explicitly isolated under `frontend/src/modules/palette/preview/` using `--preview-*` scoped variables or Canvas2D.
+- **Frontend (`frontend/`)**: React 19, TypeScript, Vite, Tailwind CSS v4, `@gewuyou/gkit-ui` (Radix UI Primitives, horizontal scroll/tab strip, paginated data table, and shared design tokens), TanStack Query, React Router v7, Zustand, Lucide React, Vitest, managed with Bun.
+  - Base tokens and workbench styles are inherited from `@gewuyou/gkit-ui/tokens.css` and `@gewuyou/gkit-ui/styles.css`, extended by `frontend/src/styles/tokens.css` for Studio-specific geometry and preview backdrop tokens. User-authored game palette preview surfaces remain isolated under `frontend/src/modules/palette/preview/` using `--preview-*` scoped variables or Canvas2D.
+  - Shared UI primitives and local adapters are indexed in `registries/frontend-shared-assets.json`. Check that registry before adding new shared primitives or table/tab chrome.
+  - Frontend governance is enforced in CI via `bun run gkit-governance:check` (`frontend/checks/check-gkit-governance.ts`, powered by `@gewuyou/gkit-ui/checks`: scrollbar, select layout, skeleton, UI/a11y, and theme-token rules) alongside `theme-tokens:check`, `i18n:check`, `boundaries:check`, and `file-size:check`.
   - Web UI is bilingual (`zh-CN` / `en`); CLI and MCP responses stay English-first.
 
 ## AI-Native Parity (Hard Invariant)

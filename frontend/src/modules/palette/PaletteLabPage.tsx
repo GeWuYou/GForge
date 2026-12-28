@@ -11,7 +11,7 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AppCard, AppCardContent } from '@/components/AppCard'
-import { AppScrollArea } from '@/components/AppScrollArea'
+import { AppHorizontalScroll, AppScrollArea } from '@/components/AppScrollArea'
 import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
 import { ConflictBanner } from '@/components/ConflictBanner'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
@@ -228,7 +228,7 @@ export function PaletteLabPage() {
               <DioramaPreview biome={draft.activeBiome} baselineBiome={draft.baselineBiome} />
               <ExtractedClustersCard clusters={extractedClusters} />
               <AppTabs value={mobileTab} onValueChange={setMobileTab} className="space-y-3">
-                <div className="overflow-x-auto pb-1">
+                <AppHorizontalScroll className="pb-1">
                   <AppTabsList className="w-max min-w-full">
                     <AppTabsTrigger value="anchors">{t.palette.tabAnchors}</AppTabsTrigger>
                     <AppTabsTrigger value="atmosphere">{t.palette.tabAtmosphere}</AppTabsTrigger>
@@ -236,7 +236,7 @@ export function PaletteLabPage() {
                     <AppTabsTrigger value="export">{t.palette.tabExport}</AppTabsTrigger>
                     <AppTabsTrigger value="feedback">{t.palette.tabFeedback}</AppTabsTrigger>
                   </AppTabsList>
-                </div>
+                </AppHorizontalScroll>
                 <AppTabsContent value="anchors">
                   <AnchorControls biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
                 </AppTabsContent>
