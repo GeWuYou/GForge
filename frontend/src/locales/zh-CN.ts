@@ -1,4 +1,5 @@
 import { domainZhCN } from './domains.zh-CN'
+import { mediaZhCN } from './media.zh-CN'
 import type { LocaleMessages } from './en'
 
 export const zhCN: LocaleMessages = {
@@ -26,6 +27,12 @@ export const zhCN: LocaleMessages = {
     uiChromeShort: '装饰',
     sprites: '精灵动画沙盒',
     spritesShort: '精灵',
+    audio: '音频实验室',
+    audioShort: '音频',
+    portraits: '立绘绑定实验室',
+    portraitsShort: '立绘',
+    mediaQa: '媒体与特效 QA',
+    mediaQaShort: '媒体 QA',
     reviews: '评审收件箱',
     reviewsShort: '评审',
     more: '更多',
@@ -283,4 +290,5 @@ export const zhCN: LocaleMessages = {
     lutHighlightWarm: '高光暖偏移',
   },
   ...domainZhCN,
+  ...mediaZhCN,
 }

@@ -213,7 +213,8 @@ export const domainEn = {
   },
   reviews: {
     title: 'Review Inbox',
-    subtitle: 'Unified approval queue across Palette, UI Chrome, and Sprite domains.',
+    subtitle:
+      'Unified approval queue across Palette, UI Chrome, Sprite, Audio, Portrait, and Media QA domains.',
     kpiTotal: 'Total Assets',
     kpiPending: 'Pending',
     kpiRevise: 'Revise',
@@ -227,6 +228,9 @@ export const domainEn = {
       palette: 'Palette',
       uichrome: 'UI Chrome',
       sprite: 'Sprite',
+      audio: 'Audio',
+      portrait: 'Portrait',
+      mediaqa: 'Media QA',
     },
     auditPass: 'Gates OK',
     auditFail: 'fail(s)',

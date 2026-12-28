@@ -37,7 +37,10 @@ func (e ApplyUpdateRequestChannel) Valid() bool {
 
 // Defines values for AssetFeedbackDomain.
 const (
+	AssetFeedbackDomainAudio    AssetFeedbackDomain = "audio"
+	AssetFeedbackDomainMediaqa  AssetFeedbackDomain = "mediaqa"
 	AssetFeedbackDomainPalette  AssetFeedbackDomain = "palette"
+	AssetFeedbackDomainPortrait AssetFeedbackDomain = "portrait"
 	AssetFeedbackDomainSprite   AssetFeedbackDomain = "sprite"
 	AssetFeedbackDomainUichrome AssetFeedbackDomain = "uichrome"
 )
@@ -45,7 +48,13 @@ const (
 // Valid indicates whether the value is a known member of the AssetFeedbackDomain enum.
 func (e AssetFeedbackDomain) Valid() bool {
 	switch e {
+	case AssetFeedbackDomainAudio:
+		return true
+	case AssetFeedbackDomainMediaqa:
+		return true
 	case AssetFeedbackDomainPalette:
+		return true
+	case AssetFeedbackDomainPortrait:
 		return true
 	case AssetFeedbackDomainSprite:
 		return true
@@ -74,6 +83,153 @@ func (e AssetFeedbackStatus) Valid() bool {
 	case AssetFeedbackStatusPending:
 		return true
 	case AssetFeedbackStatusRevise:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AudioCueSpecCategory.
+const (
+	Ambient   AudioCueSpecCategory = "ambient"
+	Explosion AudioCueSpecCategory = "explosion"
+	Impact    AudioCueSpecCategory = "impact"
+	Loop      AudioCueSpecCategory = "loop"
+	Skill     AudioCueSpecCategory = "skill"
+	UI        AudioCueSpecCategory = "ui"
+)
+
+// Valid indicates whether the value is a known member of the AudioCueSpecCategory enum.
+func (e AudioCueSpecCategory) Valid() bool {
+	switch e {
+	case Ambient:
+		return true
+	case Explosion:
+		return true
+	case Impact:
+		return true
+	case Loop:
+		return true
+	case Skill:
+		return true
+	case UI:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AudioFilterSpecType.
+const (
+	Bandpass AudioFilterSpecType = "bandpass"
+	Highpass AudioFilterSpecType = "highpass"
+	Lowpass  AudioFilterSpecType = "lowpass"
+)
+
+// Valid indicates whether the value is a known member of the AudioFilterSpecType enum.
+func (e AudioFilterSpecType) Valid() bool {
+	switch e {
+	case Bandpass:
+		return true
+	case Highpass:
+		return true
+	case Lowpass:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AudioLayerSpecColor.
+const (
+	Crackle AudioLayerSpecColor = "crackle"
+	Pink    AudioLayerSpecColor = "pink"
+	White   AudioLayerSpecColor = "white"
+)
+
+// Valid indicates whether the value is a known member of the AudioLayerSpecColor enum.
+func (e AudioLayerSpecColor) Valid() bool {
+	switch e {
+	case Crackle:
+		return true
+	case Pink:
+		return true
+	case White:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AudioLayerSpecCurve.
+const (
+	AudioLayerSpecCurveExp    AudioLayerSpecCurve = "exp"
+	AudioLayerSpecCurveLinear AudioLayerSpecCurve = "linear"
+	AudioLayerSpecCurveSqrt   AudioLayerSpecCurve = "sqrt"
+)
+
+// Valid indicates whether the value is a known member of the AudioLayerSpecCurve enum.
+func (e AudioLayerSpecCurve) Valid() bool {
+	switch e {
+	case AudioLayerSpecCurveExp:
+		return true
+	case AudioLayerSpecCurveLinear:
+		return true
+	case AudioLayerSpecCurveSqrt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AudioLayerSpecType.
+const (
+	AudioLayerSpecTypeFm     AudioLayerSpecType = "fm"
+	AudioLayerSpecTypeModal  AudioLayerSpecType = "modal"
+	AudioLayerSpecTypeNoise  AudioLayerSpecType = "noise"
+	AudioLayerSpecTypeOsc    AudioLayerSpecType = "osc"
+	AudioLayerSpecTypePluck  AudioLayerSpecType = "pluck"
+	AudioLayerSpecTypeSample AudioLayerSpecType = "sample"
+)
+
+// Valid indicates whether the value is a known member of the AudioLayerSpecType enum.
+func (e AudioLayerSpecType) Valid() bool {
+	switch e {
+	case AudioLayerSpecTypeFm:
+		return true
+	case AudioLayerSpecTypeModal:
+		return true
+	case AudioLayerSpecTypeNoise:
+		return true
+	case AudioLayerSpecTypeOsc:
+		return true
+	case AudioLayerSpecTypePluck:
+		return true
+	case AudioLayerSpecTypeSample:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AudioLayerSpecWaveform.
+const (
+	Saw      AudioLayerSpecWaveform = "saw"
+	Sine     AudioLayerSpecWaveform = "sine"
+	Square   AudioLayerSpecWaveform = "square"
+	Triangle AudioLayerSpecWaveform = "triangle"
+)
+
+// Valid indicates whether the value is a known member of the AudioLayerSpecWaveform enum.
+func (e AudioLayerSpecWaveform) Valid() bool {
+	switch e {
+	case Saw:
+		return true
+	case Sine:
+		return true
+	case Square:
+		return true
+	case Triangle:
 		return true
 	default:
 		return false
@@ -148,7 +304,10 @@ func (e BiomeThemeSpecStyleProfile) Valid() bool {
 
 // Defines values for CreateDeliveryRequestDomain.
 const (
+	CreateDeliveryRequestDomainAudio    CreateDeliveryRequestDomain = "audio"
+	CreateDeliveryRequestDomainMediaqa  CreateDeliveryRequestDomain = "mediaqa"
 	CreateDeliveryRequestDomainPalette  CreateDeliveryRequestDomain = "palette"
+	CreateDeliveryRequestDomainPortrait CreateDeliveryRequestDomain = "portrait"
 	CreateDeliveryRequestDomainSprite   CreateDeliveryRequestDomain = "sprite"
 	CreateDeliveryRequestDomainUichrome CreateDeliveryRequestDomain = "uichrome"
 )
@@ -156,7 +315,13 @@ const (
 // Valid indicates whether the value is a known member of the CreateDeliveryRequestDomain enum.
 func (e CreateDeliveryRequestDomain) Valid() bool {
 	switch e {
+	case CreateDeliveryRequestDomainAudio:
+		return true
+	case CreateDeliveryRequestDomainMediaqa:
+		return true
 	case CreateDeliveryRequestDomainPalette:
+		return true
+	case CreateDeliveryRequestDomainPortrait:
 		return true
 	case CreateDeliveryRequestDomainSprite:
 		return true
@@ -452,6 +617,30 @@ func (e PaletteGateFindingSeverity) Valid() bool {
 	}
 }
 
+// Defines values for PortraitSwaySpecMode.
+const (
+	PortraitSwaySpecModeLinear     PortraitSwaySpecMode = "linear"
+	PortraitSwaySpecModeRigid      PortraitSwaySpecMode = "rigid"
+	PortraitSwaySpecModeSplineFlow PortraitSwaySpecMode = "spline_flow"
+	PortraitSwaySpecModeStrandFlow PortraitSwaySpecMode = "strand_flow"
+)
+
+// Valid indicates whether the value is a known member of the PortraitSwaySpecMode enum.
+func (e PortraitSwaySpecMode) Valid() bool {
+	switch e {
+	case PortraitSwaySpecModeLinear:
+		return true
+	case PortraitSwaySpecModeRigid:
+		return true
+	case PortraitSwaySpecModeSplineFlow:
+		return true
+	case PortraitSwaySpecModeStrandFlow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RegisterWorkspaceRequestEngine.
 const (
 	RegisterWorkspaceRequestEngineGeneric    RegisterWorkspaceRequestEngine = "generic"
@@ -475,7 +664,10 @@ func (e RegisterWorkspaceRequestEngine) Valid() bool {
 
 // Defines values for ReviewItemDomain.
 const (
+	ReviewItemDomainAudio    ReviewItemDomain = "audio"
+	ReviewItemDomainMediaqa  ReviewItemDomain = "mediaqa"
 	ReviewItemDomainPalette  ReviewItemDomain = "palette"
+	ReviewItemDomainPortrait ReviewItemDomain = "portrait"
 	ReviewItemDomainSprite   ReviewItemDomain = "sprite"
 	ReviewItemDomainUichrome ReviewItemDomain = "uichrome"
 )
@@ -483,7 +675,13 @@ const (
 // Valid indicates whether the value is a known member of the ReviewItemDomain enum.
 func (e ReviewItemDomain) Valid() bool {
 	switch e {
+	case ReviewItemDomainAudio:
+		return true
+	case ReviewItemDomainMediaqa:
+		return true
 	case ReviewItemDomainPalette:
+		return true
+	case ReviewItemDomainPortrait:
 		return true
 	case ReviewItemDomainSprite:
 		return true
@@ -650,6 +848,30 @@ func (e UpdateResultChannel) Valid() bool {
 	}
 }
 
+// Defines values for VfxSpecimenSpecCategory.
+const (
+	Icon      VfxSpecimenSpecCategory = "icon"
+	Structure VfxSpecimenSpecCategory = "structure"
+	Unit      VfxSpecimenSpecCategory = "unit"
+	Vfx       VfxSpecimenSpecCategory = "vfx"
+)
+
+// Valid indicates whether the value is a known member of the VfxSpecimenSpecCategory enum.
+func (e VfxSpecimenSpecCategory) Valid() bool {
+	switch e {
+	case Icon:
+		return true
+	case Structure:
+		return true
+	case Unit:
+		return true
+	case Vfx:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkspaceSummaryEngine.
 const (
 	WorkspaceSummaryEngineGeneric    WorkspaceSummaryEngine = "generic"
@@ -673,7 +895,10 @@ func (e WorkspaceSummaryEngine) Valid() bool {
 
 // Defines values for ReviewDomain.
 const (
+	ReviewDomainAudio    ReviewDomain = "audio"
+	ReviewDomainMediaqa  ReviewDomain = "mediaqa"
 	ReviewDomainPalette  ReviewDomain = "palette"
+	ReviewDomainPortrait ReviewDomain = "portrait"
 	ReviewDomainSprite   ReviewDomain = "sprite"
 	ReviewDomainUichrome ReviewDomain = "uichrome"
 )
@@ -681,7 +906,13 @@ const (
 // Valid indicates whether the value is a known member of the ReviewDomain enum.
 func (e ReviewDomain) Valid() bool {
 	switch e {
+	case ReviewDomainAudio:
+		return true
+	case ReviewDomainMediaqa:
+		return true
 	case ReviewDomainPalette:
+		return true
+	case ReviewDomainPortrait:
 		return true
 	case ReviewDomainSprite:
 		return true
@@ -712,7 +943,10 @@ func (e CheckUpdateParamsChannel) Valid() bool {
 
 // Defines values for ListWorkspaceReviewsParamsDomain.
 const (
+	ListWorkspaceReviewsParamsDomainAudio    ListWorkspaceReviewsParamsDomain = "audio"
+	ListWorkspaceReviewsParamsDomainMediaqa  ListWorkspaceReviewsParamsDomain = "mediaqa"
 	ListWorkspaceReviewsParamsDomainPalette  ListWorkspaceReviewsParamsDomain = "palette"
+	ListWorkspaceReviewsParamsDomainPortrait ListWorkspaceReviewsParamsDomain = "portrait"
 	ListWorkspaceReviewsParamsDomainSprite   ListWorkspaceReviewsParamsDomain = "sprite"
 	ListWorkspaceReviewsParamsDomainUichrome ListWorkspaceReviewsParamsDomain = "uichrome"
 )
@@ -720,7 +954,13 @@ const (
 // Valid indicates whether the value is a known member of the ListWorkspaceReviewsParamsDomain enum.
 func (e ListWorkspaceReviewsParamsDomain) Valid() bool {
 	switch e {
+	case ListWorkspaceReviewsParamsDomainAudio:
+		return true
+	case ListWorkspaceReviewsParamsDomainMediaqa:
+		return true
 	case ListWorkspaceReviewsParamsDomainPalette:
+		return true
+	case ListWorkspaceReviewsParamsDomainPortrait:
 		return true
 	case ListWorkspaceReviewsParamsDomainSprite:
 		return true
@@ -757,7 +997,10 @@ func (e ListWorkspaceReviewsParamsStatus) Valid() bool {
 
 // Defines values for SaveAssetFeedbackParamsDomain.
 const (
+	SaveAssetFeedbackParamsDomainAudio    SaveAssetFeedbackParamsDomain = "audio"
+	SaveAssetFeedbackParamsDomainMediaqa  SaveAssetFeedbackParamsDomain = "mediaqa"
 	SaveAssetFeedbackParamsDomainPalette  SaveAssetFeedbackParamsDomain = "palette"
+	SaveAssetFeedbackParamsDomainPortrait SaveAssetFeedbackParamsDomain = "portrait"
 	SaveAssetFeedbackParamsDomainSprite   SaveAssetFeedbackParamsDomain = "sprite"
 	SaveAssetFeedbackParamsDomainUichrome SaveAssetFeedbackParamsDomain = "uichrome"
 )
@@ -765,7 +1008,13 @@ const (
 // Valid indicates whether the value is a known member of the SaveAssetFeedbackParamsDomain enum.
 func (e SaveAssetFeedbackParamsDomain) Valid() bool {
 	switch e {
+	case SaveAssetFeedbackParamsDomainAudio:
+		return true
+	case SaveAssetFeedbackParamsDomainMediaqa:
+		return true
 	case SaveAssetFeedbackParamsDomainPalette:
+		return true
+	case SaveAssetFeedbackParamsDomainPortrait:
 		return true
 	case SaveAssetFeedbackParamsDomainSprite:
 		return true
@@ -810,11 +1059,239 @@ type AssetFeedbackDomain string
 // AssetFeedbackStatus defines model for AssetFeedback.Status.
 type AssetFeedbackStatus string
 
+// AudioAuditMetrics defines model for AudioAuditMetrics.
+type AudioAuditMetrics struct {
+	BeatDeltaMs   *float64 `json:"beatDeltaMs,omitempty"`
+	Category      string   `json:"category"`
+	Channels      int      `json:"channels"`
+	CueID         string   `json:"cueId"`
+	DcOffset      float64  `json:"dcOffset"`
+	DurationMs    float64  `json:"durationMs"`
+	EndEdge       float64  `json:"endEdge"`
+	File          string   `json:"file"`
+	Issues        []string `json:"issues"`
+	LoopSeamDelta *float64 `json:"loopSeamDelta,omitempty"`
+	Passed        bool     `json:"passed"`
+	PeakDB        float64  `json:"peakDb"`
+	PeakTimeMs    float64  `json:"peakTimeMs"`
+	RmsDB         float64  `json:"rmsDb"`
+	SampleRate    int      `json:"sampleRate"`
+	StartEdge     float64  `json:"startEdge"`
+}
+
+// AudioCueSpec defines model for AudioCueSpec.
+type AudioCueSpec struct {
+	Bus                  *string              `json:"bus,omitempty"`
+	Category             AudioCueSpecCategory `json:"category"`
+	DurationMs           float64              `json:"durationMs"`
+	FileName             *string              `json:"fileName,omitempty"`
+	GainDB               *float64             `json:"gainDb,omitempty"`
+	ID                   string               `json:"id"`
+	Layers               []AudioLayerSpec     `json:"layers"`
+	Loop                 *bool                `json:"loop,omitempty"`
+	MaxConcurrentSameCue *int                 `json:"maxConcurrentSameCue,omitempty"`
+	MinIntervalMsec      *int                 `json:"minIntervalMsec,omitempty"`
+	PitchJitter          *float64             `json:"pitchJitter,omitempty"`
+	Priority             *int                 `json:"priority,omitempty"`
+	Seed                 *int64               `json:"seed,omitempty"`
+	TargetRmsDB          *float64             `json:"targetRmsDb,omitempty"`
+	Variants             *int                 `json:"variants,omitempty"`
+	VoiceGroup           *string              `json:"voiceGroup,omitempty"`
+	VolumeJitterDB       *float64             `json:"volumeJitterDb,omitempty"`
+}
+
+// AudioCueSpecCategory defines model for AudioCueSpec.Category.
+type AudioCueSpecCategory string
+
+// AudioEnvelopeSpec defines model for AudioEnvelopeSpec.
+type AudioEnvelopeSpec struct {
+	AttackMs  *float64 `json:"attackMs,omitempty"`
+	DecayMs   *float64 `json:"decayMs,omitempty"`
+	ReleaseMs *float64 `json:"releaseMs,omitempty"`
+	Sustain   *float64 `json:"sustain,omitempty"`
+}
+
+// AudioExportedArtifact defines model for AudioExportedArtifact.
+type AudioExportedArtifact struct {
+	Bytes  int    `json:"bytes"`
+	CueID  string `json:"cueId"`
+	Path   string `json:"path"`
+	Sha256 string `json:"sha256"`
+	Target string `json:"target"`
+}
+
+// AudioFilterSpec defines model for AudioFilterSpec.
+type AudioFilterSpec struct {
+	Freq float64             `json:"freq"`
+	Q    *float64            `json:"q,omitempty"`
+	Type AudioFilterSpecType `json:"type"`
+}
+
+// AudioFilterSpecType defines model for AudioFilterSpec.Type.
+type AudioFilterSpecType string
+
+// AudioLayerSpec defines model for AudioLayerSpec.
+type AudioLayerSpec struct {
+	AttackMs       *float64                `json:"attackMs,omitempty"`
+	Brightness     *float64                `json:"brightness,omitempty"`
+	CarrierEndHz   *float64                `json:"carrierEndHz,omitempty"`
+	CarrierHz      *float64                `json:"carrierHz,omitempty"`
+	Color          *AudioLayerSpecColor    `json:"color,omitempty"`
+	Curve          *AudioLayerSpecCurve    `json:"curve,omitempty"`
+	Damping        *float64                `json:"damping,omitempty"`
+	DelayMs        *float64                `json:"delayMs,omitempty"`
+	DurationMs     *float64                `json:"durationMs,omitempty"`
+	Env            *AudioEnvelopeSpec      `json:"env,omitempty"`
+	Filter         *AudioFilterSpec        `json:"filter,omitempty"`
+	FlutterMs      *float64                `json:"flutterMs,omitempty"`
+	Freq           *float64                `json:"freq,omitempty"`
+	FreqEnd        *float64                `json:"freqEnd,omitempty"`
+	FreqStart      *float64                `json:"freqStart,omitempty"`
+	Gain           *float64                `json:"gain,omitempty"`
+	LockPitch      *bool                   `json:"lockPitch,omitempty"`
+	ModDecayMs     *float64                `json:"modDecayMs,omitempty"`
+	ModHz          *float64                `json:"modHz,omitempty"`
+	ModIndex       *float64                `json:"modIndex,omitempty"`
+	OffsetMs       *float64                `json:"offsetMs,omitempty"`
+	Partials       *[]AudioModalPartial    `json:"partials,omitempty"`
+	Source         *string                 `json:"source,omitempty"`
+	Speed          *float64                `json:"speed,omitempty"`
+	Type           AudioLayerSpecType      `json:"type"`
+	VariantSources *[]string               `json:"variantSources,omitempty"`
+	Waveform       *AudioLayerSpecWaveform `json:"waveform,omitempty"`
+}
+
+// AudioLayerSpecColor defines model for AudioLayerSpec.Color.
+type AudioLayerSpecColor string
+
+// AudioLayerSpecCurve defines model for AudioLayerSpec.Curve.
+type AudioLayerSpecCurve string
+
+// AudioLayerSpecType defines model for AudioLayerSpec.Type.
+type AudioLayerSpecType string
+
+// AudioLayerSpecWaveform defines model for AudioLayerSpec.Waveform.
+type AudioLayerSpecWaveform string
+
+// AudioManifest defines model for AudioManifest.
+type AudioManifest struct {
+	Cues          []AudioManifestCue `json:"cues"`
+	SampleRate    int                `json:"sampleRate"`
+	SchemaVersion int                `json:"schemaVersion"`
+}
+
+// AudioManifestCue defines model for AudioManifestCue.
+type AudioManifestCue struct {
+	Bus                  string   `json:"bus"`
+	Category             string   `json:"category"`
+	CueID                string   `json:"cueId"`
+	GainDB               float64  `json:"gainDb"`
+	Loop                 bool     `json:"loop"`
+	MaxConcurrentSameCue int      `json:"maxConcurrentSameCue"`
+	MinIntervalMsec      int      `json:"minIntervalMsec"`
+	PitchJitter          float64  `json:"pitchJitter"`
+	Priority             int      `json:"priority"`
+	Variants             []string `json:"variants"`
+	VoiceGroup           string   `json:"voiceGroup"`
+	VolumeJitterDB       float64  `json:"volumeJitterDb"`
+}
+
+// AudioModalPartial defines model for AudioModalPartial.
+type AudioModalPartial struct {
+	DecayMs *float64 `json:"decayMs,omitempty"`
+	DelayMs *float64 `json:"delayMs,omitempty"`
+	DropHz  *float64 `json:"dropHz,omitempty"`
+	Freq    float64  `json:"freq"`
+	Gain    *float64 `json:"gain,omitempty"`
+}
+
+// AudioPackAuditReport defines model for AudioPackAuditReport.
+type AudioPackAuditReport struct {
+	FailCount int                 `json:"failCount"`
+	PackID    string              `json:"packId"`
+	PassCount int                 `json:"passCount"`
+	Passed    bool                `json:"passed"`
+	Results   []AudioAuditMetrics `json:"results"`
+}
+
+// AudioPackDetailResponse defines model for AudioPackDetailResponse.
+type AudioPackDetailResponse struct {
+	Audit     AudioPackAuditReport     `json:"audit"`
+	Feedback  AssetFeedback            `json:"feedback"`
+	FilePath  string                   `json:"filePath"`
+	Manifest  AudioManifest            `json:"manifest"`
+	Spec      AudioRecipePack          `json:"spec"`
+	StudioURL string                   `json:"studioUrl"`
+	Variants  []RenderedVariantPreview `json:"variants"`
+}
+
+// AudioPackListResponse defines model for AudioPackListResponse.
+type AudioPackListResponse struct {
+	AudioPacks []AudioPackSummary `json:"audioPacks"`
+}
+
+// AudioPackSummary defines model for AudioPackSummary.
+type AudioPackSummary struct {
+	AuditPassed    bool   `json:"auditPassed"`
+	CueCount       int    `json:"cueCount"`
+	FailCount      int    `json:"failCount"`
+	FeedbackStatus string `json:"feedbackStatus"`
+	FilePath       string `json:"filePath"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	SampleRate     int    `json:"sampleRate"`
+	StudioURL      string `json:"studioUrl"`
+}
+
+// AudioRecipePack defines model for AudioRecipePack.
+type AudioRecipePack struct {
+	Cues          []AudioCueSpec `json:"cues"`
+	HighpassHz    *float64       `json:"highpassHz,omitempty"`
+	ID            string         `json:"id"`
+	LowpassHz     *float64       `json:"lowpassHz,omitempty"`
+	Name          string         `json:"name"`
+	PeakCeilingDB *float64       `json:"peakCeilingDb,omitempty"`
+	ResPrefix     *string        `json:"resPrefix,omitempty"`
+	SampleRate    *int           `json:"sampleRate,omitempty"`
+	SchemaVersion int            `json:"schemaVersion"`
+}
+
+// AudioStreamInfo defines model for AudioStreamInfo.
+type AudioStreamInfo struct {
+	Channels     int      `json:"channels"`
+	Codec        string   `json:"codec"`
+	MaxVolumeDB  *float64 `json:"maxVolumeDb,omitempty"`
+	MeanVolumeDB *float64 `json:"meanVolumeDb,omitempty"`
+	SampleRate   int      `json:"sampleRate"`
+}
+
+// AuditAudioPackRequest defines model for AuditAudioPackRequest.
+type AuditAudioPackRequest struct {
+	VfxBeats *map[string]float64 `json:"vfxBeats,omitempty"`
+}
+
+// AuditPortraitRequest defines model for AuditPortraitRequest.
+type AuditPortraitRequest struct {
+	Grid   *int `json:"grid,omitempty"`
+	Phases *int `json:"phases,omitempty"`
+}
+
 // AuditSpriteRequest defines model for AuditSpriteRequest.
 type AuditSpriteRequest struct {
 	CheckDarkHalo *bool `json:"checkDarkHalo,omitempty"`
 	IncludeWalk   *bool `json:"includeWalk,omitempty"`
 	WalkRow       *int  `json:"walkRow,omitempty"`
+}
+
+// AuditTrailerRequest defines model for AuditTrailerRequest.
+type AuditTrailerRequest struct {
+	CheckVolume *bool    `json:"checkVolume,omitempty"`
+	DurationTol *float64 `json:"durationTol,omitempty"`
+	MaxMeanDB   *float64 `json:"maxMeanDb,omitempty"`
+	MaxPeakDB   *float64 `json:"maxPeakDb,omitempty"`
+	MinMeanDB   *float64 `json:"minMeanDb,omitempty"`
+	MinWavPeak  *float64 `json:"minWavPeak,omitempty"`
+	RawDir      *string  `json:"rawDir,omitempty"`
 }
 
 // BakedPlatePreview defines model for BakedPlatePreview.
@@ -916,6 +1393,12 @@ type CreateDeliveryRequest struct {
 // CreateDeliveryRequestDomain defines model for CreateDeliveryRequest.Domain.
 type CreateDeliveryRequestDomain string
 
+// CreateSampleVfxRequest defines model for CreateSampleVfxRequest.
+type CreateSampleVfxRequest struct {
+	ID   *string `json:"id,omitempty"`
+	Name *string `json:"name,omitempty"`
+}
+
 // DaemonStatusResponse defines model for DaemonStatusResponse.
 type DaemonStatusResponse struct {
 	DataDir           *string                        `json:"dataDir,omitempty"`
@@ -974,6 +1457,23 @@ type ErrorResponse struct {
 	MessageKey    *string            `json:"messageKey,omitempty"`
 	MessageParams *map[string]string `json:"messageParams,omitempty"`
 	RequestID     *string            `json:"requestId,omitempty"`
+}
+
+// ExportAudioPackRequest defines model for ExportAudioPackRequest.
+type ExportAudioPackRequest struct {
+	CreateDelivery *bool   `json:"createDelivery,omitempty"`
+	OutDir         *string `json:"outDir,omitempty"`
+	SourcesDir     *string `json:"sourcesDir,omitempty"`
+}
+
+// ExportAudioPackResponse defines model for ExportAudioPackResponse.
+type ExportAudioPackResponse struct {
+	Artifacts      []AudioExportedArtifact `json:"artifacts"`
+	Delivery       *DeliveryItem           `json:"delivery,omitempty"`
+	ManifestPath   string                  `json:"manifestPath"`
+	OutDir         string                  `json:"outDir"`
+	PackID         string                  `json:"packId"`
+	ProvenancePath *string                 `json:"provenancePath,omitempty"`
 }
 
 // ExportPaletteRequest defines model for ExportPaletteRequest.
@@ -1102,6 +1602,12 @@ type ImportSpriteRequestKeyColor string
 
 // ImportSpriteRequestMode defines model for ImportSpriteRequest.Mode.
 type ImportSpriteRequestMode string
+
+// MediaQaListResponse defines model for MediaQaListResponse.
+type MediaQaListResponse struct {
+	TrailerManifests []TrailerManifestSummary `json:"trailerManifests"`
+	VfxManifests     []VfxManifestSummary     `json:"vfxManifests"`
+}
 
 // MirrorSpriteRowRequest defines model for MirrorSpriteRowRequest.
 type MirrorSpriteRowRequest struct {
@@ -1242,6 +1748,212 @@ type PluginMcpTool struct {
 	Name        string `json:"name"`
 }
 
+// PortraitAccessoryPair defines model for PortraitAccessoryPair.
+type PortraitAccessoryPair struct {
+	Accessory string `json:"accessory"`
+	Host      string `json:"host"`
+}
+
+// PortraitAuditReport defines model for PortraitAuditReport.
+type PortraitAuditReport struct {
+	Canvas     PortraitCanvasSize            `json:"canvas"`
+	Gates      map[string]PortraitGateResult `json:"gates"`
+	Grid       int                           `json:"grid"`
+	LayerCount int                           `json:"layerCount"`
+	Passed     bool                          `json:"passed"`
+	Phases     int                           `json:"phases"`
+}
+
+// PortraitBlinkSpec defines model for PortraitBlinkSpec.
+type PortraitBlinkSpec struct {
+	BlinkDurationSec float64              `json:"blinkDurationSec"`
+	EyeEllipses      []PortraitEyeEllipse `json:"eyeEllipses"`
+	HeadLayerID      *string              `json:"headLayerId,omitempty"`
+}
+
+// PortraitCameraConfig defines model for PortraitCameraConfig.
+type PortraitCameraConfig struct {
+	Enabled bool `json:"enabled"`
+}
+
+// PortraitCanvasSize defines model for PortraitCanvasSize.
+type PortraitCanvasSize struct {
+	Height int `json:"height"`
+	Width  int `json:"width"`
+}
+
+// PortraitChestBounceSpec defines model for PortraitChestBounceSpec.
+type PortraitChestBounceSpec struct {
+	BreathLift  float64  `json:"breathLift"`
+	BreathSwell float64  `json:"breathSwell"`
+	Cx          float64  `json:"cx"`
+	Cy          float64  `json:"cy"`
+	JiggleAmp   float64  `json:"jiggleAmp"`
+	PeriodMult  *float64 `json:"periodMult,omitempty"`
+	PhaseOffset float64  `json:"phaseOffset"`
+	Rx          float64  `json:"rx"`
+	Ry          float64  `json:"ry"`
+}
+
+// PortraitDetailResponse defines model for PortraitDetailResponse.
+type PortraitDetailResponse struct {
+	Audit     PortraitAuditReport `json:"audit"`
+	Feedback  AssetFeedback       `json:"feedback"`
+	FilePath  string              `json:"filePath"`
+	Spec      PortraitRigSpec     `json:"spec"`
+	StudioURL string              `json:"studioUrl"`
+}
+
+// PortraitEyeEllipse defines model for PortraitEyeEllipse.
+type PortraitEyeEllipse struct {
+	Cx float64 `json:"cx"`
+	Cy float64 `json:"cy"`
+	Rx float64 `json:"rx"`
+	Ry float64 `json:"ry"`
+}
+
+// PortraitGateResult defines model for PortraitGateResult.
+type PortraitGateResult struct {
+	Failures          *[]string                            `json:"failures,omitempty"`
+	MaxDispPx         *map[string]float64                  `json:"maxDispPx,omitempty"`
+	Metrics           *map[string]PortraitLayerMeshMetrics `json:"metrics,omitempty"`
+	Name              string                               `json:"name"`
+	Passed            bool                                 `json:"passed"`
+	ProtectedPointsPx *map[string]float64                  `json:"protectedPointsPx,omitempty"`
+	Warnings          *[]string                            `json:"warnings,omitempty"`
+}
+
+// PortraitLayerMeshMetrics defines model for PortraitLayerMeshMetrics.
+type PortraitLayerMeshMetrics struct {
+	Flips      int     `json:"flips"`
+	MaxStretch float64 `json:"maxStretch"`
+	MinStretch float64 `json:"minStretch"`
+}
+
+// PortraitLayerSpec defines model for PortraitLayerSpec.
+type PortraitLayerSpec struct {
+	Blink       *PortraitBlinkSpec       `json:"blink,omitempty"`
+	Bounds      *[]float64               `json:"bounds,omitempty"`
+	ChestBounce *PortraitChestBounceSpec `json:"chestBounce,omitempty"`
+	ID          string                   `json:"id"`
+	Kind        *string                  `json:"kind,omitempty"`
+	Motion      *PortraitMotionSpec      `json:"motion,omitempty"`
+	OccludedBy  *[]string                `json:"occludedBy,omitempty"`
+	ParentPivot *PortraitParentPivotSpec `json:"parentPivot,omitempty"`
+	Pin         *PortraitPinSpec         `json:"pin,omitempty"`
+	Pulse       *PortraitPulseSpec       `json:"pulse,omitempty"`
+	Role        *string                  `json:"role,omitempty"`
+	Sway        *PortraitSwaySpec        `json:"sway,omitempty"`
+	UnderlapPx  *float64                 `json:"underlapPx,omitempty"`
+	ZDepth      *int                     `json:"zDepth,omitempty"`
+}
+
+// PortraitListResponse defines model for PortraitListResponse.
+type PortraitListResponse struct {
+	Portraits []PortraitSummary `json:"portraits"`
+}
+
+// PortraitMotionSpec defines model for PortraitMotionSpec.
+type PortraitMotionSpec struct {
+	FloatAmp     float64  `json:"floatAmp"`
+	FloatEnabled bool     `json:"floatEnabled"`
+	PendulumDeg  float64  `json:"pendulumDeg"`
+	PeriodMult   *float64 `json:"periodMult,omitempty"`
+	PhaseOffset  float64  `json:"phaseOffset"`
+}
+
+// PortraitParentPivotSpec defines model for PortraitParentPivotSpec.
+type PortraitParentPivotSpec struct {
+	PendulumDeg float64  `json:"pendulumDeg"`
+	PeriodMult  *float64 `json:"periodMult,omitempty"`
+	PhaseOffset float64  `json:"phaseOffset"`
+	X           float64  `json:"x"`
+	Y           float64  `json:"y"`
+}
+
+// PortraitPinSpec defines model for PortraitPinSpec.
+type PortraitPinSpec struct {
+	FixedRadius     float64 `json:"fixedRadius"`
+	InfluenceRadius float64 `json:"influenceRadius"`
+	X0              float64 `json:"x0"`
+	X1              float64 `json:"x1"`
+	Y0              float64 `json:"y0"`
+	Y1              float64 `json:"y1"`
+}
+
+// PortraitProtectedPoint defines model for PortraitProtectedPoint.
+type PortraitProtectedPoint struct {
+	LayerID *string `json:"layerId,omitempty"`
+	Name    string  `json:"name"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+}
+
+// PortraitPulseSpec defines model for PortraitPulseSpec.
+type PortraitPulseSpec struct {
+	Amplitude   *float64 `json:"amplitude,omitempty"`
+	Enabled     *bool    `json:"enabled,omitempty"`
+	PeriodMult  *float64 `json:"periodMult,omitempty"`
+	PhaseOffset *float64 `json:"phaseOffset,omitempty"`
+}
+
+// PortraitQAConfig defines model for PortraitQAConfig.
+type PortraitQAConfig struct {
+	AccessoryPairs  *[]PortraitAccessoryPair  `json:"accessoryPairs,omitempty"`
+	ProtectedPoints *[]PortraitProtectedPoint `json:"protectedPoints,omitempty"`
+}
+
+// PortraitRigSpec defines model for PortraitRigSpec.
+type PortraitRigSpec struct {
+	Camera        *PortraitCameraConfig `json:"camera,omitempty"`
+	CanvasHeight  int                   `json:"canvasHeight"`
+	CanvasWidth   int                   `json:"canvasWidth"`
+	ID            *string               `json:"id,omitempty"`
+	Layers        []PortraitLayerSpec   `json:"layers"`
+	Name          *string               `json:"name,omitempty"`
+	Qa            *PortraitQAConfig     `json:"qa,omitempty"`
+	SchemaVersion *int                  `json:"schemaVersion,omitempty"`
+}
+
+// PortraitSummary defines model for PortraitSummary.
+type PortraitSummary struct {
+	AuditPassed    bool   `json:"auditPassed"`
+	CanvasHeight   int    `json:"canvasHeight"`
+	CanvasWidth    int    `json:"canvasWidth"`
+	FailCount      int    `json:"failCount"`
+	FeedbackStatus string `json:"feedbackStatus"`
+	FilePath       string `json:"filePath"`
+	ID             string `json:"id"`
+	LayerCount     int    `json:"layerCount"`
+	Name           string `json:"name"`
+	StudioURL      string `json:"studioUrl"`
+}
+
+// PortraitSwaySpec defines model for PortraitSwaySpec.
+type PortraitSwaySpec struct {
+	Amplitude    float64              `json:"amplitude"`
+	DirectionDeg float64              `json:"directionDeg"`
+	Irregularity float64              `json:"irregularity"`
+	Mode         PortraitSwaySpecMode `json:"mode"`
+	PeriodMult   *float64             `json:"periodMult,omitempty"`
+	PhaseOffset  float64              `json:"phaseOffset"`
+	StrandSpread float64              `json:"strandSpread"`
+	WaveFreq     float64              `json:"waveFreq"`
+}
+
+// PortraitSwaySpecMode defines model for PortraitSwaySpec.Mode.
+type PortraitSwaySpecMode string
+
+// ProbedMedia defines model for ProbedMedia.
+type ProbedMedia struct {
+	Audio       *AudioStreamInfo `json:"audio,omitempty"`
+	DurationSec float64          `json:"durationSec"`
+	Path        string           `json:"path"`
+	SizeBytes   int64            `json:"sizeBytes"`
+	SizeMb      float64          `json:"sizeMb"`
+	Video       *VideoStreamInfo `json:"video,omitempty"`
+}
+
 // RampStop defines model for RampStop.
 type RampStop struct {
 	C               float32 `json:"c"`
@@ -1265,6 +1977,17 @@ type RegisterWorkspaceRequest struct {
 
 // RegisterWorkspaceRequestEngine defines model for RegisterWorkspaceRequest.Engine.
 type RegisterWorkspaceRequestEngine string
+
+// RenderedVariantPreview defines model for RenderedVariantPreview.
+type RenderedVariantPreview struct {
+	CueID        string    `json:"cueId"`
+	DataURL      string    `json:"dataUrl"`
+	DurationMs   float64   `json:"durationMs"`
+	Filename     string    `json:"filename"`
+	Sha256       string    `json:"sha256"`
+	VariantIndex int       `json:"variantIndex"`
+	Waveform     []float64 `json:"waveform"`
+}
 
 // ReviewItem defines model for ReviewItem.
 type ReviewItem struct {
@@ -1424,6 +2147,68 @@ type ToolProbe struct {
 
 // ToolProbeStatus defines model for ToolProbe.Status.
 type ToolProbeStatus string
+
+// TrailerAuditReport defines model for TrailerAuditReport.
+type TrailerAuditReport struct {
+	Deliverables        map[string]ProbedMedia `json:"deliverables"`
+	DeliverablesChecked int                    `json:"deliverablesChecked"`
+	FailureCount        int                    `json:"failureCount"`
+	Findings            []TrailerFinding       `json:"findings"`
+	ManifestID          *string                `json:"manifestId,omitempty"`
+	Passed              bool                   `json:"passed"`
+	RawShotsChecked     int                    `json:"rawShotsChecked"`
+	Status              string                 `json:"status"`
+}
+
+// TrailerDeliverableSpec defines model for TrailerDeliverableSpec.
+type TrailerDeliverableSpec struct {
+	DurationSec *float64 `json:"durationSec,omitempty"`
+	Fps         *float64 `json:"fps,omitempty"`
+	Height      *int     `json:"height,omitempty"`
+	MaxMb       *float64 `json:"maxMb,omitempty"`
+	Path        string   `json:"path"`
+	Width       *int     `json:"width,omitempty"`
+}
+
+// TrailerFinding defines model for TrailerFinding.
+type TrailerFinding struct {
+	Gate    string `json:"gate"`
+	Message string `json:"message"`
+	Status  string `json:"status"`
+	Target  string `json:"target"`
+}
+
+// TrailerManifest defines model for TrailerManifest.
+type TrailerManifest struct {
+	Deliverables      map[string]TrailerDeliverableSpec `json:"deliverables"`
+	ID                string                            `json:"id"`
+	Name              string                            `json:"name"`
+	RawDir            *string                           `json:"rawDir,omitempty"`
+	SchemaVersion     int                               `json:"schemaVersion"`
+	TargetDurationSec *float64                          `json:"targetDurationSec,omitempty"`
+}
+
+// TrailerManifestDetailResponse defines model for TrailerManifestDetailResponse.
+type TrailerManifestDetailResponse struct {
+	Feedback    AssetFeedback       `json:"feedback"`
+	FilePath    string              `json:"filePath"`
+	LatestAudit *TrailerAuditReport `json:"latestAudit,omitempty"`
+	Manifest    TrailerManifest     `json:"manifest"`
+	StudioURL   string              `json:"studioUrl"`
+}
+
+// TrailerManifestSummary defines model for TrailerManifestSummary.
+type TrailerManifestSummary struct {
+	AuditPassed       *bool    `json:"auditPassed,omitempty"`
+	DeliverableCount  int      `json:"deliverableCount"`
+	FailCount         int      `json:"failCount"`
+	FeedbackStatus    string   `json:"feedbackStatus"`
+	FilePath          string   `json:"filePath"`
+	ID                string   `json:"id"`
+	Name              string   `json:"name"`
+	StudioURL         string   `json:"studioUrl"`
+	TargetDurationSec *float64 `json:"targetDurationSec,omitempty"`
+}
 
 // UIChromeAuditReport defines model for UiChromeAuditReport.
 type UIChromeAuditReport struct {
@@ -1586,6 +2371,125 @@ type UpdateResult struct {
 // UpdateResultChannel defines model for UpdateResult.Channel.
 type UpdateResultChannel string
 
+// VfxAuditReport defines model for VfxAuditReport.
+type VfxAuditReport struct {
+	AdvisoryCount int                 `json:"advisoryCount"`
+	FailCount     int                 `json:"failCount"`
+	Findings      []VfxGateFinding    `json:"findings"`
+	ManifestID    string              `json:"manifestId"`
+	PassCount     int                 `json:"passCount"`
+	Passed        bool                `json:"passed"`
+	Specimens     []VfxSpecimenReport `json:"specimens"`
+}
+
+// VfxGateFinding defines model for VfxGateFinding.
+type VfxGateFinding struct {
+	Gate        string  `json:"gate"`
+	Message     string  `json:"message"`
+	Metric      float64 `json:"metric"`
+	Passed      bool    `json:"passed"`
+	Severity    string  `json:"severity"`
+	SpecimenKey *string `json:"specimenKey,omitempty"`
+	Threshold   float64 `json:"threshold"`
+}
+
+// VfxManifestDetailResponse defines model for VfxManifestDetailResponse.
+type VfxManifestDetailResponse struct {
+	Audit     VfxAuditReport       `json:"audit"`
+	Feedback  AssetFeedback        `json:"feedback"`
+	FilePath  string               `json:"filePath"`
+	Manifest  VfxPreviewManifest   `json:"manifest"`
+	Specimens []VfxSpecimenPreview `json:"specimens"`
+	StudioURL string               `json:"studioUrl"`
+}
+
+// VfxManifestSummary defines model for VfxManifestSummary.
+type VfxManifestSummary struct {
+	AdvisoryCount  int    `json:"advisoryCount"`
+	AuditPassed    bool   `json:"auditPassed"`
+	FailCount      int    `json:"failCount"`
+	FeedbackStatus string `json:"feedbackStatus"`
+	FilePath       string `json:"filePath"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	SpecimenCount  int    `json:"specimenCount"`
+	StudioURL      string `json:"studioUrl"`
+}
+
+// VfxPreviewManifest defines model for VfxPreviewManifest.
+type VfxPreviewManifest struct {
+	BackgroundRgb []int             `json:"backgroundRgb"`
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	SchemaVersion int               `json:"schemaVersion"`
+	Specimens     []VfxSpecimenSpec `json:"specimens"`
+}
+
+// VfxSpecimenMetrics defines model for VfxSpecimenMetrics.
+type VfxSpecimenMetrics struct {
+	BgContrastDelta  float64 `json:"bgContrastDelta"`
+	BgLuma           float64 `json:"bgLuma"`
+	BrightAccentRate float64 `json:"brightAccentRate"`
+	Coverage         float64 `json:"coverage"`
+	EdgeMarginPx     int     `json:"edgeMarginPx"`
+	ForegroundPixels int     `json:"foregroundPixels"`
+	Height           int     `json:"height"`
+	LumaSpread       float64 `json:"lumaSpread"`
+	MeanFgLuma       float64 `json:"meanFgLuma"`
+	P10FgLuma        float64 `json:"p10FgLuma"`
+	P85FgLuma        float64 `json:"p85FgLuma"`
+	P90FgLuma        float64 `json:"p90FgLuma"`
+	Sha256           *string `json:"sha256,omitempty"`
+	TotalPixels      int     `json:"totalPixels"`
+	Width            int     `json:"width"`
+}
+
+// VfxSpecimenPreview defines model for VfxSpecimenPreview.
+type VfxSpecimenPreview struct {
+	Category string  `json:"category"`
+	DataURL  *string `json:"dataUrl,omitempty"`
+	Key      string  `json:"key"`
+	Name     string  `json:"name"`
+	Path     string  `json:"path"`
+	Sha256   *string `json:"sha256,omitempty"`
+}
+
+// VfxSpecimenReport defines model for VfxSpecimenReport.
+type VfxSpecimenReport struct {
+	Advisories  *[]VfxGateFinding  `json:"advisories,omitempty"`
+	Category    string             `json:"category"`
+	Failures    []VfxGateFinding   `json:"failures"`
+	Findings    []VfxGateFinding   `json:"findings"`
+	GoldenMatch *bool              `json:"goldenMatch,omitempty"`
+	Key         string             `json:"key"`
+	Metrics     VfxSpecimenMetrics `json:"metrics"`
+	Name        string             `json:"name"`
+	Passed      bool               `json:"passed"`
+	Path        string             `json:"path"`
+	Sha256      *string            `json:"sha256,omitempty"`
+}
+
+// VfxSpecimenSpec defines model for VfxSpecimenSpec.
+type VfxSpecimenSpec struct {
+	Category     VfxSpecimenSpecCategory `json:"category"`
+	GoldenSha256 *string                 `json:"goldenSha256,omitempty"`
+	Key          string                  `json:"key"`
+	Name         string                  `json:"name"`
+	Path         string                  `json:"path"`
+}
+
+// VfxSpecimenSpecCategory defines model for VfxSpecimenSpec.Category.
+type VfxSpecimenSpecCategory string
+
+// VideoStreamInfo defines model for VideoStreamInfo.
+type VideoStreamInfo struct {
+	Codec  string  `json:"codec"`
+	Fps    float64 `json:"fps"`
+	Height int     `json:"height"`
+	PixFmt string  `json:"pixFmt"`
+	Width  int     `json:"width"`
+}
+
 // WorkspaceListResponse defines model for WorkspaceListResponse.
 type WorkspaceListResponse struct {
 	Workspaces []WorkspaceSummary `json:"workspaces"`
@@ -1593,10 +2497,13 @@ type WorkspaceListResponse struct {
 
 // WorkspaceSummary defines model for WorkspaceSummary.
 type WorkspaceSummary struct {
+	AudioCount    *int                   `json:"audioCount,omitempty"`
 	Engine        WorkspaceSummaryEngine `json:"engine"`
+	MediaQaCount  *int                   `json:"mediaQaCount,omitempty"`
 	Name          string                 `json:"name"`
 	PaletteCount  int                    `json:"paletteCount"`
 	Path          string                 `json:"path"`
+	PortraitCount *int                   `json:"portraitCount,omitempty"`
 	RegisteredAt  time.Time              `json:"registeredAt"`
 	Slug          string                 `json:"slug"`
 	SpriteCount   *int                   `json:"spriteCount,omitempty"`
@@ -1674,6 +2581,21 @@ type ApplyUpdateJSONRequestBody = ApplyUpdateRequest
 // RegisterWorkspaceJSONRequestBody defines body for RegisterWorkspace for application/json ContentType.
 type RegisterWorkspaceJSONRequestBody = RegisterWorkspaceRequest
 
+// SaveAudioPackJSONRequestBody defines body for SaveAudioPack for application/json ContentType.
+type SaveAudioPackJSONRequestBody = AudioRecipePack
+
+// AuditAudioPackJSONRequestBody defines body for AuditAudioPack for application/json ContentType.
+type AuditAudioPackJSONRequestBody = AuditAudioPackRequest
+
+// ExportAudioPackJSONRequestBody defines body for ExportAudioPack for application/json ContentType.
+type ExportAudioPackJSONRequestBody = ExportAudioPackRequest
+
+// AuditTrailerManifestJSONRequestBody defines body for AuditTrailerManifest for application/json ContentType.
+type AuditTrailerManifestJSONRequestBody = AuditTrailerRequest
+
+// CreateSampleVfxJSONRequestBody defines body for CreateSampleVfx for application/json ContentType.
+type CreateSampleVfxJSONRequestBody = CreateSampleVfxRequest
+
 // ExtractPaletteJSONRequestBody defines body for ExtractPalette for application/json ContentType.
 type ExtractPaletteJSONRequestBody = ExtractPaletteRequest
 
@@ -1685,6 +2607,12 @@ type ExportPaletteJSONRequestBody = ExportPaletteRequest
 
 // SavePaletteFeedbackJSONRequestBody defines body for SavePaletteFeedback for application/json ContentType.
 type SavePaletteFeedbackJSONRequestBody = PaletteFeedbackInput
+
+// SavePortraitJSONRequestBody defines body for SavePortrait for application/json ContentType.
+type SavePortraitJSONRequestBody = PortraitRigSpec
+
+// AuditPortraitJSONRequestBody defines body for AuditPortrait for application/json ContentType.
+type AuditPortraitJSONRequestBody = AuditPortraitRequest
 
 // SaveAssetFeedbackJSONRequestBody defines body for SaveAssetFeedback for application/json ContentType.
 type SaveAssetFeedbackJSONRequestBody = SaveAssetFeedbackRequest
@@ -1748,6 +2676,39 @@ type ServerInterface interface {
 	// GetWorkspace Get details for a registered workspace
 	// (GET /api/v1/workspaces/{slug})
 	GetWorkspace(c *gin.Context, slug WorkspaceSlug)
+	// ListAudioPacks List audio recipe packs in a workspace
+	// (GET /api/v1/workspaces/{slug}/audio)
+	ListAudioPacks(c *gin.Context, slug WorkspaceSlug)
+	// GetAudioPack Load an audio recipe pack with synthesized WAV previews, waveforms, live acoustic QA audit, and feedback
+	// (GET /api/v1/workspaces/{slug}/audio/{id})
+	GetAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// SaveAudioPack Validate and atomically save an audio recipe pack to disk
+	// (PUT /api/v1/workspaces/{slug}/audio/{id})
+	SaveAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// AuditAudioPack Render and run acoustic QA gates on an audio recipe pack
+	// (POST /api/v1/workspaces/{slug}/audio/{id}/audit)
+	AuditAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// ExportAudioPack Deterministically synthesize WAV variants, write audio_manifest.json, and update SOURCE.md provenance
+	// (POST /api/v1/workspaces/{slug}/audio/{id}/export)
+	ExportAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// ListMediaQa List VFX craft preview manifests and trailer deliverable manifests in a workspace
+	// (GET /api/v1/workspaces/{slug}/media-qa)
+	ListMediaQa(c *gin.Context, slug WorkspaceSlug)
+	// GetTrailerManifest Load a trailer deliverable manifest with latest recorded audit report and feedback
+	// (GET /api/v1/workspaces/{slug}/media-qa/trailers/{id})
+	GetTrailerManifest(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// AuditTrailerManifest Probe trailer deliverables and evaluate TRL001-TRL005 quantitative QA gates
+	// (POST /api/v1/workspaces/{slug}/media-qa/trailers/{id}/audit)
+	AuditTrailerManifest(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// CreateSampleVfx Generate and save a starter VFX craft preview manifest with procedural specimen PNGs
+	// (POST /api/v1/workspaces/{slug}/media-qa/vfx/sample)
+	CreateSampleVfx(c *gin.Context, slug WorkspaceSlug)
+	// GetVfxManifest Load a VFX craft preview manifest with specimen PNG data URLs, live VFX001-VFX005 audit, and feedback
+	// (GET /api/v1/workspaces/{slug}/media-qa/vfx/{id})
+	GetVfxManifest(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// AuditVfxManifest Run VFX001-VFX005 craft gates and golden-frame SHA-256 verification on a VFX manifest
+	// (POST /api/v1/workspaces/{slug}/media-qa/vfx/{id}/audit)
+	AuditVfxManifest(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// ListPalettes List biome color theme specs in a workspace
 	// (GET /api/v1/workspaces/{slug}/palettes)
 	ListPalettes(c *gin.Context, slug WorkspaceSlug)
@@ -1772,7 +2733,19 @@ type ServerInterface interface {
 	// SavePaletteFeedback Save structured human review feedback (approved/revise/dropped + notes)
 	// (PUT /api/v1/workspaces/{slug}/palettes/{id}/feedback)
 	SavePaletteFeedback(c *gin.Context, slug WorkspaceSlug, id PaletteID)
-	// ListWorkspaceReviews Aggregate review queue items across palette, UI chrome, and sprite domains
+	// ListPortraits List layered live portrait rigs in a workspace
+	// (GET /api/v1/workspaces/{slug}/portraits)
+	ListPortraits(c *gin.Context, slug WorkspaceSlug)
+	// GetPortrait Load a portrait rig specification with live Gates A/B/C/F/U/S6/G audit and feedback
+	// (GET /api/v1/workspaces/{slug}/portraits/{id})
+	GetPortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// SavePortrait Validate and atomically save a portrait rig specification to disk
+	// (PUT /api/v1/workspaces/{slug}/portraits/{id})
+	SavePortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// AuditPortrait Evaluate portrait QA Gates A, B, C, F, U, S6, and advisory Gate G on a portrait rig
+	// (POST /api/v1/workspaces/{slug}/portraits/{id}/audit)
+	AuditPortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// ListWorkspaceReviews Aggregate review queue items across palette, UI chrome, sprite, audio, portrait, and mediaqa domains
 	// (GET /api/v1/workspaces/{slug}/reviews)
 	ListWorkspaceReviews(c *gin.Context, slug WorkspaceSlug, params ListWorkspaceReviewsParams)
 	// SaveAssetFeedback Save structured human review feedback for any asset domain
@@ -2079,6 +3052,353 @@ func (siw *ServerInterfaceWrapper) GetWorkspace(c *gin.Context) {
 	siw.Handler.GetWorkspace(c, slug)
 }
 
+// ListAudioPacks operation middleware
+func (siw *ServerInterfaceWrapper) ListAudioPacks(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListAudioPacks(c, slug)
+}
+
+// GetAudioPack operation middleware
+func (siw *ServerInterfaceWrapper) GetAudioPack(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetAudioPack(c, slug, id)
+}
+
+// SaveAudioPack operation middleware
+func (siw *ServerInterfaceWrapper) SaveAudioPack(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SaveAudioPack(c, slug, id)
+}
+
+// AuditAudioPack operation middleware
+func (siw *ServerInterfaceWrapper) AuditAudioPack(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AuditAudioPack(c, slug, id)
+}
+
+// ExportAudioPack operation middleware
+func (siw *ServerInterfaceWrapper) ExportAudioPack(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportAudioPack(c, slug, id)
+}
+
+// ListMediaQa operation middleware
+func (siw *ServerInterfaceWrapper) ListMediaQa(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListMediaQa(c, slug)
+}
+
+// GetTrailerManifest operation middleware
+func (siw *ServerInterfaceWrapper) GetTrailerManifest(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetTrailerManifest(c, slug, id)
+}
+
+// AuditTrailerManifest operation middleware
+func (siw *ServerInterfaceWrapper) AuditTrailerManifest(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AuditTrailerManifest(c, slug, id)
+}
+
+// CreateSampleVfx operation middleware
+func (siw *ServerInterfaceWrapper) CreateSampleVfx(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateSampleVfx(c, slug)
+}
+
+// GetVfxManifest operation middleware
+func (siw *ServerInterfaceWrapper) GetVfxManifest(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetVfxManifest(c, slug, id)
+}
+
+// AuditVfxManifest operation middleware
+func (siw *ServerInterfaceWrapper) AuditVfxManifest(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AuditVfxManifest(c, slug, id)
+}
+
 // ListPalettes operation middleware
 func (siw *ServerInterfaceWrapper) ListPalettes(c *gin.Context) {
 
@@ -2331,6 +3651,133 @@ func (siw *ServerInterfaceWrapper) SavePaletteFeedback(c *gin.Context) {
 	}
 
 	siw.Handler.SavePaletteFeedback(c, slug, id)
+}
+
+// ListPortraits operation middleware
+func (siw *ServerInterfaceWrapper) ListPortraits(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListPortraits(c, slug)
+}
+
+// GetPortrait operation middleware
+func (siw *ServerInterfaceWrapper) GetPortrait(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPortrait(c, slug, id)
+}
+
+// SavePortrait operation middleware
+func (siw *ServerInterfaceWrapper) SavePortrait(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SavePortrait(c, slug, id)
+}
+
+// AuditPortrait operation middleware
+func (siw *ServerInterfaceWrapper) AuditPortrait(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AuditPortrait(c, slug, id)
 }
 
 // ListWorkspaceReviews operation middleware
@@ -2823,6 +4270,21 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/adjust", wrapper.AdjustSprite)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/mirror-row", wrapper.MirrorSpriteRow)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/audit", wrapper.AuditSprite)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/audio", wrapper.ListAudioPacks)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id", wrapper.GetAudioPack)
+	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id", wrapper.SaveAudioPack)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id/audit", wrapper.AuditAudioPack)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id/export", wrapper.ExportAudioPack)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/portraits", wrapper.ListPortraits)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/portraits/:id", wrapper.GetPortrait)
+	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/portraits/:id", wrapper.SavePortrait)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/portraits/:id/audit", wrapper.AuditPortrait)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/media-qa", wrapper.ListMediaQa)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/vfx/sample", wrapper.CreateSampleVfx)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/vfx/:id", wrapper.GetVfxManifest)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/vfx/:id/audit", wrapper.AuditVfxManifest)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/trailers/:id", wrapper.GetTrailerManifest)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/trailers/:id/audit", wrapper.AuditTrailerManifest)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/reviews", wrapper.ListWorkspaceReviews)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/reviews/:domain/:id", wrapper.SaveAssetFeedback)
 	router.GET(options.BaseURL+"/api/v1/daemon/status", wrapper.GetDaemonStatus)
@@ -3215,6 +4677,485 @@ func (response GetWorkspace404JSONResponse) VisitGetWorkspaceResponse(w http.Res
 	return err
 }
 
+type ListAudioPacksRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+}
+
+type ListAudioPacksResponseObject interface {
+	VisitListAudioPacksResponse(w http.ResponseWriter) error
+}
+
+type ListAudioPacks200JSONResponse AudioPackListResponse
+
+func (response ListAudioPacks200JSONResponse) VisitListAudioPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAudioPacks404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListAudioPacks404JSONResponse) VisitListAudioPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAudioPackRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type GetAudioPackResponseObject interface {
+	VisitGetAudioPackResponse(w http.ResponseWriter) error
+}
+
+type GetAudioPack200JSONResponse AudioPackDetailResponse
+
+func (response GetAudioPack200JSONResponse) VisitGetAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAudioPack404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetAudioPack404JSONResponse) VisitGetAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAudioPackRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *SaveAudioPackJSONRequestBody
+}
+
+type SaveAudioPackResponseObject interface {
+	VisitSaveAudioPackResponse(w http.ResponseWriter) error
+}
+
+type SaveAudioPack200JSONResponse AudioPackDetailResponse
+
+func (response SaveAudioPack200JSONResponse) VisitSaveAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAudioPack400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SaveAudioPack400JSONResponse) VisitSaveAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAudioPack404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SaveAudioPack404JSONResponse) VisitSaveAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditAudioPackRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *AuditAudioPackJSONRequestBody
+}
+
+type AuditAudioPackResponseObject interface {
+	VisitAuditAudioPackResponse(w http.ResponseWriter) error
+}
+
+type AuditAudioPack200JSONResponse AudioPackAuditReport
+
+func (response AuditAudioPack200JSONResponse) VisitAuditAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditAudioPack400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AuditAudioPack400JSONResponse) VisitAuditAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditAudioPack404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AuditAudioPack404JSONResponse) VisitAuditAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAudioPackRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *ExportAudioPackJSONRequestBody
+}
+
+type ExportAudioPackResponseObject interface {
+	VisitExportAudioPackResponse(w http.ResponseWriter) error
+}
+
+type ExportAudioPack200JSONResponse ExportAudioPackResponse
+
+func (response ExportAudioPack200JSONResponse) VisitExportAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAudioPack400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ExportAudioPack400JSONResponse) VisitExportAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAudioPack404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ExportAudioPack404JSONResponse) VisitExportAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMediaQaRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+}
+
+type ListMediaQaResponseObject interface {
+	VisitListMediaQaResponse(w http.ResponseWriter) error
+}
+
+type ListMediaQa200JSONResponse MediaQaListResponse
+
+func (response ListMediaQa200JSONResponse) VisitListMediaQaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMediaQa404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListMediaQa404JSONResponse) VisitListMediaQaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrailerManifestRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type GetTrailerManifestResponseObject interface {
+	VisitGetTrailerManifestResponse(w http.ResponseWriter) error
+}
+
+type GetTrailerManifest200JSONResponse TrailerManifestDetailResponse
+
+func (response GetTrailerManifest200JSONResponse) VisitGetTrailerManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrailerManifest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetTrailerManifest404JSONResponse) VisitGetTrailerManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditTrailerManifestRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *AuditTrailerManifestJSONRequestBody
+}
+
+type AuditTrailerManifestResponseObject interface {
+	VisitAuditTrailerManifestResponse(w http.ResponseWriter) error
+}
+
+type AuditTrailerManifest200JSONResponse TrailerAuditReport
+
+func (response AuditTrailerManifest200JSONResponse) VisitAuditTrailerManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditTrailerManifest400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AuditTrailerManifest400JSONResponse) VisitAuditTrailerManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditTrailerManifest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AuditTrailerManifest404JSONResponse) VisitAuditTrailerManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSampleVfxRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *CreateSampleVfxJSONRequestBody
+}
+
+type CreateSampleVfxResponseObject interface {
+	VisitCreateSampleVfxResponse(w http.ResponseWriter) error
+}
+
+type CreateSampleVfx200JSONResponse VfxManifestDetailResponse
+
+func (response CreateSampleVfx200JSONResponse) VisitCreateSampleVfxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSampleVfx400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateSampleVfx400JSONResponse) VisitCreateSampleVfxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSampleVfx404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateSampleVfx404JSONResponse) VisitCreateSampleVfxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVfxManifestRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type GetVfxManifestResponseObject interface {
+	VisitGetVfxManifestResponse(w http.ResponseWriter) error
+}
+
+type GetVfxManifest200JSONResponse VfxManifestDetailResponse
+
+func (response GetVfxManifest200JSONResponse) VisitGetVfxManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVfxManifest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetVfxManifest404JSONResponse) VisitGetVfxManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditVfxManifestRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type AuditVfxManifestResponseObject interface {
+	VisitAuditVfxManifestResponse(w http.ResponseWriter) error
+}
+
+type AuditVfxManifest200JSONResponse VfxAuditReport
+
+func (response AuditVfxManifest200JSONResponse) VisitAuditVfxManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditVfxManifest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AuditVfxManifest404JSONResponse) VisitAuditVfxManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPalettesRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 }
@@ -3558,6 +5499,183 @@ func (response SavePaletteFeedback400JSONResponse) VisitSavePaletteFeedbackRespo
 type SavePaletteFeedback404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response SavePaletteFeedback404JSONResponse) VisitSavePaletteFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortraitsRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+}
+
+type ListPortraitsResponseObject interface {
+	VisitListPortraitsResponse(w http.ResponseWriter) error
+}
+
+type ListPortraits200JSONResponse PortraitListResponse
+
+func (response ListPortraits200JSONResponse) VisitListPortraitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortraits404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListPortraits404JSONResponse) VisitListPortraitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortraitRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type GetPortraitResponseObject interface {
+	VisitGetPortraitResponse(w http.ResponseWriter) error
+}
+
+type GetPortrait200JSONResponse PortraitDetailResponse
+
+func (response GetPortrait200JSONResponse) VisitGetPortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortrait404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPortrait404JSONResponse) VisitGetPortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePortraitRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *SavePortraitJSONRequestBody
+}
+
+type SavePortraitResponseObject interface {
+	VisitSavePortraitResponse(w http.ResponseWriter) error
+}
+
+type SavePortrait200JSONResponse PortraitDetailResponse
+
+func (response SavePortrait200JSONResponse) VisitSavePortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePortrait400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SavePortrait400JSONResponse) VisitSavePortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePortrait404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SavePortrait404JSONResponse) VisitSavePortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditPortraitRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *AuditPortraitJSONRequestBody
+}
+
+type AuditPortraitResponseObject interface {
+	VisitAuditPortraitResponse(w http.ResponseWriter) error
+}
+
+type AuditPortrait200JSONResponse PortraitAuditReport
+
+func (response AuditPortrait200JSONResponse) VisitAuditPortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditPortrait400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AuditPortrait400JSONResponse) VisitAuditPortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuditPortrait404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AuditPortrait404JSONResponse) VisitAuditPortraitResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -4208,6 +6326,39 @@ type StrictServerInterface interface {
 	// GetWorkspace Get details for a registered workspace
 	// (GET /api/v1/workspaces/{slug})
 	GetWorkspace(ctx context.Context, request GetWorkspaceRequestObject) (GetWorkspaceResponseObject, error)
+	// ListAudioPacks List audio recipe packs in a workspace
+	// (GET /api/v1/workspaces/{slug}/audio)
+	ListAudioPacks(ctx context.Context, request ListAudioPacksRequestObject) (ListAudioPacksResponseObject, error)
+	// GetAudioPack Load an audio recipe pack with synthesized WAV previews, waveforms, live acoustic QA audit, and feedback
+	// (GET /api/v1/workspaces/{slug}/audio/{id})
+	GetAudioPack(ctx context.Context, request GetAudioPackRequestObject) (GetAudioPackResponseObject, error)
+	// SaveAudioPack Validate and atomically save an audio recipe pack to disk
+	// (PUT /api/v1/workspaces/{slug}/audio/{id})
+	SaveAudioPack(ctx context.Context, request SaveAudioPackRequestObject) (SaveAudioPackResponseObject, error)
+	// AuditAudioPack Render and run acoustic QA gates on an audio recipe pack
+	// (POST /api/v1/workspaces/{slug}/audio/{id}/audit)
+	AuditAudioPack(ctx context.Context, request AuditAudioPackRequestObject) (AuditAudioPackResponseObject, error)
+	// ExportAudioPack Deterministically synthesize WAV variants, write audio_manifest.json, and update SOURCE.md provenance
+	// (POST /api/v1/workspaces/{slug}/audio/{id}/export)
+	ExportAudioPack(ctx context.Context, request ExportAudioPackRequestObject) (ExportAudioPackResponseObject, error)
+	// ListMediaQa List VFX craft preview manifests and trailer deliverable manifests in a workspace
+	// (GET /api/v1/workspaces/{slug}/media-qa)
+	ListMediaQa(ctx context.Context, request ListMediaQaRequestObject) (ListMediaQaResponseObject, error)
+	// GetTrailerManifest Load a trailer deliverable manifest with latest recorded audit report and feedback
+	// (GET /api/v1/workspaces/{slug}/media-qa/trailers/{id})
+	GetTrailerManifest(ctx context.Context, request GetTrailerManifestRequestObject) (GetTrailerManifestResponseObject, error)
+	// AuditTrailerManifest Probe trailer deliverables and evaluate TRL001-TRL005 quantitative QA gates
+	// (POST /api/v1/workspaces/{slug}/media-qa/trailers/{id}/audit)
+	AuditTrailerManifest(ctx context.Context, request AuditTrailerManifestRequestObject) (AuditTrailerManifestResponseObject, error)
+	// CreateSampleVfx Generate and save a starter VFX craft preview manifest with procedural specimen PNGs
+	// (POST /api/v1/workspaces/{slug}/media-qa/vfx/sample)
+	CreateSampleVfx(ctx context.Context, request CreateSampleVfxRequestObject) (CreateSampleVfxResponseObject, error)
+	// GetVfxManifest Load a VFX craft preview manifest with specimen PNG data URLs, live VFX001-VFX005 audit, and feedback
+	// (GET /api/v1/workspaces/{slug}/media-qa/vfx/{id})
+	GetVfxManifest(ctx context.Context, request GetVfxManifestRequestObject) (GetVfxManifestResponseObject, error)
+	// AuditVfxManifest Run VFX001-VFX005 craft gates and golden-frame SHA-256 verification on a VFX manifest
+	// (POST /api/v1/workspaces/{slug}/media-qa/vfx/{id}/audit)
+	AuditVfxManifest(ctx context.Context, request AuditVfxManifestRequestObject) (AuditVfxManifestResponseObject, error)
 	// ListPalettes List biome color theme specs in a workspace
 	// (GET /api/v1/workspaces/{slug}/palettes)
 	ListPalettes(ctx context.Context, request ListPalettesRequestObject) (ListPalettesResponseObject, error)
@@ -4232,7 +6383,19 @@ type StrictServerInterface interface {
 	// SavePaletteFeedback Save structured human review feedback (approved/revise/dropped + notes)
 	// (PUT /api/v1/workspaces/{slug}/palettes/{id}/feedback)
 	SavePaletteFeedback(ctx context.Context, request SavePaletteFeedbackRequestObject) (SavePaletteFeedbackResponseObject, error)
-	// ListWorkspaceReviews Aggregate review queue items across palette, UI chrome, and sprite domains
+	// ListPortraits List layered live portrait rigs in a workspace
+	// (GET /api/v1/workspaces/{slug}/portraits)
+	ListPortraits(ctx context.Context, request ListPortraitsRequestObject) (ListPortraitsResponseObject, error)
+	// GetPortrait Load a portrait rig specification with live Gates A/B/C/F/U/S6/G audit and feedback
+	// (GET /api/v1/workspaces/{slug}/portraits/{id})
+	GetPortrait(ctx context.Context, request GetPortraitRequestObject) (GetPortraitResponseObject, error)
+	// SavePortrait Validate and atomically save a portrait rig specification to disk
+	// (PUT /api/v1/workspaces/{slug}/portraits/{id})
+	SavePortrait(ctx context.Context, request SavePortraitRequestObject) (SavePortraitResponseObject, error)
+	// AuditPortrait Evaluate portrait QA Gates A, B, C, F, U, S6, and advisory Gate G on a portrait rig
+	// (POST /api/v1/workspaces/{slug}/portraits/{id}/audit)
+	AuditPortrait(ctx context.Context, request AuditPortraitRequestObject) (AuditPortraitResponseObject, error)
+	// ListWorkspaceReviews Aggregate review queue items across palette, UI chrome, sprite, audio, portrait, and mediaqa domains
 	// (GET /api/v1/workspaces/{slug}/reviews)
 	ListWorkspaceReviews(ctx context.Context, request ListWorkspaceReviewsRequestObject) (ListWorkspaceReviewsResponseObject, error)
 	// SaveAssetFeedback Save structured human review feedback for any asset domain
@@ -4714,6 +6877,402 @@ func (sh *strictHandler) GetWorkspace(ctx *gin.Context, slug WorkspaceSlug) {
 	}
 }
 
+// ListAudioPacks operation middleware
+func (sh *strictHandler) ListAudioPacks(ctx *gin.Context, slug WorkspaceSlug) {
+	var request ListAudioPacksRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ListAudioPacks(ctx, request.(ListAudioPacksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAudioPacks")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListAudioPacksResponseObject); ok {
+		if err := validResponse.VisitListAudioPacksResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAudioPack operation middleware
+func (sh *strictHandler) GetAudioPack(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request GetAudioPackRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetAudioPack(ctx, request.(GetAudioPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAudioPack")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetAudioPackResponseObject); ok {
+		if err := validResponse.VisitGetAudioPackResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveAudioPack operation middleware
+func (sh *strictHandler) SaveAudioPack(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request SaveAudioPackRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body SaveAudioPackJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.SaveAudioPack(ctx, request.(SaveAudioPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveAudioPack")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SaveAudioPackResponseObject); ok {
+		if err := validResponse.VisitSaveAudioPackResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuditAudioPack operation middleware
+func (sh *strictHandler) AuditAudioPack(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request AuditAudioPackRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body AuditAudioPackJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.AuditAudioPack(ctx, request.(AuditAudioPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuditAudioPack")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(AuditAudioPackResponseObject); ok {
+		if err := validResponse.VisitAuditAudioPackResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportAudioPack operation middleware
+func (sh *strictHandler) ExportAudioPack(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request ExportAudioPackRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body ExportAudioPackJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ExportAudioPack(ctx, request.(ExportAudioPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportAudioPack")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ExportAudioPackResponseObject); ok {
+		if err := validResponse.VisitExportAudioPackResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMediaQa operation middleware
+func (sh *strictHandler) ListMediaQa(ctx *gin.Context, slug WorkspaceSlug) {
+	var request ListMediaQaRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ListMediaQa(ctx, request.(ListMediaQaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMediaQa")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListMediaQaResponseObject); ok {
+		if err := validResponse.VisitListMediaQaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTrailerManifest operation middleware
+func (sh *strictHandler) GetTrailerManifest(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request GetTrailerManifestRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetTrailerManifest(ctx, request.(GetTrailerManifestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTrailerManifest")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetTrailerManifestResponseObject); ok {
+		if err := validResponse.VisitGetTrailerManifestResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuditTrailerManifest operation middleware
+func (sh *strictHandler) AuditTrailerManifest(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request AuditTrailerManifestRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body AuditTrailerManifestJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.AuditTrailerManifest(ctx, request.(AuditTrailerManifestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuditTrailerManifest")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(AuditTrailerManifestResponseObject); ok {
+		if err := validResponse.VisitAuditTrailerManifestResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSampleVfx operation middleware
+func (sh *strictHandler) CreateSampleVfx(ctx *gin.Context, slug WorkspaceSlug) {
+	var request CreateSampleVfxRequestObject
+
+	request.Slug = slug
+
+	var body CreateSampleVfxJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.CreateSampleVfx(ctx, request.(CreateSampleVfxRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSampleVfx")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CreateSampleVfxResponseObject); ok {
+		if err := validResponse.VisitCreateSampleVfxResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVfxManifest operation middleware
+func (sh *strictHandler) GetVfxManifest(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request GetVfxManifestRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetVfxManifest(ctx, request.(GetVfxManifestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVfxManifest")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetVfxManifestResponseObject); ok {
+		if err := validResponse.VisitGetVfxManifestResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuditVfxManifest operation middleware
+func (sh *strictHandler) AuditVfxManifest(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request AuditVfxManifestRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.AuditVfxManifest(ctx, request.(AuditVfxManifestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuditVfxManifest")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(AuditVfxManifestResponseObject); ok {
+		if err := validResponse.VisitAuditVfxManifestResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListPalettes operation middleware
 func (sh *strictHandler) ListPalettes(ctx *gin.Context, slug WorkspaceSlug) {
 	var request ListPalettesRequestObject
@@ -4993,6 +7552,152 @@ func (sh *strictHandler) SavePaletteFeedback(ctx *gin.Context, slug WorkspaceSlu
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(SavePaletteFeedbackResponseObject); ok {
 		if err := validResponse.VisitSavePaletteFeedbackResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPortraits operation middleware
+func (sh *strictHandler) ListPortraits(ctx *gin.Context, slug WorkspaceSlug) {
+	var request ListPortraitsRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ListPortraits(ctx, request.(ListPortraitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPortraits")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListPortraitsResponseObject); ok {
+		if err := validResponse.VisitListPortraitsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPortrait operation middleware
+func (sh *strictHandler) GetPortrait(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request GetPortraitRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetPortrait(ctx, request.(GetPortraitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPortrait")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetPortraitResponseObject); ok {
+		if err := validResponse.VisitGetPortraitResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SavePortrait operation middleware
+func (sh *strictHandler) SavePortrait(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request SavePortraitRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body SavePortraitJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.SavePortrait(ctx, request.(SavePortraitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SavePortrait")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SavePortraitResponseObject); ok {
+		if err := validResponse.VisitSavePortraitResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuditPortrait operation middleware
+func (sh *strictHandler) AuditPortrait(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request AuditPortraitRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body AuditPortraitJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.AuditPortrait(ctx, request.(AuditPortraitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuditPortrait")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(AuditPortraitResponseObject); ok {
+		if err := validResponse.VisitAuditPortraitResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

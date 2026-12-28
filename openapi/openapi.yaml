@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GForge Studio API
-  version: 0.3.0
+  version: 0.4.0
   description: Local AI-native offline game development toolchain API for Studio, CLI, and MCP parity.
 servers:
   - url: http://127.0.0.1:4173
@@ -561,10 +561,313 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/audio:
+    get:
+      operationId: listAudioPacks
+      summary: List audio recipe packs in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Audio pack list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioPackListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/audio/{id}:
+    get:
+      operationId: getAudioPack
+      summary: Load an audio recipe pack with synthesized WAV previews, waveforms, live acoustic QA audit, and feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Audio pack detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioPackDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: saveAudioPack
+      summary: Validate and atomically save an audio recipe pack to disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AudioRecipePack'
+      responses:
+        '200':
+          description: Saved audio pack bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioPackDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/audio/{id}/audit:
+    post:
+      operationId: auditAudioPack
+      summary: Render and run acoustic QA gates on an audio recipe pack
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuditAudioPackRequest'
+      responses:
+        '200':
+          description: Audio pack audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioPackAuditReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/audio/{id}/export:
+    post:
+      operationId: exportAudioPack
+      summary: Deterministically synthesize WAV variants, write audio_manifest.json, and update SOURCE.md provenance
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportAudioPackRequest'
+      responses:
+        '200':
+          description: Exported audio pack artifacts and SHA-256 checksums
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportAudioPackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/portraits:
+    get:
+      operationId: listPortraits
+      summary: List layered live portrait rigs in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Portrait rig list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortraitListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/portraits/{id}:
+    get:
+      operationId: getPortrait
+      summary: Load a portrait rig specification with live Gates A/B/C/F/U/S6/G audit and feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Portrait rig detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortraitDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: savePortrait
+      summary: Validate and atomically save a portrait rig specification to disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortraitRigSpec'
+      responses:
+        '200':
+          description: Saved portrait rig bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortraitDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/portraits/{id}/audit:
+    post:
+      operationId: auditPortrait
+      summary: Evaluate portrait QA Gates A, B, C, F, U, S6, and advisory Gate G on a portrait rig
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuditPortraitRequest'
+      responses:
+        '200':
+          description: Portrait rig audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortraitAuditReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/media-qa:
+    get:
+      operationId: listMediaQa
+      summary: List VFX craft preview manifests and trailer deliverable manifests in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Media QA manifest list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaQaListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/media-qa/vfx/sample:
+    post:
+      operationId: createSampleVfx
+      summary: Generate and save a starter VFX craft preview manifest with procedural specimen PNGs
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSampleVfxRequest'
+      responses:
+        '200':
+          description: Created VFX preview manifest detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VfxManifestDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/media-qa/vfx/{id}:
+    get:
+      operationId: getVfxManifest
+      summary: Load a VFX craft preview manifest with specimen PNG data URLs, live VFX001-VFX005 audit, and feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: VFX preview manifest detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VfxManifestDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/media-qa/vfx/{id}/audit:
+    post:
+      operationId: auditVfxManifest
+      summary: Run VFX001-VFX005 craft gates and golden-frame SHA-256 verification on a VFX manifest
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: VFX craft audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VfxAuditReport'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/media-qa/trailers/{id}:
+    get:
+      operationId: getTrailerManifest
+      summary: Load a trailer deliverable manifest with latest recorded audit report and feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Trailer deliverable manifest detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrailerManifestDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/media-qa/trailers/{id}/audit:
+    post:
+      operationId: auditTrailerManifest
+      summary: Probe trailer deliverables and evaluate TRL001-TRL005 quantitative QA gates
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuditTrailerRequest'
+      responses:
+        '200':
+          description: Trailer QA audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrailerAuditReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/workspaces/{slug}/reviews:
     get:
       operationId: listWorkspaceReviews
-      summary: Aggregate review queue items across palette, UI chrome, and sprite domains
+      summary: Aggregate review queue items across palette, UI chrome, sprite, audio, portrait, and mediaqa domains
       parameters:
         - $ref: '#/components/parameters/WorkspaceSlug'
         - name: domain
@@ -572,7 +875,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [palette, uichrome, sprite]
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
         - name: status
           in: query
           required: false
@@ -697,7 +1000,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [palette, uichrome, sprite]
+        enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
 
   responses:
     BadRequest:
@@ -821,6 +1124,9 @@ components:
         paletteCount: { type: integer }
         uiChromeCount: { type: integer }
         spriteCount: { type: integer }
+        audioCount: { type: integer }
+        portraitCount: { type: integer }
+        mediaQaCount: { type: integer }
         studioUrl: { type: string }
         registeredAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -877,7 +1183,7 @@ components:
         workspacePath: { type: string }
         domain:
           type: string
-          enum: [palette, uichrome, sprite]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
         targetId: { type: string, minLength: 1 }
         title: { type: string }
         summary: { type: string }
@@ -1244,7 +1550,7 @@ components:
       properties:
         domain:
           type: string
-          enum: [palette, uichrome, sprite]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
         targetId: { type: string }
         status:
           type: string
@@ -1269,7 +1575,7 @@ components:
       properties:
         domain:
           type: string
-          enum: [palette, uichrome, sprite]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
         targetId: { type: string }
         name: { type: string }
         status:
@@ -1711,3 +2017,788 @@ components:
         passed: { type: boolean }
         layerAudit: { $ref: '#/components/schemas/SpriteLayerAuditReport' }
         walkAudit: { $ref: '#/components/schemas/SpriteWalkGaitReport' }
+
+    AudioEnvelopeSpec:
+      type: object
+      properties:
+        attackMs: { type: number, format: double }
+        decayMs: { type: number, format: double }
+        sustain: { type: number, format: double }
+        releaseMs: { type: number, format: double }
+
+    AudioFilterSpec:
+      type: object
+      required: [type, freq]
+      properties:
+        type:
+          type: string
+          enum: [lowpass, highpass, bandpass]
+        freq: { type: number, format: double }
+        q: { type: number, format: double }
+
+    AudioModalPartial:
+      type: object
+      required: [freq]
+      properties:
+        freq: { type: number, format: double }
+        gain: { type: number, format: double }
+        decayMs: { type: number, format: double }
+        dropHz: { type: number, format: double }
+        delayMs: { type: number, format: double }
+
+    AudioLayerSpec:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [osc, fm, modal, noise, pluck, sample]
+        delayMs: { type: number, format: double }
+        durationMs: { type: number, format: double }
+        gain: { type: number, format: double }
+        lockPitch: { type: boolean }
+        env: { $ref: '#/components/schemas/AudioEnvelopeSpec' }
+        filter: { $ref: '#/components/schemas/AudioFilterSpec' }
+        waveform:
+          type: string
+          enum: [sine, square, saw, triangle]
+        freq: { type: number, format: double }
+        freqStart: { type: number, format: double }
+        freqEnd: { type: number, format: double }
+        curve:
+          type: string
+          enum: [linear, sqrt, exp]
+        carrierHz: { type: number, format: double }
+        carrierEndHz: { type: number, format: double }
+        modHz: { type: number, format: double }
+        modIndex: { type: number, format: double }
+        modDecayMs: { type: number, format: double }
+        attackMs: { type: number, format: double }
+        partials:
+          type: array
+          items: { $ref: '#/components/schemas/AudioModalPartial' }
+        color:
+          type: string
+          enum: [white, pink, crackle]
+        flutterMs: { type: number, format: double }
+        damping: { type: number, format: double }
+        brightness: { type: number, format: double }
+        source: { type: string }
+        variantSources:
+          type: array
+          items: { type: string }
+        speed: { type: number, format: double }
+        offsetMs: { type: number, format: double }
+
+    AudioCueSpec:
+      type: object
+      required: [id, category, durationMs, layers]
+      properties:
+        id: { type: string }
+        category:
+          type: string
+          enum: [explosion, impact, skill, ui, loop, ambient]
+        durationMs: { type: number, format: double }
+        variants: { type: integer }
+        loop: { type: boolean }
+        seed: { type: integer, format: int64 }
+        targetRmsDb: { type: number, format: double }
+        fileName: { type: string }
+        voiceGroup: { type: string }
+        priority: { type: integer }
+        minIntervalMsec: { type: integer }
+        maxConcurrentSameCue: { type: integer }
+        gainDb: { type: number, format: double }
+        pitchJitter: { type: number, format: double }
+        volumeJitterDb: { type: number, format: double }
+        bus: { type: string }
+        layers:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/AudioLayerSpec' }
+
+    AudioRecipePack:
+      type: object
+      required: [schemaVersion, id, name, cues]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        sampleRate: { type: integer }
+        peakCeilingDb: { type: number, format: double }
+        highpassHz: { type: number, format: double }
+        lowpassHz: { type: number, format: double }
+        resPrefix: { type: string }
+        cues:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/AudioCueSpec' }
+
+    AudioManifestCue:
+      type: object
+      required: [cueId, category, loop, variants, voiceGroup, priority, minIntervalMsec, maxConcurrentSameCue, gainDb, pitchJitter, volumeJitterDb, bus]
+      properties:
+        cueId: { type: string }
+        category: { type: string }
+        loop: { type: boolean }
+        variants:
+          type: array
+          items: { type: string }
+        voiceGroup: { type: string }
+        priority: { type: integer }
+        minIntervalMsec: { type: integer }
+        maxConcurrentSameCue: { type: integer }
+        gainDb: { type: number, format: double }
+        pitchJitter: { type: number, format: double }
+        volumeJitterDb: { type: number, format: double }
+        bus: { type: string }
+
+    AudioManifest:
+      type: object
+      required: [schemaVersion, sampleRate, cues]
+      properties:
+        schemaVersion: { type: integer }
+        sampleRate: { type: integer }
+        cues:
+          type: array
+          items: { $ref: '#/components/schemas/AudioManifestCue' }
+
+    AudioAuditMetrics:
+      type: object
+      required: [file, cueId, category, sampleRate, channels, durationMs, dcOffset, peakDb, rmsDb, startEdge, endEdge, peakTimeMs, passed, issues]
+      properties:
+        file: { type: string }
+        cueId: { type: string }
+        category: { type: string }
+        sampleRate: { type: integer }
+        channels: { type: integer }
+        durationMs: { type: number, format: double }
+        dcOffset: { type: number, format: double }
+        peakDb: { type: number, format: double }
+        rmsDb: { type: number, format: double }
+        startEdge: { type: number, format: double }
+        endEdge: { type: number, format: double }
+        loopSeamDelta: { type: number, format: double }
+        peakTimeMs: { type: number, format: double }
+        beatDeltaMs: { type: number, format: double }
+        passed: { type: boolean }
+        issues:
+          type: array
+          items: { type: string }
+
+    AudioPackAuditReport:
+      type: object
+      required: [packId, passed, passCount, failCount, results]
+      properties:
+        packId: { type: string }
+        passed: { type: boolean }
+        passCount: { type: integer }
+        failCount: { type: integer }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/AudioAuditMetrics' }
+
+    RenderedVariantPreview:
+      type: object
+      required: [cueId, variantIndex, filename, dataUrl, sha256, durationMs, waveform]
+      properties:
+        cueId: { type: string }
+        variantIndex: { type: integer }
+        filename: { type: string }
+        dataUrl: { type: string }
+        sha256: { type: string }
+        durationMs: { type: number, format: double }
+        waveform:
+          type: array
+          items: { type: number, format: double }
+
+    AudioPackSummary:
+      type: object
+      required: [id, name, cueCount, sampleRate, auditPassed, failCount, feedbackStatus, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        cueCount: { type: integer }
+        sampleRate: { type: integer }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        feedbackStatus: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    AudioPackListResponse:
+      type: object
+      required: [audioPacks]
+      properties:
+        audioPacks:
+          type: array
+          items: { $ref: '#/components/schemas/AudioPackSummary' }
+
+    AudioPackDetailResponse:
+      type: object
+      required: [spec, variants, manifest, audit, feedback, filePath, studioUrl]
+      properties:
+        spec: { $ref: '#/components/schemas/AudioRecipePack' }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/RenderedVariantPreview' }
+        manifest: { $ref: '#/components/schemas/AudioManifest' }
+        audit: { $ref: '#/components/schemas/AudioPackAuditReport' }
+        feedback: { $ref: '#/components/schemas/AssetFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    AuditAudioPackRequest:
+      type: object
+      properties:
+        vfxBeats:
+          type: object
+          additionalProperties: { type: number, format: double }
+
+    ExportAudioPackRequest:
+      type: object
+      properties:
+        outDir: { type: string }
+        sourcesDir: { type: string }
+        createDelivery: { type: boolean }
+
+    AudioExportedArtifact:
+      type: object
+      required: [target, cueId, path, sha256, bytes]
+      properties:
+        target: { type: string }
+        cueId: { type: string }
+        path: { type: string }
+        sha256: { type: string }
+        bytes: { type: integer }
+
+    ExportAudioPackResponse:
+      type: object
+      required: [packId, outDir, manifestPath, artifacts]
+      properties:
+        packId: { type: string }
+        outDir: { type: string }
+        manifestPath: { type: string }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/AudioExportedArtifact' }
+
+    PortraitCameraConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+
+    PortraitProtectedPoint:
+      type: object
+      required: [name, x, y]
+      properties:
+        name: { type: string }
+        layerId: { type: string }
+        x: { type: number, format: double }
+        y: { type: number, format: double }
+
+    PortraitAccessoryPair:
+      type: object
+      required: [accessory, host]
+      properties:
+        accessory: { type: string }
+        host: { type: string }
+
+    PortraitQAConfig:
+      type: object
+      properties:
+        protectedPoints:
+          type: array
+          items: { $ref: '#/components/schemas/PortraitProtectedPoint' }
+        accessoryPairs:
+          type: array
+          items: { $ref: '#/components/schemas/PortraitAccessoryPair' }
+
+    PortraitPinSpec:
+      type: object
+      required: [x0, y0, x1, y1, fixedRadius, influenceRadius]
+      properties:
+        x0: { type: number, format: double }
+        y0: { type: number, format: double }
+        x1: { type: number, format: double }
+        y1: { type: number, format: double }
+        fixedRadius: { type: number, format: double }
+        influenceRadius: { type: number, format: double }
+
+    PortraitSwaySpec:
+      type: object
+      required: [mode, amplitude, waveFreq, phaseOffset, directionDeg, irregularity, strandSpread]
+      properties:
+        mode:
+          type: string
+          enum: [rigid, linear, strand_flow, spline_flow]
+        amplitude: { type: number, format: double }
+        waveFreq: { type: number, format: double }
+        periodMult: { type: number, format: double }
+        phaseOffset: { type: number, format: double }
+        directionDeg: { type: number, format: double }
+        irregularity: { type: number, format: double }
+        strandSpread: { type: number, format: double }
+
+    PortraitChestBounceSpec:
+      type: object
+      required: [cx, cy, rx, ry, breathLift, jiggleAmp, breathSwell, phaseOffset]
+      properties:
+        cx: { type: number, format: double }
+        cy: { type: number, format: double }
+        rx: { type: number, format: double }
+        ry: { type: number, format: double }
+        breathLift: { type: number, format: double }
+        jiggleAmp: { type: number, format: double }
+        breathSwell: { type: number, format: double }
+        periodMult: { type: number, format: double }
+        phaseOffset: { type: number, format: double }
+
+    PortraitMotionSpec:
+      type: object
+      required: [pendulumDeg, phaseOffset, floatEnabled, floatAmp]
+      properties:
+        pendulumDeg: { type: number, format: double }
+        periodMult: { type: number, format: double }
+        phaseOffset: { type: number, format: double }
+        floatEnabled: { type: boolean }
+        floatAmp: { type: number, format: double }
+
+    PortraitParentPivotSpec:
+      type: object
+      required: [x, y, pendulumDeg, phaseOffset]
+      properties:
+        x: { type: number, format: double }
+        y: { type: number, format: double }
+        pendulumDeg: { type: number, format: double }
+        periodMult: { type: number, format: double }
+        phaseOffset: { type: number, format: double }
+
+    PortraitPulseSpec:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        amplitude: { type: number, format: double }
+        periodMult: { type: number, format: double }
+        phaseOffset: { type: number, format: double }
+
+    PortraitEyeEllipse:
+      type: object
+      required: [cx, cy, rx, ry]
+      properties:
+        cx: { type: number, format: double }
+        cy: { type: number, format: double }
+        rx: { type: number, format: double }
+        ry: { type: number, format: double }
+
+    PortraitBlinkSpec:
+      type: object
+      required: [eyeEllipses, blinkDurationSec]
+      properties:
+        headLayerId: { type: string }
+        eyeEllipses:
+          type: array
+          items: { $ref: '#/components/schemas/PortraitEyeEllipse' }
+        blinkDurationSec: { type: number, format: double }
+
+    PortraitLayerSpec:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        role: { type: string }
+        zDepth: { type: integer }
+        bounds:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: { type: number, format: double }
+        pin: { $ref: '#/components/schemas/PortraitPinSpec' }
+        sway: { $ref: '#/components/schemas/PortraitSwaySpec' }
+        chestBounce: { $ref: '#/components/schemas/PortraitChestBounceSpec' }
+        motion: { $ref: '#/components/schemas/PortraitMotionSpec' }
+        parentPivot: { $ref: '#/components/schemas/PortraitParentPivotSpec' }
+        pulse: { $ref: '#/components/schemas/PortraitPulseSpec' }
+        blink: { $ref: '#/components/schemas/PortraitBlinkSpec' }
+        occludedBy:
+          type: array
+          items: { type: string }
+        underlapPx: { type: number, format: double }
+
+    PortraitRigSpec:
+      type: object
+      required: [canvasWidth, canvasHeight, layers]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        canvasWidth: { type: integer, minimum: 1 }
+        canvasHeight: { type: integer, minimum: 1 }
+        camera: { $ref: '#/components/schemas/PortraitCameraConfig' }
+        qa: { $ref: '#/components/schemas/PortraitQAConfig' }
+        layers:
+          type: array
+          items: { $ref: '#/components/schemas/PortraitLayerSpec' }
+
+    PortraitCanvasSize:
+      type: object
+      required: [width, height]
+      properties:
+        width: { type: integer }
+        height: { type: integer }
+
+    PortraitLayerMeshMetrics:
+      type: object
+      required: [flips, minStretch, maxStretch]
+      properties:
+        flips: { type: integer }
+        minStretch: { type: number, format: double }
+        maxStretch: { type: number, format: double }
+
+    PortraitGateResult:
+      type: object
+      required: [name, passed]
+      properties:
+        name: { type: string }
+        passed: { type: boolean }
+        failures:
+          type: array
+          items: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+        metrics:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/PortraitLayerMeshMetrics' }
+        protectedPointsPx:
+          type: object
+          additionalProperties: { type: number, format: double }
+        maxDispPx:
+          type: object
+          additionalProperties: { type: number, format: double }
+
+    PortraitAuditReport:
+      type: object
+      required: [passed, canvas, phases, grid, layerCount, gates]
+      properties:
+        passed: { type: boolean }
+        canvas: { $ref: '#/components/schemas/PortraitCanvasSize' }
+        phases: { type: integer }
+        grid: { type: integer }
+        layerCount: { type: integer }
+        gates:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/PortraitGateResult' }
+
+    AuditPortraitRequest:
+      type: object
+      properties:
+        phases: { type: integer, minimum: 1 }
+        grid: { type: integer, minimum: 1 }
+
+    PortraitSummary:
+      type: object
+      required: [id, name, layerCount, canvasWidth, canvasHeight, auditPassed, failCount, feedbackStatus, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        layerCount: { type: integer }
+        canvasWidth: { type: integer }
+        canvasHeight: { type: integer }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        feedbackStatus: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    PortraitListResponse:
+      type: object
+      required: [portraits]
+      properties:
+        portraits:
+          type: array
+          items: { $ref: '#/components/schemas/PortraitSummary' }
+
+    PortraitDetailResponse:
+      type: object
+      required: [spec, audit, feedback, filePath, studioUrl]
+      properties:
+        spec: { $ref: '#/components/schemas/PortraitRigSpec' }
+        audit: { $ref: '#/components/schemas/PortraitAuditReport' }
+        feedback: { $ref: '#/components/schemas/AssetFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    VfxSpecimenSpec:
+      type: object
+      required: [key, name, category, path]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        category:
+          type: string
+          enum: [unit, structure, vfx, icon]
+        path: { type: string }
+        goldenSha256: { type: string }
+
+    VfxPreviewManifest:
+      type: object
+      required: [schemaVersion, id, name, backgroundRgb, specimens]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        backgroundRgb:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: { type: integer, minimum: 0, maximum: 255 }
+        specimens:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/VfxSpecimenSpec' }
+
+    VfxSpecimenPreview:
+      type: object
+      required: [key, name, category, path]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        category: { type: string }
+        path: { type: string }
+        dataUrl: { type: string }
+        sha256: { type: string }
+
+    VfxSpecimenMetrics:
+      type: object
+      required: [width, height, totalPixels, foregroundPixels, coverage, edgeMarginPx, bgLuma, meanFgLuma, p10FgLuma, p85FgLuma, p90FgLuma, bgContrastDelta, lumaSpread, brightAccentRate]
+      properties:
+        width: { type: integer }
+        height: { type: integer }
+        totalPixels: { type: integer }
+        foregroundPixels: { type: integer }
+        coverage: { type: number, format: double }
+        edgeMarginPx: { type: integer }
+        bgLuma: { type: number, format: double }
+        meanFgLuma: { type: number, format: double }
+        p10FgLuma: { type: number, format: double }
+        p85FgLuma: { type: number, format: double }
+        p90FgLuma: { type: number, format: double }
+        bgContrastDelta: { type: number, format: double }
+        lumaSpread: { type: number, format: double }
+        brightAccentRate: { type: number, format: double }
+        sha256: { type: string }
+
+    VfxGateFinding:
+      type: object
+      required: [gate, severity, passed, message, metric, threshold]
+      properties:
+        gate: { type: string }
+        specimenKey: { type: string }
+        severity: { type: string }
+        passed: { type: boolean }
+        message: { type: string }
+        metric: { type: number, format: double }
+        threshold: { type: number, format: double }
+
+    VfxSpecimenReport:
+      type: object
+      required: [key, name, category, path, passed, metrics, findings, failures]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        category: { type: string }
+        path: { type: string }
+        passed: { type: boolean }
+        sha256: { type: string }
+        goldenMatch: { type: boolean }
+        metrics: { $ref: '#/components/schemas/VfxSpecimenMetrics' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/VfxGateFinding' }
+        failures:
+          type: array
+          items: { $ref: '#/components/schemas/VfxGateFinding' }
+        advisories:
+          type: array
+          items: { $ref: '#/components/schemas/VfxGateFinding' }
+
+    VfxAuditReport:
+      type: object
+      required: [manifestId, passed, passCount, failCount, advisoryCount, specimens, findings]
+      properties:
+        manifestId: { type: string }
+        passed: { type: boolean }
+        passCount: { type: integer }
+        failCount: { type: integer }
+        advisoryCount: { type: integer }
+        specimens:
+          type: array
+          items: { $ref: '#/components/schemas/VfxSpecimenReport' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/VfxGateFinding' }
+
+    VfxManifestSummary:
+      type: object
+      required: [id, name, specimenCount, auditPassed, failCount, advisoryCount, feedbackStatus, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        specimenCount: { type: integer }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        advisoryCount: { type: integer }
+        feedbackStatus: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    VfxManifestDetailResponse:
+      type: object
+      required: [manifest, specimens, audit, feedback, filePath, studioUrl]
+      properties:
+        manifest: { $ref: '#/components/schemas/VfxPreviewManifest' }
+        specimens:
+          type: array
+          items: { $ref: '#/components/schemas/VfxSpecimenPreview' }
+        audit: { $ref: '#/components/schemas/VfxAuditReport' }
+        feedback: { $ref: '#/components/schemas/AssetFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    CreateSampleVfxRequest:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+
+    TrailerDeliverableSpec:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        fps: { type: number, format: double }
+        durationSec: { type: number, format: double }
+        maxMb: { type: number, format: double }
+
+    TrailerManifest:
+      type: object
+      required: [schemaVersion, id, name, deliverables]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        targetDurationSec: { type: number, format: double }
+        rawDir: { type: string }
+        deliverables:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/TrailerDeliverableSpec' }
+
+    VideoStreamInfo:
+      type: object
+      required: [codec, pixFmt, width, height, fps]
+      properties:
+        codec: { type: string }
+        pixFmt: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        fps: { type: number, format: double }
+
+    AudioStreamInfo:
+      type: object
+      required: [codec, sampleRate, channels]
+      properties:
+        codec: { type: string }
+        sampleRate: { type: integer }
+        channels: { type: integer }
+        meanVolumeDb: { type: number, format: double }
+        maxVolumeDb: { type: number, format: double }
+
+    ProbedMedia:
+      type: object
+      required: [path, sizeBytes, sizeMb, durationSec]
+      properties:
+        path: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        sizeMb: { type: number, format: double }
+        durationSec: { type: number, format: double }
+        video: { $ref: '#/components/schemas/VideoStreamInfo' }
+        audio: { $ref: '#/components/schemas/AudioStreamInfo' }
+
+    TrailerFinding:
+      type: object
+      required: [gate, target, status, message]
+      properties:
+        gate: { type: string }
+        target: { type: string }
+        status: { type: string }
+        message: { type: string }
+
+    TrailerAuditReport:
+      type: object
+      required: [status, passed, deliverablesChecked, rawShotsChecked, failureCount, deliverables, findings]
+      properties:
+        manifestId: { type: string }
+        status: { type: string }
+        passed: { type: boolean }
+        deliverablesChecked: { type: integer }
+        rawShotsChecked: { type: integer }
+        failureCount: { type: integer }
+        deliverables:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ProbedMedia' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/TrailerFinding' }
+
+    TrailerManifestSummary:
+      type: object
+      required: [id, name, deliverableCount, failCount, feedbackStatus, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        deliverableCount: { type: integer }
+        targetDurationSec: { type: number, format: double }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        feedbackStatus: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    TrailerManifestDetailResponse:
+      type: object
+      required: [manifest, feedback, filePath, studioUrl]
+      properties:
+        manifest: { $ref: '#/components/schemas/TrailerManifest' }
+        latestAudit: { $ref: '#/components/schemas/TrailerAuditReport' }
+        feedback: { $ref: '#/components/schemas/AssetFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    AuditTrailerRequest:
+      type: object
+      properties:
+        checkVolume: { type: boolean }
+        durationTol: { type: number, format: double }
+        minMeanDb: { type: number, format: double }
+        maxMeanDb: { type: number, format: double }
+        maxPeakDb: { type: number, format: double }
+        minWavPeak: { type: number, format: double }
+        rawDir: { type: string }
+
+    MediaQaListResponse:
+      type: object
+      required: [vfxManifests, trailerManifests]
+      properties:
+        vfxManifests:
+          type: array
+          items: { $ref: '#/components/schemas/VfxManifestSummary' }
+        trailerManifests:
+          type: array
+          items: { $ref: '#/components/schemas/TrailerManifestSummary' }

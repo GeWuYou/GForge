@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
   ArrowUpCircle,
+  Clapperboard,
   Film,
   FolderGit2,
   Inbox,
@@ -12,8 +13,10 @@ import {
   Moon,
   Palette,
   RefreshCw,
+  ScanFace,
   Search,
   Sun,
+  Volume2,
 } from 'lucide-react'
 import type { WorkspaceSummary } from '@/api/client'
 import { useAppStore } from '@/app/store'
@@ -32,6 +35,9 @@ export interface CommandPaletteProps {
   paletteHref: string
   uiChromeHref: string
   spriteHref: string
+  audioHref: string
+  portraitHref: string
+  mediaQaHref: string
   reviewsHref: string
 }
 
@@ -40,6 +46,9 @@ export function CommandPalette({
   paletteHref,
   uiChromeHref,
   spriteHref,
+  audioHref,
+  portraitHref,
+  mediaQaHref,
   reviewsHref,
 }: CommandPaletteProps) {
   const { t } = useI18n()
@@ -80,6 +89,27 @@ export function CommandPalette({
         label: t.nav.sprites,
         icon: Film,
         run: () => navigate(spriteHref),
+      },
+      {
+        id: 'nav-audio',
+        group: t.command.groupNav,
+        label: t.nav.audio,
+        icon: Volume2,
+        run: () => navigate(audioHref),
+      },
+      {
+        id: 'nav-portraits',
+        group: t.command.groupNav,
+        label: t.nav.portraits,
+        icon: ScanFace,
+        run: () => navigate(portraitHref),
+      },
+      {
+        id: 'nav-mediaqa',
+        group: t.command.groupNav,
+        label: t.nav.mediaQa,
+        icon: Clapperboard,
+        run: () => navigate(mediaQaHref),
       },
       {
         id: 'nav-reviews',
@@ -151,6 +181,9 @@ export function CommandPalette({
     paletteHref,
     uiChromeHref,
     spriteHref,
+    audioHref,
+    portraitHref,
+    mediaQaHref,
     reviewsHref,
     theme,
     navigate,

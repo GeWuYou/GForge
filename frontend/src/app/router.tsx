@@ -2,8 +2,11 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listWorkspaces } from '@/api/client'
 import { useI18n } from '@/locales'
+import { AudioLabPage } from '@/modules/audio/AudioLabPage'
 import { DoctorPage } from '@/modules/doctor/DoctorPage'
+import { MediaQaPage } from '@/modules/mediaqa/MediaQaPage'
 import { PaletteLabPage } from '@/modules/palette/PaletteLabPage'
+import { PortraitLabPage } from '@/modules/portrait/PortraitLabPage'
 import { ReviewInboxPage } from '@/modules/reviews/ReviewInboxPage'
 import { SpriteSandboxPage } from '@/modules/sprite/SpriteSandboxPage'
 import { UiChromeLabPage } from '@/modules/uichrome/UiChromeLabPage'
@@ -49,6 +52,13 @@ export function AppRouter() {
         <Route path="/w/:slug/ui-chrome/:chromeId" element={<UiChromeLabPage />} />
         <Route path="/w/:slug/sprites" element={<SpriteSandboxPage />} />
         <Route path="/w/:slug/sprites/:spriteId" element={<SpriteSandboxPage />} />
+        <Route path="/w/:slug/audio" element={<AudioLabPage />} />
+        <Route path="/w/:slug/audio/:audioId" element={<AudioLabPage />} />
+        <Route path="/w/:slug/portraits" element={<PortraitLabPage />} />
+        <Route path="/w/:slug/portraits/:portraitId" element={<PortraitLabPage />} />
+        <Route path="/w/:slug/media-qa" element={<MediaQaPage />} />
+        <Route path="/w/:slug/media-qa/:id" element={<MediaQaPage />} />
+        <Route path="/w/:slug/media-qa/:kind/:id" element={<MediaQaPage />} />
         <Route path="/w/:slug/reviews" element={<ReviewInboxPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

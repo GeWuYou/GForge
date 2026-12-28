@@ -40,6 +40,7 @@ type PathsConfig struct {
 	Sprites    string `toml:"sprites,omitempty" json:"sprites,omitempty"`
 	Audio      string `toml:"audio,omitempty" json:"audio,omitempty"`
 	Portraits  string `toml:"portraits,omitempty" json:"portraits,omitempty"`
+	Vfx        string `toml:"vfx,omitempty" json:"vfx,omitempty"`
 	Trailers   string `toml:"trailers,omitempty" json:"trailers,omitempty"`
 }
 

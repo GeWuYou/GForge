@@ -30,7 +30,7 @@ func (rt *Runtime) runReview(ctx context.Context, args []string) error {
 func (rt *Runtime) runReviewList(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("review list", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	domainFlag := fs.String("domain", "", "optional domain filter: palette|uichrome|sprite")
+	domainFlag := fs.String("domain", "", "optional domain filter: palette|uichrome|sprite|audio|portrait|mediaqa")
 	statusFlag := fs.String("status", "", "optional status filter: pending|approved|revise|dropped")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err

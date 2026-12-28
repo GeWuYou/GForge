@@ -1,6 +1,17 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { Link, NavLink } from 'react-router-dom'
-import { Activity, ArrowUpCircle, Film, Inbox, Layers, Palette, Server } from 'lucide-react'
+import {
+  Activity,
+  ArrowUpCircle,
+  Clapperboard,
+  Film,
+  Inbox,
+  Layers,
+  Palette,
+  ScanFace,
+  Server,
+  Volume2,
+} from 'lucide-react'
 import type { DaemonStatusResponse, WorkspaceSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
@@ -16,6 +27,9 @@ export interface AppShellSidebarProps {
   paletteHref: string
   uiChromeHref: string
   spriteHref: string
+  audioHref: string
+  portraitHref: string
+  mediaQaHref: string
   reviewsHref: string
   pendingReviewCount?: number
   workspaces: readonly WorkspaceSummary[]
@@ -39,6 +53,9 @@ export function AppShellSidebar({
   paletteHref,
   uiChromeHref,
   spriteHref,
+  audioHref,
+  portraitHref,
+  mediaQaHref,
   reviewsHref,
   pendingReviewCount = 0,
   workspaces,
@@ -81,6 +98,30 @@ export function AppShellSidebar({
           label: t.nav.sprites,
           icon: Film,
           active: pathname.includes('/sprites'),
+          badgeCount: 0,
+        },
+        {
+          id: 'audio',
+          to: audioHref,
+          label: t.nav.audio,
+          icon: Volume2,
+          active: pathname.includes('/audio'),
+          badgeCount: 0,
+        },
+        {
+          id: 'portraits',
+          to: portraitHref,
+          label: t.nav.portraits,
+          icon: ScanFace,
+          active: pathname.includes('/portraits'),
+          badgeCount: 0,
+        },
+        {
+          id: 'mediaqa',
+          to: mediaQaHref,
+          label: t.nav.mediaQa,
+          icon: Clapperboard,
+          active: pathname.includes('/media-qa'),
           badgeCount: 0,
         },
       ],

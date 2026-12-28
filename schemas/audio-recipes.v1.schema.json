@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/audio-recipes.v1.schema.json",
+  "title": "GForge Audio Recipe Pack Specification (v1)",
+  "type": "object",
+  "required": ["schemaVersion", "id", "name", "cues"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "sampleRate": { "type": "integer", "minimum": 8000, "maximum": 96000 },
+    "peakCeilingDb": { "type": "number", "minimum": -24, "maximum": 0 },
+    "highpassHz": { "type": "number", "minimum": 0, "maximum": 2000 },
+    "lowpassHz": { "type": "number", "minimum": 0, "maximum": 48000 },
+    "resPrefix": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "cues": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/cue" }
+    }
+  },
+  "$defs": {
+    "cue": {
+      "type": "object",
+      "required": ["id", "category", "durationMs", "layers"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+        "category": {
+          "type": "string",
+          "enum": ["explosion", "impact", "skill", "ui", "loop", "ambient"]
+        },
+        "durationMs": { "type": "number", "exclusiveMinimum": 0, "maximum": 60000 },
+        "variants": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "loop": { "type": "boolean" },
+        "seed": { "type": "integer" },
+        "targetRmsDb": { "type": "number", "minimum": -60, "maximum": 0 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "voiceGroup": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "priority": { "type": "integer", "minimum": -100, "maximum": 100 },
+        "minIntervalMsec": { "type": "integer", "minimum": 0, "maximum": 60000 },
+        "maxConcurrentSameCue": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "gainDb": { "type": "number", "minimum": -60, "maximum": 24 },
+        "pitchJitter": { "type": "number", "minimum": 0, "maximum": 1 },
+        "volumeJitterDb": { "type": "number", "minimum": 0, "maximum": 12 },
+        "bus": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "layers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/layer" }
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["osc", "fm", "modal", "noise", "pluck", "sample"]
+        },
+        "delayMs": { "type": "number", "minimum": 0, "maximum": 60000 },
+        "durationMs": { "type": "number", "exclusiveMinimum": 0, "maximum": 60000 },
+        "gain": { "type": "number", "minimum": 0, "maximum": 10 },
+        "lockPitch": { "type": "boolean" },
+        "env": { "$ref": "#/$defs/envelope" },
+        "filter": { "$ref": "#/$defs/filter" },
+        "waveform": {
+          "type": "string",
+          "enum": ["sine", "square", "saw", "triangle"]
+        },
+        "freq": { "type": "number", "exclusiveMinimum": 0, "maximum": 24000 },
+        "freqStart": { "type": "number", "exclusiveMinimum": 0, "maximum": 24000 },
+        "freqEnd": { "type": "number", "exclusiveMinimum": 0, "maximum": 24000 },
+        "curve": {
+          "type": "string",
+          "enum": ["linear", "sqrt", "exp"]
+        },
+        "carrierHz": { "type": "number", "exclusiveMinimum": 0, "maximum": 24000 },
+        "carrierEndHz": { "type": "number", "exclusiveMinimum": 0, "maximum": 24000 },
+        "modHz": { "type": "number", "exclusiveMinimum": 0, "maximum": 24000 },
+        "modIndex": { "type": "number", "minimum": 0, "maximum": 100 },
+        "modDecayMs": { "type": "number", "exclusiveMinimum": 0, "maximum": 60000 },
+        "attackMs": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "partials": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/modalPartial" }
+        },
+        "color": {
+          "type": "string",
+          "enum": ["white", "pink", "crackle"]
+        },
+        "flutterMs": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "damping": { "type": "number", "minimum": 0.5, "maximum": 0.9999 },
+        "brightness": { "type": "number", "minimum": 0.05, "maximum": 0.99 },
+        "source": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "variantSources": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 8 },
+        "offsetMs": { "type": "number", "minimum": 0, "maximum": 60000 }
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attackMs": { "type": "number", "minimum": 0, "maximum": 60000 },
+        "decayMs": { "type": "number", "minimum": 0, "maximum": 60000 },
+        "sustain": { "type": "number", "minimum": 0, "maximum": 1 },
+        "releaseMs": { "type": "number", "minimum": 0, "maximum": 60000 }
+      }
+    },
+    "filter": {
+      "type": "object",
+      "required": ["type", "freq"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["lowpass", "highpass", "bandpass"]
+        },
+        "freq": { "type": "number", "exclusiveMinimum": 0, "maximum": 24000 },
+        "q": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 }
+      }
+    },
+    "modalPartial": {
+      "type": "object",
+      "required": ["freq"],
+      "additionalProperties": false,
+      "properties": {
+        "freq": { "type": "number", "exclusiveMinimum": 0, "maximum": 24000 },
+        "gain": { "type": "number", "minimum": 0, "maximum": 10 },
+        "decayMs": { "type": "number", "exclusiveMinimum": 0, "maximum": 60000 },
+        "dropHz": { "type": "number", "minimum": -24000, "maximum": 24000 },
+        "delayMs": { "type": "number", "minimum": 0, "maximum": 60000 }
+      }
+    }
+  }
+}

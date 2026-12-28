@@ -29,6 +29,7 @@
         "sprites": { "type": "string", "minLength": 1 },
         "audio": { "type": "string", "minLength": 1 },
         "portraits": { "type": "string", "minLength": 1 },
+        "vfx": { "type": "string", "minLength": 1 },
         "trailers": { "type": "string", "minLength": 1 }
       }
     }

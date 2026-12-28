@@ -137,8 +137,8 @@ describe('ResponsiveShell components', () => {
         <AppShellMobileBottomNav
           pathname="/w/alpha-game/palette"
           paletteHref="/w/alpha-game/palette"
-          uiChromeHref="/w/alpha-game/ui-chrome"
           spriteHref="/w/alpha-game/sprites"
+          reviewsHref="/w/alpha-game/reviews"
           hasUpdate
           pendingReviewCount={3}
           onOpenMore={onOpenMore}
@@ -147,13 +147,14 @@ describe('ResponsiveShell components', () => {
     )
 
     expect(screen.getByText('Palette')).toBeInTheDocument()
-    expect(screen.getByText('UI Chrome')).toBeInTheDocument()
     expect(screen.getByText('Sprites')).toBeInTheDocument()
+    expect(screen.getByText('Reviews')).toBeInTheDocument()
+    expect(screen.getByLabelText('3 pending review items')).toHaveTextContent('3')
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
     expect(onOpenMore).toHaveBeenCalledTimes(1)
   })
 
-  it('AppShellSidebar renders Studio Labs & Operations groups with Review Inbox pending badge', () => {
+  it('AppShellSidebar renders 6 Studio Labs & Operations groups with Review Inbox pending badge', () => {
     render(
       <Tooltip.Provider>
         <MemoryRouter>
@@ -163,6 +164,9 @@ describe('ResponsiveShell components', () => {
             paletteHref="/w/alpha-game/palette"
             uiChromeHref="/w/alpha-game/ui-chrome"
             spriteHref="/w/alpha-game/sprites"
+            audioHref="/w/alpha-game/audio"
+            portraitHref="/w/alpha-game/portraits"
+            mediaQaHref="/w/alpha-game/media-qa"
             reviewsHref="/w/alpha-game/reviews"
             pendingReviewCount={5}
             workspaces={sampleWorkspaces}
@@ -170,7 +174,7 @@ describe('ResponsiveShell components', () => {
             onWorkspaceSelect={vi.fn()}
             onRegisterWorkspace={vi.fn()}
             onManageWorkspaces={vi.fn()}
-            displayVersion="v0.3.0"
+            displayVersion="v0.4.0"
             hasUpdate={false}
             onOpenUpdateModal={vi.fn()}
           />
@@ -182,11 +186,14 @@ describe('ResponsiveShell components', () => {
     expect(screen.getByText('Operations')).toBeInTheDocument()
     expect(screen.getByText('UI Chrome Lab')).toBeInTheDocument()
     expect(screen.getByText('Sprite Sandbox')).toBeInTheDocument()
+    expect(screen.getByText('Audio Lab')).toBeInTheDocument()
+    expect(screen.getByText('Portrait Rig Lab')).toBeInTheDocument()
+    expect(screen.getByText('Media & VFX QA')).toBeInTheDocument()
     expect(screen.getByText('Review Inbox')).toBeInTheDocument()
     expect(screen.getByLabelText('5 pending review items')).toHaveTextContent('5')
   })
 
-  it('CommandPalette supports ArrowDown, ArrowUp, Enter, and new lab jump entries', () => {
+  it('CommandPalette supports ArrowDown, ArrowUp, Enter, and all 6 lab jump entries', () => {
     const queryClient = new QueryClient()
     useAppStore.getState().setCommandOpen(true)
 
@@ -198,6 +205,9 @@ describe('ResponsiveShell components', () => {
             paletteHref="/w/alpha-game/palette"
             uiChromeHref="/w/alpha-game/ui-chrome"
             spriteHref="/w/alpha-game/sprites"
+            audioHref="/w/alpha-game/audio"
+            portraitHref="/w/alpha-game/portraits"
+            mediaQaHref="/w/alpha-game/media-qa"
             reviewsHref="/w/alpha-game/reviews"
           />
         </MemoryRouter>
@@ -206,6 +216,9 @@ describe('ResponsiveShell components', () => {
 
     expect(screen.getByText('UI Chrome Lab')).toBeInTheDocument()
     expect(screen.getByText('Sprite Sandbox')).toBeInTheDocument()
+    expect(screen.getByText('Audio Lab')).toBeInTheDocument()
+    expect(screen.getByText('Portrait Rig Lab')).toBeInTheDocument()
+    expect(screen.getByText('Media & VFX QA')).toBeInTheDocument()
     expect(screen.getByText('Review Inbox')).toBeInTheDocument()
 
     const input = screen.getByPlaceholderText(/Jump to page/i)

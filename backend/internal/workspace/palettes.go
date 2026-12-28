@@ -4,7 +4,6 @@
 package workspace
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,156 +12,13 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"sync"
 	"time"
-
-	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
-	"github.com/GeWuYou/GForge/internal/schemas"
 )
 
 var validPaletteIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-
-// Validator holds compiled embedded canonical JSON Schemas for GForge v1 documents.
-type Validator struct {
-	workspace      *jsonschema.Schema
-	biomeTheme     *jsonschema.Schema
-	feedback       *jsonschema.Schema
-	pluginManifest *jsonschema.Schema
-	uiChrome       *jsonschema.Schema
-	spriteSheet    *jsonschema.Schema
-}
-
-var (
-	defaultValidatorOnce sync.Once
-	defaultValidatorInst *Validator
-	defaultValidatorErr  error
-)
-
-// NewValidator compiles (and caches) all embedded v1 JSON Schemas.
-func NewValidator() (*Validator, error) {
-	defaultValidatorOnce.Do(func() {
-		defaultValidatorInst, defaultValidatorErr = compileEmbeddedSchemas()
-	})
-	return defaultValidatorInst, defaultValidatorErr
-}
-
-func compileEmbeddedSchemas() (*Validator, error) {
-	c := jsonschema.NewCompiler()
-	c.AssertFormat()
-
-	schemaFiles := []string{
-		"files/workspace.v1.schema.json",
-		"files/biome-theme.v1.schema.json",
-		"files/palette-feedback.v1.schema.json",
-		"files/plugin-manifest.v1.schema.json",
-		"files/ui-chrome.v1.schema.json",
-		"files/sprite-sheet.v1.schema.json",
-	}
-	urls := make(map[string]string, len(schemaFiles))
-	for _, f := range schemaFiles {
-		raw, err := schemas.Files.ReadFile(f)
-		if err != nil {
-			return nil, fmt.Errorf("read embedded schema %s: %w", f, err)
-		}
-		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-		if err != nil {
-			return nil, fmt.Errorf("unmarshal embedded schema %s: %w", f, err)
-		}
-		url := "gforge://schemas/" + filepath.Base(f)
-		if err := c.AddResource(url, doc); err != nil {
-			return nil, fmt.Errorf("add schema resource %s: %w", f, err)
-		}
-		urls[f] = url
-	}
-
-	ws, err := c.Compile(urls["files/workspace.v1.schema.json"])
-	if err != nil {
-		return nil, fmt.Errorf("compile workspace schema: %w", err)
-	}
-	bt, err := c.Compile(urls["files/biome-theme.v1.schema.json"])
-	if err != nil {
-		return nil, fmt.Errorf("compile biome-theme schema: %w", err)
-	}
-	fb, err := c.Compile(urls["files/palette-feedback.v1.schema.json"])
-	if err != nil {
-		return nil, fmt.Errorf("compile palette-feedback schema: %w", err)
-	}
-	pm, err := c.Compile(urls["files/plugin-manifest.v1.schema.json"])
-	if err != nil {
-		return nil, fmt.Errorf("compile plugin-manifest schema: %w", err)
-	}
-	uc, err := c.Compile(urls["files/ui-chrome.v1.schema.json"])
-	if err != nil {
-		return nil, fmt.Errorf("compile ui-chrome schema: %w", err)
-	}
-	ss, err := c.Compile(urls["files/sprite-sheet.v1.schema.json"])
-	if err != nil {
-		return nil, fmt.Errorf("compile sprite-sheet schema: %w", err)
-	}
-	return &Validator{
-		workspace:      ws,
-		biomeTheme:     bt,
-		feedback:       fb,
-		pluginManifest: pm,
-		uiChrome:       uc,
-		spriteSheet:    ss,
-	}, nil
-}
-
-// ValidateWorkspace validates a workspace configuration value against workspace.v1.schema.json.
-func (v *Validator) ValidateWorkspace(val any) error {
-	return validateWithSchema(v.workspace, "workspace.v1", val)
-}
-
-// ValidateBiomeTheme validates a biome theme spec against biome-theme.v1.schema.json.
-func (v *Validator) ValidateBiomeTheme(val any) error {
-	return validateWithSchema(v.biomeTheme, "biome-theme.v1", val)
-}
-
-// ValidateFeedback validates a palette feedback value against palette-feedback.v1.schema.json.
-func (v *Validator) ValidateFeedback(val any) error {
-	return validateWithSchema(v.feedback, "palette-feedback.v1", val)
-}
-
-// ValidatePluginManifest validates a plugin manifest value against plugin-manifest.v1.schema.json.
-func (v *Validator) ValidatePluginManifest(val any) error {
-	return validateWithSchema(v.pluginManifest, "plugin-manifest.v1", val)
-}
-
-// ValidateUIChrome validates a UI chrome spec against ui-chrome.v1.schema.json.
-func (v *Validator) ValidateUIChrome(val any) error {
-	return validateWithSchema(v.uiChrome, "ui-chrome.v1", val)
-}
-
-// ValidateSpriteSheet validates a sprite sheet metadata value against sprite-sheet.v1.schema.json.
-func (v *Validator) ValidateSpriteSheet(val any) error {
-	return validateWithSchema(v.spriteSheet, "sprite-sheet.v1", val)
-}
-
-func validateWithSchema(sch *jsonschema.Schema, label string, val any) error {
-	var raw []byte
-	switch typed := val.(type) {
-	case []byte:
-		raw = typed
-	default:
-		var err error
-		raw, err = json.Marshal(val)
-		if err != nil {
-			return domain.SchemaValidationError(fmt.Sprintf("marshal %s failed", label), err)
-		}
-	}
-	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-	if err != nil {
-		return domain.SchemaValidationError(fmt.Sprintf("invalid json for %s", label), err)
-	}
-	if err := sch.Validate(inst); err != nil {
-		return domain.SchemaValidationError(fmt.Sprintf("%s schema validation failed", label), err)
-	}
-	return nil
-}
 
 // PaletteFileInfo summarizes a valid biome theme JSON file discovered inside a workspace.
 type PaletteFileInfo struct {
@@ -179,6 +35,7 @@ type WrittenArtifact struct {
 	Target  string `json:"target"`
 	BiomeID string `json:"biomeId,omitempty"`
 	PlateID string `json:"plateId,omitempty"`
+	CueID   string `json:"cueId,omitempty"`
 	State   string `json:"state,omitempty"`
 	Path    string `json:"path"`
 	SHA256  string `json:"sha256"`

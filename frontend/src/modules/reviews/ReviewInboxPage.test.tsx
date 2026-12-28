@@ -45,6 +45,36 @@ const sampleReviews: apiClient.ReviewItem[] = [
     studioUrl: '/w/demo-game/sprites/scout-sheet',
     updatedAt: '2026-01-01T00:00:00Z',
   },
+  {
+    domain: 'audio',
+    targetId: 'starter-sfx',
+    name: 'Starter SFX Pack',
+    status: 'pending',
+    auditPassed: true,
+    failCount: 0,
+    studioUrl: '/w/demo-game/audio/starter-sfx',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+  {
+    domain: 'portrait',
+    targetId: 'commander-bust',
+    name: 'Commander Bust',
+    status: 'pending',
+    auditPassed: true,
+    failCount: 0,
+    studioUrl: '/w/demo-game/portraits/commander-bust',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+  {
+    domain: 'mediaqa',
+    targetId: 'vfx-core',
+    name: 'Core VFX Manifest',
+    status: 'revise',
+    auditPassed: false,
+    failCount: 2,
+    studioUrl: '/w/demo-game/media-qa/vfx-core',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
 ]
 
 function renderReviews() {
@@ -104,6 +134,9 @@ describe('ReviewInboxPage', () => {
     expect(await screen.findByText('Highland Theme')).toBeInTheDocument()
     expect(screen.getByText('Main HUD Chrome')).toBeInTheDocument()
     expect(screen.getByText('Scout Sheet')).toBeInTheDocument()
+    expect(screen.getByText('Starter SFX Pack')).toBeInTheDocument()
+    expect(screen.getByText('Commander Bust')).toBeInTheDocument()
+    expect(screen.getByText('Core VFX Manifest')).toBeInTheDocument()
     expect(screen.getByText('HUD Export')).toBeInTheDocument()
 
     // Filter to UI Chrome domain only
@@ -116,5 +149,27 @@ describe('ReviewInboxPage', () => {
 
     const openLink = screen.getByRole('link', { name: /Open in Lab/i })
     expect(openLink).toHaveAttribute('href', '/w/demo-game/ui-chrome/hud-main')
+
+    // Filter to Audio, Portrait, and Media QA domains
+    fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
+    expect(await screen.findByText('Starter SFX Pack')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open in Lab/i })).toHaveAttribute(
+      'href',
+      '/w/demo-game/audio/starter-sfx',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Portrait' }))
+    expect(await screen.findByText('Commander Bust')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open in Lab/i })).toHaveAttribute(
+      'href',
+      '/w/demo-game/portraits/commander-bust',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Media QA' }))
+    expect(await screen.findByText('Core VFX Manifest')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open in Lab/i })).toHaveAttribute(
+      'href',
+      '/w/demo-game/media-qa/vfx-core',
+    )
   })
 })

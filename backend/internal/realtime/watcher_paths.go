@@ -13,9 +13,13 @@ import (
 )
 
 const (
-	defaultPalettesRelDir = ".gforge/palettes"
-	defaultUIChromeRelDir = ".gforge/ui-chrome"
-	defaultSpritesRelDir  = ".gforge/sprites"
+	defaultPalettesRelDir  = ".gforge/palettes"
+	defaultUIChromeRelDir  = ".gforge/ui-chrome"
+	defaultSpritesRelDir   = ".gforge/sprites"
+	defaultAudioRelDir     = ".gforge/audio"
+	defaultPortraitsRelDir = ".gforge/portraits"
+	defaultVfxRelDir       = ".gforge/vfx"
+	defaultTrailersRelDir  = ".gforge/trailers"
 )
 
 var legacyPaletteRelDirs = []string{
@@ -30,62 +34,65 @@ type gforgeWatchTOML struct {
 		Sprites   string `toml:"sprites"`
 		Audio     string `toml:"audio"`
 		Portraits string `toml:"portraits"`
+		Vfx       string `toml:"vfx"`
 		Trailers  string `toml:"trailers"`
 	} `toml:"paths"`
 }
 
 type watchSpec struct {
-	paletteDirs []string
-	uiChromeDir string
-	spritesDir  string
-	assetDirs   []string
-	watchDirs   []string
+	paletteDirs  []string
+	uiChromeDir  string
+	spritesDir   string
+	audioDir     string
+	portraitsDir string
+	vfxDir       string
+	trailersDir  string
+	watchDirs    []string
 }
 
 func resolveWatchSpec(root string) watchSpec {
 	configuredPalette := defaultPalettesRelDir
 	configuredUIChrome := defaultUIChromeRelDir
 	configuredSprites := defaultSpritesRelDir
-	var rawAssetDirs []string
+	configuredAudio := defaultAudioRelDir
+	configuredPortraits := defaultPortraitsRelDir
+	configuredVfx := defaultVfxRelDir
+	configuredTrailers := defaultTrailersRelDir
 
 	if cfg, ok := loadWatchTOML(root); ok {
-		if palDir, valid := cleanRelWatchDir(cfg.Paths.Palettes); valid {
-			configuredPalette = palDir
-		}
-		if uiDir, valid := cleanRelWatchDir(cfg.Paths.UIChrome); valid {
-			configuredUIChrome = uiDir
-		}
-		if spDir, valid := cleanRelWatchDir(cfg.Paths.Sprites); valid {
-			configuredSprites = spDir
-		}
-		rawAssetDirs = []string{
-			cfg.Paths.Audio,
-			cfg.Paths.Portraits,
-			cfg.Paths.Trailers,
-		}
+		configuredPalette = pickWatchDir(cfg.Paths.Palettes, configuredPalette)
+		configuredUIChrome = pickWatchDir(cfg.Paths.UIChrome, configuredUIChrome)
+		configuredSprites = pickWatchDir(cfg.Paths.Sprites, configuredSprites)
+		configuredAudio = pickWatchDir(cfg.Paths.Audio, configuredAudio)
+		configuredPortraits = pickWatchDir(cfg.Paths.Portraits, configuredPortraits)
+		configuredVfx = pickWatchDir(cfg.Paths.Vfx, configuredVfx)
+		configuredTrailers = pickWatchDir(cfg.Paths.Trailers, configuredTrailers)
 	}
 
 	spec := watchSpec{
-		uiChromeDir: configuredUIChrome,
-		spritesDir:  configuredSprites,
+		uiChromeDir:  configuredUIChrome,
+		spritesDir:   configuredSprites,
+		audioDir:     configuredAudio,
+		portraitsDir: configuredPortraits,
+		vfxDir:       configuredVfx,
+		trailersDir:  configuredTrailers,
 	}
 	spec.paletteDirs = appendUniqueStrings(spec.paletteDirs, configuredPalette)
 	for _, legacy := range legacyPaletteRelDirs {
 		spec.paletteDirs = appendUniqueStrings(spec.paletteDirs, legacy)
-	}
-	for _, rawDir := range rawAssetDirs {
-		if cleaned, ok := cleanRelWatchDir(rawDir); ok &&
-			!slices.Contains(spec.paletteDirs, cleaned) &&
-			cleaned != spec.uiChromeDir &&
-			cleaned != spec.spritesDir {
-			spec.assetDirs = appendUniqueStrings(spec.assetDirs, cleaned)
-		}
 	}
 
 	for _, dir := range spec.scanDirs() {
 		spec.watchDirs = appendWatchAncestors(spec.watchDirs, dir)
 	}
 	return spec
+}
+
+func pickWatchDir(raw, fallback string) string {
+	if cleaned, ok := cleanRelWatchDir(raw); ok {
+		return cleaned
+	}
+	return fallback
 }
 
 func loadWatchTOML(root string) (gforgeWatchTOML, bool) {
@@ -102,20 +109,19 @@ func loadWatchTOML(root string) (gforgeWatchTOML, bool) {
 }
 
 func (s watchSpec) scanDirs() []string {
-	out := make([]string, 0, len(s.paletteDirs)+len(s.assetDirs)+2)
+	out := make([]string, 0, len(s.paletteDirs)+6)
 	out = append(out, s.paletteDirs...)
-	if s.uiChromeDir != "" {
-		out = appendUniqueStrings(out, s.uiChromeDir)
+	for _, d := range []string{s.uiChromeDir, s.spritesDir, s.audioDir, s.portraitsDir, s.vfxDir, s.trailersDir} {
+		out = appendUniqueStrings(out, d)
 	}
-	if s.spritesDir != "" {
-		out = appendUniqueStrings(out, s.spritesDir)
-	}
-	out = append(out, s.assetDirs...)
 	return out
 }
 
 func (s watchSpec) hasWatchDir(relSlash string) bool {
-	return slices.Contains(s.watchDirs, relSlash)
+	if slices.Contains(s.watchDirs, relSlash) {
+		return true
+	}
+	return s.vfxDir != "" && isDirectChildOf(relSlash, s.vfxDir)
 }
 
 func (s watchSpec) classifyRelPath(relSlash string) (Topic, bool) {
@@ -126,24 +132,37 @@ func (s watchSpec) classifyRelPath(relSlash string) (Topic, bool) {
 	isJSON := strings.HasSuffix(lower, ".json")
 	isPNG := strings.HasSuffix(lower, ".png")
 	if isJSON {
-		for _, dir := range s.paletteDirs {
-			if isDirectChildOf(relSlash, dir) {
-				return TopicPalette, true
-			}
-		}
-		if s.uiChromeDir != "" && isDirectChildOf(relSlash, s.uiChromeDir) {
-			return TopicUIChrome, true
+		if topic, ok := s.classifyJSONPath(relSlash); ok {
+			return topic, true
 		}
 	}
 	if (isJSON || isPNG) && s.spritesDir != "" && isDirectChildOf(relSlash, s.spritesDir) {
 		return TopicSprite, true
 	}
-	for _, dir := range s.assetDirs {
-		if isUnderDir(relSlash, dir) {
-			return TopicWorkspace, true
-		}
+	if (isJSON || isPNG) && s.vfxDir != "" && isUnderDir(relSlash, s.vfxDir) {
+		return TopicMediaQA, true
 	}
 	return "", false
+}
+
+func (s watchSpec) classifyJSONPath(relSlash string) (Topic, bool) {
+	for _, dir := range s.paletteDirs {
+		if isDirectChildOf(relSlash, dir) {
+			return TopicPalette, true
+		}
+	}
+	switch {
+	case s.uiChromeDir != "" && isDirectChildOf(relSlash, s.uiChromeDir):
+		return TopicUIChrome, true
+	case s.audioDir != "" && isDirectChildOf(relSlash, s.audioDir):
+		return TopicAudio, true
+	case s.portraitsDir != "" && isDirectChildOf(relSlash, s.portraitsDir):
+		return TopicPortrait, true
+	case s.trailersDir != "" && isDirectChildOf(relSlash, s.trailersDir):
+		return TopicMediaQA, true
+	default:
+		return "", false
+	}
 }
 
 func cleanRelWatchDir(raw string) (string, bool) {

@@ -140,6 +140,12 @@ export function AppShell() {
       navigate(`/w/${encoded}/ui-chrome`)
     } else if (location.pathname.includes('/sprites')) {
       navigate(`/w/${encoded}/sprites`)
+    } else if (location.pathname.includes('/audio')) {
+      navigate(`/w/${encoded}/audio`)
+    } else if (location.pathname.includes('/portraits')) {
+      navigate(`/w/${encoded}/portraits`)
+    } else if (location.pathname.includes('/media-qa')) {
+      navigate(`/w/${encoded}/media-qa`)
     } else if (location.pathname.includes('/reviews')) {
       navigate(`/w/${encoded}/reviews`)
     } else {
@@ -163,17 +169,26 @@ export function AppShell() {
   const paletteHref = encodedSlug ? `/w/${encodedSlug}/palette` : '/doctor'
   const uiChromeHref = encodedSlug ? `/w/${encodedSlug}/ui-chrome` : '/doctor'
   const spriteHref = encodedSlug ? `/w/${encodedSlug}/sprites` : '/doctor'
+  const audioHref = encodedSlug ? `/w/${encodedSlug}/audio` : '/doctor'
+  const portraitHref = encodedSlug ? `/w/${encodedSlug}/portraits` : '/doctor'
+  const mediaQaHref = encodedSlug ? `/w/${encodedSlug}/media-qa` : '/doctor'
   const reviewsHref = encodedSlug ? `/w/${encodedSlug}/reviews` : '/doctor'
 
   const currentPageLabel = location.pathname.includes('/ui-chrome')
     ? t.nav.uiChrome
     : location.pathname.includes('/sprites')
       ? t.nav.sprites
-      : location.pathname.includes('/reviews')
-        ? t.nav.reviews
-        : location.pathname.includes('/palette')
-          ? t.nav.palette
-          : t.nav.doctor
+      : location.pathname.includes('/audio')
+        ? t.nav.audio
+        : location.pathname.includes('/portraits')
+          ? t.nav.portraits
+          : location.pathname.includes('/media-qa')
+            ? t.nav.mediaQa
+            : location.pathname.includes('/reviews')
+              ? t.nav.reviews
+              : location.pathname.includes('/palette')
+                ? t.nav.palette
+                : t.nav.doctor
 
   useEffect(() => {
     document.title =
@@ -191,6 +206,9 @@ export function AppShell() {
           paletteHref={paletteHref}
           uiChromeHref={uiChromeHref}
           spriteHref={spriteHref}
+          audioHref={audioHref}
+          portraitHref={portraitHref}
+          mediaQaHref={mediaQaHref}
           reviewsHref={reviewsHref}
           pendingReviewCount={pendingReviewCount}
           workspaces={workspaces}
@@ -223,8 +241,8 @@ export function AppShell() {
           <AppShellMobileBottomNav
             pathname={location.pathname}
             paletteHref={paletteHref}
-            uiChromeHref={uiChromeHref}
             spriteHref={spriteHref}
+            reviewsHref={reviewsHref}
             hasUpdate={hasUpdate}
             pendingReviewCount={pendingReviewCount}
             onOpenMore={() => setMobileMenuOpen(true)}
@@ -238,6 +256,9 @@ export function AppShell() {
           paletteHref={paletteHref}
           uiChromeHref={uiChromeHref}
           spriteHref={spriteHref}
+          audioHref={audioHref}
+          portraitHref={portraitHref}
+          mediaQaHref={mediaQaHref}
           reviewsHref={reviewsHref}
           pendingReviewCount={pendingReviewCount}
           workspaces={workspaces}
@@ -256,6 +277,9 @@ export function AppShell() {
           paletteHref={paletteHref}
           uiChromeHref={uiChromeHref}
           spriteHref={spriteHref}
+          audioHref={audioHref}
+          portraitHref={portraitHref}
+          mediaQaHref={mediaQaHref}
           reviewsHref={reviewsHref}
         />
 

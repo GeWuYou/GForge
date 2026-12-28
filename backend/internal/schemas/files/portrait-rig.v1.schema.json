@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/portrait-rig.v1.schema.json",
+  "title": "GForge Live2D Portrait Rig Specification (v1)",
+  "type": "object",
+  "required": ["canvasWidth", "canvasHeight", "layers"],
+  "additionalProperties": true,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "canvasWidth": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "canvasHeight": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "protectedPoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/protectedPoint"
+          }
+        },
+        "accessoryPairs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/accessoryPair"
+          }
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/layer"
+      }
+    }
+  },
+  "$defs": {
+    "layer": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "zDepth": {
+          "type": "integer"
+        },
+        "bounds": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number"
+          }
+        },
+        "pin": {
+          "$ref": "#/$defs/pin"
+        },
+        "sway": {
+          "$ref": "#/$defs/sway"
+        },
+        "chestBounce": {
+          "$ref": "#/$defs/chestBounce"
+        },
+        "motion": {
+          "$ref": "#/$defs/motion"
+        },
+        "parentPivot": {
+          "$ref": "#/$defs/parentPivot"
+        },
+        "pulse": {
+          "$ref": "#/$defs/pulse"
+        },
+        "blink": {
+          "$ref": "#/$defs/blink"
+        },
+        "occludedBy": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "underlapPx": {
+          "type": "number"
+        }
+      }
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "x0": { "type": "number" },
+        "y0": { "type": "number" },
+        "x1": { "type": "number" },
+        "y1": { "type": "number" },
+        "fixedRadius": { "type": "number" },
+        "influenceRadius": { "type": "number" }
+      }
+    },
+    "sway": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["rigid", "linear", "strand_flow", "spline_flow"]
+        },
+        "amplitude": { "type": "number" },
+        "waveFreq": { "type": "number" },
+        "periodMult": { "type": "number" },
+        "phaseOffset": { "type": "number" },
+        "directionDeg": { "type": "number" },
+        "irregularity": { "type": "number" },
+        "strandSpread": { "type": "number" }
+      }
+    },
+    "chestBounce": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "cx": { "type": "number" },
+        "cy": { "type": "number" },
+        "rx": { "type": "number" },
+        "ry": { "type": "number" },
+        "breathLift": { "type": "number" },
+        "jiggleAmp": { "type": "number" },
+        "breathSwell": { "type": "number" },
+        "periodMult": { "type": "number" },
+        "phaseOffset": { "type": "number" }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "pendulumDeg": { "type": "number" },
+        "periodMult": { "type": "number" },
+        "phaseOffset": { "type": "number" },
+        "floatEnabled": { "type": "boolean" },
+        "floatAmp": { "type": "number" }
+      }
+    },
+    "parentPivot": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "pendulumDeg": { "type": "number" },
+        "periodMult": { "type": "number" },
+        "phaseOffset": { "type": "number" }
+      }
+    },
+    "pulse": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "amplitude": { "type": "number" },
+        "periodMult": { "type": "number" },
+        "phaseOffset": { "type": "number" }
+      }
+    },
+    "blink": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "headLayerId": { "type": "string" },
+        "eyeEllipses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/eyeEllipse"
+          }
+        },
+        "blinkDurationSec": { "type": "number" }
+      }
+    },
+    "eyeEllipse": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "cx": { "type": "number" },
+        "cy": { "type": "number" },
+        "rx": { "type": "number" },
+        "ry": { "type": "number" }
+      }
+    },
+    "protectedPoint": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "layerId": { "type": "string" },
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "accessoryPair": {
+      "type": "object",
+      "required": ["accessory", "host"],
+      "additionalProperties": true,
+      "properties": {
+        "accessory": { "type": "string", "minLength": 1 },
+        "host": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

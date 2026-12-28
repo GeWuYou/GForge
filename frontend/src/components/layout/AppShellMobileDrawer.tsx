@@ -4,12 +4,15 @@ import {
   Activity,
   ArrowUpCircle,
   Check,
+  Clapperboard,
   Film,
   Inbox,
   Layers,
   Moon,
   Palette,
+  ScanFace,
   Sun,
+  Volume2,
   X,
 } from 'lucide-react'
 import type { WorkspaceSummary } from '@/api/client'
@@ -38,6 +41,9 @@ export interface AppShellMobileDrawerProps {
   paletteHref: string
   uiChromeHref: string
   spriteHref: string
+  audioHref: string
+  portraitHref: string
+  mediaQaHref: string
   reviewsHref: string
   pendingReviewCount?: number
   workspaces: readonly WorkspaceSummary[]
@@ -58,6 +64,9 @@ export function AppShellMobileDrawer({
   paletteHref,
   uiChromeHref,
   spriteHref,
+  audioHref,
+  portraitHref,
+  mediaQaHref,
   reviewsHref,
   pendingReviewCount = 0,
   workspaces,
@@ -156,6 +165,24 @@ export function AppShellMobileDrawer({
                     label: t.nav.sprites,
                     icon: Film,
                     active: pathname.includes('/sprites'),
+                  },
+                  {
+                    to: audioHref,
+                    label: t.nav.audio,
+                    icon: Volume2,
+                    active: pathname.includes('/audio'),
+                  },
+                  {
+                    to: portraitHref,
+                    label: t.nav.portraits,
+                    icon: ScanFace,
+                    active: pathname.includes('/portraits'),
+                  },
+                  {
+                    to: mediaQaHref,
+                    label: t.nav.mediaQa,
+                    icon: Clapperboard,
+                    active: pathname.includes('/media-qa'),
                   },
                 ].map((item) => {
                   const Icon = item.icon

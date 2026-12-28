@@ -1,5 +1,15 @@
 export type RealtimeTopic =
-  'workspace' | 'palette' | 'uichrome' | 'sprite' | 'delivery' | 'doctor' | 'plugins' | 'update'
+  | 'workspace'
+  | 'palette'
+  | 'uichrome'
+  | 'sprite'
+  | 'audio'
+  | 'portrait'
+  | 'mediaqa'
+  | 'delivery'
+  | 'doctor'
+  | 'plugins'
+  | 'update'
 
 export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unavailable'
 
@@ -18,6 +28,9 @@ const VALID_TOPICS = new Set<RealtimeTopic>([
   'palette',
   'uichrome',
   'sprite',
+  'audio',
+  'portrait',
+  'mediaqa',
   'delivery',
   'doctor',
   'plugins',

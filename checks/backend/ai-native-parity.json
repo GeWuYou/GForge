@@ -109,6 +109,66 @@
       "cli": "sprite audit",
       "mcp": "gf_sprite_audit"
     },
+    "listAudioPacks": {
+      "cli": "audio list",
+      "mcp": "gf_audio_list"
+    },
+    "getAudioPack": {
+      "cli": "audio show",
+      "mcp": "gf_audio_get"
+    },
+    "saveAudioPack": {
+      "cli": "audio save",
+      "mcp": "gf_audio_save"
+    },
+    "auditAudioPack": {
+      "cli": "audio audit",
+      "mcp": "gf_audio_audit"
+    },
+    "exportAudioPack": {
+      "cli": "audio export",
+      "mcp": "gf_audio_export"
+    },
+    "listPortraits": {
+      "cli": "portrait list",
+      "mcp": "gf_portrait_list"
+    },
+    "getPortrait": {
+      "cli": "portrait show",
+      "mcp": "gf_portrait_get"
+    },
+    "savePortrait": {
+      "cli": "portrait save",
+      "mcp": "gf_portrait_save"
+    },
+    "auditPortrait": {
+      "cli": "portrait audit",
+      "mcp": "gf_portrait_audit"
+    },
+    "listMediaQa": {
+      "cli": "vfx list",
+      "mcp": "gf_mediaqa_list"
+    },
+    "getVfxManifest": {
+      "cli": "vfx show",
+      "mcp": "gf_mediaqa_vfx_get"
+    },
+    "auditVfxManifest": {
+      "cli": "vfx audit",
+      "mcp": "gf_mediaqa_vfx_audit"
+    },
+    "createSampleVfx": {
+      "cli": "vfx sample",
+      "mcp": "gf_mediaqa_vfx_sample"
+    },
+    "getTrailerManifest": {
+      "cli": "trailer show",
+      "mcp": "gf_mediaqa_trailer_get"
+    },
+    "auditTrailerManifest": {
+      "cli": "trailer audit",
+      "mcp": "gf_mediaqa_trailer_audit"
+    },
     "listWorkspaceReviews": {
       "cli": "review list",
       "mcp": "gf_list_reviews"

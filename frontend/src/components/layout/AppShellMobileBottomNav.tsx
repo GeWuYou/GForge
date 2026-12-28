@@ -1,13 +1,13 @@
 import { NavLink } from 'react-router-dom'
-import { Film, Layers, Menu, Palette } from 'lucide-react'
+import { Film, Inbox, Menu, Palette } from 'lucide-react'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
 export interface AppShellMobileBottomNavProps {
   pathname: string
   paletteHref: string
-  uiChromeHref: string
   spriteHref: string
+  reviewsHref: string
   hasUpdate: boolean
   pendingReviewCount?: number
   onOpenMore: () => void
@@ -16,16 +16,16 @@ export interface AppShellMobileBottomNavProps {
 export function AppShellMobileBottomNav({
   pathname,
   paletteHref,
-  uiChromeHref,
   spriteHref,
+  reviewsHref,
   hasUpdate,
   pendingReviewCount = 0,
   onOpenMore,
 }: AppShellMobileBottomNavProps) {
   const { t } = useI18n()
   const isPalette = pathname.includes('/palette')
-  const isUiChrome = pathname.includes('/ui-chrome')
   const isSprites = pathname.includes('/sprites')
+  const isReviews = pathname.includes('/reviews')
 
   return (
     <nav
@@ -46,18 +46,6 @@ export function AppShellMobileBottomNav({
         </NavLink>
 
         <NavLink
-          to={uiChromeHref}
-          data-active={isUiChrome ? 'true' : 'false'}
-          className={cn(
-            'flex h-full flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium no-underline transition-colors',
-            isUiChrome ? 'text-[var(--app-primary-text)]' : 'text-[var(--app-fg-muted)]',
-          )}
-        >
-          <Layers className="h-4 w-4 shrink-0" />
-          <span className="truncate">{t.nav.uiChromeShort}</span>
-        </NavLink>
-
-        <NavLink
           to={spriteHref}
           data-active={isSprites ? 'true' : 'false'}
           className={cn(
@@ -69,6 +57,28 @@ export function AppShellMobileBottomNav({
           <span className="truncate">{t.nav.spritesShort}</span>
         </NavLink>
 
+        <NavLink
+          to={reviewsHref}
+          data-active={isReviews ? 'true' : 'false'}
+          className={cn(
+            'relative flex h-full flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium no-underline transition-colors',
+            isReviews ? 'text-[var(--app-primary-text)]' : 'text-[var(--app-fg-muted)]',
+          )}
+        >
+          <span className="relative inline-flex">
+            <Inbox className="h-4 w-4 shrink-0" />
+            {pendingReviewCount > 0 ? (
+              <span
+                aria-label={`${pendingReviewCount} ${t.nav.pendingReviewsAria}`}
+                className="absolute -top-1.5 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--app-primary)] px-1 font-mono text-[9px] font-semibold text-[var(--app-on-primary)]"
+              >
+                {pendingReviewCount > 99 ? '99+' : pendingReviewCount}
+              </span>
+            ) : null}
+          </span>
+          <span className="truncate">{t.nav.reviewsShort}</span>
+        </NavLink>
+
         <button
           type="button"
           onClick={onOpenMore}
@@ -76,7 +86,7 @@ export function AppShellMobileBottomNav({
         >
           <span className="relative inline-flex">
             <Menu className="h-4 w-4 shrink-0" />
-            {hasUpdate || pendingReviewCount > 0 ? (
+            {hasUpdate ? (
               <span
                 aria-hidden="true"
                 className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-[var(--app-primary)]"

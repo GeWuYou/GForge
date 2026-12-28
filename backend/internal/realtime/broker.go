@@ -20,6 +20,9 @@ const (
 	TopicPalette   Topic = "palette"
 	TopicUIChrome  Topic = "uichrome"
 	TopicSprite    Topic = "sprite"
+	TopicAudio     Topic = "audio"
+	TopicPortrait  Topic = "portrait"
+	TopicMediaQA   Topic = "mediaqa"
 	TopicDelivery  Topic = "delivery"
 	TopicDoctor    Topic = "doctor"
 	TopicPlugins   Topic = "plugins"
@@ -43,6 +46,9 @@ var allTopics = []Topic{
 	TopicPalette,
 	TopicUIChrome,
 	TopicSprite,
+	TopicAudio,
+	TopicPortrait,
+	TopicMediaQA,
 	TopicDelivery,
 	TopicDoctor,
 	TopicPlugins,

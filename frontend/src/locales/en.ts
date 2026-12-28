@@ -1,4 +1,5 @@
 import { domainEn } from './domains.en'
+import { mediaEn } from './media.en'
 
 export const en = {
   app: {
@@ -25,6 +26,12 @@ export const en = {
     uiChromeShort: 'UI Chrome',
     sprites: 'Sprite Sandbox',
     spritesShort: 'Sprites',
+    audio: 'Audio Lab',
+    audioShort: 'Audio',
+    portraits: 'Portrait Rig Lab',
+    portraitsShort: 'Portraits',
+    mediaQa: 'Media & VFX QA',
+    mediaQaShort: 'Media QA',
     reviews: 'Review Inbox',
     reviewsShort: 'Reviews',
     more: 'More',
@@ -286,6 +293,7 @@ export const en = {
     lutHighlightWarm: 'Highlight Warm Shift',
   },
   ...domainEn,
+  ...mediaEn,
 } as const
 
 type DeepStringify<T> = {

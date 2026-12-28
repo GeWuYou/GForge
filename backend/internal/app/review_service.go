@@ -11,7 +11,10 @@ import (
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/domain"
+	"github.com/GeWuYou/GForge/internal/domain/audio"
+	"github.com/GeWuYou/GForge/internal/domain/mediaqa"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
+	"github.com/GeWuYou/GForge/internal/domain/portrait"
 	"github.com/GeWuYou/GForge/internal/domain/sprite"
 	"github.com/GeWuYou/GForge/internal/domain/uichrome"
 	"github.com/GeWuYou/GForge/internal/realtime"
@@ -24,6 +27,9 @@ const (
 	DomainPalette  = "palette"
 	DomainUIChrome = "uichrome"
 	DomainSprite   = "sprite"
+	DomainAudio    = "audio"
+	DomainPortrait = "portrait"
+	DomainMediaQA  = "mediaqa"
 )
 
 // AssetFeedback represents unified human review feedback for any asset domain.
@@ -75,6 +81,15 @@ func (a *App) ListWorkspaceReviews(ctx context.Context, slugOrPath, domainFilter
 	}
 	if domFilter == "" || domFilter == DomainSprite {
 		items = append(items, a.collectSpriteReviews(ctx, ws, base)...)
+	}
+	if domFilter == "" || domFilter == DomainAudio {
+		items = append(items, a.collectAudioReviews(ctx, ws, base)...)
+	}
+	if domFilter == "" || domFilter == DomainPortrait {
+		items = append(items, a.collectPortraitReviews(ctx, ws, base)...)
+	}
+	if domFilter == "" || domFilter == DomainMediaQA {
+		items = append(items, a.collectMediaQAReviews(ctx, ws, base)...)
 	}
 
 	filtered := items[:0]
@@ -155,11 +170,7 @@ func (a *App) SaveAssetFeedback(ctx context.Context, slugOrPath, domainName, tar
 		updatedAt = rec.UpdatedAt.UTC().Format(time.RFC3339)
 	}
 
-	topic := realtime.TopicUIChrome
-	if dom == DomainSprite {
-		topic = realtime.TopicSprite
-	}
-	a.PublishTopics(ctx, topic, realtime.TopicDelivery)
+	a.PublishTopics(ctx, topicForDomain(dom), realtime.TopicDelivery)
 	return AssetFeedback{
 		Domain:     dom,
 		TargetID:   tid,
@@ -291,8 +302,133 @@ func spriteReviewAuditCounts(wsRoot, id string) (bool, int) {
 	return passed, failCount
 }
 
+func (a *App) collectAudioReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
+	files, err := workspace.ListAudioPacks(ws.Path)
+	if err != nil {
+		return nil
+	}
+	loader := a.workspaceAudioLoader(ctx, ws.Path)
+	out := make([]ReviewItem, 0, len(files))
+	for _, f := range files {
+		passed, failCount := false, 1
+		if variants, _, rErr := audio.RenderPack(f.Spec, loader); rErr == nil {
+			rep := audio.AuditRenderedPack(f.Spec, variants, nil)
+			passed = rep.Passed
+			failCount = rep.FailCount
+		}
+		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainAudio, f.ID)
+		out = append(out, ReviewItem{
+			Domain:      DomainAudio,
+			TargetID:    f.ID,
+			Name:        f.Name,
+			Status:      fb.Status,
+			Notes:       fb.Notes,
+			AuditPassed: passed,
+			FailCount:   failCount,
+			StudioURL:   audioStudioURL(base, ws.Slug, f.ID, ""),
+			UpdatedAt:   fb.UpdatedAt,
+		})
+	}
+	return out
+}
+
+func (a *App) collectPortraitReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
+	files, err := workspace.ListPortraits(ws.Path)
+	if err != nil {
+		return nil
+	}
+	out := make([]ReviewItem, 0, len(files))
+	for _, f := range files {
+		passed, failCount := false, 1
+		if rep, rErr := portrait.AuditRig(f.Spec, portrait.DefaultPhases, portrait.DefaultGrid); rErr == nil {
+			_, failCount = countPortraitAuditStats(rep)
+			passed = rep.Passed
+		}
+		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainPortrait, f.ID)
+		out = append(out, ReviewItem{
+			Domain:      DomainPortrait,
+			TargetID:    f.ID,
+			Name:        f.Name,
+			Status:      fb.Status,
+			Notes:       fb.Notes,
+			AuditPassed: passed,
+			FailCount:   failCount,
+			StudioURL:   portraitStudioURL(base, ws.Slug, f.ID, ""),
+			UpdatedAt:   fb.UpdatedAt,
+		})
+	}
+	return out
+}
+
+func (a *App) collectMediaQAReviews(ctx context.Context, ws store.WorkspaceRecord, base string) []ReviewItem {
+	out := make([]ReviewItem, 0)
+	if vfxFiles, err := workspace.ListVfxManifests(ws.Path); err == nil {
+		for _, f := range vfxFiles {
+			passed, failCount := false, 1
+			if manifest, imgs, _, lErr := workspace.LoadVfxManifest(ws.Path, f.ID); lErr == nil {
+				if rep, aErr := mediaqa.AuditVfxManifest(manifest, imgs); aErr == nil {
+					passed = rep.Passed
+					failCount = rep.FailCount
+				}
+			}
+			fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, f.ID)
+			out = append(out, ReviewItem{
+				Domain:      DomainMediaQA,
+				TargetID:    f.ID,
+				Name:        f.Name,
+				Status:      fb.Status,
+				Notes:       fb.Notes,
+				AuditPassed: passed,
+				FailCount:   failCount,
+				StudioURL:   mediaQAStudioURL(base, ws.Slug, f.ID, ""),
+				UpdatedAt:   fb.UpdatedAt,
+			})
+		}
+	}
+	if trlFiles, err := workspace.ListTrailerManifests(ws.Path); err == nil {
+		for _, f := range trlFiles {
+			passed, failCount := a.latestTrailerAuditSummary(ctx, ws.Slug, f.ID)
+			fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, f.ID)
+			out = append(out, ReviewItem{
+				Domain:      DomainMediaQA,
+				TargetID:    f.ID,
+				Name:        f.Name,
+				Status:      fb.Status,
+				Notes:       fb.Notes,
+				AuditPassed: passed,
+				FailCount:   failCount,
+				StudioURL:   mediaQAStudioURL(base, ws.Slug, f.ID, ""),
+				UpdatedAt:   fb.UpdatedAt,
+			})
+		}
+	}
+	return out
+}
+
+func topicForDomain(d string) realtime.Topic {
+	switch d {
+	case DomainUIChrome:
+		return realtime.TopicUIChrome
+	case DomainSprite:
+		return realtime.TopicSprite
+	case DomainAudio:
+		return realtime.TopicAudio
+	case DomainPortrait:
+		return realtime.TopicPortrait
+	case DomainMediaQA:
+		return realtime.TopicMediaQA
+	default:
+		return realtime.TopicPalette
+	}
+}
+
 func isValidAssetDomain(d string) bool {
-	return d == DomainPalette || d == DomainUIChrome || d == DomainSprite
+	switch d {
+	case DomainPalette, DomainUIChrome, DomainSprite, DomainAudio, DomainPortrait, DomainMediaQA:
+		return true
+	default:
+		return false
+	}
 }
 
 func isValidReviewStatus(s string) bool {

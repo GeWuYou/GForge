@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
+  Clapperboard,
   Copy,
   ExternalLink,
   Film,
@@ -10,6 +11,8 @@ import {
   Layers,
   Link2,
   Palette,
+  ScanFace,
+  Volume2,
   XCircle,
 } from 'lucide-react'
 import {
@@ -29,7 +32,15 @@ import { AppSelect } from '@/components/AppSelect'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
-const DOMAIN_FILTERS: readonly ('all' | AssetDomain)[] = ['all', 'palette', 'uichrome', 'sprite']
+const DOMAIN_FILTERS: readonly ('all' | AssetDomain)[] = [
+  'all',
+  'palette',
+  'uichrome',
+  'sprite',
+  'audio',
+  'portrait',
+  'mediaqa',
+]
 const STATUS_FILTERS: readonly ('all' | FeedbackStatus)[] = [
   'all',
   'pending',
@@ -44,12 +55,18 @@ function buildLabHref(slug: string, item: ReviewItem): string {
   const id = encodeURIComponent(item.targetId)
   if (item.domain === 'uichrome') return `/w/${s}/ui-chrome/${id}`
   if (item.domain === 'sprite') return `/w/${s}/sprites/${id}`
+  if (item.domain === 'audio') return `/w/${s}/audio/${id}`
+  if (item.domain === 'portrait') return `/w/${s}/portraits/${id}`
+  if (item.domain === 'mediaqa') return `/w/${s}/media-qa/${id}`
   return `/w/${s}/palette/${id}`
 }
 
 function DomainIcon({ domain }: { domain: AssetDomain }) {
   if (domain === 'uichrome') return <Layers className="h-3.5 w-3.5" />
   if (domain === 'sprite') return <Film className="h-3.5 w-3.5" />
+  if (domain === 'audio') return <Volume2 className="h-3.5 w-3.5" />
+  if (domain === 'portrait') return <ScanFace className="h-3.5 w-3.5" />
+  if (domain === 'mediaqa') return <Clapperboard className="h-3.5 w-3.5" />
   return <Palette className="h-3.5 w-3.5" />
 }
 
@@ -101,6 +118,9 @@ export function ReviewInboxPage() {
       void queryClient.invalidateQueries({ queryKey: ['palettes', slug] })
       void queryClient.invalidateQueries({ queryKey: ['ui-chromes', slug] })
       void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
+      void queryClient.invalidateQueries({ queryKey: ['audio-packs', slug] })
+      void queryClient.invalidateQueries({ queryKey: ['portraits', slug] })
+      void queryClient.invalidateQueries({ queryKey: ['media-qa', slug] })
     },
     onError: (err: Error) => showToast('error', err.message),
   })

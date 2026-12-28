@@ -178,6 +178,12 @@ func assetStudioURL(baseURL, slug, domainName, targetID, deliveryID string) stri
 		segment = "ui-chrome"
 	case "sprite":
 		segment = "sprites"
+	case "audio":
+		segment = "audio"
+	case "portrait":
+		segment = "portraits"
+	case "mediaqa":
+		segment = "media-qa"
 	}
 	url := fmt.Sprintf("%s/w/%s/%s", strings.TrimRight(baseURL, "/"), slug, segment)
 	if strings.TrimSpace(targetID) != "" {
@@ -199,6 +205,18 @@ func uiChromeStudioURL(baseURL, slug, chromeID, deliveryID string) string {
 
 func spriteStudioURL(baseURL, slug, spriteID, deliveryID string) string {
 	return assetStudioURL(baseURL, slug, "sprite", spriteID, deliveryID)
+}
+
+func audioStudioURL(baseURL, slug, packID, deliveryID string) string {
+	return assetStudioURL(baseURL, slug, "audio", packID, deliveryID)
+}
+
+func portraitStudioURL(baseURL, slug, portraitID, deliveryID string) string {
+	return assetStudioURL(baseURL, slug, "portrait", portraitID, deliveryID)
+}
+
+func mediaQAStudioURL(baseURL, slug, targetID, deliveryID string) string {
+	return assetStudioURL(baseURL, slug, "mediaqa", targetID, deliveryID)
 }
 
 // DefaultSamplePalette builds a valid starter palette passing PAL001-PAL004.

@@ -176,10 +176,22 @@ sprites = "art/sprites"
 			if err := os.MkdirAll(spritesDir, 0o755); err != nil {
 				t.Fatalf("mkdir art/sprites: %v", err)
 			}
+			audioDir := filepath.Join(wsDir, ".gforge", "audio")
+			portraitsDir := filepath.Join(wsDir, ".gforge", "portraits")
+			vfxDir := filepath.Join(wsDir, ".gforge", "vfx")
+			trailersDir := filepath.Join(wsDir, ".gforge", "trailers")
+			for _, d := range []string{audioDir, portraitsDir, vfxDir, trailersDir} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatalf("mkdir %s: %v", d, err)
+				}
+			}
 
 			broker := NewBroker(WithCoalesceWindow(15 * time.Millisecond))
 			defer broker.Close()
-			sub, err := broker.Subscribe(TopicWorkspace, TopicPalette, TopicUIChrome, TopicSprite)
+			sub, err := broker.Subscribe(
+				TopicWorkspace, TopicPalette, TopicUIChrome, TopicSprite,
+				TopicAudio, TopicPortrait, TopicMediaQA,
+			)
 			if err != nil {
 				t.Fatalf("Subscribe failed: %v", err)
 			}
@@ -222,6 +234,26 @@ sprites = "art/sprites"
 				t.Fatalf("write sprite png: %v", err)
 			}
 			waitForTopic(t, sub, TopicSprite, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(audioDir, "sfx.json"), []byte(`{"id":"sfx"}`), 0o644); err != nil {
+				t.Fatalf("write audio json: %v", err)
+			}
+			waitForTopic(t, sub, TopicAudio, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(portraitsDir, "hero.json"), []byte(`{"id":"hero"}`), 0o644); err != nil {
+				t.Fatalf("write portrait json: %v", err)
+			}
+			waitForTopic(t, sub, TopicPortrait, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(vfxDir, "fx.json"), []byte(`{"id":"fx"}`), 0o644); err != nil {
+				t.Fatalf("write vfx json: %v", err)
+			}
+			waitForTopic(t, sub, TopicMediaQA, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(trailersDir, "launch.json"), []byte(`{"id":"launch"}`), 0o644); err != nil {
+				t.Fatalf("write trailer json: %v", err)
+			}
+			waitForTopic(t, sub, TopicMediaQA, 2*time.Second)
 		})
 
 		t.Run(mode+"/custom_paths_palettes", func(t *testing.T) {

@@ -401,6 +401,229 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List audio recipe packs in a workspace */
+        get: operations["listAudioPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/audio/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load an audio recipe pack with synthesized WAV previews, waveforms, live acoustic QA audit, and feedback */
+        get: operations["getAudioPack"];
+        /** Validate and atomically save an audio recipe pack to disk */
+        put: operations["saveAudioPack"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/audio/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render and run acoustic QA gates on an audio recipe pack */
+        post: operations["auditAudioPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/audio/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deterministically synthesize WAV variants, write audio_manifest.json, and update SOURCE.md provenance */
+        post: operations["exportAudioPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/portraits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List layered live portrait rigs in a workspace */
+        get: operations["listPortraits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/portraits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load a portrait rig specification with live Gates A/B/C/F/U/S6/G audit and feedback */
+        get: operations["getPortrait"];
+        /** Validate and atomically save a portrait rig specification to disk */
+        put: operations["savePortrait"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/portraits/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluate portrait QA Gates A, B, C, F, U, S6, and advisory Gate G on a portrait rig */
+        post: operations["auditPortrait"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/media-qa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List VFX craft preview manifests and trailer deliverable manifests in a workspace */
+        get: operations["listMediaQa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/media-qa/vfx/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate and save a starter VFX craft preview manifest with procedural specimen PNGs */
+        post: operations["createSampleVfx"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/media-qa/vfx/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load a VFX craft preview manifest with specimen PNG data URLs, live VFX001-VFX005 audit, and feedback */
+        get: operations["getVfxManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/media-qa/vfx/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run VFX001-VFX005 craft gates and golden-frame SHA-256 verification on a VFX manifest */
+        post: operations["auditVfxManifest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/media-qa/trailers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load a trailer deliverable manifest with latest recorded audit report and feedback */
+        get: operations["getTrailerManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/media-qa/trailers/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe trailer deliverables and evaluate TRL001-TRL005 quantitative QA gates */
+        post: operations["auditTrailerManifest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{slug}/reviews": {
         parameters: {
             query?: never;
@@ -408,7 +631,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aggregate review queue items across palette, UI chrome, and sprite domains */
+        /** Aggregate review queue items across palette, UI chrome, sprite, audio, portrait, and mediaqa domains */
         get: operations["listWorkspaceReviews"];
         put?: never;
         post?: never;
@@ -557,6 +780,9 @@ export interface components {
             paletteCount: number;
             uiChromeCount?: number;
             spriteCount?: number;
+            audioCount?: number;
+            portraitCount?: number;
+            mediaQaCount?: number;
             studioUrl?: string;
             /** Format: date-time */
             registeredAt: string;
@@ -593,7 +819,7 @@ export interface components {
             workspaceSlug?: string;
             workspacePath?: string;
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
             targetId: string;
             title?: string;
             summary?: string;
@@ -835,7 +1061,7 @@ export interface components {
         };
         AssetFeedback: {
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
             targetId: string;
             /** @enum {string} */
             status: "pending" | "approved" | "revise" | "dropped";
@@ -852,7 +1078,7 @@ export interface components {
         };
         ReviewItem: {
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
             targetId: string;
             name: string;
             /** @enum {string} */
@@ -1135,6 +1361,658 @@ export interface components {
             layerAudit: components["schemas"]["SpriteLayerAuditReport"];
             walkAudit?: components["schemas"]["SpriteWalkGaitReport"];
         };
+        AudioEnvelopeSpec: {
+            /** Format: double */
+            attackMs?: number;
+            /** Format: double */
+            decayMs?: number;
+            /** Format: double */
+            sustain?: number;
+            /** Format: double */
+            releaseMs?: number;
+        };
+        AudioFilterSpec: {
+            /** @enum {string} */
+            type: "lowpass" | "highpass" | "bandpass";
+            /** Format: double */
+            freq: number;
+            /** Format: double */
+            q?: number;
+        };
+        AudioModalPartial: {
+            /** Format: double */
+            freq: number;
+            /** Format: double */
+            gain?: number;
+            /** Format: double */
+            decayMs?: number;
+            /** Format: double */
+            dropHz?: number;
+            /** Format: double */
+            delayMs?: number;
+        };
+        AudioLayerSpec: {
+            /** @enum {string} */
+            type: "osc" | "fm" | "modal" | "noise" | "pluck" | "sample";
+            /** Format: double */
+            delayMs?: number;
+            /** Format: double */
+            durationMs?: number;
+            /** Format: double */
+            gain?: number;
+            lockPitch?: boolean;
+            env?: components["schemas"]["AudioEnvelopeSpec"];
+            filter?: components["schemas"]["AudioFilterSpec"];
+            /** @enum {string} */
+            waveform?: "sine" | "square" | "saw" | "triangle";
+            /** Format: double */
+            freq?: number;
+            /** Format: double */
+            freqStart?: number;
+            /** Format: double */
+            freqEnd?: number;
+            /** @enum {string} */
+            curve?: "linear" | "sqrt" | "exp";
+            /** Format: double */
+            carrierHz?: number;
+            /** Format: double */
+            carrierEndHz?: number;
+            /** Format: double */
+            modHz?: number;
+            /** Format: double */
+            modIndex?: number;
+            /** Format: double */
+            modDecayMs?: number;
+            /** Format: double */
+            attackMs?: number;
+            partials?: components["schemas"]["AudioModalPartial"][];
+            /** @enum {string} */
+            color?: "white" | "pink" | "crackle";
+            /** Format: double */
+            flutterMs?: number;
+            /** Format: double */
+            damping?: number;
+            /** Format: double */
+            brightness?: number;
+            source?: string;
+            variantSources?: string[];
+            /** Format: double */
+            speed?: number;
+            /** Format: double */
+            offsetMs?: number;
+        };
+        AudioCueSpec: {
+            id: string;
+            /** @enum {string} */
+            category: "explosion" | "impact" | "skill" | "ui" | "loop" | "ambient";
+            /** Format: double */
+            durationMs: number;
+            variants?: number;
+            loop?: boolean;
+            /** Format: int64 */
+            seed?: number;
+            /** Format: double */
+            targetRmsDb?: number;
+            fileName?: string;
+            voiceGroup?: string;
+            priority?: number;
+            minIntervalMsec?: number;
+            maxConcurrentSameCue?: number;
+            /** Format: double */
+            gainDb?: number;
+            /** Format: double */
+            pitchJitter?: number;
+            /** Format: double */
+            volumeJitterDb?: number;
+            bus?: string;
+            layers: components["schemas"]["AudioLayerSpec"][];
+        };
+        AudioRecipePack: {
+            schemaVersion: number;
+            id: string;
+            name: string;
+            sampleRate?: number;
+            /** Format: double */
+            peakCeilingDb?: number;
+            /** Format: double */
+            highpassHz?: number;
+            /** Format: double */
+            lowpassHz?: number;
+            resPrefix?: string;
+            cues: components["schemas"]["AudioCueSpec"][];
+        };
+        AudioManifestCue: {
+            cueId: string;
+            category: string;
+            loop: boolean;
+            variants: string[];
+            voiceGroup: string;
+            priority: number;
+            minIntervalMsec: number;
+            maxConcurrentSameCue: number;
+            /** Format: double */
+            gainDb: number;
+            /** Format: double */
+            pitchJitter: number;
+            /** Format: double */
+            volumeJitterDb: number;
+            bus: string;
+        };
+        AudioManifest: {
+            schemaVersion: number;
+            sampleRate: number;
+            cues: components["schemas"]["AudioManifestCue"][];
+        };
+        AudioAuditMetrics: {
+            file: string;
+            cueId: string;
+            category: string;
+            sampleRate: number;
+            channels: number;
+            /** Format: double */
+            durationMs: number;
+            /** Format: double */
+            dcOffset: number;
+            /** Format: double */
+            peakDb: number;
+            /** Format: double */
+            rmsDb: number;
+            /** Format: double */
+            startEdge: number;
+            /** Format: double */
+            endEdge: number;
+            /** Format: double */
+            loopSeamDelta?: number;
+            /** Format: double */
+            peakTimeMs: number;
+            /** Format: double */
+            beatDeltaMs?: number;
+            passed: boolean;
+            issues: string[];
+        };
+        AudioPackAuditReport: {
+            packId: string;
+            passed: boolean;
+            passCount: number;
+            failCount: number;
+            results: components["schemas"]["AudioAuditMetrics"][];
+        };
+        RenderedVariantPreview: {
+            cueId: string;
+            variantIndex: number;
+            filename: string;
+            dataUrl: string;
+            sha256: string;
+            /** Format: double */
+            durationMs: number;
+            waveform: number[];
+        };
+        AudioPackSummary: {
+            id: string;
+            name: string;
+            cueCount: number;
+            sampleRate: number;
+            auditPassed: boolean;
+            failCount: number;
+            feedbackStatus: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        AudioPackListResponse: {
+            audioPacks: components["schemas"]["AudioPackSummary"][];
+        };
+        AudioPackDetailResponse: {
+            spec: components["schemas"]["AudioRecipePack"];
+            variants: components["schemas"]["RenderedVariantPreview"][];
+            manifest: components["schemas"]["AudioManifest"];
+            audit: components["schemas"]["AudioPackAuditReport"];
+            feedback: components["schemas"]["AssetFeedback"];
+            filePath: string;
+            studioUrl: string;
+        };
+        AuditAudioPackRequest: {
+            vfxBeats?: {
+                [key: string]: number;
+            };
+        };
+        ExportAudioPackRequest: {
+            outDir?: string;
+            sourcesDir?: string;
+            createDelivery?: boolean;
+        };
+        AudioExportedArtifact: {
+            target: string;
+            cueId: string;
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        ExportAudioPackResponse: {
+            packId: string;
+            outDir: string;
+            manifestPath: string;
+            provenancePath?: string;
+            delivery?: components["schemas"]["DeliveryItem"];
+            artifacts: components["schemas"]["AudioExportedArtifact"][];
+        };
+        PortraitCameraConfig: {
+            enabled: boolean;
+        };
+        PortraitProtectedPoint: {
+            name: string;
+            layerId?: string;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
+        PortraitAccessoryPair: {
+            accessory: string;
+            host: string;
+        };
+        PortraitQAConfig: {
+            protectedPoints?: components["schemas"]["PortraitProtectedPoint"][];
+            accessoryPairs?: components["schemas"]["PortraitAccessoryPair"][];
+        };
+        PortraitPinSpec: {
+            /** Format: double */
+            x0: number;
+            /** Format: double */
+            y0: number;
+            /** Format: double */
+            x1: number;
+            /** Format: double */
+            y1: number;
+            /** Format: double */
+            fixedRadius: number;
+            /** Format: double */
+            influenceRadius: number;
+        };
+        PortraitSwaySpec: {
+            /** @enum {string} */
+            mode: "rigid" | "linear" | "strand_flow" | "spline_flow";
+            /** Format: double */
+            amplitude: number;
+            /** Format: double */
+            waveFreq: number;
+            /** Format: double */
+            periodMult?: number;
+            /** Format: double */
+            phaseOffset: number;
+            /** Format: double */
+            directionDeg: number;
+            /** Format: double */
+            irregularity: number;
+            /** Format: double */
+            strandSpread: number;
+        };
+        PortraitChestBounceSpec: {
+            /** Format: double */
+            cx: number;
+            /** Format: double */
+            cy: number;
+            /** Format: double */
+            rx: number;
+            /** Format: double */
+            ry: number;
+            /** Format: double */
+            breathLift: number;
+            /** Format: double */
+            jiggleAmp: number;
+            /** Format: double */
+            breathSwell: number;
+            /** Format: double */
+            periodMult?: number;
+            /** Format: double */
+            phaseOffset: number;
+        };
+        PortraitMotionSpec: {
+            /** Format: double */
+            pendulumDeg: number;
+            /** Format: double */
+            periodMult?: number;
+            /** Format: double */
+            phaseOffset: number;
+            floatEnabled: boolean;
+            /** Format: double */
+            floatAmp: number;
+        };
+        PortraitParentPivotSpec: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+            /** Format: double */
+            pendulumDeg: number;
+            /** Format: double */
+            periodMult?: number;
+            /** Format: double */
+            phaseOffset: number;
+        };
+        PortraitPulseSpec: {
+            enabled?: boolean;
+            /** Format: double */
+            amplitude?: number;
+            /** Format: double */
+            periodMult?: number;
+            /** Format: double */
+            phaseOffset?: number;
+        };
+        PortraitEyeEllipse: {
+            /** Format: double */
+            cx: number;
+            /** Format: double */
+            cy: number;
+            /** Format: double */
+            rx: number;
+            /** Format: double */
+            ry: number;
+        };
+        PortraitBlinkSpec: {
+            headLayerId?: string;
+            eyeEllipses: components["schemas"]["PortraitEyeEllipse"][];
+            /** Format: double */
+            blinkDurationSec: number;
+        };
+        PortraitLayerSpec: {
+            id: string;
+            kind?: string;
+            role?: string;
+            zDepth?: number;
+            bounds?: number[];
+            pin?: components["schemas"]["PortraitPinSpec"];
+            sway?: components["schemas"]["PortraitSwaySpec"];
+            chestBounce?: components["schemas"]["PortraitChestBounceSpec"];
+            motion?: components["schemas"]["PortraitMotionSpec"];
+            parentPivot?: components["schemas"]["PortraitParentPivotSpec"];
+            pulse?: components["schemas"]["PortraitPulseSpec"];
+            blink?: components["schemas"]["PortraitBlinkSpec"];
+            occludedBy?: string[];
+            /** Format: double */
+            underlapPx?: number;
+        };
+        PortraitRigSpec: {
+            schemaVersion?: number;
+            id?: string;
+            name?: string;
+            canvasWidth: number;
+            canvasHeight: number;
+            camera?: components["schemas"]["PortraitCameraConfig"];
+            qa?: components["schemas"]["PortraitQAConfig"];
+            layers: components["schemas"]["PortraitLayerSpec"][];
+        };
+        PortraitCanvasSize: {
+            width: number;
+            height: number;
+        };
+        PortraitLayerMeshMetrics: {
+            flips: number;
+            /** Format: double */
+            minStretch: number;
+            /** Format: double */
+            maxStretch: number;
+        };
+        PortraitGateResult: {
+            name: string;
+            passed: boolean;
+            failures?: string[];
+            warnings?: string[];
+            metrics?: {
+                [key: string]: components["schemas"]["PortraitLayerMeshMetrics"];
+            };
+            protectedPointsPx?: {
+                [key: string]: number;
+            };
+            maxDispPx?: {
+                [key: string]: number;
+            };
+        };
+        PortraitAuditReport: {
+            passed: boolean;
+            canvas: components["schemas"]["PortraitCanvasSize"];
+            phases: number;
+            grid: number;
+            layerCount: number;
+            gates: {
+                [key: string]: components["schemas"]["PortraitGateResult"];
+            };
+        };
+        AuditPortraitRequest: {
+            phases?: number;
+            grid?: number;
+        };
+        PortraitSummary: {
+            id: string;
+            name: string;
+            layerCount: number;
+            canvasWidth: number;
+            canvasHeight: number;
+            auditPassed: boolean;
+            failCount: number;
+            feedbackStatus: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        PortraitListResponse: {
+            portraits: components["schemas"]["PortraitSummary"][];
+        };
+        PortraitDetailResponse: {
+            spec: components["schemas"]["PortraitRigSpec"];
+            audit: components["schemas"]["PortraitAuditReport"];
+            feedback: components["schemas"]["AssetFeedback"];
+            filePath: string;
+            studioUrl: string;
+        };
+        VfxSpecimenSpec: {
+            key: string;
+            name: string;
+            /** @enum {string} */
+            category: "unit" | "structure" | "vfx" | "icon";
+            path: string;
+            goldenSha256?: string;
+        };
+        VfxPreviewManifest: {
+            schemaVersion: number;
+            id: string;
+            name: string;
+            backgroundRgb: number[];
+            specimens: components["schemas"]["VfxSpecimenSpec"][];
+        };
+        VfxSpecimenPreview: {
+            key: string;
+            name: string;
+            category: string;
+            path: string;
+            dataUrl?: string;
+            sha256?: string;
+        };
+        VfxSpecimenMetrics: {
+            width: number;
+            height: number;
+            totalPixels: number;
+            foregroundPixels: number;
+            /** Format: double */
+            coverage: number;
+            edgeMarginPx: number;
+            /** Format: double */
+            bgLuma: number;
+            /** Format: double */
+            meanFgLuma: number;
+            /** Format: double */
+            p10FgLuma: number;
+            /** Format: double */
+            p85FgLuma: number;
+            /** Format: double */
+            p90FgLuma: number;
+            /** Format: double */
+            bgContrastDelta: number;
+            /** Format: double */
+            lumaSpread: number;
+            /** Format: double */
+            brightAccentRate: number;
+            sha256?: string;
+        };
+        VfxGateFinding: {
+            gate: string;
+            specimenKey?: string;
+            severity: string;
+            passed: boolean;
+            message: string;
+            /** Format: double */
+            metric: number;
+            /** Format: double */
+            threshold: number;
+        };
+        VfxSpecimenReport: {
+            key: string;
+            name: string;
+            category: string;
+            path: string;
+            passed: boolean;
+            sha256?: string;
+            goldenMatch?: boolean;
+            metrics: components["schemas"]["VfxSpecimenMetrics"];
+            findings: components["schemas"]["VfxGateFinding"][];
+            failures: components["schemas"]["VfxGateFinding"][];
+            advisories?: components["schemas"]["VfxGateFinding"][];
+        };
+        VfxAuditReport: {
+            manifestId: string;
+            passed: boolean;
+            passCount: number;
+            failCount: number;
+            advisoryCount: number;
+            specimens: components["schemas"]["VfxSpecimenReport"][];
+            findings: components["schemas"]["VfxGateFinding"][];
+        };
+        VfxManifestSummary: {
+            id: string;
+            name: string;
+            specimenCount: number;
+            auditPassed: boolean;
+            failCount: number;
+            advisoryCount: number;
+            feedbackStatus: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        VfxManifestDetailResponse: {
+            manifest: components["schemas"]["VfxPreviewManifest"];
+            specimens: components["schemas"]["VfxSpecimenPreview"][];
+            audit: components["schemas"]["VfxAuditReport"];
+            feedback: components["schemas"]["AssetFeedback"];
+            filePath: string;
+            studioUrl: string;
+        };
+        CreateSampleVfxRequest: {
+            id?: string;
+            name?: string;
+        };
+        TrailerDeliverableSpec: {
+            path: string;
+            width?: number;
+            height?: number;
+            /** Format: double */
+            fps?: number;
+            /** Format: double */
+            durationSec?: number;
+            /** Format: double */
+            maxMb?: number;
+        };
+        TrailerManifest: {
+            schemaVersion: number;
+            id: string;
+            name: string;
+            /** Format: double */
+            targetDurationSec?: number;
+            rawDir?: string;
+            deliverables: {
+                [key: string]: components["schemas"]["TrailerDeliverableSpec"];
+            };
+        };
+        VideoStreamInfo: {
+            codec: string;
+            pixFmt: string;
+            width: number;
+            height: number;
+            /** Format: double */
+            fps: number;
+        };
+        AudioStreamInfo: {
+            codec: string;
+            sampleRate: number;
+            channels: number;
+            /** Format: double */
+            meanVolumeDb?: number;
+            /** Format: double */
+            maxVolumeDb?: number;
+        };
+        ProbedMedia: {
+            path: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: double */
+            sizeMb: number;
+            /** Format: double */
+            durationSec: number;
+            video?: components["schemas"]["VideoStreamInfo"];
+            audio?: components["schemas"]["AudioStreamInfo"];
+        };
+        TrailerFinding: {
+            gate: string;
+            target: string;
+            status: string;
+            message: string;
+        };
+        TrailerAuditReport: {
+            manifestId?: string;
+            status: string;
+            passed: boolean;
+            deliverablesChecked: number;
+            rawShotsChecked: number;
+            failureCount: number;
+            deliverables: {
+                [key: string]: components["schemas"]["ProbedMedia"];
+            };
+            findings: components["schemas"]["TrailerFinding"][];
+        };
+        TrailerManifestSummary: {
+            id: string;
+            name: string;
+            deliverableCount: number;
+            /** Format: double */
+            targetDurationSec?: number;
+            auditPassed?: boolean;
+            failCount: number;
+            feedbackStatus: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        TrailerManifestDetailResponse: {
+            manifest: components["schemas"]["TrailerManifest"];
+            latestAudit?: components["schemas"]["TrailerAuditReport"];
+            feedback: components["schemas"]["AssetFeedback"];
+            filePath: string;
+            studioUrl: string;
+        };
+        AuditTrailerRequest: {
+            checkVolume?: boolean;
+            /** Format: double */
+            durationTol?: number;
+            /** Format: double */
+            minMeanDb?: number;
+            /** Format: double */
+            maxMeanDb?: number;
+            /** Format: double */
+            maxPeakDb?: number;
+            /** Format: double */
+            minWavPeak?: number;
+            rawDir?: string;
+        };
+        MediaQaListResponse: {
+            vfxManifests: components["schemas"]["VfxManifestSummary"][];
+            trailerManifests: components["schemas"]["TrailerManifestSummary"][];
+        };
     };
     responses: {
         /** @description Invalid request */
@@ -1160,7 +2038,7 @@ export interface components {
         WorkspaceSlug: string;
         PaletteId: string;
         AssetId: string;
-        ReviewDomain: "palette" | "uichrome" | "sprite";
+        ReviewDomain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
     };
     requestBodies: never;
     headers: never;
@@ -1892,10 +2770,401 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listAudioPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audio pack list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioPackListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAudioPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audio pack detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioPackDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveAudioPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AudioRecipePack"];
+            };
+        };
+        responses: {
+            /** @description Saved audio pack bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioPackDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    auditAudioPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AuditAudioPackRequest"];
+            };
+        };
+        responses: {
+            /** @description Audio pack audit report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioPackAuditReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportAudioPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExportAudioPackRequest"];
+            };
+        };
+        responses: {
+            /** @description Exported audio pack artifacts and SHA-256 checksums */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportAudioPackResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPortraits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portrait rig list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortraitListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPortrait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portrait rig detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortraitDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    savePortrait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortraitRigSpec"];
+            };
+        };
+        responses: {
+            /** @description Saved portrait rig bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortraitDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    auditPortrait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AuditPortraitRequest"];
+            };
+        };
+        responses: {
+            /** @description Portrait rig audit report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortraitAuditReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMediaQa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media QA manifest list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaQaListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createSampleVfx: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateSampleVfxRequest"];
+            };
+        };
+        responses: {
+            /** @description Created VFX preview manifest detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VfxManifestDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getVfxManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description VFX preview manifest detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VfxManifestDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    auditVfxManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description VFX craft audit report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VfxAuditReport"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTrailerManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trailer deliverable manifest detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrailerManifestDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    auditTrailerManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AuditTrailerRequest"];
+            };
+        };
+        responses: {
+            /** @description Trailer QA audit report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrailerAuditReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listWorkspaceReviews: {
         parameters: {
             query?: {
-                domain?: "palette" | "uichrome" | "sprite";
+                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
                 status?: "pending" | "approved" | "revise" | "dropped";
             };
             header?: never;

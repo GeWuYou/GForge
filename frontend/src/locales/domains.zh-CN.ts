@@ -215,7 +215,7 @@ export const domainZhCN: DomainLocaleMessages = {
   },
   reviews: {
     title: '评审收件箱',
-    subtitle: '跨色板、界面装饰与精灵动画的统一资产验收队列。',
+    subtitle: '跨色板、界面装饰、精灵、音频、立绘绑定与媒体 QA 的统一资产验收队列。',
     kpiTotal: '资产总数',
     kpiPending: '待评审',
     kpiRevise: '需修改',
@@ -229,6 +229,9 @@ export const domainZhCN: DomainLocaleMessages = {
       palette: '色板',
       uichrome: '界面装饰',
       sprite: '精灵动画',
+      audio: '音频',
+      portrait: '立绘绑定',
+      mediaqa: '媒体 QA',
     },
     auditPass: '门禁通过',
     auditFail: '项失败',

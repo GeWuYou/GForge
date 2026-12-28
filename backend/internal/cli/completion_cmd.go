@@ -66,7 +66,7 @@ _gforge_completions() {
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
 
-  local top_cmds="init doctor plugins workspace delivery palette ui sprite review daemon studio mcp update upgrade self-update completion version help"
+  local top_cmds="init doctor plugins workspace delivery palette ui sprite audio portrait vfx trailer review daemon studio mcp update upgrade self-update completion version help"
 
   if [[ ${COMP_CWORD} -eq 1 ]]; then
     COMPREPLY=( $(compgen -W "${top_cmds} --data-dir --state-dir --json --version -v --help -h" -- "${cur}") )
@@ -92,6 +92,21 @@ _gforge_completions() {
       ;;
     sprite)
       COMPREPLY=( $(compgen -W "list show sample import adjust mirror-row audit process spritesheet double-bg-matte splice-row audit-layers audit-walk run-recipe" -- "${cur}") )
+      ;;
+    audio)
+      COMPREPLY=( $(compgen -W "list show sample save audit export render" -- "${cur}") )
+      ;;
+    portrait)
+      COMPREPLY=( $(compgen -W "list show sample save audit" -- "${cur}") )
+      ;;
+    vfx)
+      COMPREPLY=( $(compgen -W "list show sample audit" -- "${cur}") )
+      ;;
+    trailer)
+      COMPREPLY=( $(compgen -W "list show sample audit contact-sheet" -- "${cur}") )
+      ;;
+    mcp)
+      COMPREPLY=( $(compgen -W "install-config" -- "${cur}") )
       ;;
     review)
       COMPREPLY=( $(compgen -W "list set" -- "${cur}") )
@@ -126,6 +141,10 @@ _gforge() {
     'palette:Multi-biome OKLCH color pipeline'
     'ui:Procedural 9-slice UI chrome pipeline'
     'sprite:2D sprite and spritesheet pipeline'
+    'audio:Procedural and sample audio pipeline'
+    'portrait:Layered live portrait rig QA pipeline'
+    'vfx:2D VFX craft preview QA pipeline'
+    'trailer:Game trailer deliverable QA and contact-sheet pipeline'
     'review:Unified cross-domain asset review queue'
     'daemon:Manage local Studio daemon and systemd service'
     'studio:Ensure daemon is running and print clickable Studio URL'
@@ -159,6 +178,11 @@ _gforge() {
         palette) _values 'subcommand' list show extract save audit export sample feedback-get feedback-set ;;
         ui) _values 'subcommand' list show sample save audit export ;;
         sprite) _values 'subcommand' list show sample import adjust mirror-row audit process spritesheet double-bg-matte splice-row audit-layers audit-walk run-recipe ;;
+        audio) _values 'subcommand' list show sample save audit export render ;;
+        portrait) _values 'subcommand' list show sample save audit ;;
+        vfx) _values 'subcommand' list show sample audit ;;
+        trailer) _values 'subcommand' list show sample audit contact-sheet ;;
+        mcp) _values 'subcommand' install-config ;;
         review) _values 'subcommand' list set ;;
         daemon) _values 'subcommand' start stop status restart run logs install-service uninstall-service ;;
         update|upgrade|self-update) _values 'subcommand' check apply ;;
@@ -173,7 +197,7 @@ compdef _gforge gforge
 
 const fishCompletionScript = `# fish completion for gforge
 complete -c gforge -f
-set -l top_cmds init doctor plugins workspace delivery palette ui sprite review daemon studio mcp update upgrade self-update completion version help
+set -l top_cmds init doctor plugins workspace delivery palette ui sprite audio portrait vfx trailer review daemon studio mcp update upgrade self-update completion version help
 
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "init" -d "Initialize workspace"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "doctor" -d "Probe external tools"
@@ -183,6 +207,10 @@ complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "delivery" 
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "palette" -d "Multi-biome palette pipeline"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "ui" -d "9-slice UI chrome pipeline"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "sprite" -d "Sprite & spritesheet pipeline"
+complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "audio" -d "Audio synthesis & QA pipeline"
+complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "portrait" -d "Live portrait rig QA pipeline"
+complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "vfx" -d "VFX craft preview QA pipeline"
+complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "trailer" -d "Trailer QA & contact-sheet pipeline"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "review" -d "Cross-domain review queue"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "daemon" -d "Manage local Studio daemon"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "studio" -d "Open Studio URL"
@@ -197,6 +225,11 @@ complete -c gforge -n "__fish_seen_subcommand_from delivery" -a "list create"
 complete -c gforge -n "__fish_seen_subcommand_from palette" -a "list show extract save audit export sample feedback-get feedback-set"
 complete -c gforge -n "__fish_seen_subcommand_from ui" -a "list show sample save audit export"
 complete -c gforge -n "__fish_seen_subcommand_from sprite" -a "list show sample import adjust mirror-row audit process spritesheet double-bg-matte splice-row audit-layers audit-walk run-recipe"
+complete -c gforge -n "__fish_seen_subcommand_from audio" -a "list show sample save audit export render"
+complete -c gforge -n "__fish_seen_subcommand_from portrait" -a "list show sample save audit"
+complete -c gforge -n "__fish_seen_subcommand_from vfx" -a "list show sample audit"
+complete -c gforge -n "__fish_seen_subcommand_from trailer" -a "list show sample audit contact-sheet"
+complete -c gforge -n "__fish_seen_subcommand_from mcp" -a "install-config"
 complete -c gforge -n "__fish_seen_subcommand_from review" -a "list set"
 complete -c gforge -n "__fish_seen_subcommand_from daemon" -a "start stop status restart run logs install-service uninstall-service"
 complete -c gforge -n "__fish_seen_subcommand_from update upgrade self-update" -a "check apply"
@@ -207,7 +240,7 @@ const powershellCompletionScript = `# PowerShell completion for gforge
 Register-ArgumentCompleter -Native -CommandName gforge -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     $tokens = $commandAst.CommandElements | ForEach-Object { $_.Extent.Text }
-    $topCmds = @('init','doctor','plugins','workspace','delivery','palette','ui','sprite','review','daemon','studio','mcp','update','upgrade','self-update','completion','version','help')
+    $topCmds = @('init','doctor','plugins','workspace','delivery','palette','ui','sprite','audio','portrait','vfx','trailer','review','daemon','studio','mcp','update','upgrade','self-update','completion','version','help')
     if ($tokens.Count -le 2) {
         $topCmds | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
@@ -221,6 +254,11 @@ Register-ArgumentCompleter -Native -CommandName gforge -ScriptBlock {
         'palette'     = @('list','show','extract','save','audit','export','sample','feedback-get','feedback-set')
         'ui'          = @('list','show','sample','save','audit','export')
         'sprite'      = @('list','show','sample','import','adjust','mirror-row','audit','process','spritesheet','double-bg-matte','splice-row','audit-layers','audit-walk','run-recipe')
+        'audio'       = @('list','show','sample','save','audit','export','render')
+        'portrait'    = @('list','show','sample','save','audit')
+        'vfx'         = @('list','show','sample','audit')
+        'trailer'     = @('list','show','sample','audit','contact-sheet')
+        'mcp'         = @('install-config')
         'review'      = @('list','set')
         'daemon'      = @('start','stop','status','restart','run','logs','install-service','uninstall-service')
         'update'      = @('check','apply','--check','--version','--channel','--force','--json')

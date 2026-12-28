@@ -12,10 +12,10 @@ func reviewTools(ro, rw *toolAnnotations) []toolDefinition {
 	return []toolDefinition{
 		{
 			Name:        "gf_list_reviews",
-			Description: "List unified cross-domain review queue items across palette, ui-chrome, and sprite assets.",
+			Description: "List unified cross-domain review queue items across palette, ui-chrome, sprite, audio, portrait, and mediaqa assets.",
 			InputSchema: objSchema(map[string]any{
 				"workspace": strProp("Workspace slug or path"),
-				"domain":    strProp("Optional domain filter: palette, uichrome, or sprite"),
+				"domain":    strProp("Optional domain filter: palette, uichrome, sprite, audio, portrait, or mediaqa"),
 				"status":    strProp("Optional review status filter: pending, approved, revise, or dropped"),
 			}, []string{"workspace"}),
 			Annotations: ro,
@@ -25,7 +25,7 @@ func reviewTools(ro, rw *toolAnnotations) []toolDefinition {
 			Description: "Save structured human review feedback (status, notes, detailJson) for any asset domain.",
 			InputSchema: objSchema(map[string]any{
 				"workspace":  strProp("Workspace slug or path"),
-				"domain":     strProp("Asset domain: palette, uichrome, or sprite"),
+				"domain":     strProp("Asset domain: palette, uichrome, sprite, audio, portrait, or mediaqa"),
 				"id":         strProp("Target asset ID"),
 				"status":     strProp("Review status: pending, approved, revise, or dropped"),
 				"notes":      strProp("Review notes"),

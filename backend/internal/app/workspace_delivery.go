@@ -32,6 +32,9 @@ type WorkspaceSummary struct {
 	PaletteCount  int       `json:"paletteCount"`
 	UIChromeCount int       `json:"uiChromeCount"`
 	SpriteCount   int       `json:"spriteCount"`
+	AudioCount    int       `json:"audioCount"`
+	PortraitCount int       `json:"portraitCount"`
+	MediaQaCount  int       `json:"mediaQaCount"`
 	StudioURL     string    `json:"studioUrl"`
 	RegisteredAt  time.Time `json:"registeredAt"`
 	UpdatedAt     time.Time `json:"updatedAt"`
@@ -201,7 +204,7 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 	if dom == "" {
 		dom = "palette"
 	}
-	if dom != "palette" && dom != "uichrome" && dom != "sprite" {
+	if !isValidAssetDomain(dom) {
 		return store.DeliveryRecord{}, domain.InvalidInputError("unsupported delivery domain: "+dom, map[string]string{"domain": dom})
 	}
 	targetID := strings.TrimSpace(in.TargetID)
@@ -296,6 +299,21 @@ func (a *App) summarizeWorkspace(rec store.WorkspaceRecord, baseURL string) Work
 	if items, err := workspace.ListSprites(rec.Path); err == nil {
 		spriteCount = len(items)
 	}
+	audioCount := 0
+	if items, err := workspace.ListAudioPacks(rec.Path); err == nil {
+		audioCount = len(items)
+	}
+	portraitCount := 0
+	if items, err := workspace.ListPortraits(rec.Path); err == nil {
+		portraitCount = len(items)
+	}
+	mediaQaCount := 0
+	if items, err := workspace.ListVfxManifests(rec.Path); err == nil {
+		mediaQaCount += len(items)
+	}
+	if items, err := workspace.ListTrailerManifests(rec.Path); err == nil {
+		mediaQaCount += len(items)
+	}
 	return WorkspaceSummary{
 		Slug:          rec.Slug,
 		Name:          rec.Name,
@@ -304,6 +322,9 @@ func (a *App) summarizeWorkspace(rec store.WorkspaceRecord, baseURL string) Work
 		PaletteCount:  paletteCount,
 		UIChromeCount: uiChromeCount,
 		SpriteCount:   spriteCount,
+		AudioCount:    audioCount,
+		PortraitCount: portraitCount,
+		MediaQaCount:  mediaQaCount,
 		StudioURL:     paletteStudioURL(baseURL, rec.Slug, "", ""),
 		RegisteredAt:  rec.RegisteredAt,
 		UpdatedAt:     rec.UpdatedAt,

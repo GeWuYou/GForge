@@ -4,15 +4,30 @@
 package handler
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/api/generated"
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
 	"github.com/GeWuYou/GForge/internal/plugin"
 	"github.com/GeWuYou/GForge/internal/selfupdate"
 	"github.com/GeWuYou/GForge/internal/store"
 )
+
+func convertViaJSON[T any](src any) (T, error) {
+	var zero T
+	raw, err := json.Marshal(src)
+	if err != nil {
+		return zero, domain.InvalidInputError("encode payload failed: "+err.Error(), nil)
+	}
+	var out T
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return zero, domain.InvalidInputError("decode payload failed: "+err.Error(), nil)
+	}
+	return out, nil
+}
 
 func mapDoctorReport(r app.DoctorReport) generated.DoctorReport {
 	tools := make([]generated.ToolProbe, 0, len(r.Tools))
@@ -68,6 +83,9 @@ func mapPlugins(items []plugin.Info) []generated.PluginInfo {
 func mapWorkspaceSummary(w app.WorkspaceSummary) generated.WorkspaceSummary {
 	uiCount := w.UIChromeCount
 	spCount := w.SpriteCount
+	auCount := w.AudioCount
+	poCount := w.PortraitCount
+	mqCount := w.MediaQaCount
 	return generated.WorkspaceSummary{
 		Slug:          w.Slug,
 		Name:          w.Name,
@@ -76,6 +94,9 @@ func mapWorkspaceSummary(w app.WorkspaceSummary) generated.WorkspaceSummary {
 		PaletteCount:  w.PaletteCount,
 		UIChromeCount: &uiCount,
 		SpriteCount:   &spCount,
+		AudioCount:    &auCount,
+		PortraitCount: &poCount,
+		MediaQaCount:  &mqCount,
 		StudioURL:     ptrString(w.StudioURL),
 		RegisteredAt:  w.RegisteredAt,
 		UpdatedAt:     w.UpdatedAt,

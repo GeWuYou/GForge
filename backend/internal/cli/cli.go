@@ -17,7 +17,6 @@ import (
 
 	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/daemon"
-	"github.com/GeWuYou/GForge/internal/mcpserver"
 	"github.com/GeWuYou/GForge/internal/plugin"
 )
 
@@ -81,6 +80,14 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runUIChrome(ctx, rest)
 	case "sprite":
 		return rt.runSprite(ctx, rest)
+	case "audio":
+		return rt.runAudio(ctx, rest)
+	case "portrait":
+		return rt.runPortrait(ctx, rest)
+	case "vfx":
+		return rt.runVfx(ctx, rest)
+	case "trailer":
+		return rt.runTrailer(ctx, rest)
 	case "review":
 		return rt.runReview(ctx, rest)
 	case "daemon":
@@ -111,11 +118,6 @@ func (rt *Runtime) runVersion(args []string) error {
 	}
 	_, err := fmt.Fprintf(rt.Stdout, "gforge %s (commit=%s, built=%s)\n", rt.Build.Version, rt.Build.GitCommit, rt.Build.BuildTime)
 	return err
-}
-
-func (rt *Runtime) runMCP(ctx context.Context, _ []string) error {
-	srv := mcpserver.New(rt.App)
-	return srv.Serve(ctx, rt.Stdin, rt.Stdout)
 }
 
 const maxPluginStdinBytes = 4 << 20
@@ -241,10 +243,14 @@ Commands:
   palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|feedback-get|feedback-set)
   ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export)
   sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
+  audio        Procedural & sample audio pipeline (list|show|sample|save|audit|export|render)
+  portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit)
+  vfx          2D VFX craft preview QA pipeline (list|show|sample|audit)
+  trailer      Game trailer deliverable QA & contact-sheet pipeline (list|show|sample|audit|contact-sheet)
   review       Unified cross-domain asset review queue (list|set)
   daemon       Manage local Studio background daemon (start|stop|status|restart|run|logs|install-service|uninstall-service)
   studio       Ensure daemon is running and print/open a clickable Studio URL
-  mcp          Run JSON-RPC 2.0 MCP server over stdio
+  mcp          Run JSON-RPC 2.0 MCP server over stdio or emit client config (install-config)
   update       Check or apply verified GitHub Releases self-update (check|apply|--check|--version)
   completion   Generate shell completion script (bash|zsh|fish|powershell)
 `)

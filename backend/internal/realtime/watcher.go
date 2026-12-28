@@ -214,7 +214,22 @@ func addWorkspaceWatches(fsw *fsnotify.Watcher, root string) error {
 			_ = fsw.Add(dir)
 		}
 	}
+	if spec.vfxDir != "" {
+		watchImmediateSubdirs(fsw, filepath.Join(root, filepath.FromSlash(spec.vfxDir)))
+	}
 	return nil
+}
+
+func watchImmediateSubdirs(fsw *fsnotify.Watcher, dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			_ = fsw.Add(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 func (w *HybridWatcher) runNativeLoop(ctx context.Context, fsw *fsnotify.Watcher, root string, done chan struct{}) {
@@ -318,10 +333,32 @@ func snapshotWorkspace(root string) map[string]fileStamp {
 	if spec.spritesDir != "" {
 		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.spritesDir)), recordFile, ".json", ".png")
 	}
-	for _, rel := range spec.assetDirs {
-		scanMatchingDir(filepath.Join(root, filepath.FromSlash(rel)), recordFile, ".json")
+	if spec.audioDir != "" {
+		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.audioDir)), recordFile, ".json")
+	}
+	if spec.portraitsDir != "" {
+		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.portraitsDir)), recordFile, ".json")
+	}
+	if spec.vfxDir != "" {
+		scanMatchingDirWithSubdirs(filepath.Join(root, filepath.FromSlash(spec.vfxDir)), recordFile, ".json", ".png")
+	}
+	if spec.trailersDir != "" {
+		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.trailersDir)), recordFile, ".json")
 	}
 	return snap
+}
+
+func scanMatchingDirWithSubdirs(dir string, record func(string), suffixes ...string) {
+	scanMatchingDir(dir, record, suffixes...)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			scanMatchingDir(filepath.Join(dir, e.Name()), record, suffixes...)
+		}
+	}
 }
 
 func scanMatchingDir(dir string, record func(string), suffixes ...string) {
