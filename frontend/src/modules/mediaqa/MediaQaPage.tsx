@@ -29,6 +29,7 @@ import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AppSelect } from '@/components/AppSelect'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { StudioLabHeader, type StudioLabHeaderAction } from '@/components/layout/StudioLabHeader'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { useI18n } from '@/locales'
@@ -265,17 +266,35 @@ export function MediaQaPage() {
     (mode === 'vfx' && Boolean(selectedVfxId) && vfxDetailQuery.isLoading) ||
     (mode === 'trailer' && Boolean(selectedTrailerId) && trailerDetailQuery.isLoading)
 
+  const secondaryHeaderActions: StudioLabHeaderAction[] = []
+  if (mode === 'vfx' && selectedVfxId) {
+    secondaryHeaderActions.push({
+      key: 're-audit',
+      label: reAuditVfxMutation.isPending ? t.mediaQa.auditing : t.mediaQa.reAudit,
+      icon: <RefreshCw className="h-3.5 w-3.5" />,
+      disabled: reAuditVfxMutation.isPending,
+      onClick: () => reAuditVfxMutation.mutate(),
+      variant: 'secondary',
+    })
+  }
+  if (activeTargetId) {
+    secondaryHeaderActions.push({
+      key: 'create-delivery',
+      label: deliveryMutation.isPending ? t.mediaQa.creatingDelivery : t.mediaQa.createDelivery,
+      icon: <Link2 className="h-3.5 w-3.5" />,
+      disabled: deliveryMutation.isPending,
+      onClick: () => deliveryMutation.mutate(),
+      variant: 'secondary',
+    })
+  }
+
   return (
     <AppResponsivePage measure="wide">
       {/* Top Mode Switcher & Manifest Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-3.5 shadow-[var(--app-shadow-card)]">
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
-            <Clapperboard className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <h1 className="text-base font-semibold tracking-tight text-[var(--app-fg)]">
-            {t.mediaQa.title}
-          </h1>
+      <StudioLabHeader
+        icon={Clapperboard}
+        title={t.mediaQa.title}
+        modeSwitcher={
           <AppSegmentedControl
             size="xs"
             scrollable
@@ -288,45 +307,20 @@ export function MediaQaPage() {
               { value: 'observed', label: t.observed.modeObserved, count: observed.observedCount },
             ]}
           />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {mode === 'vfx' ? (
-            <>
-              {vfxList.length > 0 ? (
-                <AppSelect
-                  layout="compact"
-                  value={selectedVfxId}
-                  onValueChange={handleSelectVfx}
-                  ariaLabel={t.mediaQa.selectVfx}
-                  options={vfxList.map((m) => ({
-                    value: m.id,
-                    label: m.name,
-                    hint: `${m.specimenCount}`,
-                  }))}
-                />
-              ) : null}
-              <AppButton
-                size="sm"
-                variant="soft"
-                disabled={!slug || sampleVfxMutation.isPending}
-                onClick={() => sampleVfxMutation.mutate()}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {sampleVfxMutation.isPending ? t.mediaQa.creatingSample : t.mediaQa.newSampleVfx}
-              </AppButton>
-              {selectedVfxId ? (
-                <AppButton
-                  size="sm"
-                  variant="secondary"
-                  disabled={reAuditVfxMutation.isPending}
-                  onClick={() => reAuditVfxMutation.mutate()}
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  {reAuditVfxMutation.isPending ? t.mediaQa.auditing : t.mediaQa.reAudit}
-                </AppButton>
-              ) : null}
-            </>
+        }
+        inlineControls={
+          mode === 'vfx' && vfxList.length > 0 ? (
+            <AppSelect
+              layout="compact"
+              value={selectedVfxId}
+              onValueChange={handleSelectVfx}
+              ariaLabel={t.mediaQa.selectVfx}
+              options={vfxList.map((m) => ({
+                value: m.id,
+                label: m.name,
+                hint: `${m.specimenCount}`,
+              }))}
+            />
           ) : mode === 'trailer' && trailerList.length > 0 ? (
             <AppSelect
               layout="compact"
@@ -339,21 +333,23 @@ export function MediaQaPage() {
                 hint: `${m.deliverableCount}`,
               }))}
             />
-          ) : null}
-
-          {activeTargetId ? (
-            <AppButton
-              size="sm"
-              variant="secondary"
-              disabled={deliveryMutation.isPending}
-              onClick={() => deliveryMutation.mutate()}
-            >
-              <Link2 className="h-3.5 w-3.5" />
-              {deliveryMutation.isPending ? t.mediaQa.creatingDelivery : t.mediaQa.createDelivery}
-            </AppButton>
-          ) : null}
-        </div>
-      </div>
+          ) : undefined
+        }
+        primaryAction={
+          mode === 'vfx'
+            ? {
+                key: 'new-sample-vfx',
+                label: sampleVfxMutation.isPending
+                  ? t.mediaQa.creatingSample
+                  : t.mediaQa.newSampleVfx,
+                icon: <Sparkles className="h-3.5 w-3.5" />,
+                disabled: !slug || sampleVfxMutation.isPending,
+                onClick: () => sampleVfxMutation.mutate(),
+              }
+            : undefined
+        }
+        secondaryActions={secondaryHeaderActions}
+      />
 
       {listQuery.isError || observed.isError ? (
         <QueryErrorBanner

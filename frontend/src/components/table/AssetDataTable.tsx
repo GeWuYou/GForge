@@ -9,7 +9,7 @@ import {
   useTableColumnSettings,
   type AppliedFilterChip,
 } from '@gewuyou/gkit-ui'
-import { Check, Inbox, RotateCcw, X } from 'lucide-react'
+import { Check, Copy, Inbox, RotateCcw, X } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppButton } from '@/components/AppButton'
 import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
@@ -18,11 +18,13 @@ import { AssetMobileCard } from './AssetTableRowItem'
 import { AssetTableToolbar } from './AssetTableToolbar'
 import {
   buildAiRevisionCommand,
+  columnKeyToSortKey,
   computePresetCounts,
   createInitialTableQuery,
   filterAndSortRows,
   isAudioRow,
   mergeTableQuery,
+  sortKeyToColumnKey,
   TABLE_PAGE_SIZES,
   type AssetTableQueryState,
   type AssetTableRow,
@@ -98,16 +100,8 @@ export function AssetDataTable({
   const { playingKey, loopAudio, setLoopAudio, stopAudio, togglePlayAudio } = useAssetAudioPreview()
 
   const filteredClientRows = useMemo(
-    () =>
-      serverMode
-        ? rows
-        : filterAndSortRows(rows, {
-            search: query.search,
-            preset: query.preset,
-            domainFilter: query.domainFilter,
-            sortKey: query.sortKey,
-          }),
-    [serverMode, rows, query.search, query.preset, query.domainFilter, query.sortKey],
+    () => (serverMode ? rows : filterAndSortRows(rows, query)),
+    [serverMode, rows, query],
   )
 
   const totalCount = serverMode ? serverMode.total : filteredClientRows.length
@@ -147,32 +141,26 @@ export function AssetDataTable({
   }, [])
 
   const handlePageChange = useCallback(
-    (targetPage: number) => {
+    (page: number) => {
       setActiveIndex(0)
-      updateQuery({ page: targetPage })
+      updateQuery({ page })
     },
     [updateQuery],
   )
-
   const handlePageSizeChange = useCallback(
-    (targetSize: number) => {
+    (pageSize: number) => {
       setActiveIndex(0)
-      updateQuery({ pageSize: targetSize, page: 1 })
+      updateQuery({ pageSize, page: 1 })
     },
     [updateQuery],
   )
 
-  const clientPagination = useMemo(
-    () =>
-      serverMode
-        ? undefined
-        : { page: query.page, pageSize: query.pageSize, total: filteredClientRows.length },
-    [serverMode, query.page, query.pageSize, filteredClientRows.length],
-  )
   usePageBounds({
     page: query.page,
     pageSize: query.pageSize,
-    pagination: clientPagination,
+    pagination: serverMode
+      ? undefined
+      : { page: query.page, pageSize: query.pageSize, total: filteredClientRows.length },
     onPageChange: handlePageChange,
   })
 
@@ -197,17 +185,16 @@ export function AssetDataTable({
       setSelectedKeys((prev) => {
         const next = new Set(prev)
         if (shiftKey && lastClickedIdxRef.current !== null) {
-          const start = Math.min(lastClickedIdxRef.current, idx)
-          const end = Math.max(lastClickedIdxRef.current, idx)
+          const [start, end] = [
+            Math.min(lastClickedIdxRef.current, idx),
+            Math.max(lastClickedIdxRef.current, idx),
+          ]
           for (let i = start; i <= end; i++) {
             const item = pageRows[i]
             if (item) next.add(item.rowKey)
           }
-        } else if (next.has(rowKey)) {
-          next.delete(rowKey)
-        } else {
-          next.add(rowKey)
-        }
+        } else if (next.has(rowKey)) next.delete(rowKey)
+        else next.add(rowKey)
         return next
       })
       lastClickedIdxRef.current = idx
@@ -222,37 +209,24 @@ export function AssetDataTable({
     },
     [onSelectRow],
   )
-
   const handleStatusChange = useCallback(
     (row: AssetTableRow, nextStatus: FeedbackStatus) => onUpdateRow(row, nextStatus, row.notes),
     [onUpdateRow],
   )
-
   const handleNoteCommit = useCallback(
     (row: AssetTableRow, nextNote: string) => onUpdateRow(row, row.status, nextNote),
     [onUpdateRow],
   )
-
-  const allPageSelected = pageRows.length > 0 && pageRows.every((r) => selectedKeys.has(r.rowKey))
   const selectedRows = useMemo(
-    () => pageRows.filter((r) => selectedKeys.has(r.rowKey)),
-    [pageRows, selectedKeys],
-  )
-
-  const handleToggleSelectAll = useCallback(
-    (checked: boolean) =>
-      setSelectedKeys(checked ? new Set(pageRows.map((r) => r.rowKey)) : new Set()),
-    [pageRows],
+    () => rows.filter((r) => selectedKeys.has(r.rowKey)),
+    [rows, selectedKeys],
   )
 
   const applyBatch = useCallback(
     (status: FeedbackStatus) => {
       if (selectedRows.length === 0) return
-      if (onBatchUpdate) {
-        onBatchUpdate(selectedRows, status)
-      } else {
-        for (const row of selectedRows) onUpdateRow(row, status, row.notes)
-      }
+      if (onBatchUpdate) onBatchUpdate(selectedRows, status)
+      else for (const row of selectedRows) onUpdateRow(row, status, row.notes)
       setSelectedKeys(new Set())
     },
     [selectedRows, onBatchUpdate, onUpdateRow],
@@ -323,9 +297,8 @@ export function AssetDataTable({
   }, [query, showDomainFilter, presetLabels, t.table, t.reviews.domains, updateQuery])
 
   const columns = useAssetTableColumns({
-    selectedKeys,
+    showDomainColumn: showDomainFilter,
     playingKey,
-    onToggleCheck: toggleRowCheck,
     onTogglePlay: togglePlayAudio,
     onOpenCompare: openCompare,
     onOpenRow,
@@ -337,6 +310,17 @@ export function AssetDataTable({
     storagePrefix: 'gforge.table-columns.v1.',
   })
 
+  const tableSort = useMemo(
+    () => ({ key: sortKeyToColumnKey(query.sortKey), direction: query.sortOrder ?? 'asc' }),
+    [query.sortKey, query.sortOrder],
+  )
+
+  const handleSortChange = useCallback(
+    (colKey: string, direction: 'asc' | 'desc') =>
+      updateQuery({ sortKey: columnKeyToSortKey(colKey), sortOrder: direction }),
+    [updateQuery],
+  )
+
   const renderMobileCard = useCallback(
     (row: AssetTableRow, idx: number) => (
       <AssetMobileCard
@@ -345,6 +329,7 @@ export function AssetDataTable({
         isSelected={selectedKeys.has(row.rowKey)}
         isActive={idx === clampedIndex}
         isPlaying={playingKey === row.rowKey}
+        showDomainColumn={showDomainFilter}
         onActivate={handleActivate}
         onToggleCheck={toggleRowCheck}
         onTogglePlay={togglePlayAudio}
@@ -358,6 +343,7 @@ export function AssetDataTable({
       selectedKeys,
       clampedIndex,
       playingKey,
+      showDomainFilter,
       handleActivate,
       toggleRowCheck,
       togglePlayAudio,
@@ -388,17 +374,16 @@ export function AssetDataTable({
             appliedFilters={appliedFilters}
             showDomainFilter={showDomainFilter}
             showAudioLoopToggle={showAudioLoopToggle}
-            allPageSelected={allPageSelected}
+            selectedCount={selectedRows.length}
             loopAudio={loopAudio}
             columnSettings={columnSettings}
             onQueryChange={updateQuery}
-            onToggleSelectAll={handleToggleSelectAll}
             onToggleLoopAudio={() => setLoopAudio((prev) => !prev)}
             onCopyAiCommand={() => void handleCopyAiCmd()}
           />
         }
         footer={
-          <div className="px-4 py-2 text-[11px] text-[var(--app-fg-faint)]">
+          <div className="hidden px-4 py-2 text-[11px] text-[var(--app-fg-faint)] lg:block">
             {t.table.shortcutsHint}
           </div>
         }
@@ -430,8 +415,18 @@ export function AssetDataTable({
             />
           }
           onRowClick={(row, idx) => handleActivate(idx, row)}
-          isRowSelected={(_row, idx) => idx === clampedIndex}
+          isRowActive={(_row, idx) => idx === clampedIndex}
           getRowDataAttributes={(_row, idx) => ({ active: idx === clampedIndex })}
+          selection={{
+            selectedKeys,
+            onSelectionChange: (keys) => setSelectedKeys(new Set(keys.map(String))),
+            rowSelectionLabel: (row) => `${t.table.selectRow} ${row.name}`,
+            selectAllLabel: t.table.selectAll,
+            preserveOffPage: true,
+            enableShiftRange: true,
+          }}
+          sort={tableSort}
+          onSortChange={handleSortChange}
           tableClassName="text-xs"
           pagination={{
             mode: serverMode ? 'server' : 'client',
@@ -468,6 +463,13 @@ export function AssetDataTable({
             onClick: () => applyBatch('dropped'),
             variant: 'ghost',
             icon: <X className="h-3.5 w-3.5" />,
+          },
+          {
+            key: 'copy-ai',
+            label: t.table.copyAiCommand,
+            onClick: () => void handleCopyAiCmd(),
+            variant: 'outline',
+            icon: <Copy className="h-3.5 w-3.5" />,
           },
         ]}
         onClear={() => setSelectedKeys(new Set())}

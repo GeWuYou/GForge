@@ -6,18 +6,17 @@ import {
   AssetActionsCell,
   AssetDomainCell,
   AssetGateCell,
+  AssetKindCell,
   AssetNameCell,
   AssetPreviewCell,
-  AssetSelectCell,
   AssetStatusCell,
 } from './AssetTableRowItem'
 import { InlineNoteInput } from './InlineNoteInput'
 import type { AssetTableRow } from './tableUtils'
 
 export interface UseAssetTableColumnsOptions {
-  selectedKeys: ReadonlySet<string>
+  showDomainColumn: boolean
   playingKey: string | null
-  onToggleCheck: (idx: number, rowKey: string, shiftKey: boolean) => void
   onTogglePlay: (row: AssetTableRow) => void
   onOpenCompare: (row: AssetTableRow) => void
   onOpenRow?: (row: AssetTableRow) => void
@@ -26,9 +25,8 @@ export interface UseAssetTableColumnsOptions {
 }
 
 export function useAssetTableColumns({
-  selectedKeys,
+  showDomainColumn,
   playingKey,
-  onToggleCheck,
   onTogglePlay,
   onOpenCompare,
   onOpenRow,
@@ -37,24 +35,8 @@ export function useAssetTableColumns({
 }: UseAssetTableColumnsOptions): DataTableColumn<AssetTableRow>[] {
   const { t } = useI18n()
 
-  return useMemo<DataTableColumn<AssetTableRow>[]>(
-    () => [
-      {
-        key: 'select',
-        label: t.table.selectRow,
-        required: true,
-        pinned: true,
-        headerClassName: 'w-10',
-        cellClassName: 'w-10 py-2',
-        render: (row, idx) => (
-          <AssetSelectCell
-            row={row}
-            index={idx}
-            isSelected={selectedKeys.has(row.rowKey)}
-            onToggleCheck={onToggleCheck}
-          />
-        ),
-      },
+  return useMemo<DataTableColumn<AssetTableRow>[]>(() => {
+    const cols: DataTableColumn<AssetTableRow>[] = [
       {
         key: 'preview',
         label: t.table.colPreview,
@@ -74,20 +56,37 @@ export function useAssetTableColumns({
         label: t.table.colAsset,
         required: true,
         pinned: true,
+        sortable: true,
         headerClassName: 'min-w-[200px]',
         cellClassName: 'py-2',
         render: (row) => <AssetNameCell row={row} />,
       },
-      {
+    ]
+
+    if (showDomainColumn) {
+      cols.push({
         key: 'domain',
-        label: t.table.colDomain,
-        headerClassName: 'w-32',
+        label: t.table.colDomainOnly,
+        sortable: true,
+        headerClassName: 'w-28',
         cellClassName: 'py-2',
         render: (row) => <AssetDomainCell row={row} />,
+      })
+    }
+
+    cols.push(
+      {
+        key: 'kind',
+        label: t.table.colKind,
+        sortable: true,
+        headerClassName: 'w-28',
+        cellClassName: 'py-2',
+        render: (row) => <AssetKindCell row={row} />,
       },
       {
         key: 'gate',
         label: t.table.colGate,
+        sortable: true,
         headerClassName: 'w-28',
         cellClassName: 'py-2',
         render: (row) => <AssetGateCell row={row} />,
@@ -95,6 +94,7 @@ export function useAssetTableColumns({
       {
         key: 'status',
         label: t.table.colStatus,
+        sortable: true,
         headerClassName: 'w-36',
         cellClassName: 'py-2',
         render: (row) => <AssetStatusCell row={row} onStatusChange={onStatusChange} />,
@@ -131,17 +131,17 @@ export function useAssetTableColumns({
           <AssetActionsCell row={row} onOpenCompare={onOpenCompare} onOpenRow={onOpenRow} />
         ),
       },
-    ],
-    [
-      t.table,
-      selectedKeys,
-      playingKey,
-      onToggleCheck,
-      onTogglePlay,
-      onOpenCompare,
-      onOpenRow,
-      onStatusChange,
-      onNoteCommit,
-    ],
-  )
+    )
+
+    return cols
+  }, [
+    showDomainColumn,
+    t.table,
+    playingKey,
+    onTogglePlay,
+    onOpenCompare,
+    onOpenRow,
+    onStatusChange,
+    onNoteCommit,
+  ])
 }

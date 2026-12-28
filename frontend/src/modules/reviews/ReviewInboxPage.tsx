@@ -24,6 +24,7 @@ import { useTabStore } from '@/app/tabStore'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { cn } from '@/components/cn'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import {
@@ -70,9 +71,11 @@ export function ReviewInboxPage() {
       'reviews',
       slug,
       query.domainFilter,
+      query.kindFilter,
       query.search,
       query.preset,
       query.sortKey,
+      query.sortOrder,
       query.page,
       query.pageSize,
     ],
@@ -81,9 +84,11 @@ export function ReviewInboxPage() {
         slug,
         {
           domain: query.domainFilter === 'all' ? undefined : query.domainFilter,
+          kind: query.kindFilter && query.kindFilter !== 'all' ? query.kindFilter : undefined,
           q: query.search.trim() || undefined,
           preset: query.preset,
           sort: query.sortKey,
+          order: query.sortOrder,
           page: query.page,
           pageSize: query.pageSize,
         },
@@ -276,8 +281,8 @@ export function ReviewInboxPage() {
         />
       ) : null}
 
-      {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {/* Summary KPI Strip (1 + 2 + 2 symmetrical on mobile, 5-up on >= sm) */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 sm:gap-3">
         {[
           { label: t.reviews.kpiTotal, value: kpis.total, tone: 'neutral' as const },
           { label: t.reviews.kpiPending, value: kpis.pending, tone: 'info' as const },
@@ -288,13 +293,14 @@ export function ReviewInboxPage() {
             value: kpis.auditFail,
             tone: kpis.auditFail > 0 ? ('danger' as const) : ('neutral' as const),
           },
-        ].map((kpi) => (
+        ].map((kpi, idx) => (
           <AppStatCard
             key={kpi.label}
             layout="inline"
             surface="card"
             label={kpi.label}
             value={null}
+            className={cn('px-3 py-2.5 sm:px-3.5 sm:py-3', idx === 0 && 'col-span-2 sm:col-span-1')}
             badge={
               <AppBadge tone={kpi.tone} className="font-mono text-sm">
                 {kpi.value}

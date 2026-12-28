@@ -173,6 +173,7 @@ func TestZeroBase64AndBlobRangeStreaming(t *testing.T) {
 		PageSize     int               `json:"pageSize"`
 		TotalPages   int               `json:"totalPages"`
 		PresetCounts map[string]int    `json:"presetCounts"`
+		KindCounts   map[string]int    `json:"kindCounts"`
 	}
 	if err := json.Unmarshal(revRec.Body.Bytes(), &revPage); err != nil {
 		t.Fatalf("decode paginated reviews: %v", err)
@@ -184,8 +185,31 @@ func TestZeroBase64AndBlobRangeStreaming(t *testing.T) {
 	if revPage.PresetCounts["staged"] != 1 || revPage.PresetCounts["all"] != revPage.Total {
 		t.Fatalf("unexpected review presetCounts: %+v", revPage.PresetCounts)
 	}
+	if revPage.KindCounts["staged"] != 1 {
+		t.Fatalf("unexpected review kindCounts: %+v", revPage.KindCounts)
+	}
 
-	obsReq := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces/test-studio/observed?preset=all&sort=name&page=1&pageSize=10&refresh=true", nil)
+	kindReq := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces/test-studio/reviews?kind=staged&sort=domain&order=asc", nil)
+	kindReq.Host = "127.0.0.1:4173"
+	kindRec := httptest.NewRecorder()
+	engine.ServeHTTP(kindRec, kindReq)
+	if kindRec.Code != http.StatusOK {
+		t.Fatalf("GET kind-filtered reviews status=%d body=%s", kindRec.Code, kindRec.Body.String())
+	}
+	var kindPage struct {
+		Reviews    []json.RawMessage `json:"reviews"`
+		Total      int               `json:"total"`
+		KindCounts map[string]int    `json:"kindCounts"`
+	}
+	if err := json.Unmarshal(kindRec.Body.Bytes(), &kindPage); err != nil {
+		t.Fatalf("decode kind-filtered reviews: %v", err)
+	}
+	if kindPage.Total != 1 || len(kindPage.Reviews) != 1 || kindPage.KindCounts["staged"] != 1 {
+		t.Fatalf("unexpected kind-filtered reviews response: total=%d len=%d kindCounts=%+v",
+			kindPage.Total, len(kindPage.Reviews), kindPage.KindCounts)
+	}
+
+	obsReq := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces/test-studio/observed?preset=all&kind=sprite&sort=kind&page=1&pageSize=10&refresh=true", nil)
 	obsReq.Host = "127.0.0.1:4173"
 	obsRec := httptest.NewRecorder()
 	engine.ServeHTTP(obsRec, obsReq)

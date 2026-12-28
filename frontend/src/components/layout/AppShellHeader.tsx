@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { ChevronRight, FolderGit2, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 import type { WorkspaceSummary } from '@/api/client'
 import { AppButton } from '@/components/AppButton'
 import { BrandMark } from '@/components/branding/BrandMark'
@@ -14,7 +14,7 @@ export interface AppShellHeaderProps {
   activeWorkspace: WorkspaceSummary | null
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
-  onOpenMobileMenu: () => void
+  onOpenMoreSheet: () => void
   onOpenCommandPalette: () => void
 }
 
@@ -24,7 +24,7 @@ export function AppShellHeader({
   activeWorkspace,
   sidebarCollapsed,
   onToggleSidebar,
-  onOpenMobileMenu,
+  onOpenMoreSheet,
   onOpenCommandPalette,
 }: AppShellHeaderProps) {
   const { t } = useI18n()
@@ -32,33 +32,11 @@ export function AppShellHeader({
   return (
     <header className="app-glass-header z-10 flex h-[var(--app-header-h)] shrink-0 items-center justify-between gap-2 border-b border-[var(--app-border)] px-3 sm:gap-3 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
-        {/* Mobile Drawer Trigger (< md) */}
+        {/* Unified Tablet (md..lg) & Desktop (>= lg) Sidebar Toggle */}
         <AppButton
           variant="ghost"
           size="icon"
-          className="shrink-0 md:hidden"
-          onClick={onOpenMobileMenu}
-          aria-label={t.nav.openMenu}
-        >
-          <Menu className="h-4 w-4" />
-        </AppButton>
-
-        {/* Tablet Drawer Trigger (md..lg) */}
-        <AppButton
-          variant="ghost"
-          size="icon"
-          className="hidden shrink-0 md:inline-flex lg:hidden"
-          onClick={onOpenMobileMenu}
-          aria-label={t.nav.openMenu}
-        >
-          <PanelLeftOpen className="h-4 w-4" />
-        </AppButton>
-
-        {/* Desktop Sidebar Collapse Toggle (>= lg) */}
-        <AppButton
-          variant="ghost"
-          size="icon"
-          className="hidden shrink-0 lg:inline-flex"
+          className="hidden shrink-0 md:inline-flex"
           onClick={onToggleSidebar}
           aria-label={sidebarCollapsed ? t.nav.expandSidebar : t.nav.collapseSidebar}
         >
@@ -73,6 +51,20 @@ export function AppShellHeader({
         <Link to="/" aria-label={t.app.brand} className="shrink-0 md:hidden">
           <BrandMark className="h-7 w-7 rounded-lg" />
         </Link>
+
+        {/* Mobile Compact Workspace Pill (< sm) */}
+        {activeWorkspace ? (
+          <button
+            type="button"
+            data-testid="mobile-header-workspace-pill"
+            onClick={onOpenMoreSheet}
+            aria-label={`${t.nav.workspaceSwitcher}: ${activeWorkspace.name}`}
+            className="inline-flex max-w-[8.5rem] shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--app-fg-muted)] transition-colors hover:border-[var(--app-primary-border)] hover:text-[var(--app-fg)] sm:hidden"
+          >
+            <FolderGit2 className="h-3 w-3 shrink-0 text-[var(--app-primary)]" aria-hidden="true" />
+            <span className="truncate">{activeWorkspace.name}</span>
+          </button>
+        ) : null}
 
         {/* Single-Line Semantic Breadcrumb */}
         <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">

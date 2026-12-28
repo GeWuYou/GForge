@@ -1165,7 +1165,9 @@ func (e ListObservedAssetsParamsPreset) Valid() bool {
 
 // Defines values for ListObservedAssetsParamsSort.
 const (
+	ListObservedAssetsParamsSortDomain  ListObservedAssetsParamsSort = "domain"
 	ListObservedAssetsParamsSortGate    ListObservedAssetsParamsSort = "gate"
+	ListObservedAssetsParamsSortKind    ListObservedAssetsParamsSort = "kind"
 	ListObservedAssetsParamsSortName    ListObservedAssetsParamsSort = "name"
 	ListObservedAssetsParamsSortStatus  ListObservedAssetsParamsSort = "status"
 	ListObservedAssetsParamsSortUpdated ListObservedAssetsParamsSort = "updated"
@@ -1174,7 +1176,11 @@ const (
 // Valid indicates whether the value is a known member of the ListObservedAssetsParamsSort enum.
 func (e ListObservedAssetsParamsSort) Valid() bool {
 	switch e {
+	case ListObservedAssetsParamsSortDomain:
+		return true
 	case ListObservedAssetsParamsSortGate:
+		return true
+	case ListObservedAssetsParamsSortKind:
 		return true
 	case ListObservedAssetsParamsSortName:
 		return true
@@ -1291,7 +1297,9 @@ func (e ListWorkspaceReviewsParamsPreset) Valid() bool {
 
 // Defines values for ListWorkspaceReviewsParamsSort.
 const (
+	ListWorkspaceReviewsParamsSortDomain  ListWorkspaceReviewsParamsSort = "domain"
 	ListWorkspaceReviewsParamsSortGate    ListWorkspaceReviewsParamsSort = "gate"
+	ListWorkspaceReviewsParamsSortKind    ListWorkspaceReviewsParamsSort = "kind"
 	ListWorkspaceReviewsParamsSortName    ListWorkspaceReviewsParamsSort = "name"
 	ListWorkspaceReviewsParamsSortStatus  ListWorkspaceReviewsParamsSort = "status"
 	ListWorkspaceReviewsParamsSortUpdated ListWorkspaceReviewsParamsSort = "updated"
@@ -1300,7 +1308,11 @@ const (
 // Valid indicates whether the value is a known member of the ListWorkspaceReviewsParamsSort enum.
 func (e ListWorkspaceReviewsParamsSort) Valid() bool {
 	switch e {
+	case ListWorkspaceReviewsParamsSortDomain:
+		return true
 	case ListWorkspaceReviewsParamsSortGate:
+		return true
+	case ListWorkspaceReviewsParamsSortKind:
 		return true
 	case ListWorkspaceReviewsParamsSortName:
 		return true
@@ -2073,6 +2085,7 @@ type ObservedAssetItemDomain string
 // ObservedCatalogResponse defines model for ObservedCatalogResponse.
 type ObservedCatalogResponse struct {
 	Assets       []ObservedAssetItem `json:"assets"`
+	KindCounts   *map[string]int     `json:"kindCounts,omitempty"`
 	Page         *int                `json:"page,omitempty"`
 	PageSize     *int                `json:"pageSize,omitempty"`
 	PresetCounts *map[string]int     `json:"presetCounts,omitempty"`
@@ -2504,6 +2517,7 @@ type ReviewItemStatus string
 
 // ReviewListResponse defines model for ReviewListResponse.
 type ReviewListResponse struct {
+	KindCounts   *map[string]int `json:"kindCounts,omitempty"`
 	Page         *int            `json:"page,omitempty"`
 	PageSize     *int            `json:"pageSize,omitempty"`
 	PresetCounts *map[string]int `json:"presetCounts,omitempty"`
@@ -3146,6 +3160,7 @@ type ListObservedAssetsParams struct {
 	Domain      *ListObservedAssetsParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
 	ReviewStore *string                         `form:"reviewStore,omitempty" json:"reviewStore,omitempty"`
 	Q           *string                         `form:"q,omitempty" json:"q,omitempty"`
+	Kind        *string                         `form:"kind,omitempty" json:"kind,omitempty"`
 	Preset      *ListObservedAssetsParamsPreset `form:"preset,omitempty" json:"preset,omitempty"`
 	Sort        *ListObservedAssetsParamsSort   `form:"sort,omitempty" json:"sort,omitempty"`
 	Order       *ListObservedAssetsParamsOrder  `form:"order,omitempty" json:"order,omitempty"`
@@ -3174,6 +3189,7 @@ type ListWorkspaceReviewsParams struct {
 	FailedOnly  *bool                             `form:"failedOnly,omitempty" json:"failedOnly,omitempty"`
 	ReviewStore *string                           `form:"reviewStore,omitempty" json:"reviewStore,omitempty"`
 	Q           *string                           `form:"q,omitempty" json:"q,omitempty"`
+	Kind        *string                           `form:"kind,omitempty" json:"kind,omitempty"`
 	Preset      *ListWorkspaceReviewsParamsPreset `form:"preset,omitempty" json:"preset,omitempty"`
 	Sort        *ListWorkspaceReviewsParamsSort   `form:"sort,omitempty" json:"sort,omitempty"`
 	Order       *ListWorkspaceReviewsParamsOrder  `form:"order,omitempty" json:"order,omitempty"`
@@ -4210,6 +4226,14 @@ func (siw *ServerInterfaceWrapper) ListObservedAssets(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", c.Request.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	// ------------- Optional query parameter "preset" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "preset", c.Request.URL.Query(), &params.Preset, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -4712,6 +4736,14 @@ func (siw *ServerInterfaceWrapper) ListWorkspaceReviews(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", c.Request.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
 		return
 	}
 

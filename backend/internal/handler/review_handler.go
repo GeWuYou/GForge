@@ -43,6 +43,7 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 		ReviewStoreURI: derefString(req.Params.ReviewStore),
 		ListQueryOptions: app.ListQueryOptions{
 			Query:    derefString(req.Params.Q),
+			Kind:     derefString(req.Params.Kind),
 			Preset:   preset,
 			Sort:     sortBy,
 			Order:    order,
@@ -107,6 +108,10 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 	if len(page.PresetCounts) > 0 {
 		counts := page.PresetCounts
 		resp.PresetCounts = &counts
+	}
+	if len(page.KindCounts) > 0 {
+		kc := page.KindCounts
+		resp.KindCounts = &kc
 	}
 	return generated.ListWorkspaceReviews200JSONResponse(resp), nil
 }

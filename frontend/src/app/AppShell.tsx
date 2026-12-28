@@ -16,7 +16,7 @@ import { ToastBanner } from '@/components/ToastBanner'
 import { UpdateDialog } from '@/components/UpdateDialog'
 import { AppShellHeader } from '@/components/layout/AppShellHeader'
 import { AppShellMobileBottomNav } from '@/components/layout/AppShellMobileBottomNav'
-import { AppShellMobileDrawer } from '@/components/layout/AppShellMobileDrawer'
+import { AppShellMoreSheet } from '@/components/layout/AppShellMoreSheet'
 import { AppShellSidebar } from '@/components/layout/AppShellSidebar'
 import { CommandPalette } from '@/components/layout/CommandPalette'
 import { WorkbenchTabBar } from '@/components/layout/WorkbenchTabBar'
@@ -44,15 +44,16 @@ export function AppShell() {
   const toast = useAppStore((s) => s.toast)
   const clearToast = useAppStore((s) => s.clearToast)
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [moreSheetOpen, setMoreSheetOpen] = useState(false)
   const isDesktop = useMediaQuery('(min-width: 1024px)', true)
-  const isWideDesktop = useMediaQuery('(min-width: 1440px)', true)
-  const isLabRoute = location.pathname.startsWith('/w/')
-  const [labSidebarOverride, setLabSidebarOverride] = useState<boolean | null>(null)
+  const isTablet = useMediaQuery('(min-width: 768px) and (max-width: 1023px)', false)
+  const [tabletExpanded, setTabletExpanded] = useState(false)
 
   useEffect(() => {
-    setLabSidebarOverride(null)
-  }, [isLabRoute, isWideDesktop])
+    if (!isTablet) {
+      setTabletExpanded(false)
+    }
+  }, [isTablet])
 
   useRealtimeStream(true)
   useCommandPaletteShortcut(() => setCommandOpen(true))
@@ -123,17 +124,13 @@ export function AppShell() {
     }
   }, [params.slug, activeWorkspaceSlug, workspaces, setActiveWorkspaceSlug])
 
-  const effectiveSidebarCollapsed = !isDesktop
-    ? true
-    : !isWideDesktop && isLabRoute
-      ? (labSidebarOverride ?? true)
-      : sidebarCollapsed
+  const effectiveSidebarCollapsed = isDesktop ? sidebarCollapsed : !tabletExpanded
 
   const handleToggleSidebar = () => {
-    if (isDesktop && !isWideDesktop && isLabRoute) {
-      setLabSidebarOverride((prev) => !(prev ?? true))
-    } else {
+    if (isDesktop) {
       toggleSidebar()
+    } else {
+      setTabletExpanded((prev) => !prev)
     }
   }
 
@@ -210,18 +207,20 @@ export function AppShell() {
                 ? 'palette'
                 : 'doctor'
 
+  const isWorkspaceRoute = location.pathname.startsWith('/w/')
+
   useEffect(() => {
     document.title =
-      isLabRoute && activeWorkspace
+      isWorkspaceRoute && activeWorkspace
         ? `${activeWorkspace.name} · ${currentPageLabel} — ${t.app.brand}`
         : `${currentPageLabel} — ${t.app.brand}`
-  }, [currentPageLabel, t.app.brand, isLabRoute, activeWorkspace])
+  }, [currentPageLabel, t.app.brand, isWorkspaceRoute, activeWorkspace])
 
   useEffect(() => {
     const parts = location.pathname.split('/').filter(Boolean)
     const leaf = parts.length >= 4 ? decodeURIComponent(parts[parts.length - 1]) : ''
     const shortTitle = leaf || currentPageLabel
-    const workspaceName = isLabRoute && activeWorkspace ? activeWorkspace.name : undefined
+    const workspaceName = isWorkspaceRoute && activeWorkspace ? activeWorkspace.name : undefined
     const tabTitle = workspaceName
       ? leaf
         ? `${workspaceName}: ${leaf}`
@@ -235,7 +234,7 @@ export function AppShell() {
     location.pathname,
     currentPageLabel,
     currentDomain,
-    isLabRoute,
+    isWorkspaceRoute,
     activeWorkspace,
     effectiveSlug,
     syncRouteTab,
@@ -273,11 +272,11 @@ export function AppShell() {
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <AppShellHeader
               currentPageLabel={currentPageLabel}
-              isLabRoute={isLabRoute}
+              isLabRoute={isWorkspaceRoute}
               activeWorkspace={activeWorkspace}
               sidebarCollapsed={effectiveSidebarCollapsed}
               onToggleSidebar={handleToggleSidebar}
-              onOpenMobileMenu={() => setMobileMenuOpen(true)}
+              onOpenMoreSheet={() => setMoreSheetOpen(true)}
               onOpenCommandPalette={() => setCommandOpen(true)}
             />
 
@@ -297,33 +296,33 @@ export function AppShell() {
               pathname={location.pathname}
               paletteHref={paletteHref}
               spriteHref={spriteHref}
+              audioHref={audioHref}
               reviewsHref={reviewsHref}
+              moreOpen={moreSheetOpen}
               hasUpdate={hasUpdate}
               pendingReviewCount={pendingReviewCount}
-              onOpenMore={() => setMobileMenuOpen(true)}
+              onOpenMore={() => setMoreSheetOpen(true)}
             />
           </div>
 
-          <AppShellMobileDrawer
-            open={mobileMenuOpen}
-            onOpenChange={setMobileMenuOpen}
+          <AppShellMoreSheet
+            open={moreSheetOpen}
+            onOpenChange={setMoreSheetOpen}
             pathname={location.pathname}
-            paletteHref={paletteHref}
             uiChromeHref={uiChromeHref}
-            spriteHref={spriteHref}
-            audioHref={audioHref}
             portraitHref={portraitHref}
             mediaQaHref={mediaQaHref}
-            reviewsHref={reviewsHref}
-            pendingReviewCount={pendingReviewCount}
             workspaces={workspaces}
             activeSlug={effectiveSlug}
+            workspaceContext={workspaceContextQuery.data}
+            onSwitchCheckout={(id) => switchCheckoutMutation.mutate(id)}
             onWorkspaceSelect={handleWorkspaceSelect}
             onRegisterWorkspace={handleRegisterWorkspace}
             onManageWorkspaces={handleManageWorkspaces}
             displayVersion={displayVersion}
             hasUpdate={hasUpdate}
             latestTag={latestTag}
+            daemon={daemonQuery.data}
             onOpenUpdateModal={() => setUpdateModalOpen(true)}
           />
 

@@ -15,6 +15,7 @@ import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
@@ -181,18 +182,27 @@ export function SpriteSandboxPage() {
     return (
       <>
         <AppResponsivePage measure="wide">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3.5 py-2.5 shadow-[var(--app-shadow-card)]">
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
-                <Film className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <h1 className="text-base font-semibold tracking-tight text-[var(--app-fg)]">
-                {t.sprite.title}
-              </h1>
-              {modeSwitcher}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">{headerActions}</div>
-          </div>
+          <StudioLabHeader
+            icon={Film}
+            title={t.sprite.title}
+            modeSwitcher={modeSwitcher}
+            primaryAction={{
+              key: 'new-sample',
+              label: createSampleMutation.isPending ? t.sprite.creatingSample : t.sprite.newSample,
+              icon: <Sparkles className="h-3.5 w-3.5" />,
+              disabled: !slug || createSampleMutation.isPending,
+              onClick: () => createSampleMutation.mutate(),
+            }}
+            secondaryActions={[
+              {
+                key: 'import-sprite',
+                label: t.sprite.importButton,
+                icon: <Upload className="h-3.5 w-3.5" />,
+                disabled: !slug,
+                onClick: () => setImportOpen(true),
+              },
+            ]}
+          />
 
           {observed.isError ? (
             <QueryErrorBanner

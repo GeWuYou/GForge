@@ -3,7 +3,7 @@
   "description": "Shared UI primitives, workbench shells, data tables, and design tokens reused across GForge Studio",
   "upstreamPackage": {
     "name": "@gewuyou/gkit-ui",
-    "version": "0.3.2",
+    "version": "0.4.0",
     "exports": [
       "WorkbenchUiProvider",
       "AppScrollArea",
@@ -11,6 +11,7 @@
       "WorkbenchTabStrip",
       "AppDataTable",
       "AppFloatingBatchBar",
+      "AppItemActionsMenu",
       "AppListPanel",
       "AppListFilterToolbar",
       "AppAppliedFilters",
@@ -73,7 +74,17 @@
     {
       "name": "StudioLabShell",
       "path": "frontend/src/components/layout/StudioLabShell.tsx",
-      "role": "Shared Studio Lab 3-tier layout shell with persistent H1 header, slot controls, centered empty state, and responsive inspector drawers"
+      "role": "Shared Studio Lab 3-tier layout shell with persistent H1 header, slot controls, centered empty state, collapsible mobile sidebar disclosure, and responsive inspector drawers"
+    },
+    {
+      "name": "StudioLabHeader",
+      "path": "frontend/src/components/layout/StudioLabHeader.tsx",
+      "role": "Unified responsive top bar for Studio Lab observed and QA views with mobile overflow menu collapsing via AppItemActionsMenu"
+    },
+    {
+      "name": "AppShellMoreSheet",
+      "path": "frontend/src/components/layout/AppShellMoreSheet.tsx",
+      "role": "Mobile bottom-sheet overflow navigation, workspace/checkout switcher, preferences, and daemon/update footer built on GKit Dialog mobileSheet"
     },
     {
       "name": "WorkbenchTabBar",

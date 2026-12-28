@@ -360,3 +360,113 @@ func TestListPaginationPresetsSearchSortAndBackwardCompat(t *testing.T) {
 		t.Fatalf("expected ErrInvalidInput for bad preset, got %v", err)
 	}
 }
+
+func TestListKindFilterKindCountsAndKindDomainSorting(t *testing.T) {
+	ctx := context.Background()
+	application, slug, _ := newTestAppWithWorkspace(t)
+	application.observeCache.setScanFunc(func(_ context.Context, _ string) (workspace.ObservedCatalog, error) {
+		return sampleObservedCatalog(), nil
+	})
+
+	// 1. Observed: kindCounts computed over preset/search-matched items BEFORE kind filter; case-insensitive kind match.
+	obsSheet, err := application.ListObservedAssetsPage(ctx, slug, ObservedListOptions{
+		ListQueryOptions: ListQueryOptions{
+			Kind: "SHEET",
+		},
+	})
+	if err != nil {
+		t.Fatalf("observed kind filter: %v", err)
+	}
+	if obsSheet.Total != 1 || len(obsSheet.Assets) != 1 || obsSheet.Assets[0].CanonicalID != "art:alpha_slime" {
+		t.Fatalf("expected 1 sheet asset art:alpha_slime, got total=%d assets=%+v", obsSheet.Total, obsSheet.Assets)
+	}
+	if obsSheet.KindCounts["sprite"] != 1 || obsSheet.KindCounts["sheet"] != 1 ||
+		obsSheet.KindCounts["audio_cue"] != 1 || obsSheet.KindCounts["ui_audit"] != 1 || len(obsSheet.KindCounts) != 4 {
+		t.Fatalf("expected pre-kind kindCounts for all 4 kinds, got %+v", obsSheet.KindCounts)
+	}
+
+	// 2. Observed: kindCounts reflect active preset filter (changed -> only sprite + audio_cue) before kind filter.
+	obsChangedKind, err := application.ListObservedAssetsPage(ctx, slug, ObservedListOptions{
+		ListQueryOptions: ListQueryOptions{
+			Preset: "changed",
+			Kind:   "audio_cue",
+		},
+	})
+	if err != nil {
+		t.Fatalf("observed preset+kind filter: %v", err)
+	}
+	if obsChangedKind.Total != 1 || obsChangedKind.Assets[0].CanonicalID != "audio:hit_01" {
+		t.Fatalf("expected audio:hit_01 for preset=changed&kind=audio_cue, got %+v", obsChangedKind.Assets)
+	}
+	if len(obsChangedKind.KindCounts) != 2 || obsChangedKind.KindCounts["sprite"] != 1 || obsChangedKind.KindCounts["audio_cue"] != 1 {
+		t.Fatalf("expected kindCounts restricted to preset=changed (sprite:1, audio_cue:1), got %+v", obsChangedKind.KindCounts)
+	}
+
+	// 3. Reviews: kind filter + pre-kind kindCounts with status/failedOnly filter.
+	revFailed, err := application.ListWorkspaceReviewsPage(ctx, slug, ReviewListOptions{
+		FailedOnly: true,
+		ListQueryOptions: ListQueryOptions{
+			Kind: "Sheet",
+		},
+	})
+	if err != nil {
+		t.Fatalf("reviews failedOnly+kind: %v", err)
+	}
+	if revFailed.Total != 1 || len(revFailed.Reviews) != 1 || revFailed.Reviews[0].TargetID != "art:alpha_slime" {
+		t.Fatalf("expected art:alpha_slime for failedOnly+kind=Sheet, got %+v", revFailed.Reviews)
+	}
+	if len(revFailed.KindCounts) != 2 || revFailed.KindCounts["sheet"] != 1 || revFailed.KindCounts["audio_cue"] != 1 {
+		t.Fatalf("expected pre-kind kindCounts for failed reviews (sheet:1, audio_cue:1), got %+v", revFailed.KindCounts)
+	}
+
+	// 4. Sorting by kind (asc/desc) and domain (asc/desc) with stable secondary tie-breaker by name/canonicalId.
+	byKindAsc, err := application.ListObservedAssetsPage(ctx, slug, ObservedListOptions{
+		ListQueryOptions: ListQueryOptions{Sort: "kind", Order: "asc"},
+	})
+	if err != nil {
+		t.Fatalf("observed sort=kind asc: %v", err)
+	}
+	gotKinds := []string{byKindAsc.Assets[0].Kind, byKindAsc.Assets[1].Kind, byKindAsc.Assets[2].Kind, byKindAsc.Assets[3].Kind}
+	wantKinds := []string{"audio_cue", "sheet", "sprite", "ui_audit"}
+	for i := range wantKinds {
+		if gotKinds[i] != wantKinds[i] {
+			t.Fatalf("observed sort=kind asc mismatch: got=%v want=%v", gotKinds, wantKinds)
+		}
+	}
+
+	byKindDesc, err := application.ListWorkspaceReviewsPage(ctx, slug, ReviewListOptions{
+		ListQueryOptions: ListQueryOptions{Sort: "kind", Order: "desc"},
+	})
+	if err != nil {
+		t.Fatalf("reviews sort=kind desc: %v", err)
+	}
+	if byKindDesc.Reviews[0].Kind != "ui_audit" || byKindDesc.Reviews[len(byKindDesc.Reviews)-1].Kind != "audio_cue" {
+		t.Fatalf("reviews sort=kind desc unexpected order: first=%s last=%s", byKindDesc.Reviews[0].Kind, byKindDesc.Reviews[len(byKindDesc.Reviews)-1].Kind)
+	}
+
+	byDomainAsc, err := application.ListObservedAssetsPage(ctx, slug, ObservedListOptions{
+		ListQueryOptions: ListQueryOptions{Sort: "domain", Order: "asc"},
+	})
+	if err != nil {
+		t.Fatalf("observed sort=domain asc: %v", err)
+	}
+	// Expected: audio (Bravo Hit), mediaqa (Charlie Title Screen), sprite (Alpha Slime, Zeta Hero by secondary name tie-breaker).
+	wantDomainIDs := []string{"audio:hit_01", "media:screen_01", "art:alpha_slime", "art:zeta_hero"}
+	for i, wantID := range wantDomainIDs {
+		if byDomainAsc.Assets[i].CanonicalID != wantID {
+			t.Fatalf("observed sort=domain asc[%d]=%s, want %s", i, byDomainAsc.Assets[i].CanonicalID, wantID)
+		}
+	}
+
+	byDomainReviews, err := application.ListWorkspaceReviewsPage(ctx, slug, ReviewListOptions{
+		ListQueryOptions: ListQueryOptions{Sort: "domain", Order: "asc"},
+	})
+	if err != nil {
+		t.Fatalf("reviews sort=domain asc: %v", err)
+	}
+	for i, wantID := range wantDomainIDs {
+		if byDomainReviews.Reviews[i].TargetID != wantID {
+			t.Fatalf("reviews sort=domain asc[%d]=%s, want %s", i, byDomainReviews.Reviews[i].TargetID, wantID)
+		}
+	}
+}

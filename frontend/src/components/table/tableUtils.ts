@@ -7,13 +7,16 @@ import type {
 } from '@/api/client'
 
 export type TablePreset = 'all' | 'changed' | 'unreviewed' | 'revise' | 'failed' | 'staged'
-export type TableSortKey = 'name' | 'status' | 'gate' | 'updated'
+export type TableSortKey = 'name' | 'status' | 'gate' | 'updated' | 'kind' | 'domain'
+export type TableSortOrder = 'asc' | 'desc'
 
 export interface AssetTableQueryState {
   search: string
   preset: TablePreset
   domainFilter: 'all' | AssetDomain
+  kindFilter?: string
   sortKey: TableSortKey
+  sortOrder?: TableSortOrder
   page: number
   pageSize: number
 }
@@ -43,7 +46,9 @@ export function mergeTableQuery(
     (patch.search !== undefined && patch.search !== prev.search) ||
     (patch.preset !== undefined && patch.preset !== prev.preset) ||
     (patch.domainFilter !== undefined && patch.domainFilter !== prev.domainFilter) ||
+    (patch.kindFilter !== undefined && patch.kindFilter !== prev.kindFilter) ||
     (patch.sortKey !== undefined && patch.sortKey !== prev.sortKey) ||
+    (patch.sortOrder !== undefined && patch.sortOrder !== prev.sortOrder) ||
     (patch.pageSize !== undefined && patch.pageSize !== prev.pageSize)
   return {
     ...prev,
@@ -218,12 +223,15 @@ export function filterAndSortRows(
     search: string
     preset: TablePreset
     domainFilter: 'all' | AssetDomain
+    kindFilter?: string
     sortKey: TableSortKey
+    sortOrder?: TableSortOrder
   },
 ): AssetTableRow[] {
   const q = opts.search.trim().toLowerCase()
   const filtered = rows.filter((row) => {
     if (opts.domainFilter !== 'all' && row.domain !== opts.domainFilter) return false
+    if (opts.kindFilter && opts.kindFilter !== 'all' && row.kind !== opts.kindFilter) return false
     if (opts.preset === 'changed' && (!row.gitStatus || row.gitStatus === 'clean')) return false
     if (opts.preset === 'unreviewed' && row.status !== 'pending') return false
     if (opts.preset === 'revise' && row.status !== 'revise') return false
@@ -246,18 +254,47 @@ export function filterAndSortRows(
     )
   })
 
+  const dir = opts.sortOrder === 'desc' ? -1 : 1
   return [...filtered].sort((a, b) => {
     if (opts.sortKey === 'gate') {
-      return b.failCount - a.failCount || a.name.localeCompare(b.name)
+      const cmp = b.failCount - a.failCount
+      if (cmp !== 0) return cmp * dir
+      return a.name.localeCompare(b.name)
     }
     if (opts.sortKey === 'status') {
-      return STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.name.localeCompare(b.name)
+      const cmp = STATUS_RANK[a.status] - STATUS_RANK[b.status]
+      if (cmp !== 0) return cmp * dir
+      return a.name.localeCompare(b.name)
     }
     if (opts.sortKey === 'updated') {
-      return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.name.localeCompare(b.name)
+      const cmp = (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
+      if (cmp !== 0) return cmp * dir
+      return a.name.localeCompare(b.name)
     }
-    return a.name.localeCompare(b.name)
+    if (opts.sortKey === 'kind') {
+      const cmp = (a.kind ?? '').localeCompare(b.kind ?? '')
+      if (cmp !== 0) return cmp * dir
+      return a.name.localeCompare(b.name)
+    }
+    if (opts.sortKey === 'domain') {
+      const cmp = a.domain.localeCompare(b.domain)
+      if (cmp !== 0) return cmp * dir
+      return a.name.localeCompare(b.name)
+    }
+    return a.name.localeCompare(b.name) * dir
   })
+}
+
+export function columnKeyToSortKey(colKey: string): TableSortKey {
+  if (colKey === 'asset') return 'name'
+  if (colKey === 'domain' || colKey === 'kind' || colKey === 'gate' || colKey === 'status') {
+    return colKey
+  }
+  return 'name'
+}
+
+export function sortKeyToColumnKey(sortKey: TableSortKey): string {
+  return sortKey === 'name' ? 'asset' : sortKey
 }
 
 export function buildAiRevisionCommand(slug: string, selected: readonly AssetTableRow[]): string {

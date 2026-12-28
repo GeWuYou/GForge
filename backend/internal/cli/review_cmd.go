@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 
 	"github.com/GeWuYou/GForge/internal/app"
@@ -47,8 +48,9 @@ func (rt *Runtime) runReviewList(ctx context.Context, args []string) error {
 	failedFlag := fs.Bool("failed", false, "only show assets with failing audit gates")
 	storeFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
 	qFlag := fs.String("q", "", "optional case-insensitive search substring")
+	kindFlag := fs.String("kind", "", "optional case-insensitive asset kind filter")
 	presetFlag := fs.String("preset", "", "optional preset filter: all|changed|unreviewed|revise|failed|staged")
-	sortFlag := fs.String("sort", "", "optional sort field: name|status|gate|updated")
+	sortFlag := fs.String("sort", "", "optional sort field: name|status|gate|updated|kind|domain")
 	orderFlag := fs.String("order", "", "optional sort order: asc|desc")
 	pageFlag := fs.Int("page", 0, "optional 1-based page number")
 	pageSizeFlag := fs.Int("page-size", 0, "optional page size (1..200)")
@@ -56,7 +58,8 @@ func (rt *Runtime) runReviewList(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	page, err := rt.App.ListWorkspaceReviewsPage(ctx, defaultWorkspaceArg(*wsFlag), app.ReviewListOptions{
+	target := defaultWorkspaceArg(*wsFlag)
+	opts := app.ReviewListOptions{
 		Domain:         *domainFlag,
 		Status:         *statusFlag,
 		ChangedOnly:    *changedFlag,
@@ -64,6 +67,7 @@ func (rt *Runtime) runReviewList(ctx context.Context, args []string) error {
 		ReviewStoreURI: *storeFlag,
 		ListQueryOptions: app.ListQueryOptions{
 			Query:    *qFlag,
+			Kind:     *kindFlag,
 			Preset:   *presetFlag,
 			Sort:     *sortFlag,
 			Order:    *orderFlag,
@@ -71,18 +75,67 @@ func (rt *Runtime) runReviewList(ctx context.Context, args []string) error {
 			PageSize: *pageSizeFlag,
 			Refresh:  *refreshFlag,
 		},
-	})
+	}
+	if rt.Remote != nil {
+		return rt.runReviewListRemote(ctx, target, opts, *jsonFlag)
+	}
+	page, err := rt.App.ListWorkspaceReviewsPage(ctx, target, opts)
 	if err != nil {
 		return err
 	}
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, page)
 	}
+	rt.printReviewPage(page)
+	return nil
+}
+
+func (rt *Runtime) runReviewListRemote(ctx context.Context, target string, opts app.ReviewListOptions, jsonOut bool) error {
+	raw, err := rt.fetchRemoteReviews(ctx, target, opts)
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		return rt.writeRawJSON(raw)
+	}
+	var page app.ReviewListPage
+	if json.Unmarshal(raw, &page) != nil {
+		return rt.writeRawJSON(raw)
+	}
+	rt.printReviewPage(page)
+	return nil
+}
+
+func (rt *Runtime) printReviewPage(page app.ReviewListPage) {
 	for _, it := range page.Reviews {
 		_, _ = fmt.Fprintf(rt.Stdout, "  %-9s %-28s status=%-8s git=%-9s audit=%v  %s\n",
 			it.Domain, it.TargetID, it.Status, it.GitStatus, it.AuditPassed, it.StudioPath)
 	}
-	return nil
+}
+
+func (rt *Runtime) fetchRemoteReviews(ctx context.Context, target string, opts app.ReviewListOptions) ([]byte, error) {
+	q := url.Values{}
+	if opts.Domain != "" {
+		q.Set("domain", opts.Domain)
+	}
+	if opts.Status != "" {
+		q.Set("status", opts.Status)
+	}
+	if opts.ChangedOnly {
+		q.Set("changedOnly", "true")
+	}
+	if opts.FailedOnly {
+		q.Set("failedOnly", "true")
+	}
+	if opts.ReviewStoreURI != "" {
+		q.Set("reviewStore", opts.ReviewStoreURI)
+	}
+	appendListQueryValues(q, opts.ListQueryOptions)
+	ep := fmt.Sprintf("/api/v1/workspaces/%s/reviews", url.PathEscape(target))
+	if enc := q.Encode(); enc != "" {
+		ep += "?" + enc
+	}
+	return rt.Remote.DoJSON(ctx, "GET", ep, nil)
 }
 
 func (rt *Runtime) runReviewSummary(ctx context.Context, args []string) error {
