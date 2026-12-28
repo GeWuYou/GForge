@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, RotateCcw, Save, Sparkles, Trash2 } from 'lucide-react'
+import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
+import { Plus, RotateCcw, Save, ScanFace, Sparkles, Table2, Trash2 } from 'lucide-react'
 import {
   getPortrait,
   listPortraits,
@@ -13,15 +14,13 @@ import {
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent } from '@/components/AppCard'
-import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppSelect } from '@/components/AppSelect'
-import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
 import { ConflictBanner } from '@/components/ConflictBanner'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { StudioLabShell } from '@/components/layout/StudioLabShell'
+import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
-import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
 import { ObservedCelStripPanel } from './ObservedCelStripPanel'
 import { PortraitGatePanel } from './PortraitGatePanel'
@@ -38,9 +37,6 @@ export function PortraitLabPage() {
     slug: string
     portraitId?: string
   }>()
-
-  const isLg = useMediaQuery('(min-width: 1024px)', true)
-  const is2xl = useMediaQuery('(min-width: 1440px)', true)
 
   const [draftSpec, setDraftSpec] = useState<PortraitRigSpec | null>(null)
   const [isDirty, setIsDirty] = useState(false)
@@ -106,6 +102,11 @@ export function PortraitLabPage() {
     [draftSpec, activeLayerIdx],
   )
 
+  const siblingLayerIds = useMemo(
+    () => (draftSpec?.layers ?? []).map((l) => l.id).filter((id) => id && id !== activeLayer?.id),
+    [draftSpec?.layers, activeLayer?.id],
+  )
+
   const createSampleMutation = useMutation({
     mutationFn: () => {
       const id = `portrait-${Date.now().toString(36).slice(-4)}`
@@ -113,6 +114,7 @@ export function PortraitLabPage() {
       return savePortrait(slug, id, spec)
     },
     onSuccess: (created) => {
+      setViewMode('managed')
       const nextId = created.spec.id ?? 'starter-portrait'
       void queryClient.invalidateQueries({ queryKey: ['portraits', slug] })
       void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
@@ -170,61 +172,64 @@ export function PortraitLabPage() {
   const handleSelectPortrait = (id: string) =>
     navigate(`/w/${encodeURIComponent(slug)}/portraits/${encodeURIComponent(id)}`)
 
-  const modeSwitcher =
-    observed.observedCount > 0 ? (
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
-        <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
-          {(['observed', 'managed'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setViewMode(m)}
-              className={cn(
-                'cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium',
-                effectiveView === m
-                  ? 'bg-[var(--app-primary)] text-[var(--app-on-primary)]'
-                  : 'text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-              )}
-            >
-              {m === 'observed'
-                ? `${t.observed.modeObserved} (${observed.observedCount})`
-                : `${t.observed.modeManaged} (${portraits.length})`}
-            </button>
-          ))}
-        </div>
-      </div>
-    ) : null
+  const modeSwitcher = (
+    <ObservedModeSwitch
+      inline
+      effectiveView={effectiveView}
+      observedCount={observed.observedCount}
+      managedCount={portraits.length}
+      onChange={setViewMode}
+    />
+  )
 
   if (effectiveView === 'observed') {
     return (
-      <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
-        <div className="mx-auto max-w-7xl space-y-3 p-4 sm:p-6">
-          {modeSwitcher}
-          {observed.isError ? (
-            <QueryErrorBanner
-              error={observed.error}
-              title={t.errorBoundary.queryFailed}
-              retryLabel={t.errorBoundary.queryRetry}
-              onRetry={observed.refetch}
-            />
-          ) : null}
-          <ObservedCelStripPanel
-            workspaceSlug={slug}
-            rows={observed.rows}
-            loading={observed.isLoading}
-            serverMode={observed.serverMode}
-            onUpdateRow={observed.onUpdateRow}
-            onBatchUpdate={observed.onBatchUpdate}
-            onCopySuccess={observed.onCopySuccess}
-          />
+      <AppResponsivePage measure="wide">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3.5 py-2.5 shadow-[var(--app-shadow-card)]">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
+              <ScanFace className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h1 className="text-base font-semibold tracking-tight text-[var(--app-fg)]">
+              {t.portrait.title}
+            </h1>
+            {modeSwitcher}
+          </div>
+          <AppButton
+            size="sm"
+            variant="soft"
+            disabled={!slug || createSampleMutation.isPending}
+            onClick={() => createSampleMutation.mutate()}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
+          </AppButton>
         </div>
-      </AppScrollArea>
+
+        {observed.isError ? (
+          <QueryErrorBanner
+            error={observed.error}
+            title={t.errorBoundary.queryFailed}
+            retryLabel={t.errorBoundary.queryRetry}
+            onRetry={observed.refetch}
+          />
+        ) : null}
+
+        <ObservedCelStripPanel
+          workspaceSlug={slug}
+          rows={observed.rows}
+          loading={observed.isLoading}
+          serverMode={observed.serverMode}
+          onUpdateRow={observed.onUpdateRow}
+          onBatchUpdate={observed.onBatchUpdate}
+          onCopySuccess={observed.onCopySuccess}
+        />
+      </AppResponsivePage>
     )
   }
 
   const toolbar = draftSpec ? (
     <div className="space-y-2">
-      {modeSwitcher}
       {hasConflict ? (
         <ConflictBanner
           onKeepLocal={() => setHasConflict(false)}
@@ -271,20 +276,9 @@ export function PortraitLabPage() {
   const layerSidebar = (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-1">
-          <span className="text-xs font-semibold text-[var(--app-fg-muted)]">
-            {t.portrait.selectRig}
-          </span>
-          <AppButton
-            size="sm"
-            variant="soft"
-            disabled={!slug || createSampleMutation.isPending}
-            onClick={() => createSampleMutation.mutate()}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
-          </AppButton>
-        </div>
+        <span className="text-xs font-semibold text-[var(--app-fg-muted)]">
+          {t.portrait.selectRig}
+        </span>
         {portraits.length > 0 ? (
           <AppSelect
             layout="field"
@@ -297,11 +291,7 @@ export function PortraitLabPage() {
               hint: `${p.layerCount}L`,
             }))}
           />
-        ) : (
-          <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3 text-xs text-[var(--app-fg-muted)]">
-            {t.portrait.noRigs}
-          </div>
-        )}
+        ) : null}
       </div>
 
       {draftSpec ? (
@@ -359,16 +349,14 @@ export function PortraitLabPage() {
 
   const stageSection = draftSpec ? (
     <PortraitRigCanvas rig={draftSpec} activeLayerId={activeLayer?.id ?? ''} />
-  ) : (
-    <AppCard>
-      <AppCardContent className="py-12 text-center text-sm text-[var(--app-fg-muted)]">
-        {portraitsQuery.isLoading || detailQuery.isLoading ? t.app.loading : t.portrait.noRigs}
-      </AppCardContent>
-    </AppCard>
-  )
+  ) : null
 
   const editorSection = activeLayer ? (
-    <PortraitLayerEditor layer={activeLayer} onUpdateLayer={updateActiveLayer} />
+    <PortraitLayerEditor
+      layer={activeLayer}
+      siblingLayerIds={siblingLayerIds}
+      onUpdateLayer={updateActiveLayer}
+    />
   ) : null
 
   const gateSection =
@@ -382,76 +370,75 @@ export function PortraitLabPage() {
       />
     ) : null
 
-  if (!isLg) {
-    return (
-      <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
-        <div className="space-y-4 p-3 sm:p-4">
-          <AppCard>
-            <AppCardContent className="p-3">{layerSidebar}</AppCardContent>
-          </AppCard>
-          {toolbar}
-          {stageSection}
-          {draftSpec && activeLayer ? (
-            <AppTabs value={mobileTab} onValueChange={setMobileTab} className="space-y-3">
-              <AppTabsList className="grid w-full grid-cols-2">
-                <AppTabsTrigger value="editor">{t.portrait.tabEditor}</AppTabsTrigger>
-                <AppTabsTrigger value="gates">{t.portrait.tabGates}</AppTabsTrigger>
-              </AppTabsList>
-              <AppTabsContent value="editor">{editorSection}</AppTabsContent>
-              <AppTabsContent value="gates">{gateSection}</AppTabsContent>
-            </AppTabs>
-          ) : null}
-        </div>
-      </AppScrollArea>
-    )
-  }
-
-  if (!is2xl) {
-    return (
-      <div className="grid h-full w-full grid-cols-[minmax(0,1fr)_360px] overflow-hidden">
-        <AppScrollArea className="h-full bg-[var(--app-bg)]">
-          <div className="space-y-4 p-4">{stageSection}</div>
-        </AppScrollArea>
-        <AppScrollArea className="h-full border-l border-[var(--app-border)] bg-[var(--app-surface)]">
-          <div className="space-y-4 p-4">
-            {toolbar}
-            <AppTabs value={compactTab} onValueChange={setCompactTab} className="space-y-3">
-              <AppTabsList className="grid w-full grid-cols-3">
-                <AppTabsTrigger value="layers">{t.portrait.tabLayers}</AppTabsTrigger>
-                <AppTabsTrigger value="editor">{t.portrait.tabEditor}</AppTabsTrigger>
-                <AppTabsTrigger value="gates">{t.portrait.tabGates}</AppTabsTrigger>
-              </AppTabsList>
-              <AppTabsContent value="layers">{layerSidebar}</AppTabsContent>
-              <AppTabsContent value="editor">{editorSection}</AppTabsContent>
-              <AppTabsContent value="gates">{gateSection}</AppTabsContent>
-            </AppTabs>
-          </div>
-        </AppScrollArea>
-      </div>
-    )
-  }
-
   return (
-    <div className="grid h-full w-full grid-cols-[260px_minmax(520px,1fr)_372px] overflow-hidden">
-      <AppScrollArea className="h-full border-r border-[var(--app-border)] bg-[var(--app-surface)]">
-        <div className="p-4">{layerSidebar}</div>
-      </AppScrollArea>
-      <AppScrollArea className="h-full bg-[var(--app-bg)]">
-        <div className="space-y-4 p-4">{stageSection}</div>
-      </AppScrollArea>
-      <AppScrollArea className="h-full border-l border-[var(--app-border)] bg-[var(--app-surface)]">
-        <div className="space-y-4 p-4">
-          {toolbar}
-          <AppTabs value={wideTab} onValueChange={setWideTab} className="space-y-3">
-            <AppTabsList className="grid w-full grid-cols-2">
-              <AppTabsTrigger value="editor">{t.portrait.tabEditor}</AppTabsTrigger>
-              <AppTabsTrigger value="gates">{t.portrait.tabGates}</AppTabsTrigger>
-            </AppTabsList>
-            <AppTabsContent value="editor">{editorSection}</AppTabsContent>
-            <AppTabsContent value="gates">{gateSection}</AppTabsContent>
-          </AppTabs>
-        </div>
-      </AppScrollArea>
-    </div>
+    <StudioLabShell
+      title={t.portrait.title}
+      icon={ScanFace}
+      headerControls={modeSwitcher}
+      headerActions={
+        <AppButton
+          size="sm"
+          variant="soft"
+          disabled={!slug || createSampleMutation.isPending}
+          onClick={() => createSampleMutation.mutate()}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
+        </AppButton>
+      }
+      isLoading={portraitsQuery.isLoading || (Boolean(selectedPortraitId) && detailQuery.isLoading)}
+      isEmpty={!draftSpec}
+      emptyState={
+        <EmptyState
+          size="lg"
+          tone="primary"
+          reserve
+          icon={ScanFace}
+          title={t.portrait.noRigs}
+          description={t.portrait.noRigsDesc}
+          action={
+            <AppButton
+              size="sm"
+              variant="primary"
+              disabled={!slug || createSampleMutation.isPending}
+              onClick={() => createSampleMutation.mutate()}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
+            </AppButton>
+          }
+          secondaryAction={
+            observed.observedCount > 0 ? (
+              <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
+                <Table2 className="h-3.5 w-3.5" />
+                {`${t.observed.switchToObserved} (${observed.observedCount})`}
+              </AppButton>
+            ) : undefined
+          }
+        />
+      }
+      sidebar={layerSidebar}
+      stage={stageSection}
+      toolbar={toolbar}
+      mobileTabValue={mobileTab}
+      onMobileTabChange={setMobileTab}
+      mobileTabs={[
+        { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
+        { value: 'gates', label: t.portrait.tabGates, content: gateSection },
+      ]}
+      compactTabValue={compactTab}
+      onCompactTabChange={setCompactTab}
+      compactTabs={[
+        { value: 'layers', label: t.portrait.tabLayers, content: layerSidebar },
+        { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
+        { value: 'gates', label: t.portrait.tabGates, content: gateSection },
+      ]}
+      wideTabValue={wideTab}
+      onWideTabChange={setWideTab}
+      wideTabs={[
+        { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
+        { value: 'gates', label: t.portrait.tabGates, content: gateSection },
+      ]}
+    />
   )
 }

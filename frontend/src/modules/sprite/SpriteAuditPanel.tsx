@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Textarea, Tooltip } from '@gewuyou/gkit-ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
@@ -272,21 +273,19 @@ export function SpriteAuditPanel({
                     </div>
                     <div className="flex h-14 items-end gap-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
                       {walkAudit.legSpansPx.map((span, idx) => (
-                        <div
-                          key={idx}
-                          className="flex flex-1 flex-col items-center justify-end gap-0.5"
-                          title={`#${idx}: ${span}px`}
-                        >
-                          <div
-                            className="w-full rounded-t bg-[var(--app-primary)]"
-                            style={{
-                              height: `${Math.max(12, Math.round((span / maxSpan) * 34))}px`,
-                            }}
-                          />
-                          <span className="font-mono text-[9px] text-[var(--app-fg-faint)]">
-                            {span}
-                          </span>
-                        </div>
+                        <Tooltip key={idx} content={`#${idx}: ${span}px`}>
+                          <div className="flex flex-1 flex-col items-center justify-end gap-0.5">
+                            <div
+                              className="w-full rounded-t bg-[var(--app-primary)]"
+                              style={{
+                                height: `${Math.max(12, Math.round((span / maxSpan) * 34))}px`,
+                              }}
+                            />
+                            <span className="font-mono text-[9px] text-[var(--app-fg-faint)]">
+                              {span}
+                            </span>
+                          </div>
+                        </Tooltip>
                       ))}
                     </div>
                   </div>
@@ -381,13 +380,13 @@ export function SpriteAuditPanel({
                 label: t.palette.feedbackStatuses[status],
               }))}
             />
-            <textarea
+            <Textarea
               rows={3}
               aria-label={t.palette.feedbackNotes}
               value={fbNotes}
               onChange={(e) => setFbNotes(e.target.value)}
               placeholder={t.sprite.feedbackNotesPlaceholder}
-              className="w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] p-2.5 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+              className="text-xs"
             />
             <AppButton
               variant="soft"

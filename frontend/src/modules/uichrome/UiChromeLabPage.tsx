@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Plus, RotateCcw, Save, Sparkles, Trash2 } from 'lucide-react'
+import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
+import { Copy, Layers, Plus, RotateCcw, Save, Sparkles, Table2, Trash2 } from 'lucide-react'
 import {
   getPalette,
   getUiChrome,
@@ -16,16 +17,13 @@ import {
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent } from '@/components/AppCard'
-import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppSelect } from '@/components/AppSelect'
-import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
 import { ConflictBanner } from '@/components/ConflictBanner'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
-import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
 import { ChromeAuditExportPanel } from './ChromeAuditExportPanel'
 import { ChromePlateEditor } from './ChromePlateEditor'
@@ -39,8 +37,6 @@ export function UiChromeLabPage() {
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
   const { slug = '', chromeId: routeChromeId } = useParams<{ slug: string; chromeId?: string }>()
-  const isLg = useMediaQuery('(min-width: 1024px)', true)
-  const is2xl = useMediaQuery('(min-width: 1440px)', true)
   const [draftSpec, setDraftSpec] = useState<UiChromeSpec | null>(null)
   const [isDirty, setIsDirty] = useState(false)
   const [hasConflict, setHasConflict] = useState(false)
@@ -131,12 +127,14 @@ export function UiChromeLabPage() {
       return saveUiChrome(slug, id, spec)
     },
     onSuccess: (created) => {
+      setViewMode('managed')
       void queryClient.invalidateQueries({ queryKey: ['ui-chromes', slug] })
       void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/ui-chrome/${encodeURIComponent(created.spec.id)}`)
     },
     onError: (err: Error) => showToast('error', err.message),
   })
+
   const saveMutation = useMutation({
     mutationFn: (spec: UiChromeSpec) => saveUiChrome(slug, spec.id, spec),
     onSuccess: (saved) => {
@@ -149,6 +147,7 @@ export function UiChromeLabPage() {
     },
     onError: (err: Error) => showToast('error', err.message),
   })
+
   const mutateSpec = (updater: (prev: UiChromeSpec) => UiChromeSpec) => {
     setDraftSpec((prev) => {
       if (!prev) return prev
@@ -156,6 +155,7 @@ export function UiChromeLabPage() {
       return updater(prev)
     })
   }
+
   const updateActivePlate = (patch: Partial<UiChromePlateSpec>) => {
     if (!activePlate) return
     mutateSpec((prev) => ({
@@ -199,8 +199,10 @@ export function UiChromeLabPage() {
 
   const handleSelectChrome = (id: string) =>
     navigate(`/w/${encodeURIComponent(slug)}/ui-chrome/${encodeURIComponent(id)}`)
+
   const modeSwitcher = (
     <ObservedModeSwitch
+      inline
       effectiveView={effectiveView}
       observedCount={observed.observedCount}
       managedCount={chromes.length}
@@ -210,28 +212,47 @@ export function UiChromeLabPage() {
 
   if (effectiveView === 'observed') {
     return (
-      <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
-        <div className="mx-auto max-w-7xl space-y-3 p-4 sm:p-6">
-          {modeSwitcher}
-          {observed.isError && (
-            <QueryErrorBanner
-              error={observed.error}
-              title={t.errorBoundary.queryFailed}
-              retryLabel={t.errorBoundary.queryRetry}
-              onRetry={observed.refetch}
-            />
-          )}
-          <ObservedNineSlicePanel
-            workspaceSlug={slug}
-            rows={observed.rows}
-            loading={observed.isLoading}
-            serverMode={observed.serverMode}
-            onUpdateRow={observed.onUpdateRow}
-            onBatchUpdate={observed.onBatchUpdate}
-            onCopySuccess={observed.onCopySuccess}
-          />
+      <AppResponsivePage measure="wide">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] px-3.5 py-2.5 shadow-[var(--app-shadow-card)]">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
+              <Layers className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h1 className="text-base font-semibold tracking-tight text-[var(--app-fg)]">
+              {t.uiChrome.title}
+            </h1>
+            {modeSwitcher}
+          </div>
+          <AppButton
+            size="sm"
+            variant="soft"
+            disabled={!slug || createSampleMutation.isPending}
+            onClick={() => createSampleMutation.mutate()}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
+          </AppButton>
         </div>
-      </AppScrollArea>
+
+        {observed.isError ? (
+          <QueryErrorBanner
+            error={observed.error}
+            title={t.errorBoundary.queryFailed}
+            retryLabel={t.errorBoundary.queryRetry}
+            onRetry={observed.refetch}
+          />
+        ) : null}
+
+        <ObservedNineSlicePanel
+          workspaceSlug={slug}
+          rows={observed.rows}
+          loading={observed.isLoading}
+          serverMode={observed.serverMode}
+          onUpdateRow={observed.onUpdateRow}
+          onBatchUpdate={observed.onBatchUpdate}
+          onCopySuccess={observed.onCopySuccess}
+        />
+      </AppResponsivePage>
     )
   }
 
@@ -244,7 +265,6 @@ export function UiChromeLabPage() {
 
   const toolbar = draftSpec ? (
     <div className="space-y-2">
-      {modeSwitcher}
       {hasConflict ? (
         <ConflictBanner onKeepLocal={() => setHasConflict(false)} onReloadDisk={resetToDisk} />
       ) : null}
@@ -279,20 +299,9 @@ export function UiChromeLabPage() {
   const plateSidebar = (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-[var(--app-fg-muted)]">
-            {t.uiChrome.selectChrome}
-          </span>
-          <AppButton
-            size="sm"
-            variant="soft"
-            disabled={!slug || createSampleMutation.isPending}
-            onClick={() => createSampleMutation.mutate()}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
-          </AppButton>
-        </div>
+        <span className="text-xs font-semibold text-[var(--app-fg-muted)]">
+          {t.uiChrome.selectChrome}
+        </span>
         {chromes.length > 0 ? (
           <AppSelect
             layout="field"
@@ -305,11 +314,7 @@ export function UiChromeLabPage() {
               hint: `${c.plateCount}`,
             }))}
           />
-        ) : (
-          <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3 text-xs text-[var(--app-fg-muted)]">
-            {t.uiChrome.noChromes}
-          </div>
-        )}
+        ) : null}
       </div>
 
       {draftSpec ? (
@@ -386,13 +391,7 @@ export function UiChromeLabPage() {
         activeState={activeState}
         onActiveStateChange={setActiveState}
       />
-    ) : (
-      <AppCard>
-        <AppCardContent className="py-12 text-center text-sm text-[var(--app-fg-muted)]">
-          {chromesQuery.isLoading || detailQuery.isLoading ? t.app.loading : t.uiChrome.noChromes}
-        </AppCardContent>
-      </AppCard>
-    )
+    ) : null
 
   const editorSection =
     draftSpec && activePlate ? (
@@ -419,76 +418,75 @@ export function UiChromeLabPage() {
       />
     ) : null
 
-  if (!isLg) {
-    return (
-      <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
-        <div className="space-y-4 p-3 sm:p-4">
-          <AppCard>
-            <AppCardContent className="p-3">{plateSidebar}</AppCardContent>
-          </AppCard>
-          {toolbar}
-          {previewSection}
-          {draftSpec && activePlate ? (
-            <AppTabs value={mobileTab} onValueChange={setMobileTab} className="space-y-3">
-              <AppTabsList className="grid w-full grid-cols-2">
-                <AppTabsTrigger value="props">{t.uiChrome.tabProps}</AppTabsTrigger>
-                <AppTabsTrigger value="audit">{t.uiChrome.tabAuditExport}</AppTabsTrigger>
-              </AppTabsList>
-              <AppTabsContent value="props">{editorSection}</AppTabsContent>
-              <AppTabsContent value="audit">{auditExportSection}</AppTabsContent>
-            </AppTabs>
-          ) : null}
-        </div>
-      </AppScrollArea>
-    )
-  }
-
-  if (!is2xl) {
-    return (
-      <div className="grid h-full w-full grid-cols-[minmax(0,1fr)_360px] overflow-hidden">
-        <AppScrollArea className="h-full bg-[var(--app-bg)]">
-          <div className="space-y-4 p-4">{previewSection}</div>
-        </AppScrollArea>
-        <AppScrollArea className="h-full border-l border-[var(--app-border)] bg-[var(--app-surface)]">
-          <div className="space-y-4 p-4">
-            {toolbar}
-            <AppTabs value={compactTab} onValueChange={setCompactTab} className="space-y-3">
-              <AppTabsList className="grid w-full grid-cols-3">
-                <AppTabsTrigger value="plates">{t.uiChrome.tabPlates}</AppTabsTrigger>
-                <AppTabsTrigger value="props">{t.uiChrome.tabProps}</AppTabsTrigger>
-                <AppTabsTrigger value="audit">{t.uiChrome.tabAuditExport}</AppTabsTrigger>
-              </AppTabsList>
-              <AppTabsContent value="plates">{plateSidebar}</AppTabsContent>
-              <AppTabsContent value="props">{editorSection}</AppTabsContent>
-              <AppTabsContent value="audit">{auditExportSection}</AppTabsContent>
-            </AppTabs>
-          </div>
-        </AppScrollArea>
-      </div>
-    )
-  }
-
   return (
-    <div className="grid h-full w-full grid-cols-[260px_minmax(520px,1fr)_372px] overflow-hidden">
-      <AppScrollArea className="h-full border-r border-[var(--app-border)] bg-[var(--app-surface)]">
-        <div className="p-4">{plateSidebar}</div>
-      </AppScrollArea>
-      <AppScrollArea className="h-full bg-[var(--app-bg)]">
-        <div className="space-y-4 p-4">{previewSection}</div>
-      </AppScrollArea>
-      <AppScrollArea className="h-full border-l border-[var(--app-border)] bg-[var(--app-surface)]">
-        <div className="space-y-4 p-4">
-          {toolbar}
-          <AppTabs value={wideTab} onValueChange={setWideTab} className="space-y-3">
-            <AppTabsList className="grid w-full grid-cols-2">
-              <AppTabsTrigger value="props">{t.uiChrome.tabProps}</AppTabsTrigger>
-              <AppTabsTrigger value="audit">{t.uiChrome.tabAuditExport}</AppTabsTrigger>
-            </AppTabsList>
-            <AppTabsContent value="props">{editorSection}</AppTabsContent>
-            <AppTabsContent value="audit">{auditExportSection}</AppTabsContent>
-          </AppTabs>
-        </div>
-      </AppScrollArea>
-    </div>
+    <StudioLabShell
+      title={t.uiChrome.title}
+      icon={Layers}
+      headerControls={modeSwitcher}
+      headerActions={
+        <AppButton
+          size="sm"
+          variant="soft"
+          disabled={!slug || createSampleMutation.isPending}
+          onClick={() => createSampleMutation.mutate()}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
+        </AppButton>
+      }
+      isLoading={chromesQuery.isLoading || (Boolean(selectedChromeId) && detailQuery.isLoading)}
+      isEmpty={!draftSpec || !activePlate}
+      emptyState={
+        <EmptyState
+          size="lg"
+          tone="primary"
+          reserve
+          icon={Layers}
+          title={t.uiChrome.noChromes}
+          description={t.uiChrome.noChromesDesc}
+          action={
+            <AppButton
+              size="sm"
+              variant="primary"
+              disabled={!slug || createSampleMutation.isPending}
+              onClick={() => createSampleMutation.mutate()}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
+            </AppButton>
+          }
+          secondaryAction={
+            observed.observedCount > 0 ? (
+              <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
+                <Table2 className="h-3.5 w-3.5" />
+                {`${t.observed.switchToObserved} (${observed.observedCount})`}
+              </AppButton>
+            ) : undefined
+          }
+        />
+      }
+      sidebar={plateSidebar}
+      stage={previewSection}
+      toolbar={toolbar}
+      mobileTabValue={mobileTab}
+      onMobileTabChange={setMobileTab}
+      mobileTabs={[
+        { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
+        { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
+      ]}
+      compactTabValue={compactTab}
+      onCompactTabChange={setCompactTab}
+      compactTabs={[
+        { value: 'plates', label: t.uiChrome.tabPlates, content: plateSidebar },
+        { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
+        { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
+      ]}
+      wideTabValue={wideTab}
+      onWideTabChange={setWideTab}
+      wideTabs={[
+        { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
+        { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
+      ]}
+    />
   )
 }

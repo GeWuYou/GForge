@@ -69,13 +69,15 @@ describe('ResponsiveShell components', () => {
     const onManageAll = vi.fn()
 
     const { rerender } = render(
-      <WorkspaceSwitcher
-        workspaces={sampleWorkspaces}
-        activeSlug="alpha-game"
-        onSelect={onSelect}
-        onRegister={onRegister}
-        onManageAll={onManageAll}
-      />,
+      <Tooltip.Provider>
+        <WorkspaceSwitcher
+          workspaces={sampleWorkspaces}
+          activeSlug="alpha-game"
+          onSelect={onSelect}
+          onRegister={onRegister}
+          onManageAll={onManageAll}
+        />
+      </Tooltip.Provider>,
     )
 
     const trigger = screen.getByTestId('workspace-switcher')
@@ -93,14 +95,16 @@ describe('ResponsiveShell components', () => {
 
     // Collapsed mode renders monogram avatar trigger
     rerender(
-      <WorkspaceSwitcher
-        workspaces={sampleWorkspaces}
-        activeSlug="beta-game"
-        collapsed
-        onSelect={onSelect}
-        onRegister={onRegister}
-        onManageAll={onManageAll}
-      />,
+      <Tooltip.Provider>
+        <WorkspaceSwitcher
+          workspaces={sampleWorkspaces}
+          activeSlug="beta-game"
+          collapsed
+          onSelect={onSelect}
+          onRegister={onRegister}
+          onManageAll={onManageAll}
+        />
+      </Tooltip.Provider>,
     )
     const collapsedTrigger = screen.getByTestId('workspace-switcher')
     expect(collapsedTrigger).toHaveTextContent('BP')
@@ -111,17 +115,19 @@ describe('ResponsiveShell components', () => {
 
   it('AppShellHeader contains no workspace-switcher select and renders workspace breadcrumb on lab routes', () => {
     render(
-      <MemoryRouter>
-        <AppShellHeader
-          currentPageLabel="Palette Lab"
-          isLabRoute
-          activeWorkspace={sampleWorkspaces[0]}
-          sidebarCollapsed={false}
-          onToggleSidebar={vi.fn()}
-          onOpenMobileMenu={vi.fn()}
-          onOpenCommandPalette={vi.fn()}
-        />
-      </MemoryRouter>,
+      <Tooltip.Provider>
+        <MemoryRouter>
+          <AppShellHeader
+            currentPageLabel="Palette Lab"
+            isLabRoute
+            activeWorkspace={sampleWorkspaces[0]}
+            sidebarCollapsed={false}
+            onToggleSidebar={vi.fn()}
+            onOpenMobileMenu={vi.fn()}
+            onOpenCommandPalette={vi.fn()}
+          />
+        </MemoryRouter>
+      </Tooltip.Provider>,
     )
 
     expect(screen.queryByTestId('workspace-switcher')).toBeNull()

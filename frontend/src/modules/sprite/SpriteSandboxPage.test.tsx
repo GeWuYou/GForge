@@ -1,3 +1,4 @@
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -102,13 +103,17 @@ function renderSpriteSandbox(width = 1600) {
   mockViewport(width)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/w/demo-game/sprites/scout-sheet']}>
-        <Routes>
-          <Route path="/w/:slug/sprites/:spriteId" element={<SpriteSandboxPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <TooltipProvider>
+      <WorkbenchUiProvider locale="en">
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/w/demo-game/sprites/scout-sheet']}>
+            <Routes>
+              <Route path="/w/:slug/sprites/:spriteId" element={<SpriteSandboxPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </WorkbenchUiProvider>
+    </TooltipProvider>,
   )
 }
 

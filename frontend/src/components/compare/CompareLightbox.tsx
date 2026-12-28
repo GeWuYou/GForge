@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AppSegmentedControl } from '@gewuyou/gkit-ui'
 import { Check, Eye, RotateCcw, X } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
@@ -11,7 +12,6 @@ import {
 } from '@/components/AppDialog'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppSlider } from '@/components/AppSlider'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { BackdropSwitcher, getBackdropStyle, type PreviewBackdrop } from './BackdropSwitcher'
 
@@ -156,7 +156,13 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
 
   const imgStyle =
     zoom === 'fit'
-      ? { maxWidth: '100%', maxHeight: '52vh', imageRendering: 'pixelated' as const }
+      ? {
+          minHeight: '140px',
+          maxWidth: '100%',
+          maxHeight: '52vh',
+          objectFit: 'contain' as const,
+          imageRendering: 'pixelated' as const,
+        }
       : {
           transform: `scale(${zoom})`,
           transformOrigin: 'center center',
@@ -165,7 +171,7 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
 
   return (
     <AppDialog open={open} onOpenChange={onOpenChange}>
-      <AppDialogContent closeLabel={t.app.close} className="sm:max-w-5xl">
+      <AppDialogContent closeLabel={t.app.close} size="5xl">
         <AppDialogHeader>
           <AppDialogTitle className="flex flex-wrap items-center gap-2 pr-8">
             <span>{target?.name ?? t.compare.title}</span>
@@ -178,60 +184,44 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
         </AppDialogHeader>
 
         {target ? (
-          <div className="space-y-3">
-            {/* Controls Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-3 space-y-3">
+            {/* Single-Row Controls Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)]/50 p-2">
               {!isAudio && !isVideo ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
-                    {(
-                      [
-                        { id: 'side-by-side', label: t.compare.modeSideBySide },
-                        { id: 'split', label: t.compare.modeSplit },
-                        { id: 'flicker', label: t.compare.modeFlicker },
-                        { id: 'diff', label: t.compare.modeDiff },
-                      ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setMode(m.id)}
-                        className={cn(
-                          'cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                          mode === m.id
-                            ? 'bg-[var(--app-primary)] text-[var(--app-on-primary)]'
-                            : 'text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-                        )}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <AppSegmentedControl
+                    size="xs"
+                    scrollable
+                    value={mode}
+                    onValueChange={setMode}
+                    options={[
+                      { value: 'side-by-side', label: t.compare.modeSideBySide },
+                      { value: 'split', label: t.compare.modeSplit },
+                      { value: 'flicker', label: t.compare.modeFlicker },
+                      { value: 'diff', label: t.compare.modeDiff },
+                    ]}
+                  />
                   <BackdropSwitcher value={backdrop} onChange={setBackdrop} />
-                  <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
-                    {(['fit', 1, 2, 4] as const).map((z) => (
-                      <button
-                        key={String(z)}
-                        type="button"
-                        onClick={() => setZoom(z)}
-                        className={cn(
-                          'cursor-pointer rounded-md px-2 py-1 font-mono text-[11px]',
-                          zoom === z
-                            ? 'bg-[var(--app-surface)] text-[var(--app-fg)]'
-                            : 'text-[var(--app-fg-muted)]',
-                        )}
-                      >
-                        {z === 'fit' ? t.compare.zoomFit : `${z}x`}
-                      </button>
-                    ))}
-                  </div>
+                  <AppSegmentedControl
+                    size="xs"
+                    value={String(zoom)}
+                    onValueChange={(val) =>
+                      setZoom(val === 'fit' ? 'fit' : (Number(val) as ZoomLevel))
+                    }
+                    options={[
+                      { value: 'fit', label: t.compare.zoomFit },
+                      { value: '1', label: '1x' },
+                      { value: '2', label: '2x' },
+                      { value: '4', label: '4x' },
+                    ]}
+                  />
                 </div>
               ) : (
                 <div />
               )}
 
               {onVerdict ? (
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <AppButton size="sm" variant="soft" onClick={() => onVerdict('approved')}>
                     <Check className="h-3.5 w-3.5" />
                     {t.verdictBar.approve}
@@ -281,38 +271,48 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
               </div>
             ) : mode === 'side-by-side' ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <AppBadge tone="neutral">{t.compare.beforeHead}</AppBadge>
+                <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
+                  <div className="flex items-center justify-between border-b border-[var(--app-border)] px-3 py-2">
+                    <AppBadge tone="neutral">{t.compare.beforeHead}</AppBadge>
+                  </div>
                   <AppScrollArea
                     orientation="both"
-                    className="h-[280px] rounded-lg border border-[var(--app-border)]"
-                    viewportClassName="flex items-center justify-center p-4"
+                    className="h-[320px]"
                     style={getBackdropStyle(backdrop)}
                   >
-                    {hasHead ? (
-                      <img
-                        src={target.headPreviewUrl}
-                        alt={t.compare.beforeHead}
-                        style={imgStyle}
-                      />
-                    ) : (
-                      <span className="rounded bg-[var(--app-surface)] px-2.5 py-1 text-xs text-[var(--app-fg-muted)]">
-                        {t.compare.noHeadBaseline}
-                      </span>
-                    )}
+                    <div className="flex min-h-[320px] min-w-full items-center justify-center p-4">
+                      {hasHead ? (
+                        <img
+                          src={target.headPreviewUrl}
+                          alt={t.compare.beforeHead}
+                          style={imgStyle}
+                        />
+                      ) : (
+                        <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-1.5 text-xs text-[var(--app-fg-muted)] shadow-xs">
+                          {t.compare.noHeadBaseline}
+                        </span>
+                      )}
+                    </div>
                   </AppScrollArea>
                 </div>
-                <div className="space-y-1.5">
-                  <AppBadge tone="primary">{t.compare.afterCurrent}</AppBadge>
+                <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
+                  <div className="flex items-center justify-between border-b border-[var(--app-border)] px-3 py-2">
+                    <AppBadge tone="primary">{t.compare.afterCurrent}</AppBadge>
+                  </div>
                   <AppScrollArea
                     orientation="both"
-                    className="h-[280px] rounded-lg border border-[var(--app-border)]"
-                    viewportClassName="flex items-center justify-center p-4"
+                    className="h-[320px]"
                     style={getBackdropStyle(backdrop)}
                   >
-                    {target.previewUrl ? (
-                      <img src={target.previewUrl} alt={t.compare.afterCurrent} style={imgStyle} />
-                    ) : null}
+                    <div className="flex min-h-[320px] min-w-full items-center justify-center p-4">
+                      {target.previewUrl ? (
+                        <img
+                          src={target.previewUrl}
+                          alt={t.compare.afterCurrent}
+                          style={imgStyle}
+                        />
+                      ) : null}
+                    </div>
                   </AppScrollArea>
                 </div>
               </div>
@@ -367,31 +367,33 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
                 </div>
                 <AppScrollArea
                   orientation="both"
-                  className="h-[320px] rounded-lg border border-[var(--app-border)]"
-                  viewportClassName="flex items-center justify-center p-4"
+                  className="h-[340px] rounded-xl border border-[var(--app-border)]"
                   style={getBackdropStyle(backdrop)}
                 >
-                  <img
-                    src={holdingHead && hasHead ? target.headPreviewUrl : target.previewUrl}
-                    alt={target.name}
-                    style={imgStyle}
-                  />
+                  <div className="flex min-h-[340px] min-w-full items-center justify-center p-4">
+                    <img
+                      src={holdingHead && hasHead ? target.headPreviewUrl : target.previewUrl}
+                      alt={target.name}
+                      style={imgStyle}
+                    />
+                  </div>
                 </AppScrollArea>
               </div>
             ) : (
               <AppScrollArea
                 orientation="both"
-                className="h-[320px] rounded-lg border border-[var(--app-border)]"
-                viewportClassName="flex items-center justify-center p-4"
+                className="h-[340px] rounded-xl border border-[var(--app-border)]"
                 style={getBackdropStyle(backdrop)}
               >
-                {diffError ? (
-                  <span className="rounded bg-[var(--app-surface)] px-3 py-1.5 text-xs text-[var(--app-fg-muted)]">
-                    {diffError}
-                  </span>
-                ) : (
-                  <canvas ref={diffCanvasRef} style={imgStyle} />
-                )}
+                <div className="flex min-h-[340px] min-w-full items-center justify-center p-4">
+                  {diffError ? (
+                    <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-1.5 text-xs text-[var(--app-fg-muted)] shadow-xs">
+                      {diffError}
+                    </span>
+                  ) : (
+                    <canvas ref={diffCanvasRef} style={imgStyle} />
+                  )}
+                </div>
               </AppScrollArea>
             )}
           </div>

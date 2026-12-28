@@ -162,6 +162,10 @@ export const zhCN: LocaleMessages = {
     workspaceRemovedToast: '已从索引移除工作区',
     openPaletteLab: '打开色板实验室',
     unregister: '取消注册',
+    unregisterConfirmTitle: '取消注册该工作区？',
+    unregisterConfirmDesc:
+      '此操作仅从 GForge Studio 索引中移除工作区记录，不会删除本地磁盘上的任何项目文件。',
+    unregisterConfirmAction: '确认取消注册',
     deliveriesTitle: '近期交付记录',
     deliveriesEmpty: '暂无交付记录。导出色板并勾选交付记录后即可在此查看直达链接。',
     deliveryOpen: '打开链接',
@@ -179,6 +183,8 @@ export const zhCN: LocaleMessages = {
     title: '色板实验室',
     selectPalette: '色板规范',
     noPalettes: '当前工作区暂无色板规范。',
+    noPalettesDesc:
+      '色板规范使用 OKLCH 语义锚点驱动生态配色、3D LUT 调色与 PAL001–PAL004 门禁。点击下方按钮即可快速创建示例色板。',
     newSamplePalette: '新建示例色板',
     creatingSample: '创建中...',
     biomesTitle: '生态群落',
@@ -235,7 +241,7 @@ export const zhCN: LocaleMessages = {
     compareBaseline: '磁盘基线',
     saveSnap1: '存为 1',
     saveSnap2: '存为 2',
-    toggleAbHint: 'Tab：切换 A/B · 按住 C：对比基线',
+    toggleAbHint: 'Tab：切换 A/B',
     holdBaseline: '按住 C：对比基线',
     baselinePinned: '已锁定基线',
     dioramaTitle: '交互场景微缩模型与九宫格 HUD 预览',

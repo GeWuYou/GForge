@@ -1,3 +1,4 @@
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -20,6 +21,9 @@ vi.mock('@/api/client', () => ({
   listPalettes: vi.fn(),
   getPalette: vi.fn(),
   saveAssetFeedback: vi.fn(),
+  batchSaveAssetFeedback: vi.fn(),
+  listObservedAssets: vi.fn(),
+  listStagedBatches: vi.fn(),
 }))
 
 function mockViewport(width: number) {
@@ -42,17 +46,31 @@ function mockViewport(width: number) {
   })
 }
 
-function renderChromeLab(width = 1600) {
+function renderChromeLab(
+  width = 1600,
+  initialPath = '/w/demo-game/ui-chrome/hud-main',
+  contextObservedCount = 0,
+) {
   mockViewport(width)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (contextObservedCount > 0) {
+    queryClient.setQueryData(['workspace-context', 'demo-game'], {
+      countsByDomain: { uichrome: contextObservedCount },
+    })
+  }
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/w/demo-game/ui-chrome/hud-main']}>
-        <Routes>
-          <Route path="/w/:slug/ui-chrome/:chromeId" element={<UiChromeLabPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <TooltipProvider>
+      <WorkbenchUiProvider locale="en">
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={[initialPath]}>
+            <Routes>
+              <Route path="/w/:slug/ui-chrome" element={<UiChromeLabPage />} />
+              <Route path="/w/:slug/ui-chrome/:chromeId" element={<UiChromeLabPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </WorkbenchUiProvider>
+    </TooltipProvider>,
   )
 }
 
@@ -185,6 +203,15 @@ describe('UiChromeLabPage', () => {
       notes: 'Edges crisp',
       updatedAt: '2026-01-01T00:00:00Z',
     })
+    vi.mocked(apiClient.listObservedAssets).mockResolvedValue({
+      assets: [],
+      total: 0,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+      presetCounts: { all: 0, changed: 0, unreviewed: 0, revise: 0, failed: 0, staged: 0 },
+    })
+    vi.mocked(apiClient.listStagedBatches).mockResolvedValue({ batches: [] })
   })
 
   afterEach(() => {
@@ -245,5 +272,29 @@ describe('UiChromeLabPage', () => {
         },
       )
     })
+  })
+
+  it('keeps persistent H1 and ObservedModeSwitch visible when managed packs are empty', async () => {
+    vi.mocked(apiClient.listUiChromes).mockResolvedValue({ uiChromes: [] })
+    vi.mocked(apiClient.listObservedAssets).mockResolvedValue({
+      assets: [],
+      total: 3,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+      presetCounts: { all: 3, changed: 0, unreviewed: 3, revise: 0, failed: 0, staged: 0 },
+    })
+
+    renderChromeLab(1600, '/w/demo-game/ui-chrome', 3)
+
+    const managedBtn = await screen.findByRole('button', { name: /Managed/i })
+    fireEvent.click(managedBtn)
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /UI Chrome Lab/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Managed Specs/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Observed Assets \(Table\)/i })).toBeInTheDocument()
+    expect(await screen.findByText(/No UI chrome specs/i)).toBeInTheDocument()
   })
 })

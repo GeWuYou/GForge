@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppErrorFeedback, AppIdentifier } from '@gewuyou/gkit-ui'
+import { AppCodeBlock, AppErrorFeedback, AppIdentifier, AppStatCard } from '@gewuyou/gkit-ui'
 import {
   ArrowUpCircle,
-  Check,
-  Copy,
   ExternalLink,
   Loader2,
   RefreshCw,
@@ -25,7 +23,7 @@ import {
   AppDialogHeader,
   AppDialogTitle,
 } from './AppDialog'
-import { AppHorizontalScroll, AppScrollArea } from './AppScrollArea'
+import { AppScrollArea } from './AppScrollArea'
 import { AppSelect } from './AppSelect'
 import { UpdateProgressPanel, type UpdateStage } from './UpdateProgressPanel'
 
@@ -50,7 +48,6 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
   const [watchingTarget, setWatchingTarget] = useState<string | null>(null)
   const [reconnecting, setReconnecting] = useState(false)
   const [upgradedReady, setUpgradedReady] = useState(false)
-  const [copied, setCopied] = useState(false)
 
   const checkQuery = useQuery({
     queryKey: ['update', channel],
@@ -136,17 +133,6 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
       ? 'curl -fsSL https://raw.githubusercontent.com/GeWuYou/GForge/main/scripts/install.sh | sh -s -- --service'
       : `gforge update apply --channel ${channel}`
 
-  const handleCopyManual = async () => {
-    try {
-      await navigator.clipboard.writeText(manualCommand)
-      setCopied(true)
-      showToast('success', t.app.copied)
-      window.setTimeout(() => setCopied(false), 1800)
-    } catch {
-      showToast('error', t.app.unknownError)
-    }
-  }
-
   const handleCheckNow = async () => {
     setAppliedResult(null)
     setUpgradedReady(false)
@@ -174,7 +160,7 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
 
   return (
     <AppDialog open={open} onOpenChange={onOpenChange}>
-      <AppDialogContent closeLabel={t.app.close} className="sm:max-w-2xl">
+      <AppDialogContent closeLabel={t.app.close} size="2xl">
         <AppDialogHeader>
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
@@ -190,28 +176,23 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
         <div className="space-y-4 pt-3">
           {/* 4-Card Version Summary Grid (aligned with MergeRail) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
-              <div className="text-xs text-[var(--app-fg-muted)]">{t.update.currentVersion}</div>
-              <div className="mt-1 truncate font-mono text-sm font-semibold text-[var(--app-fg)]">
-                {info?.currentVersion ?? currentVersion}
-              </div>
-            </div>
-            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
-              <div className="text-xs text-[var(--app-fg-muted)]">{t.update.latestVersion}</div>
-              <div className="mt-1 flex items-center gap-1.5">
-                <span className="truncate font-mono text-sm font-semibold text-[var(--app-fg)]">
-                  {info?.latestTag ?? '—'}
-                </span>
-                {info?.updateAvailable ? (
+            <AppStatCard
+              label={t.update.currentVersion}
+              value={info?.currentVersion ?? currentVersion}
+              mono
+            />
+            <AppStatCard
+              label={t.update.latestVersion}
+              value={info?.latestTag ?? '—'}
+              mono
+              badge={
+                info?.updateAvailable ? (
                   <AppBadge tone="primary">{t.update.newBadge}</AppBadge>
-                ) : null}
-              </div>
-            </div>
-            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
-              <div className="text-xs text-[var(--app-fg-muted)]">{t.update.commit}</div>
-              <div className="mt-1 font-mono text-sm text-[var(--app-fg)]">{shortCommit}</div>
-            </div>
-            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
+                ) : undefined
+              }
+            />
+            <AppStatCard label={t.update.commit} value={shortCommit} mono />
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)]/75 p-3">
               <div className="text-xs text-[var(--app-fg-muted)]">{t.update.channelLabel}</div>
               <div className="mt-1">
                 <AppSelect
@@ -370,21 +351,12 @@ export function UpdateDialog({ open, onOpenChange, currentVersion, gitCommit }: 
                 {t.update.manualTitle}
               </div>
               <p className="text-xs text-[var(--app-fg-muted)]">{t.update.manualDesc}</p>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <AppHorizontalScroll className="min-w-0 flex-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-                  <code className="block px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap text-[var(--app-fg)]">
-                    {manualCommand}
-                  </code>
-                </AppHorizontalScroll>
-                <AppButton size="sm" variant="secondary" onClick={() => void handleCopyManual()}>
-                  {copied ? (
-                    <Check className="h-3.5 w-3.5 text-[var(--app-success)]" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  <span>{copied ? t.app.copied : t.app.copy}</span>
-                </AppButton>
-              </div>
+              <AppCodeBlock
+                code={manualCommand}
+                scrollable
+                copyLabel={t.app.copy}
+                onCopied={() => showToast('success', t.app.copied)}
+              />
             </div>
           ) : null}
 

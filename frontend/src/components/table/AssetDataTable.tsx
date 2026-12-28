@@ -3,14 +3,15 @@ import {
   AppDataTable,
   AppFloatingBatchBar,
   AppListPanel,
-  TooltipProvider,
+  EmptyState,
   useDeferredPending,
   usePageBounds,
   useTableColumnSettings,
   type AppliedFilterChip,
 } from '@gewuyou/gkit-ui'
-import { Check, RotateCcw, X } from 'lucide-react'
+import { Check, Inbox, RotateCcw, X } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
+import { AppButton } from '@/components/AppButton'
 import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
 import { useI18n } from '@/locales'
 import { AssetMobileCard } from './AssetTableRowItem'
@@ -20,6 +21,7 @@ import {
   computePresetCounts,
   createInitialTableQuery,
   filterAndSortRows,
+  isAudioRow,
   mergeTableQuery,
   TABLE_PAGE_SIZES,
   type AssetTableQueryState,
@@ -366,107 +368,127 @@ export function AssetDataTable({
     ],
   )
 
+  const showAudioLoopToggle = useMemo(
+    () => showDomainFilter || rows.some((r) => isAudioRow(r)),
+    [showDomainFilter, rows],
+  )
+
+  const handleResetFilters = useCallback(
+    () => updateQuery({ search: '', preset: 'all', domainFilter: 'all', page: 1 }),
+    [updateQuery],
+  )
+
   return (
-    <TooltipProvider delayDuration={200}>
-      <div className="space-y-2.5" data-testid="asset-data-table">
-        <AppListPanel
-          toolbar={
-            <AssetTableToolbar
-              query={query}
-              quickFilters={quickFilters}
-              appliedFilters={appliedFilters}
-              showDomainFilter={showDomainFilter}
-              allPageSelected={allPageSelected}
-              loopAudio={loopAudio}
-              columnSettings={columnSettings}
-              onQueryChange={updateQuery}
-              onToggleSelectAll={handleToggleSelectAll}
-              onToggleLoopAudio={() => setLoopAudio((prev) => !prev)}
-              onCopyAiCommand={() => void handleCopyAiCmd()}
+    <div className="min-w-0 space-y-2.5" data-testid="asset-data-table">
+      <AppListPanel
+        toolbar={
+          <AssetTableToolbar
+            query={query}
+            quickFilters={quickFilters}
+            appliedFilters={appliedFilters}
+            showDomainFilter={showDomainFilter}
+            showAudioLoopToggle={showAudioLoopToggle}
+            allPageSelected={allPageSelected}
+            loopAudio={loopAudio}
+            columnSettings={columnSettings}
+            onQueryChange={updateQuery}
+            onToggleSelectAll={handleToggleSelectAll}
+            onToggleLoopAudio={() => setLoopAudio((prev) => !prev)}
+            onCopyAiCommand={() => void handleCopyAiCmd()}
+          />
+        }
+        footer={
+          <div className="px-4 py-2 text-[11px] text-[var(--app-fg-faint)]">
+            {t.table.shortcutsHint}
+          </div>
+        }
+      >
+        <AppDataTable
+          columns={columns}
+          columnSettings={columnSettings}
+          rows={serverMode ? rows : filteredClientRows}
+          rowKey={(row) => row.rowKey}
+          renderMobileCard={renderMobileCard}
+          mobileCardsTestId="asset-table-mobile-cards"
+          loading={deferredLoading}
+          pending={loading || Boolean(serverMode?.fetching && rows.length === 0)}
+          fetching={Boolean(serverMode?.fetching)}
+          error={error}
+          onRetry={onRetry}
+          empty={
+            <EmptyState
+              size="sm"
+              icon={Inbox}
+              title={t.table.emptyFiltered}
+              action={
+                appliedFilters.length > 0 ? (
+                  <AppButton size="sm" variant="secondary" onClick={handleResetFilters}>
+                    {t.table.resetFilters}
+                  </AppButton>
+                ) : undefined
+              }
             />
           }
-          footer={
-            <div className="px-4 py-2 text-[11px] text-[var(--app-fg-faint)]">
-              {t.table.shortcutsHint}
-            </div>
-          }
-        >
-          <AppDataTable
-            columns={columns}
-            columnSettings={columnSettings}
-            rows={serverMode ? rows : filteredClientRows}
-            rowKey={(row) => row.rowKey}
-            renderMobileCard={renderMobileCard}
-            mobileCardsTestId="asset-table-mobile-cards"
-            loading={deferredLoading}
-            error={error}
-            onRetry={onRetry}
-            empty={
-              <p className="py-6 text-center text-sm text-[var(--app-fg-muted)]">
-                {t.table.emptyFiltered}
-              </p>
-            }
-            onRowClick={(row, idx) => handleActivate(idx, row)}
-            isRowSelected={(_row, idx) => idx === clampedIndex}
-            getRowDataAttributes={(_row, idx) => ({ active: idx === clampedIndex })}
-            tableClassName="text-xs"
-            pagination={{
-              mode: serverMode ? 'server' : 'client',
-              page: safePage,
-              pageSize: query.pageSize,
-              total: serverMode ? serverMode.total : undefined,
-              pageSizes: TABLE_PAGE_SIZES,
-              disabled: Boolean(serverMode?.fetching),
-              onPageChange: handlePageChange,
-              onPageSizeChange: handlePageSizeChange,
-            }}
-          />
-        </AppListPanel>
-
-        <AppFloatingBatchBar
-          visible={selectedRows.length > 0}
-          selectionLabel={`${selectedRows.length} ${t.table.selectedCount}`}
-          primaryAction={{
-            label: t.table.batchApprove,
-            onClick: () => applyBatch('approved'),
-            icon: <Check className="h-3.5 w-3.5" />,
+          onRowClick={(row, idx) => handleActivate(idx, row)}
+          isRowSelected={(_row, idx) => idx === clampedIndex}
+          getRowDataAttributes={(_row, idx) => ({ active: idx === clampedIndex })}
+          tableClassName="text-xs"
+          pagination={{
+            mode: serverMode ? 'server' : 'client',
+            page: safePage,
+            pageSize: query.pageSize,
+            total: serverMode ? serverMode.total : undefined,
+            pageSizes: TABLE_PAGE_SIZES,
+            disabled: Boolean(serverMode?.fetching),
+            onPageChange: handlePageChange,
+            onPageSizeChange: handlePageSizeChange,
           }}
-          secondaryActions={[
-            {
-              key: 'revise',
-              label: t.table.batchRevise,
-              onClick: () => applyBatch('revise'),
-              variant: 'secondary',
-              icon: <RotateCcw className="h-3.5 w-3.5" />,
-            },
-            {
-              key: 'drop',
-              label: t.table.batchDrop,
-              onClick: () => applyBatch('dropped'),
-              variant: 'ghost',
-              icon: <X className="h-3.5 w-3.5" />,
-            },
-          ]}
-          onClear={() => setSelectedKeys(new Set())}
-          clearLabel={t.table.clearSelection}
         />
+      </AppListPanel>
 
-        <CompareLightbox
-          open={Boolean(compareTarget)}
-          onOpenChange={(open) => {
-            if (!open) {
-              setCompareTarget(null)
-              setCompareRow(null)
-            }
-          }}
-          target={compareTarget}
-          onVerdict={(status) => {
-            if (compareRow) onUpdateRow(compareRow, status, compareRow.notes)
+      <AppFloatingBatchBar
+        visible={selectedRows.length > 0}
+        selectionLabel={`${selectedRows.length} ${t.table.selectedCount}`}
+        primaryAction={{
+          label: t.table.batchApprove,
+          onClick: () => applyBatch('approved'),
+          icon: <Check className="h-3.5 w-3.5" />,
+        }}
+        secondaryActions={[
+          {
+            key: 'revise',
+            label: t.table.batchRevise,
+            onClick: () => applyBatch('revise'),
+            variant: 'secondary',
+            icon: <RotateCcw className="h-3.5 w-3.5" />,
+          },
+          {
+            key: 'drop',
+            label: t.table.batchDrop,
+            onClick: () => applyBatch('dropped'),
+            variant: 'ghost',
+            icon: <X className="h-3.5 w-3.5" />,
+          },
+        ]}
+        onClear={() => setSelectedKeys(new Set())}
+        clearLabel={t.table.clearSelection}
+      />
+
+      <CompareLightbox
+        open={Boolean(compareTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
             setCompareTarget(null)
             setCompareRow(null)
-          }}
-        />
-      </div>
-    </TooltipProvider>
+          }
+        }}
+        target={compareTarget}
+        onVerdict={(status) => {
+          if (compareRow) onUpdateRow(compareRow, status, compareRow.notes)
+          setCompareTarget(null)
+          setCompareRow(null)
+        }}
+      />
+    </div>
   )
 }

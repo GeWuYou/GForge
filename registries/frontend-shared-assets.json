@@ -3,7 +3,7 @@
   "description": "Shared UI primitives, workbench shells, data tables, and design tokens reused across GForge Studio",
   "upstreamPackage": {
     "name": "@gewuyou/gkit-ui",
-    "version": "0.2.0",
+    "version": "0.3.1",
     "exports": [
       "WorkbenchUiProvider",
       "AppScrollArea",
@@ -18,12 +18,30 @@
       "useTableColumnSettings",
       "useDeferredPending",
       "usePageBounds",
+      "useMediaQuery",
+      "useCopyWithFeedback",
+      "useCommandPaletteShortcut",
       "AppPagination",
       "AppSelect",
       "AppCheckbox",
       "AppSlider",
       "AppErrorFeedback",
+      "AppErrorBoundary",
       "AppIdentifier",
+      "AppAppearanceMenu",
+      "AppLocaleMenu",
+      "AppConnectionStatusBadge",
+      "AppCommandPalette",
+      "AppSegmentedControl",
+      "AppStageProgress",
+      "AppToastBanner",
+      "AppStatCard",
+      "AppCodeBlock",
+      "AppFormValidationFeedback",
+      "AppResponsivePage",
+      "AppTagInput",
+      "AppSkeletonSection",
+      "PageHeader",
       "StatusPage",
       "Button",
       "Badge",
@@ -36,7 +54,9 @@
       "Switch",
       "Tabs",
       "Skeleton",
-      "EmptyState"
+      "EmptyState",
+      "Input",
+      "Textarea"
     ],
     "styles": [
       "@gewuyou/gkit-ui/tokens.css",
@@ -49,6 +69,11 @@
       "name": "StudioTokens",
       "path": "frontend/src/styles/tokens.css",
       "role": "GForge extension tokens layered over @gewuyou/gkit-ui/tokens.css (header/mobile nav geometry and 4-backdrop preview colors)"
+    },
+    {
+      "name": "StudioLabShell",
+      "path": "frontend/src/components/layout/StudioLabShell.tsx",
+      "role": "Shared Studio Lab 3-tier layout shell with persistent H1 header, slot controls, centered empty state, and responsive inspector drawers"
     },
     {
       "name": "WorkbenchTabBar",

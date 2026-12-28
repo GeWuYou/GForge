@@ -30,6 +30,7 @@ export interface AssetTableToolbarProps {
   quickFilters: readonly QuickFilterOption[]
   appliedFilters: readonly AppliedFilterChip[]
   showDomainFilter: boolean
+  showAudioLoopToggle?: boolean
   allPageSelected: boolean
   loopAudio: boolean
   columnSettings: TableColumnSettingsController<AssetTableRow>
@@ -44,6 +45,7 @@ export function AssetTableToolbar({
   quickFilters,
   appliedFilters,
   showDomainFilter,
+  showAudioLoopToggle = false,
   allPageSelected,
   loopAudio,
   columnSettings,
@@ -89,16 +91,19 @@ export function AssetTableToolbar({
                 />
               </span>
             </Tooltip>
-            <Tooltip content={t.table.loopAudio}>
-              <AppButton
-                size="sm"
-                variant={loopAudio ? 'soft' : 'ghost'}
-                onClick={onToggleLoopAudio}
-                aria-label={t.table.loopAudio}
-              >
-                <Repeat className="h-3.5 w-3.5" />
-              </AppButton>
-            </Tooltip>
+            {showAudioLoopToggle ? (
+              <Tooltip content={t.table.loopAudio}>
+                <AppButton
+                  size="sm"
+                  variant={loopAudio ? 'soft' : 'ghost'}
+                  aria-pressed={loopAudio}
+                  onClick={onToggleLoopAudio}
+                  aria-label={t.table.loopAudio}
+                >
+                  <Repeat className="h-3.5 w-3.5" />
+                </AppButton>
+              </Tooltip>
+            ) : null}
             <AppButton size="sm" variant="secondary" onClick={onCopyAiCommand}>
               <Copy className="h-3.5 w-3.5" />
               {t.table.copyAiCommand}

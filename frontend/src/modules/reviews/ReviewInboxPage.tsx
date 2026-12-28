@@ -1,8 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { usePageBounds } from '@gewuyou/gkit-ui'
-import { Copy, ExternalLink, Inbox, Link2 } from 'lucide-react'
+import {
+  AppResponsivePage,
+  AppStatCard,
+  EmptyState,
+  PageHeader,
+  useCopyWithFeedback,
+  usePageBounds,
+} from '@gewuyou/gkit-ui'
+import { Check, Copy, ExternalLink, Link2 } from 'lucide-react'
 import {
   batchSaveAssetFeedback,
   getWorkspaceReviewSummary,
@@ -17,7 +24,6 @@ import { useTabStore } from '@/app/tabStore'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppScrollArea } from '@/components/AppScrollArea'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import {
@@ -45,7 +51,7 @@ export function ReviewInboxPage() {
   const showToast = useAppStore((s) => s.showToast)
   const openTab = useTabStore((s) => s.openTab)
   const { slug = '' } = useParams<{ slug: string }>()
-  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const { copiedKey, copy } = useCopyWithFeedback()
   const [query, setQuery] = useState<AssetTableQueryState>(() => createInitialTableQuery())
 
   const summaryQuery = useQuery({
@@ -215,13 +221,9 @@ export function ReviewInboxPage() {
   const deliveries = deliveriesQuery.data?.deliveries ?? []
 
   const handleCopyUrl = async (id: string, url: string) => {
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopiedId(id)
-      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800)
-    } catch {
-      showToast('error', t.app.unknownError)
-    }
+    const ok = await copy(url, id)
+    if (ok) showToast('success', t.app.copied)
+    else showToast('error', t.app.unknownError)
   }
 
   const handleOpenRow = useCallback(
@@ -254,134 +256,133 @@ export function ReviewInboxPage() {
   const handleCopySuccess = useCallback((msg: string) => showToast('success', msg), [showToast])
 
   return (
-    <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
-      <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Inbox className="h-5 w-5 text-[var(--app-primary)]" />
-              <h1 className="text-lg font-semibold text-[var(--app-fg)]">{t.reviews.title}</h1>
-            </div>
-            {summaryQuery.data?.storeUri ? (
-              <AppBadge tone="neutral" className="font-mono text-[10px]">
-                {summaryQuery.data.storeUri}
-              </AppBadge>
-            ) : null}
-          </div>
-          <p className="text-xs text-[var(--app-fg-muted)]">{t.reviews.subtitle}</p>
-        </div>
-
-        {reviewsQuery.isError ? (
-          <QueryErrorBanner
-            error={reviewsQuery.error}
-            title={t.errorBoundary.queryFailed}
-            retryLabel={t.errorBoundary.queryRetry}
-            onRetry={() => void reviewsQuery.refetch()}
-          />
-        ) : null}
-
-        {/* Summary KPI Strip */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[
-            { label: t.reviews.kpiTotal, value: kpis.total, tone: 'neutral' as const },
-            { label: t.reviews.kpiPending, value: kpis.pending, tone: 'info' as const },
-            { label: t.reviews.kpiRevise, value: kpis.revise, tone: 'warning' as const },
-            { label: t.reviews.kpiApproved, value: kpis.approved, tone: 'success' as const },
-            {
-              label: t.reviews.kpiAuditFail,
-              value: kpis.auditFail,
-              tone: kpis.auditFail > 0 ? ('danger' as const) : ('neutral' as const),
-            },
-          ].map((kpi) => (
-            <AppCard key={kpi.label}>
-              <AppCardContent className="flex items-center justify-between p-3.5">
-                <span className="text-xs text-[var(--app-fg-muted)]">{kpi.label}</span>
-                <AppBadge tone={kpi.tone} className="font-mono text-sm">
-                  {kpi.value}
-                </AppBadge>
-              </AppCardContent>
-            </AppCard>
-          ))}
-        </div>
-
-        {/* High-Density Paginated Batch Review Data Table */}
-        <AssetDataTable
-          workspaceSlug={slug}
-          tableId="review-inbox-table"
-          rows={tableRows}
-          loading={reviewsQuery.isLoading}
-          showDomainFilter
-          serverMode={serverMode}
-          onUpdateRow={handleUpdateRow}
-          onBatchUpdate={handleBatchUpdate}
-          onOpenRow={handleOpenRow}
-          onCopySuccess={handleCopySuccess}
+    <AppResponsivePage
+      measure="wide"
+      header={<PageHeader title={t.reviews.title} description={t.reviews.subtitle} />}
+      actions={
+        summaryQuery.data?.storeUri ? (
+          <AppBadge tone="neutral" className="font-mono text-[10px]">
+            {summaryQuery.data.storeUri}
+          </AppBadge>
+        ) : undefined
+      }
+    >
+      {reviewsQuery.isError ? (
+        <QueryErrorBanner
+          error={reviewsQuery.error}
+          title={t.errorBoundary.queryFailed}
+          retryLabel={t.errorBoundary.queryRetry}
+          onRetry={() => void reviewsQuery.refetch()}
         />
+      ) : null}
 
-        {/* Recent Delivery Links (Opens in Workbench Tab) */}
-        <AppCard>
-          <AppCardHeader>
-            <div className="flex items-center gap-2">
-              <Link2 className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.reviews.recentDeliveriesTitle}</AppCardTitle>
-            </div>
-            <AppBadge tone="neutral">{deliveries.length}</AppBadge>
-          </AppCardHeader>
-          <AppCardContent className="space-y-2">
-            {deliveries.length === 0 ? (
-              <p className="py-4 text-center text-xs text-[var(--app-fg-muted)]">
-                {t.reviews.noDeliveries}
-              </p>
-            ) : (
-              deliveries.map((del) => (
-                <div
-                  key={del.id}
-                  className="flex flex-col gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-xs font-semibold text-[var(--app-fg)]">
-                        {del.title}
-                      </span>
-                      <AppBadge tone="info">{del.domain}</AppBadge>
-                    </div>
-                    <div className="truncate font-mono text-[11px] text-[var(--app-fg-muted)]">
-                      {del.studioUrl}
-                    </div>
+      {/* Summary KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          { label: t.reviews.kpiTotal, value: kpis.total, tone: 'neutral' as const },
+          { label: t.reviews.kpiPending, value: kpis.pending, tone: 'info' as const },
+          { label: t.reviews.kpiRevise, value: kpis.revise, tone: 'warning' as const },
+          { label: t.reviews.kpiApproved, value: kpis.approved, tone: 'success' as const },
+          {
+            label: t.reviews.kpiAuditFail,
+            value: kpis.auditFail,
+            tone: kpis.auditFail > 0 ? ('danger' as const) : ('neutral' as const),
+          },
+        ].map((kpi) => (
+          <AppStatCard
+            key={kpi.label}
+            layout="inline"
+            surface="card"
+            label={kpi.label}
+            value={null}
+            badge={
+              <AppBadge tone={kpi.tone} className="font-mono text-sm">
+                {kpi.value}
+              </AppBadge>
+            }
+          />
+        ))}
+      </div>
+
+      {/* High-Density Paginated Batch Review Data Table */}
+      <AssetDataTable
+        workspaceSlug={slug}
+        tableId="review-inbox-table"
+        rows={tableRows}
+        loading={reviewsQuery.isLoading}
+        showDomainFilter
+        serverMode={serverMode}
+        onUpdateRow={handleUpdateRow}
+        onBatchUpdate={handleBatchUpdate}
+        onOpenRow={handleOpenRow}
+        onCopySuccess={handleCopySuccess}
+      />
+
+      {/* Recent Delivery Links (Opens in Workbench Tab) */}
+      <AppCard>
+        <AppCardHeader>
+          <div className="flex items-center gap-2">
+            <Link2 className="h-4 w-4 text-[var(--app-primary)]" />
+            <AppCardTitle as="h2">{t.reviews.recentDeliveriesTitle}</AppCardTitle>
+          </div>
+          <AppBadge tone="neutral">{deliveries.length}</AppBadge>
+        </AppCardHeader>
+        <AppCardContent className="space-y-2">
+          {deliveries.length === 0 ? (
+            <EmptyState minimal title={t.reviews.noDeliveries} />
+          ) : (
+            deliveries.map((del) => (
+              <div
+                key={del.id}
+                className="flex flex-col gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-xs font-semibold text-[var(--app-fg)]">
+                      {del.title}
+                    </span>
+                    <AppBadge tone="info">{del.domain}</AppBadge>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <AppButton
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void handleCopyUrl(del.id, del.studioUrl)}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      {copiedId === del.id ? t.app.copied : t.doctor.deliveryCopy}
-                    </AppButton>
-                    <AppButton
-                      size="sm"
-                      variant="soft"
-                      onClick={() => {
-                        const targetPath = extractRoutePath(del.studioUrl)
-                        openTab({
-                          path: targetPath,
-                          title: del.title,
-                          shortTitle: del.title,
-                          workspaceSlug: slug,
-                        })
-                        navigate(targetPath)
-                      }}
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      {t.doctor.deliveryOpen}
-                    </AppButton>
+                  <div className="truncate font-mono text-[11px] text-[var(--app-fg-muted)]">
+                    {del.studioUrl}
                   </div>
                 </div>
-              ))
-            )}
-          </AppCardContent>
-        </AppCard>
-      </div>
-    </AppScrollArea>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <AppButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleCopyUrl(del.id, del.studioUrl)}
+                  >
+                    {copiedKey === del.id ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--app-success)]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copiedKey === del.id ? t.app.copied : t.doctor.deliveryCopy}
+                  </AppButton>
+                  <AppButton
+                    size="sm"
+                    variant="soft"
+                    onClick={() => {
+                      const targetPath = extractRoutePath(del.studioUrl)
+                      openTab({
+                        path: targetPath,
+                        title: del.title,
+                        shortTitle: del.title,
+                        workspaceSlug: slug,
+                      })
+                      navigate(targetPath)
+                    }}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    {t.doctor.deliveryOpen}
+                  </AppButton>
+                </div>
+              </div>
+            ))
+          )}
+        </AppCardContent>
+      </AppCard>
+    </AppResponsivePage>
   )
 }

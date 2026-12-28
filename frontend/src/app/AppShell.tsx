@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
+import { TooltipProvider, WorkbenchUiProvider, useCommandPaletteShortcut } from '@gewuyou/gkit-ui'
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -55,18 +55,7 @@ export function AppShell() {
   }, [isLabRoute, isWideDesktop])
 
   useRealtimeStream(true)
-
-  // Cmd/Ctrl + K shortcut for Command Palette
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setCommandOpen(true)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [setCommandOpen])
+  useCommandPaletteShortcut(() => setCommandOpen(true))
 
   const workspacesQuery = useQuery({
     queryKey: ['workspaces'],

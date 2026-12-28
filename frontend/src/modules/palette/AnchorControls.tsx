@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Tooltip } from '@gewuyou/gkit-ui'
 import type { AnchorRole, BiomeSpec, OklchAnchor } from '@/api/client'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AppSelect } from '@/components/AppSelect'
@@ -62,12 +63,9 @@ export function AnchorControls({ biome, onAnchorChange }: AnchorControlsProps) {
                 </span>
                 <span className="flex h-4 w-20 shrink-0 overflow-hidden rounded-xs border border-[var(--app-border)] sm:w-24">
                   {roleRamp.map((stop) => (
-                    <span
-                      key={stop.index}
-                      title={stop.hex}
-                      className="h-full flex-1"
-                      style={{ backgroundColor: stop.hex }}
-                    />
+                    <Tooltip key={stop.index} content={stop.hex}>
+                      <span className="block h-full flex-1" style={{ backgroundColor: stop.hex }} />
+                    </Tooltip>
                   ))}
                 </span>
               </button>

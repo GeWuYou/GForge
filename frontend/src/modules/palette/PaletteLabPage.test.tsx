@@ -1,3 +1,4 @@
+import { TooltipProvider, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -44,13 +45,17 @@ function renderPaletteLab(viewportWidth = 1600) {
     defaultOptions: { queries: { retry: false } },
   })
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/w/sample-game/palette/highland']}>
-        <Routes>
-          <Route path="/w/:slug/palette/:paletteId" element={<PaletteLabPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <TooltipProvider>
+      <WorkbenchUiProvider locale="en">
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/w/sample-game/palette/highland']}>
+            <Routes>
+              <Route path="/w/:slug/palette/:paletteId" element={<PaletteLabPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </WorkbenchUiProvider>
+    </TooltipProvider>,
   )
 }
 

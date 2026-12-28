@@ -1,3 +1,4 @@
+import { Tooltip } from '@gewuyou/gkit-ui'
 import { Link2, Sliders } from 'lucide-react'
 import type {
   PaletteSummary,
@@ -135,11 +136,12 @@ export function ChromePlateEditor({
             <div className="grid grid-cols-7 gap-1">
               {rampSwatches.slice(0, 7).map((hex, idx) => (
                 <div key={`${idx}-${hex}`} className="space-y-0.5 text-center">
-                  <div
-                    className="h-6 rounded border border-[var(--app-border)]"
-                    style={{ backgroundColor: hex }}
-                    title={hex}
-                  />
+                  <Tooltip content={hex}>
+                    <div
+                      className="h-6 rounded border border-[var(--app-border)]"
+                      style={{ backgroundColor: hex }}
+                    />
+                  </Tooltip>
                   <span className="block truncate font-mono text-[9px] text-[var(--app-fg-faint)]">
                     {hex}
                   </span>

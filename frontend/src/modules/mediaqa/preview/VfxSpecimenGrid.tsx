@@ -1,10 +1,9 @@
 import { useState, type CSSProperties } from 'react'
-import { Check, CheckCircle2, Copy, Sparkles, XCircle } from 'lucide-react'
+import { AppIdentifier, AppSegmentedControl, Tooltip } from '@gewuyou/gkit-ui'
+import { CheckCircle2, Sparkles, XCircle } from 'lucide-react'
 import type { VfxAuditReport, VfxSpecimenPreview, VfxSpecimenReport } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
 type SpecimenBackdrop = 'dark' | 'clay' | 'mid' | 'white' | 'checker'
@@ -12,16 +11,19 @@ type SpecimenBackdrop = 'dark' | 'clay' | 'mid' | 'white' | 'checker'
 const BACKDROPS: readonly SpecimenBackdrop[] = ['dark', 'clay', 'mid', 'white', 'checker']
 
 function backdropStyle(backdrop: SpecimenBackdrop): CSSProperties {
-  if (backdrop === 'dark') return { backgroundColor: '#12151c' }
-  if (backdrop === 'clay') return { backgroundColor: '#565a62' }
-  if (backdrop === 'mid') return { backgroundColor: '#808080' }
-  if (backdrop === 'white') return { backgroundColor: '#ffffff' }
+  if (backdrop === 'dark') return { backgroundColor: 'var(--app-backdrop-dark)' }
+  if (backdrop === 'clay') return { backgroundColor: 'var(--app-backdrop-clay)' }
+  if (backdrop === 'mid') return { backgroundColor: 'var(--app-backdrop-mid)' }
+  if (backdrop === 'white') return { backgroundColor: 'var(--app-backdrop-white)' }
   return {
-    backgroundColor: '#d4d4d8',
+    backgroundColor: 'var(--app-backdrop-checker-a)',
     backgroundImage:
-      'linear-gradient(45deg, #a1a1aa 25%, transparent 25%), linear-gradient(-45deg, #a1a1aa 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #a1a1aa 75%), linear-gradient(-45deg, transparent 75%, #a1a1aa 75%)',
+      'linear-gradient(45deg, var(--app-backdrop-checker-b) 25%, transparent 25%), ' +
+      'linear-gradient(-45deg, var(--app-backdrop-checker-b) 25%, transparent 25%), ' +
+      'linear-gradient(45deg, transparent 75%, var(--app-backdrop-checker-b) 75%), ' +
+      'linear-gradient(-45deg, transparent 75%, var(--app-backdrop-checker-b) 75%)',
     backgroundSize: '16px 16px',
-    backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0',
+    backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
   }
 }
 
@@ -33,19 +35,8 @@ export interface VfxSpecimenGridProps {
 export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
   const { t } = useI18n()
   const [backdrop, setBackdrop] = useState<SpecimenBackdrop>('dark')
-  const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   const reportByKey = new Map<string, VfxSpecimenReport>(audit.specimens.map((s) => [s.key, s]))
-
-  const handleCopySha = async (key: string, sha: string) => {
-    try {
-      await navigator.clipboard.writeText(sha)
-      setCopiedKey(key)
-      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800)
-    } catch {
-      // Clipboard unavailable in headless/non-secure environments.
-    }
-  }
 
   return (
     <div className="space-y-4">
@@ -68,22 +59,14 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
 
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] text-[var(--app-fg-muted)]">{t.mediaQa.backdropLabel}:</span>
-          {BACKDROPS.map((bg) => (
-            <button
-              key={bg}
-              type="button"
-              aria-pressed={backdrop === bg}
-              onClick={() => setBackdrop(bg)}
-              className={cn(
-                'cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
-                backdrop === bg
-                  ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                  : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-              )}
-            >
-              {t.mediaQa.backdrops[bg]}
-            </button>
-          ))}
+          <AppSegmentedControl
+            size="xs"
+            scrollable
+            value={backdrop}
+            onValueChange={setBackdrop}
+            ariaLabel={t.mediaQa.backdropLabel}
+            options={BACKDROPS.map((bg) => ({ value: bg, label: t.mediaQa.backdrops[bg] }))}
+          />
         </div>
       </div>
 
@@ -143,21 +126,27 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
                 {rep && rep.findings.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {rep.findings.map((f, idx) => (
-                      <AppBadge
-                        key={`${f.gate}-${idx}`}
-                        tone={
-                          f.passed ? 'success' : f.severity === 'advisory' ? 'warning' : 'danger'
-                        }
-                        className="font-mono text-[10px]"
-                        title={f.message}
-                      >
-                        {f.passed ? (
-                          <CheckCircle2 className="h-2.5 w-2.5" />
-                        ) : (
-                          <XCircle className="h-2.5 w-2.5" />
-                        )}
-                        <span>{f.gate}</span>
-                      </AppBadge>
+                      <Tooltip key={`${f.gate}-${idx}`} content={f.message} side="top">
+                        <span>
+                          <AppBadge
+                            tone={
+                              f.passed
+                                ? 'success'
+                                : f.severity === 'advisory'
+                                  ? 'warning'
+                                  : 'danger'
+                            }
+                            className="font-mono text-[10px]"
+                          >
+                            {f.passed ? (
+                              <CheckCircle2 className="h-2.5 w-2.5" />
+                            ) : (
+                              <XCircle className="h-2.5 w-2.5" />
+                            )}
+                            <span>{f.gate}</span>
+                          </AppBadge>
+                        </span>
+                      </Tooltip>
                     ))}
                   </div>
                 ) : null}
@@ -218,24 +207,10 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
                 {/* Copyable Golden SHA-256 */}
                 {sha ? (
                   <div className="flex items-center justify-between gap-2 rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-2.5 py-1.5 text-[11px]">
-                    <div className="min-w-0 flex-1 truncate font-mono text-[var(--app-fg-muted)]">
-                      <span className="mr-1.5 text-[var(--app-fg-faint)]">
-                        {t.mediaQa.goldenShaLabel}:
-                      </span>
-                      {sha.slice(0, 16)}…
-                    </div>
-                    <AppButton
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void handleCopySha(spec.key, sha)}
-                    >
-                      {copiedKey === spec.key ? (
-                        <Check className="h-3 w-3" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                      {copiedKey === spec.key ? t.app.copied : t.mediaQa.copyHash}
-                    </AppButton>
+                    <span className="shrink-0 text-[var(--app-fg-faint)]">
+                      {t.mediaQa.goldenShaLabel}:
+                    </span>
+                    <AppIdentifier value={sha} label={t.mediaQa.goldenShaLabel} />
                   </div>
                 ) : null}
               </AppCardContent>
