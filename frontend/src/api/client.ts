@@ -302,3 +302,4 @@ export function applyUpdate(body: ApplyUpdateRequest = {}): Promise<UpdateResult
 
 export * from './assets'
 export * from './media'
+export * from './workspaceV2'

@@ -15,6 +15,10 @@ import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
+import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { AssetDataTable } from '@/components/table/AssetDataTable'
+import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
+import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
 import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
@@ -33,11 +37,14 @@ export function SpriteSandboxPage() {
   const is2xl = useMediaQuery('(min-width: 1440px)', true)
 
   const [importOpen, setImportOpen] = useState(false)
+  const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activeRow, setActiveRow] = useState(0)
   const [offsets, setOffsets] = useState<Record<string, [number, number]>>({})
   const [excluded, setExcluded] = useState<string[]>([])
   const [mobileTab, setMobileTab] = useState('audit')
   const [compactTab, setCompactTab] = useState('audit')
+
+  const observed = useObservedDomainTable(slug, 'sprite')
 
   const spritesQuery = useQuery({
     queryKey: ['sprites', slug],
@@ -46,6 +53,12 @@ export function SpriteSandboxPage() {
   })
 
   const sprites = spritesQuery.data?.sprites ?? []
+  const effectiveView =
+    viewMode === 'auto'
+      ? sprites.length === 0 && observed.rows.length > 0
+        ? 'observed'
+        : 'managed'
+      : viewMode
   const selectedSpriteId = routeSpriteId ?? sprites[0]?.id ?? ''
 
   const detailQuery = useQuery({
@@ -123,8 +136,18 @@ export function SpriteSandboxPage() {
   const handleSelectSprite = (id: string) =>
     navigate(`/w/${encodeURIComponent(slug)}/sprites/${encodeURIComponent(id)}`)
 
+  const modeSwitcher = (
+    <ObservedModeSwitch
+      effectiveView={effectiveView}
+      observedCount={observed.rows.length}
+      managedCount={sprites.length}
+      onChange={setViewMode}
+    />
+  )
+
   const sidebarContent = (
     <div className="space-y-3">
+      {modeSwitcher}
       <div className="flex flex-wrap items-center gap-1.5">
         <AppButton
           size="sm"
@@ -236,6 +259,35 @@ export function SpriteSandboxPage() {
       }}
     />
   )
+
+  if (effectiveView === 'observed') {
+    return (
+      <>
+        <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
+          <div className="mx-auto max-w-7xl space-y-3 p-4 sm:p-6">
+            {modeSwitcher}
+            {observed.isError ? (
+              <QueryErrorBanner
+                error={observed.error}
+                title={t.errorBoundary.queryFailed}
+                retryLabel={t.errorBoundary.queryRetry}
+                onRetry={observed.refetch}
+              />
+            ) : null}
+            <AssetDataTable
+              workspaceSlug={slug}
+              rows={observed.rows}
+              loading={observed.isLoading}
+              onUpdateRow={observed.onUpdateRow}
+              onBatchUpdate={observed.onBatchUpdate}
+              onCopySuccess={observed.onCopySuccess}
+            />
+          </div>
+        </AppScrollArea>
+        {importModal}
+      </>
+    )
+  }
 
   if (!isLg) {
     return (

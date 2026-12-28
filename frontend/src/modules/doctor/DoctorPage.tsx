@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -21,18 +21,31 @@ import {
   listWorkspaces,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { useTabStore } from '@/app/tabStore'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
+import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { useI18n } from '@/locales'
 import { RegisterWorkspaceModal } from './RegisterWorkspaceModal'
 
+function routePathFromUrl(studioUrl: string): string {
+  try {
+    const parsed = new URL(studioUrl)
+    return parsed.pathname + parsed.search
+  } catch {
+    return studioUrl.startsWith('/') ? studioUrl : '/doctor'
+  }
+}
+
 export function DoctorPage() {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
   const showToast = useAppStore((s) => s.showToast)
+  const openTab = useTabStore((s) => s.openTab)
   const [searchParams, setSearchParams] = useSearchParams()
   const [registerOpen, setRegisterOpen] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -108,6 +121,18 @@ export function DoctorPage() {
             {t.doctor.registerWorkspace}
           </AppButton>
         </div>
+
+        {workspacesQuery.isError || doctorQuery.isError ? (
+          <QueryErrorBanner
+            error={workspacesQuery.error ?? doctorQuery.error}
+            title={t.errorBoundary.queryFailed}
+            retryLabel={t.errorBoundary.queryRetry}
+            onRetry={() => {
+              void workspacesQuery.refetch()
+              void doctorQuery.refetch()
+            }}
+          />
+        ) : null}
 
         {/* Daemon Status */}
         <AppCard>
@@ -284,11 +309,21 @@ export function DoctorPage() {
                         )}
                         {copiedId === item.id ? t.app.copied : t.doctor.deliveryCopy}
                       </AppButton>
-                      <AppButton size="sm" variant="soft" asChild>
-                        <a href={item.studioUrl} target="_blank" rel="noreferrer">
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          {t.doctor.deliveryOpen}
-                        </a>
+                      <AppButton
+                        size="sm"
+                        variant="soft"
+                        onClick={() => {
+                          const targetPath = routePathFromUrl(item.studioUrl)
+                          openTab({
+                            path: targetPath,
+                            title: item.title,
+                            workspaceSlug: item.workspaceSlug,
+                          })
+                          navigate(targetPath)
+                        }}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        {t.doctor.deliveryOpen}
                       </AppButton>
                     </div>
                   </div>

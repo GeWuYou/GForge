@@ -21,12 +21,15 @@ import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppSelect } from '@/components/AppSelect'
+import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { AssetDataTable } from '@/components/table/AssetDataTable'
+import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { TrailerAuditPanel } from './TrailerAuditPanel'
 import { VfxSpecimenGrid } from './preview/VfxSpecimenGrid'
 
-type QaMode = 'vfx' | 'trailer'
+type QaMode = 'vfx' | 'trailer' | 'observed'
 const FEEDBACK_STATUSES: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
 
 export function MediaQaPage() {
@@ -50,6 +53,8 @@ export function MediaQaPage() {
   const [fbStatus, setFbStatus] = useState<FeedbackStatus>('pending')
   const [fbNotes, setFbNotes] = useState('')
   const [fbSavedTick, setFbSavedTick] = useState(false)
+
+  const observed = useObservedDomainTable(slug, 'mediaqa')
 
   const listQuery = useQuery({
     queryKey: ['media-qa', slug],
@@ -79,8 +84,15 @@ export function MediaQaPage() {
       } else if (vfxList.some((m) => m.id === routeId)) {
         setMode('vfx')
       }
+    } else if (
+      vfxList.length === 0 &&
+      trailerList.length === 0 &&
+      observed.rows.length > 0 &&
+      mode === 'vfx'
+    ) {
+      setMode('observed')
     }
-  }, [routeKind, routeId, vfxList, trailerList])
+  }, [routeKind, routeId, vfxList, trailerList, observed.rows.length, mode])
 
   const selectedVfxId =
     mode === 'vfx'
@@ -220,13 +232,14 @@ export function MediaQaPage() {
             <Clapperboard className="h-5 w-5 text-[var(--app-primary)]" />
             <h1 className="text-base font-semibold text-[var(--app-fg)]">{t.mediaQa.title}</h1>
             <div className="ml-2 flex items-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
-              {(['vfx', 'trailer'] as const).map((m) => (
+              {(['vfx', 'trailer', 'observed'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   aria-pressed={mode === m}
                   onClick={() => {
                     setMode(m)
+                    if (m === 'observed') return
                     const nextId = m === 'vfx' ? vfxList[0]?.id : trailerList[0]?.id
                     if (nextId) {
                       navigate(
@@ -241,7 +254,11 @@ export function MediaQaPage() {
                       : 'text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
                   )}
                 >
-                  {m === 'vfx' ? t.mediaQa.modeVfx : t.mediaQa.modeTrailer}
+                  {m === 'vfx'
+                    ? t.mediaQa.modeVfx
+                    : m === 'trailer'
+                      ? t.mediaQa.modeTrailer
+                      : `${t.observed.modeObserved} (${observed.rows.length})`}
                 </button>
               ))}
             </div>
@@ -316,87 +333,112 @@ export function MediaQaPage() {
           </div>
         </div>
 
+        {listQuery.isError || observed.isError ? (
+          <QueryErrorBanner
+            error={listQuery.error ?? observed.error}
+            title={t.errorBoundary.queryFailed}
+            retryLabel={t.errorBoundary.queryRetry}
+            onRetry={() => {
+              void listQuery.refetch()
+              observed.refetch()
+            }}
+          />
+        ) : null}
+
         {/* Main Content Grid */}
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div>
-            {mode === 'vfx' ? (
-              vfxDetailQuery.data && liveVfxAudit ? (
-                <VfxSpecimenGrid specimens={vfxDetailQuery.data.specimens} audit={liveVfxAudit} />
+        {mode === 'observed' ? (
+          <AssetDataTable
+            workspaceSlug={slug}
+            rows={observed.rows}
+            loading={observed.isLoading}
+            onUpdateRow={observed.onUpdateRow}
+            onBatchUpdate={observed.onBatchUpdate}
+            onCopySuccess={observed.onCopySuccess}
+          />
+        ) : (
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div>
+              {mode === 'vfx' ? (
+                vfxDetailQuery.data && liveVfxAudit ? (
+                  <VfxSpecimenGrid specimens={vfxDetailQuery.data.specimens} audit={liveVfxAudit} />
+                ) : (
+                  <AppCard>
+                    <AppCardContent className="py-12 text-center text-sm text-[var(--app-fg-muted)]">
+                      {listQuery.isLoading || vfxDetailQuery.isLoading
+                        ? t.app.loading
+                        : t.mediaQa.noVfxManifests}
+                    </AppCardContent>
+                  </AppCard>
+                )
+              ) : trailerDetailQuery.data ? (
+                <TrailerAuditPanel
+                  manifest={trailerDetailQuery.data.manifest}
+                  audit={liveTrailerAudit}
+                  auditing={runTrailerAuditMutation.isPending}
+                  onRunAudit={() => runTrailerAuditMutation.mutate()}
+                />
               ) : (
                 <AppCard>
                   <AppCardContent className="py-12 text-center text-sm text-[var(--app-fg-muted)]">
-                    {listQuery.isLoading || vfxDetailQuery.isLoading
+                    {listQuery.isLoading || trailerDetailQuery.isLoading
                       ? t.app.loading
-                      : t.mediaQa.noVfxManifests}
+                      : t.mediaQa.noTrailerManifests}
                   </AppCardContent>
                 </AppCard>
-              )
-            ) : trailerDetailQuery.data ? (
-              <TrailerAuditPanel
-                manifest={trailerDetailQuery.data.manifest}
-                audit={liveTrailerAudit}
-                auditing={runTrailerAuditMutation.isPending}
-                onRunAudit={() => runTrailerAuditMutation.mutate()}
-              />
-            ) : (
-              <AppCard>
-                <AppCardContent className="py-12 text-center text-sm text-[var(--app-fg-muted)]">
-                  {listQuery.isLoading || trailerDetailQuery.isLoading
-                    ? t.app.loading
-                    : t.mediaQa.noTrailerManifests}
-                </AppCardContent>
-              </AppCard>
-            )}
-          </div>
-
-          {/* Review Feedback Sidebar */}
-          {activeTargetId ? (
-            <div className="space-y-4">
-              <AppCard>
-                <AppCardHeader>
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4 text-[var(--app-primary)]" />
-                    <AppCardTitle>{t.mediaQa.feedbackTitle}</AppCardTitle>
-                  </div>
-                  {fbSavedTick ? (
-                    <AppBadge tone="success">
-                      <CheckCircle2 className="h-3 w-3" />
-                      {t.palette.feedbackSaved}
-                    </AppBadge>
-                  ) : null}
-                </AppCardHeader>
-                <AppCardContent className="space-y-3">
-                  <AppSelect
-                    value={fbStatus}
-                    onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
-                    ariaLabel={t.palette.feedbackStatus}
-                    className="w-full"
-                    options={FEEDBACK_STATUSES.map((status) => ({
-                      value: status,
-                      label: t.palette.feedbackStatuses[status],
-                    }))}
-                  />
-                  <textarea
-                    rows={4}
-                    aria-label={t.palette.feedbackNotes}
-                    value={fbNotes}
-                    onChange={(e) => setFbNotes(e.target.value)}
-                    placeholder={t.mediaQa.feedbackNotesPlaceholder}
-                    className="w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] p-2.5 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
-                  />
-                  <AppButton
-                    variant="soft"
-                    className="w-full"
-                    disabled={feedbackMutation.isPending}
-                    onClick={() => feedbackMutation.mutate()}
-                  >
-                    {feedbackMutation.isPending ? t.palette.feedbackSaving : t.palette.feedbackSave}
-                  </AppButton>
-                </AppCardContent>
-              </AppCard>
+              )}
             </div>
-          ) : null}
-        </div>
+
+            {/* Review Feedback Sidebar */}
+            {activeTargetId ? (
+              <div className="space-y-4">
+                <AppCard>
+                  <AppCardHeader>
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="h-4 w-4 text-[var(--app-primary)]" />
+                      <AppCardTitle>{t.mediaQa.feedbackTitle}</AppCardTitle>
+                    </div>
+                    {fbSavedTick ? (
+                      <AppBadge tone="success">
+                        <CheckCircle2 className="h-3 w-3" />
+                        {t.palette.feedbackSaved}
+                      </AppBadge>
+                    ) : null}
+                  </AppCardHeader>
+                  <AppCardContent className="space-y-3">
+                    <AppSelect
+                      value={fbStatus}
+                      onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
+                      ariaLabel={t.palette.feedbackStatus}
+                      className="w-full"
+                      options={FEEDBACK_STATUSES.map((status) => ({
+                        value: status,
+                        label: t.palette.feedbackStatuses[status],
+                      }))}
+                    />
+                    <textarea
+                      rows={4}
+                      aria-label={t.palette.feedbackNotes}
+                      value={fbNotes}
+                      onChange={(e) => setFbNotes(e.target.value)}
+                      placeholder={t.mediaQa.feedbackNotesPlaceholder}
+                      className="w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] p-2.5 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+                    />
+                    <AppButton
+                      variant="soft"
+                      className="w-full"
+                      disabled={feedbackMutation.isPending}
+                      onClick={() => feedbackMutation.mutate()}
+                    >
+                      {feedbackMutation.isPending
+                        ? t.palette.feedbackSaving
+                        : t.palette.feedbackSave}
+                    </AppButton>
+                  </AppCardContent>
+                </AppCard>
+              </div>
+            ) : null}
+          </div>
+        )}
       </div>
     </AppScrollArea>
   )

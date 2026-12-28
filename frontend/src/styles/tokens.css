@@ -96,6 +96,13 @@
   --app-scrollbar-size: 8px;
   --app-scrollbar-thumb: color-mix(in srgb, var(--app-fg-faint) 34%, transparent);
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--app-fg-muted) 56%, transparent);
+
+  /* Asset Preview Backdrops (4-Backdrop Switcher) */
+  --app-backdrop-dark: #121417;
+  --app-backdrop-mid: #808080;
+  --app-backdrop-light: #eceae4;
+  --app-backdrop-checker-a: #cfd5e0;
+  --app-backdrop-checker-b: #a5aec0;
 }
 
 /* Accent Presets (Light) */
@@ -183,6 +190,13 @@
 
   --app-scrollbar-thumb: color-mix(in srgb, var(--app-fg-faint) 38%, transparent);
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--app-fg-muted) 62%, transparent);
+
+  /* Asset Preview Backdrops (4-Backdrop Switcher) */
+  --app-backdrop-dark: #0c0e12;
+  --app-backdrop-mid: #737780;
+  --app-backdrop-light: #eceae4;
+  --app-backdrop-checker-a: #2c3445;
+  --app-backdrop-checker-b: #1e2432;
 }
 
 :root[data-theme='dark'][data-accent='sakura'],

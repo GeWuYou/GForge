@@ -174,13 +174,22 @@ export function auditSprite(
 
 export function listWorkspaceReviews(
   slug: string,
-  params?: { domain?: AssetDomain; status?: FeedbackStatus },
+  params?: {
+    domain?: AssetDomain
+    status?: FeedbackStatus
+    changedOnly?: boolean
+    failedOnly?: boolean
+    reviewStore?: string
+  },
   signal?: AbortSignal,
 ): Promise<ReviewListResponse> {
   return requestJson<ReviewListResponse>(
     `/api/v1/workspaces/${encodeURIComponent(slug)}/reviews${buildQuery({
       domain: params?.domain,
       status: params?.status,
+      changedOnly: params?.changedOnly ? 'true' : undefined,
+      failedOnly: params?.failedOnly ? 'true' : undefined,
+      reviewStore: params?.reviewStore,
     })}`,
     { signal },
   )

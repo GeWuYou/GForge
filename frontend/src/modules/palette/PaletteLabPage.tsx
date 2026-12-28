@@ -13,6 +13,9 @@ import { useAppStore } from '@/app/store'
 import { AppCard, AppCardContent } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
+import { ConflictBanner } from '@/components/ConflictBanner'
+import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { ReviewVerdictBar } from '@/components/ReviewVerdictBar'
 import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
 import { AnchorControls } from './AnchorControls'
@@ -152,17 +155,42 @@ export function PaletteLabPage() {
   }
 
   const toolbar = draft.draftSpec ? (
-    <PaletteActionToolbar
-      saving={saveMutation.isPending}
-      canUndo={draft.canUndo}
-      canRedo={draft.canRedo}
-      canReset={draft.isDirty && Boolean(detailQuery.data)}
-      errorMessage={saveMutation.error instanceof Error ? saveMutation.error.message : null}
-      onSave={() => draft.draftSpec && saveMutation.mutate(draft.draftSpec)}
-      onUndo={draft.undo}
-      onRedo={draft.redo}
-      onReset={draft.reset}
-    />
+    <div className="space-y-2">
+      {palettesQuery.isError || detailQuery.isError ? (
+        <QueryErrorBanner
+          error={palettesQuery.error ?? detailQuery.error}
+          title={t.errorBoundary.queryFailed}
+          retryLabel={t.errorBoundary.queryRetry}
+          onRetry={() => {
+            void palettesQuery.refetch()
+            void detailQuery.refetch()
+          }}
+        />
+      ) : null}
+      {draft.hasExternalConflict ? (
+        <ConflictBanner onKeepLocal={draft.keepLocalDraft} onReloadDisk={draft.reloadDiskSpec} />
+      ) : null}
+      <PaletteActionToolbar
+        saving={saveMutation.isPending}
+        canUndo={draft.canUndo}
+        canRedo={draft.canRedo}
+        canReset={draft.isDirty && Boolean(detailQuery.data)}
+        errorMessage={saveMutation.error instanceof Error ? saveMutation.error.message : null}
+        onSave={() => draft.draftSpec && saveMutation.mutate(draft.draftSpec)}
+        onUndo={draft.undo}
+        onRedo={draft.redo}
+        onReset={draft.reset}
+      />
+      {detailQuery.data ? (
+        <ReviewVerdictBar
+          workspaceSlug={slug}
+          domain="palette"
+          targetId={draft.draftSpec.id}
+          initialStatus={detailQuery.data.feedback?.status}
+          initialNotes={detailQuery.data.feedback?.notes}
+        />
+      ) : null}
+    </div>
   ) : null
 
   const selectorStrip = (

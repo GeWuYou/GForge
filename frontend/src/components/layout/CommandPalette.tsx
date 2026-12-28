@@ -18,8 +18,10 @@ import {
   Sun,
   Volume2,
 } from 'lucide-react'
-import type { WorkspaceSummary } from '@/api/client'
+import type { ObservedCatalogResponse, ReviewListResponse, WorkspaceSummary } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { useTabStore } from '@/app/tabStore'
+import { buildLabHrefForRow } from '@/components/table/tableUtils'
 import {
   AppDialog,
   AppDialogContent,
@@ -32,6 +34,7 @@ import { useI18n } from '@/locales'
 
 export interface CommandPaletteProps {
   workspaces: readonly WorkspaceSummary[]
+  activeSlug?: string
   paletteHref: string
   uiChromeHref: string
   spriteHref: string
@@ -43,6 +46,7 @@ export interface CommandPaletteProps {
 
 export function CommandPalette({
   workspaces,
+  activeSlug = '',
   paletteHref,
   uiChromeHref,
   spriteHref,
@@ -63,6 +67,7 @@ export function CommandPalette({
   const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen)
   const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
   const showToast = useAppStore((s) => s.showToast)
+  const openTab = useTabStore((s) => s.openTab)
 
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -174,10 +179,59 @@ export function CommandPalette({
       },
     ]
 
-    return [...navItems, ...workspaceItems, ...actionItems]
+    const cachedReviews = activeSlug
+      ? (queryClient.getQueryData<ReviewListResponse>(['reviews', activeSlug])?.reviews ?? [])
+      : []
+    const cachedObserved = activeSlug
+      ? (queryClient.getQueryData<ObservedCatalogResponse>(['observed', activeSlug, 'all'])
+          ?.assets ?? [])
+      : []
+    const seenAssets = new Set<string>()
+    const assetItems: {
+      id: string
+      group: string
+      label: string
+      icon: typeof Palette
+      run: () => void
+    }[] = []
+    for (const r of cachedReviews.slice(0, 40)) {
+      const key = `${r.domain}:${r.targetId}`
+      if (seenAssets.has(key)) continue
+      seenAssets.add(key)
+      const href = r.studioPath || buildLabHrefForRow(activeSlug, r.domain, r.targetId)
+      assetItems.push({
+        id: `asset-${key}`,
+        group: t.contextMeta.searchAssetsGroup,
+        label: `${r.name} (${r.relPath || r.targetId})`,
+        icon: Film,
+        run: () => {
+          openTab({ path: href, title: r.name, workspaceSlug: activeSlug, domain: r.domain })
+          navigate(href)
+        },
+      })
+    }
+    for (const a of cachedObserved.slice(0, 40)) {
+      const key = `${a.domain}:${a.canonicalId}`
+      if (seenAssets.has(key)) continue
+      seenAssets.add(key)
+      const href = buildLabHrefForRow(activeSlug, a.domain, a.canonicalId)
+      assetItems.push({
+        id: `obs-${key}`,
+        group: t.contextMeta.searchAssetsGroup,
+        label: `${a.name} (${a.relPath})`,
+        icon: Layers,
+        run: () => {
+          openTab({ path: href, title: a.name, workspaceSlug: activeSlug, domain: a.domain })
+          navigate(href)
+        },
+      })
+    }
+
+    return [...navItems, ...workspaceItems, ...assetItems, ...actionItems]
   }, [
     t,
     workspaces,
+    activeSlug,
     paletteHref,
     uiChromeHref,
     spriteHref,
@@ -188,6 +242,7 @@ export function CommandPalette({
     theme,
     navigate,
     queryClient,
+    openTab,
     setActiveWorkspaceSlug,
     setUpdateModalOpen,
     toggleTheme,

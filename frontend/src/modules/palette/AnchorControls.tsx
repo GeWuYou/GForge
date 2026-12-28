@@ -146,14 +146,23 @@ export function AnchorControls({ biome, onAnchorChange }: AnchorControlsProps) {
           </div>
 
           {/* Live Hex Strip for Active Ramp */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(58px,1fr))] gap-1 pt-1">
+          <div
+            className={cn(
+              'grid gap-1 pt-1',
+              currentRamp.length <= 5
+                ? 'grid-cols-5'
+                : 'grid-cols-[repeat(auto-fit,minmax(42px,1fr))]',
+            )}
+          >
             {currentRamp.map((stop) => (
-              <div key={stop.index} className="space-y-0.5 text-center">
+              <div key={stop.index} className="min-w-0 space-y-0.5 text-center">
                 <div
                   className="h-6 w-full rounded-xs border border-[var(--app-border)]"
                   style={{ backgroundColor: stop.hex }}
                 />
-                <div className="font-mono text-[10px] text-[var(--app-fg-muted)]">{stop.hex}</div>
+                <div className="truncate font-mono text-[9px] text-[var(--app-fg-muted)]">
+                  {stop.hex}
+                </div>
               </div>
             ))}
           </div>

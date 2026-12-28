@@ -1,102 +1,64 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Copy, ExternalLink, Inbox, Link2 } from 'lucide-react'
 import {
-  CheckCircle2,
-  Clapperboard,
-  Copy,
-  ExternalLink,
-  Film,
-  Inbox,
-  Layers,
-  Link2,
-  Palette,
-  ScanFace,
-  Volume2,
-  XCircle,
-} from 'lucide-react'
-import {
+  batchSaveAssetFeedback,
+  getWorkspaceReviewSummary,
   listDeliveries,
+  listStagedBatches,
   listWorkspaceReviews,
   saveAssetFeedback,
-  type AssetDomain,
   type FeedbackStatus,
-  type ReviewItem,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { useTabStore } from '@/app/tabStore'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
-import { AppSelect } from '@/components/AppSelect'
-import { cn } from '@/components/cn'
+import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { AssetDataTable } from '@/components/table/AssetDataTable'
+import {
+  reviewItemsToRows,
+  stagedBatchesToRows,
+  type AssetTableRow,
+} from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
 
-const DOMAIN_FILTERS: readonly ('all' | AssetDomain)[] = [
-  'all',
-  'palette',
-  'uichrome',
-  'sprite',
-  'audio',
-  'portrait',
-  'mediaqa',
-]
-const STATUS_FILTERS: readonly ('all' | FeedbackStatus)[] = [
-  'all',
-  'pending',
-  'revise',
-  'approved',
-  'dropped',
-]
-const FEEDBACK_STATUSES: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
-
-function buildLabHref(slug: string, item: ReviewItem): string {
-  const s = encodeURIComponent(slug)
-  const id = encodeURIComponent(item.targetId)
-  if (item.domain === 'uichrome') return `/w/${s}/ui-chrome/${id}`
-  if (item.domain === 'sprite') return `/w/${s}/sprites/${id}`
-  if (item.domain === 'audio') return `/w/${s}/audio/${id}`
-  if (item.domain === 'portrait') return `/w/${s}/portraits/${id}`
-  if (item.domain === 'mediaqa') return `/w/${s}/media-qa/${id}`
-  return `/w/${s}/palette/${id}`
-}
-
-function DomainIcon({ domain }: { domain: AssetDomain }) {
-  if (domain === 'uichrome') return <Layers className="h-3.5 w-3.5" />
-  if (domain === 'sprite') return <Film className="h-3.5 w-3.5" />
-  if (domain === 'audio') return <Volume2 className="h-3.5 w-3.5" />
-  if (domain === 'portrait') return <ScanFace className="h-3.5 w-3.5" />
-  if (domain === 'mediaqa') return <Clapperboard className="h-3.5 w-3.5" />
-  return <Palette className="h-3.5 w-3.5" />
+function extractRoutePath(studioUrl: string): string {
+  try {
+    const parsed = new URL(studioUrl)
+    return parsed.pathname + parsed.search
+  } catch {
+    return studioUrl.startsWith('/') ? studioUrl : '/doctor'
+  }
 }
 
 export function ReviewInboxPage() {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
+  const openTab = useTabStore((s) => s.openTab)
   const { slug = '' } = useParams<{ slug: string }>()
-
-  const [domainFilter, setDomainFilter] = useState<'all' | AssetDomain>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | FeedbackStatus>('all')
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
-  const allReviewsQuery = useQuery({
+  const summaryQuery = useQuery({
+    queryKey: ['review-summary', slug],
+    queryFn: ({ signal }) => getWorkspaceReviewSummary(slug, undefined, signal),
+    enabled: Boolean(slug),
+  })
+
+  const reviewsQuery = useQuery({
     queryKey: ['reviews', slug],
     queryFn: ({ signal }) => listWorkspaceReviews(slug, undefined, signal),
     enabled: Boolean(slug),
   })
 
-  const filteredReviewsQuery = useQuery({
-    queryKey: ['reviews', slug, domainFilter, statusFilter],
-    queryFn: ({ signal }) =>
-      listWorkspaceReviews(
-        slug,
-        {
-          domain: domainFilter === 'all' ? undefined : domainFilter,
-          status: statusFilter === 'all' ? undefined : statusFilter,
-        },
-        signal,
-      ),
+  const stagedQuery = useQuery({
+    queryKey: ['staged', slug],
+    queryFn: ({ signal }) => listStagedBatches(slug, { limit: 30 }, signal),
     enabled: Boolean(slug),
   })
 
@@ -106,45 +68,88 @@ export function ReviewInboxPage() {
     enabled: Boolean(slug),
   })
 
-  const updateStatusMutation = useMutation({
-    mutationFn: ({ item, status }: { item: ReviewItem; status: FeedbackStatus }) =>
-      saveAssetFeedback(slug, item.domain, item.targetId, {
+  const invalidateAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
+    void queryClient.invalidateQueries({ queryKey: ['review-summary', slug] })
+    void queryClient.invalidateQueries({ queryKey: ['observed', slug] })
+  }
+
+  const updateRowMutation = useMutation({
+    mutationFn: ({
+      row,
+      status,
+      notes,
+    }: {
+      row: AssetTableRow
+      status: FeedbackStatus
+      notes: string
+    }) =>
+      saveAssetFeedback(slug, row.domain, row.targetId, {
         status,
-        notes: item.notes,
+        notes: notes.trim() || undefined,
+        contentSha256: row.contentSha256,
+        origin: row.origin,
       }),
     onSuccess: () => {
       showToast('success', t.reviews.statusUpdatedToast)
-      void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
-      void queryClient.invalidateQueries({ queryKey: ['palettes', slug] })
-      void queryClient.invalidateQueries({ queryKey: ['ui-chromes', slug] })
-      void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
-      void queryClient.invalidateQueries({ queryKey: ['audio-packs', slug] })
-      void queryClient.invalidateQueries({ queryKey: ['portraits', slug] })
-      void queryClient.invalidateQueries({ queryKey: ['media-qa', slug] })
+      invalidateAll()
     },
     onError: (err: Error) => showToast('error', err.message),
   })
 
-  const allReviews = useMemo(
-    () => allReviewsQuery.data?.reviews ?? [],
-    [allReviewsQuery.data?.reviews],
-  )
-  const visibleReviews = filteredReviewsQuery.data?.reviews ?? []
-  const deliveries = deliveriesQuery.data?.deliveries ?? []
+  const batchMutation = useMutation({
+    mutationFn: ({ rows, status }: { rows: readonly AssetTableRow[]; status: FeedbackStatus }) =>
+      batchSaveAssetFeedback(slug, {
+        items: rows.map((row) => ({
+          domain: row.domain,
+          targetId: row.targetId,
+          status,
+          notes: row.notes || undefined,
+          contentSha256: row.contentSha256,
+          origin: row.origin,
+        })),
+      }),
+    onSuccess: () => {
+      showToast('success', t.table.batchUpdatedToast)
+      invalidateAll()
+    },
+    onError: (err: Error) => showToast('error', err.message),
+  })
+
+  const tableRows = useMemo(() => {
+    const revRows = reviewItemsToRows(slug, reviewsQuery.data?.reviews ?? [])
+    const existing = new Set(revRows.map((r) => r.rowKey))
+    const stagedRows = stagedBatchesToRows(slug, stagedQuery.data?.batches ?? []).filter(
+      (r) => !existing.has(r.rowKey),
+    )
+    return [...revRows, ...stagedRows]
+  }, [slug, reviewsQuery.data?.reviews, stagedQuery.data?.batches])
 
   const kpis = useMemo(() => {
+    const sum = summaryQuery.data
+    if (sum) {
+      return {
+        total: sum.total,
+        pending: sum.pending,
+        revise: sum.revise,
+        approved: sum.approved,
+        auditFail: sum.failedGates,
+      }
+    }
     let pending = 0
     let revise = 0
     let approved = 0
     let auditFail = 0
-    for (const item of allReviews) {
-      if (item.status === 'pending') pending++
-      else if (item.status === 'revise') revise++
-      else if (item.status === 'approved') approved++
-      if (!item.auditPassed) auditFail++
+    for (const row of tableRows) {
+      if (row.status === 'pending') pending++
+      else if (row.status === 'revise') revise++
+      else if (row.status === 'approved') approved++
+      if (!row.auditPassed) auditFail++
     }
-    return { total: allReviews.length, pending, revise, approved, auditFail }
-  }, [allReviews])
+    return { total: tableRows.length, pending, revise, approved, auditFail }
+  }, [summaryQuery.data, tableRows])
+
+  const deliveries = deliveriesQuery.data?.deliveries ?? []
 
   const handleCopyUrl = async (id: string, url: string) => {
     try {
@@ -156,16 +161,38 @@ export function ReviewInboxPage() {
     }
   }
 
+  const handleOpenRow = (row: AssetTableRow) => {
+    const href = row.labHref || `/w/${encodeURIComponent(slug)}/reviews`
+    openTab({ path: href, title: row.name, workspaceSlug: slug, domain: row.domain })
+    navigate(href)
+  }
+
   return (
     <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
-      <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+      <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Inbox className="h-5 w-5 text-[var(--app-primary)]" />
-            <h1 className="text-lg font-semibold text-[var(--app-fg)]">{t.reviews.title}</h1>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Inbox className="h-5 w-5 text-[var(--app-primary)]" />
+              <h1 className="text-lg font-semibold text-[var(--app-fg)]">{t.reviews.title}</h1>
+            </div>
+            {summaryQuery.data?.storeUri ? (
+              <AppBadge tone="neutral" className="font-mono text-[10px]">
+                {summaryQuery.data.storeUri}
+              </AppBadge>
+            ) : null}
           </div>
           <p className="text-xs text-[var(--app-fg-muted)]">{t.reviews.subtitle}</p>
         </div>
+
+        {reviewsQuery.isError ? (
+          <QueryErrorBanner
+            error={reviewsQuery.error}
+            title={t.errorBoundary.queryFailed}
+            retryLabel={t.errorBoundary.queryRetry}
+            onRetry={() => void reviewsQuery.refetch()}
+          />
+        ) : null}
 
         {/* Summary KPI Strip */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -191,134 +218,19 @@ export function ReviewInboxPage() {
           ))}
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-medium text-[var(--app-fg-muted)]">
-              {t.reviews.filterDomain}:
-            </span>
-            {DOMAIN_FILTERS.map((dom) => (
-              <button
-                key={dom}
-                type="button"
-                aria-pressed={domainFilter === dom}
-                onClick={() => setDomainFilter(dom)}
-                className={cn(
-                  'cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                  domainFilter === dom
-                    ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                    : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-                )}
-              >
-                {dom === 'all' ? t.reviews.allDomains : t.reviews.domains[dom]}
-              </button>
-            ))}
-          </div>
+        {/* High-Density Batch Review Data Table */}
+        <AssetDataTable
+          workspaceSlug={slug}
+          rows={tableRows}
+          loading={reviewsQuery.isLoading}
+          showDomainFilter
+          onUpdateRow={(row, status, notes) => updateRowMutation.mutate({ row, status, notes })}
+          onBatchUpdate={(rows, status) => batchMutation.mutate({ rows, status })}
+          onOpenRow={handleOpenRow}
+          onCopySuccess={(msg) => showToast('success', msg)}
+        />
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-medium text-[var(--app-fg-muted)]">
-              {t.reviews.filterStatus}:
-            </span>
-            {STATUS_FILTERS.map((st) => (
-              <button
-                key={st}
-                type="button"
-                aria-pressed={statusFilter === st}
-                onClick={() => setStatusFilter(st)}
-                className={cn(
-                  'cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                  statusFilter === st
-                    ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                    : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-                )}
-              >
-                {st === 'all' ? t.reviews.allStatuses : t.palette.feedbackStatuses[st]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Review Queue Rows */}
-        <AppCard>
-          <AppCardContent className="divide-y divide-[var(--app-border)] p-0">
-            {filteredReviewsQuery.isLoading ? (
-              <div className="py-10 text-center text-sm text-[var(--app-fg-muted)]">
-                {t.app.loading}
-              </div>
-            ) : visibleReviews.length === 0 ? (
-              <div className="py-10 text-center text-sm text-[var(--app-fg-muted)]">
-                {t.reviews.noReviews}
-              </div>
-            ) : (
-              visibleReviews.map((item) => (
-                <div
-                  key={`${item.domain}:${item.targetId}`}
-                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-[var(--app-fg)]">
-                        {item.name}
-                      </span>
-                      <AppBadge tone="primary">
-                        <DomainIcon domain={item.domain} />
-                        <span>{t.reviews.domains[item.domain]}</span>
-                      </AppBadge>
-                      <AppBadge tone={item.auditPassed ? 'success' : 'danger'}>
-                        {item.auditPassed ? (
-                          <CheckCircle2 className="h-3 w-3" />
-                        ) : (
-                          <XCircle className="h-3 w-3" />
-                        )}
-                        <span>
-                          {item.auditPassed
-                            ? t.reviews.auditPass
-                            : `${item.failCount} ${t.reviews.auditFail}`}
-                        </span>
-                      </AppBadge>
-                    </div>
-                    <div className="truncate font-mono text-[11px] text-[var(--app-fg-faint)]">
-                      {item.targetId}
-                    </div>
-                    {item.notes ? (
-                      <p className="line-clamp-2 text-xs text-[var(--app-fg-muted)]">
-                        {item.notes}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <div className="w-32">
-                      <AppSelect
-                        value={item.status}
-                        onValueChange={(next) =>
-                          updateStatusMutation.mutate({
-                            item,
-                            status: next as FeedbackStatus,
-                          })
-                        }
-                        ariaLabel={`${t.palette.feedbackStatus} ${item.name}`}
-                        className="w-full"
-                        options={FEEDBACK_STATUSES.map((status) => ({
-                          value: status,
-                          label: t.palette.feedbackStatuses[status],
-                        }))}
-                      />
-                    </div>
-                    <AppButton variant="soft" size="sm" asChild>
-                      <Link to={buildLabHref(slug, item)}>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        {t.reviews.openInLab}
-                      </Link>
-                    </AppButton>
-                  </div>
-                </div>
-              ))
-            )}
-          </AppCardContent>
-        </AppCard>
-
-        {/* Recent Delivery Links */}
+        {/* Recent Delivery Links (Opens in Workbench Tab) */}
         <AppCard>
           <AppCardHeader>
             <div className="flex items-center gap-2">
@@ -358,11 +270,21 @@ export function ReviewInboxPage() {
                       <Copy className="h-3.5 w-3.5" />
                       {copiedId === del.id ? t.app.copied : t.doctor.deliveryCopy}
                     </AppButton>
-                    <AppButton size="sm" variant="soft" asChild>
-                      <a href={del.studioUrl} target="_blank" rel="noreferrer">
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        {t.doctor.deliveryOpen}
-                      </a>
+                    <AppButton
+                      size="sm"
+                      variant="soft"
+                      onClick={() => {
+                        const targetPath = extractRoutePath(del.studioUrl)
+                        openTab({
+                          path: targetPath,
+                          title: del.title,
+                          workspaceSlug: slug,
+                        })
+                        navigate(targetPath)
+                      }}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      {t.doctor.deliveryOpen}
                     </AppButton>
                   </div>
                 </div>

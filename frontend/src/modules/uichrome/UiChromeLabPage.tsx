@@ -19,11 +19,16 @@ import { AppCard, AppCardContent } from '@/components/AppCard'
 import { AppScrollArea } from '@/components/AppScrollArea'
 import { AppSelect } from '@/components/AppSelect'
 import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
+import { ConflictBanner } from '@/components/ConflictBanner'
+import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
+import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { cn } from '@/components/cn'
 import { useMediaQuery } from '@/components/useMediaQuery'
 import { useI18n } from '@/locales'
 import { ChromeAuditExportPanel } from './ChromeAuditExportPanel'
 import { ChromePlateEditor } from './ChromePlateEditor'
+import { ObservedNineSlicePanel } from './ObservedNineSlicePanel'
 import { ChromePreviewCanvas } from './preview/ChromePreviewCanvas'
 import { buildNewChromePlate, buildSampleUiChromeSpec } from './preview/chromeDefaults'
 
@@ -39,11 +44,16 @@ export function UiChromeLabPage() {
 
   const [draftSpec, setDraftSpec] = useState<UiChromeSpec | null>(null)
   const [isDirty, setIsDirty] = useState(false)
+  const [hasConflict, setHasConflict] = useState(false)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activePlateId, setActivePlateId] = useState('')
   const [activeState, setActiveState] = useState<UiChromePlateState>('normal')
   const [mobileTab, setMobileTab] = useState('props')
   const [compactTab, setCompactTab] = useState('props')
   const [wideTab, setWideTab] = useState('props')
+
+  const observed = useObservedDomainTable(slug, 'uichrome')
 
   const chromesQuery = useQuery({
     queryKey: ['ui-chromes', slug],
@@ -58,6 +68,12 @@ export function UiChromeLabPage() {
   })
 
   const chromes = chromesQuery.data?.uiChromes ?? []
+  const effectiveView =
+    viewMode === 'auto'
+      ? chromes.length === 0 && observed.rows.length > 0
+        ? 'observed'
+        : 'managed'
+      : viewMode
   const palettes = palettesQuery.data?.palettes ?? []
   const selectedChromeId = routeChromeId ?? chromes[0]?.id ?? ''
 
@@ -76,13 +92,19 @@ export function UiChromeLabPage() {
 
   useEffect(() => {
     if (!detailQuery.data?.spec) return
+    if (loadedId === detailQuery.data.spec.id && isDirty) {
+      setHasConflict(true)
+      return
+    }
     const cloned = structuredClone(detailQuery.data.spec)
     setDraftSpec(cloned)
     setIsDirty(false)
+    setHasConflict(false)
+    setLoadedId(cloned.id)
     setActivePlateId((prev) =>
       cloned.plates.some((p) => p.id === prev) ? prev : (cloned.plates[0]?.id ?? ''),
     )
-  }, [detailQuery.data?.spec])
+  }, [detailQuery.data?.spec, isDirty, loadedId])
 
   const activePlate = useMemo(
     () => draftSpec?.plates.find((p) => p.id === activePlateId) ?? draftSpec?.plates[0] ?? null,
@@ -174,36 +196,85 @@ export function UiChromeLabPage() {
   const handleSelectChrome = (id: string) =>
     navigate(`/w/${encodeURIComponent(slug)}/ui-chrome/${encodeURIComponent(id)}`)
 
+  const modeSwitcher = (
+    <ObservedModeSwitch
+      effectiveView={effectiveView}
+      observedCount={observed.rows.length}
+      managedCount={chromes.length}
+      onChange={setViewMode}
+    />
+  )
+
+  if (effectiveView === 'observed') {
+    return (
+      <AppScrollArea className="h-full w-full bg-[var(--app-bg)]">
+        <div className="mx-auto max-w-7xl space-y-3 p-4 sm:p-6">
+          {modeSwitcher}
+          {observed.isError ? (
+            <QueryErrorBanner
+              error={observed.error}
+              title={t.errorBoundary.queryFailed}
+              retryLabel={t.errorBoundary.queryRetry}
+              onRetry={observed.refetch}
+            />
+          ) : null}
+          <ObservedNineSlicePanel
+            workspaceSlug={slug}
+            rows={observed.rows}
+            loading={observed.isLoading}
+            onUpdateRow={observed.onUpdateRow}
+            onBatchUpdate={observed.onBatchUpdate}
+            onCopySuccess={observed.onCopySuccess}
+          />
+        </div>
+      </AppScrollArea>
+    )
+  }
+
   const toolbar = draftSpec ? (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
-      <div className="flex items-center gap-2">
-        <AppBadge tone={isDirty ? 'warning' : 'success'}>
-          {isDirty ? t.uiChrome.unsavedChanges : t.uiChrome.savedToDisk}
-        </AppBadge>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <AppButton
-          size="sm"
-          variant="ghost"
-          disabled={!isDirty || !detailQuery.data}
-          onClick={() => {
-            if (!detailQuery.data) return
+    <div className="space-y-2">
+      {modeSwitcher}
+      {hasConflict ? (
+        <ConflictBanner
+          onKeepLocal={() => setHasConflict(false)}
+          onReloadDisk={() => {
+            if (!detailQuery.data?.spec) return
             setDraftSpec(structuredClone(detailQuery.data.spec))
             setIsDirty(false)
+            setHasConflict(false)
           }}
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          {t.uiChrome.resetDraft}
-        </AppButton>
-        <AppButton
-          size="sm"
-          variant="primary"
-          disabled={saveMutation.isPending}
-          onClick={() => saveMutation.mutate(draftSpec)}
-        >
-          <Save className="h-3.5 w-3.5" />
-          {saveMutation.isPending ? t.uiChrome.saving : t.uiChrome.saveToDisk}
-        </AppButton>
+        />
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
+        <div className="flex items-center gap-2">
+          <AppBadge tone={isDirty ? 'warning' : 'success'}>
+            {isDirty ? t.uiChrome.unsavedChanges : t.uiChrome.savedToDisk}
+          </AppBadge>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <AppButton
+            size="sm"
+            variant="ghost"
+            disabled={!isDirty || !detailQuery.data}
+            onClick={() => {
+              if (!detailQuery.data) return
+              setDraftSpec(structuredClone(detailQuery.data.spec))
+              setIsDirty(false)
+            }}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {t.uiChrome.resetDraft}
+          </AppButton>
+          <AppButton
+            size="sm"
+            variant="primary"
+            disabled={saveMutation.isPending}
+            onClick={() => saveMutation.mutate(draftSpec)}
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saveMutation.isPending ? t.uiChrome.saving : t.uiChrome.saveToDisk}
+          </AppButton>
+        </div>
       </div>
     </div>
   ) : null
