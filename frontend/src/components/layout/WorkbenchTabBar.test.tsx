@@ -45,10 +45,16 @@ describe('WorkbenchTabBar', () => {
     const { rerender } = renderTabBar()
 
     const bar = screen.getByTestId('workbench-tab-bar')
+    expect(bar.querySelector('nav')).not.toBeNull()
+    expect(bar.querySelector('[role="tablist"]')).toBeNull()
     expect(bar.querySelector('[data-horizontal-scroll]')).not.toBeNull()
     expect(bar.className).not.toContain('overflow-x-auto')
-    expect(screen.getByRole('tab', { name: 'Palette Lab' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Audio Lab' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Palette Lab' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Palette Lab' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Audio Lab' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
 
     // Adding a tab from a second workspace enables workspaceName disambiguation
     useTabStore
@@ -65,8 +71,11 @@ describe('WorkbenchTabBar', () => {
       </WorkbenchUiProvider>,
     )
 
-    expect(screen.getByRole('tab', { name: 'Alpha · Palette Lab' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Beta · Sprite Sandbox' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Alpha · Palette Lab' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Beta · Sprite Sandbox' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   })
 
   it('prompts ConfirmDialog before closing a dirty tab and closes after confirmation', () => {
