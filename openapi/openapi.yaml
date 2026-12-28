@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GForge Studio API
-  version: 0.1.0
+  version: 0.3.0
   description: Local AI-native offline game development toolchain API for Studio, CLI, and MCP parity.
 servers:
   - url: http://127.0.0.1:4173
@@ -331,6 +331,292 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/ui-chrome:
+    get:
+      operationId: listUiChromes
+      summary: List UI chrome 9-slice specifications in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: UI chrome list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiChromeListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/ui-chrome/{id}:
+    get:
+      operationId: getUiChrome
+      summary: Load a UI chrome spec with resolved ramp, baked PNG previews, live UIB001-UIB005 audit, and feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: UI chrome detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiChromeDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: saveUiChrome
+      summary: Validate and atomically save a UI chrome 9-slice specification to disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiChromeSpec'
+      responses:
+        '200':
+          description: Saved UI chrome bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiChromeDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/ui-chrome/{id}/audit:
+    post:
+      operationId: auditUiChrome
+      summary: Run UIB001-UIB005 border, symmetry, closure, and margin gates on a UI chrome spec
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: UI chrome audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiChromeAuditReport'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/ui-chrome/{id}/export:
+    post:
+      operationId: exportUiChrome
+      summary: Deterministically compile 9-slice PNGs, .import files, and Godot StyleBoxTexture/Theme .tres assets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportUiChromeRequest'
+      responses:
+        '200':
+          description: Exported UI chrome artifacts and SHA-256 checksums
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportUiChromeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/sprites:
+    get:
+      operationId: listSprites
+      summary: List sprite sheets and standalone sprite PNGs in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Sprite list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpriteListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/sprites/import:
+    post:
+      operationId: importSprite
+      summary: Import, generate sample, chroma-key, slice, or double-background-matte a sprite into a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportSpriteRequest'
+      responses:
+        '200':
+          description: Imported sprite detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpriteDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/sprites/{id}:
+    get:
+      operationId: getSprite
+      summary: Load a sprite sheet PNG, metadata, S1-S5 layer audit, walk-gait audit, and feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Sprite detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpriteDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/sprites/{id}/adjust:
+    post:
+      operationId: adjustSprite
+      summary: Nudge individual sprite frames, compact excluded frames, re-bleed alpha, and persist
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustSpriteRequest'
+      responses:
+        '200':
+          description: Adjusted sprite detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpriteDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/sprites/{id}/mirror-row:
+    post:
+      operationId: mirrorSpriteRow
+      summary: Mirror a sprite-sheet row horizontally or vertically around its anchor and persist
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MirrorSpriteRowRequest'
+      responses:
+        '200':
+          description: Mirrored sprite detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpriteDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/sprites/{id}/audit:
+    post:
+      operationId: auditSprite
+      summary: Run S1-S5 RGBA layer integrity and optional bipedal walk-gait audits on a sprite
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuditSpriteRequest'
+      responses:
+        '200':
+          description: Sprite audit result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpriteAuditResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/reviews:
+    get:
+      operationId: listWorkspaceReviews
+      summary: Aggregate review queue items across palette, UI chrome, and sprite domains
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: domain
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [palette, uichrome, sprite]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, approved, revise, dropped]
+      responses:
+        '200':
+          description: Unified workspace review queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/reviews/{domain}/{id}:
+    put:
+      operationId: saveAssetFeedback
+      summary: Save structured human review feedback for any asset domain
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/ReviewDomain'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveAssetFeedbackRequest'
+      responses:
+        '200':
+          description: Saved asset review feedback
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetFeedback'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/daemon/status:
     get:
       operationId: getDaemonStatus
@@ -398,6 +684,20 @@ components:
       schema:
         type: string
         pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'
+    AssetId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'
+    ReviewDomain:
+      name: domain
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [palette, uichrome, sprite]
 
   responses:
     BadRequest:
@@ -519,6 +819,8 @@ components:
           type: string
           enum: [godot4, gframework, generic]
         paletteCount: { type: integer }
+        uiChromeCount: { type: integer }
+        spriteCount: { type: integer }
         studioUrl: { type: string }
         registeredAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -575,7 +877,7 @@ components:
         workspacePath: { type: string }
         domain:
           type: string
-          enum: [palette]
+          enum: [palette, uichrome, sprite]
         targetId: { type: string, minLength: 1 }
         title: { type: string }
         summary: { type: string }
@@ -935,3 +1237,477 @@ components:
         restarting: { type: boolean }
         action: { type: string }
         message: { type: string }
+
+    AssetFeedback:
+      type: object
+      required: [domain, targetId, status, updatedAt]
+      properties:
+        domain:
+          type: string
+          enum: [palette, uichrome, sprite]
+        targetId: { type: string }
+        status:
+          type: string
+          enum: [pending, approved, revise, dropped]
+        notes: { type: string }
+        detailJson: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    SaveAssetFeedbackRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, approved, revise, dropped]
+        notes: { type: string }
+        detailJson: { type: string }
+
+    ReviewItem:
+      type: object
+      required: [domain, targetId, name, status, auditPassed, failCount, studioUrl, updatedAt]
+      properties:
+        domain:
+          type: string
+          enum: [palette, uichrome, sprite]
+        targetId: { type: string }
+        name: { type: string }
+        status:
+          type: string
+          enum: [pending, approved, revise, dropped]
+        notes: { type: string }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        studioUrl: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    ReviewListResponse:
+      type: object
+      required: [reviews]
+      properties:
+        reviews:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewItem' }
+
+    UiChromePaletteRef:
+      type: object
+      required: [paletteId, biomeId]
+      properties:
+        paletteId: { type: string }
+        biomeId: { type: string }
+
+    UiChromeMargins:
+      type: object
+      required: [left, top, right, bottom]
+      properties:
+        left: { type: integer, minimum: 0 }
+        top: { type: integer, minimum: 0 }
+        right: { type: integer, minimum: 0 }
+        bottom: { type: integer, minimum: 0 }
+
+    UiChromePlateSpec:
+      type: object
+      required: [id, name, kind, width, height, margins, contentMargins, cornerChamfer, bevelWidth, grainStrength, states]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind:
+          type: string
+          enum: [panel_recessed, panel_elevated, button, tab, card, slot]
+        width: { type: integer, minimum: 16, maximum: 512 }
+        height: { type: integer, minimum: 16, maximum: 512 }
+        margins: { $ref: '#/components/schemas/UiChromeMargins' }
+        contentMargins: { $ref: '#/components/schemas/UiChromeMargins' }
+        cornerChamfer: { type: integer, minimum: 0, maximum: 16 }
+        bevelWidth: { type: integer, minimum: 1, maximum: 8 }
+        grainStrength: { type: number, minimum: 0, maximum: 0.12 }
+        states:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [normal, hover, pressed, disabled]
+
+    UiChromeSpec:
+      type: object
+      required: [schemaVersion, id, name, rampHex, backdropHex, seed, plates]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        paletteRef: { $ref: '#/components/schemas/UiChromePaletteRef' }
+        rampHex:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items: { type: string }
+        backdropHex: { type: string }
+        seed: { type: integer, format: int64 }
+        plates:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/UiChromePlateSpec' }
+
+    UiChromeGateFinding:
+      type: object
+      required: [gate, passed, message, metric, threshold]
+      properties:
+        gate: { type: string }
+        plateId: { type: string }
+        state: { type: string }
+        passed: { type: boolean }
+        message: { type: string }
+        metric: { type: number }
+        threshold: { type: number }
+
+    UiChromeMarginBoundsCheck:
+      type: object
+      required: [margins, horizontalSum, verticalSum, passed]
+      properties:
+        margins: { $ref: '#/components/schemas/UiChromeMargins' }
+        horizontalSum: { type: integer }
+        verticalSum: { type: integer }
+        passed: { type: boolean }
+
+    UiChromePngMetrics:
+      type: object
+      required: [horizontalSymmetryDiff]
+      properties:
+        edgeDeltas:
+          type: object
+          additionalProperties: { type: number }
+        edgeOpaqueCoverage:
+          type: object
+          additionalProperties: { type: number }
+        horizontalSymmetryDiff: { type: number }
+        marginBounds: { $ref: '#/components/schemas/UiChromeMarginBoundsCheck' }
+
+    UiChromePngAuditResult:
+      type: object
+      required: [path, width, height, passed, metrics, failures]
+      properties:
+        path: { type: string }
+        plateId: { type: string }
+        state: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        passed: { type: boolean }
+        metrics: { $ref: '#/components/schemas/UiChromePngMetrics' }
+        failures:
+          type: array
+          items: { $ref: '#/components/schemas/UiChromeGateFinding' }
+
+    UiChromeAuditReport:
+      type: object
+      required: [chromeId, passed, passCount, failCount, findings, plateResults]
+      properties:
+        chromeId: { type: string }
+        passed: { type: boolean }
+        passCount: { type: integer }
+        failCount: { type: integer }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/UiChromeGateFinding' }
+        plateResults:
+          type: array
+          items: { $ref: '#/components/schemas/UiChromePngAuditResult' }
+
+    BakedPlatePreview:
+      type: object
+      required: [plateId, state, width, height, dataUrl, sha256]
+      properties:
+        plateId: { type: string }
+        state: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        dataUrl: { type: string }
+        sha256: { type: string }
+
+    UiChromeSummary:
+      type: object
+      required: [id, name, plateCount, auditPassed, failCount, feedbackStatus, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        plateCount: { type: integer }
+        paletteRef: { $ref: '#/components/schemas/UiChromePaletteRef' }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        feedbackStatus: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    UiChromeListResponse:
+      type: object
+      required: [uiChromes]
+      properties:
+        uiChromes:
+          type: array
+          items: { $ref: '#/components/schemas/UiChromeSummary' }
+
+    UiChromeDetailResponse:
+      type: object
+      required: [spec, resolvedRamp, bakedPlates, audit, feedback, filePath, studioUrl]
+      properties:
+        spec: { $ref: '#/components/schemas/UiChromeSpec' }
+        resolvedRamp:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items: { type: string }
+        bakedPlates:
+          type: array
+          items: { $ref: '#/components/schemas/BakedPlatePreview' }
+        audit: { $ref: '#/components/schemas/UiChromeAuditReport' }
+        feedback: { $ref: '#/components/schemas/AssetFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    ExportUiChromeRequest:
+      type: object
+      required: [targets]
+      properties:
+        targets:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [png, godot, all]
+        outDir: { type: string }
+        createDelivery: { type: boolean }
+
+    UiChromeExportedArtifact:
+      type: object
+      required: [target, plateId, state, path, sha256, bytes]
+      properties:
+        target: { type: string }
+        plateId: { type: string }
+        state: { type: string }
+        path: { type: string }
+        sha256: { type: string }
+        bytes: { type: integer }
+
+    ExportUiChromeResponse:
+      type: object
+      required: [chromeId, outDir, artifacts]
+      properties:
+        chromeId: { type: string }
+        outDir: { type: string }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/UiChromeExportedArtifact' }
+
+    SpriteSheetMeta:
+      type: object
+      required: [cols, rows, cellWidth, cellHeight, bottomPadRatio]
+      properties:
+        cols: { type: integer, minimum: 1 }
+        rows: { type: integer, minimum: 1 }
+        cellWidth: { type: integer, minimum: 1 }
+        cellHeight: { type: integer, minimum: 1 }
+        standingHeightRatio: { type: number }
+        bottomPadRatio: { type: number }
+        anchorXRatio: { type: number }
+        anchorMode:
+          type: string
+          enum: [foot, center]
+        animations:
+          type: object
+          additionalProperties: { type: integer }
+        rowFrames:
+          type: array
+          items: { type: integer }
+        fps: { type: number }
+        offsets:
+          type: object
+          additionalProperties:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: { type: integer }
+        excludedFrames:
+          type: array
+          items: { type: string }
+
+    SpriteStraightCut:
+      type: object
+      required: [orientation, axis, direction, start, length]
+      properties:
+        orientation: { type: string }
+        axis: { type: integer }
+        direction: { type: string }
+        start: { type: integer }
+        length: { type: integer }
+
+    SpriteLayerAuditReport:
+      type: object
+      required: [size, s1BlackCorePx, s1Mode, s2OrphanPx, s2OrphanComponents, s2TotalComponents, s3StraightCuts, s3StraightCutCount, s3MaxStraightCutPx, s5DarkHaloPx, s5Strict, passed, failures, advisories]
+      properties:
+        size:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: integer }
+        s1BlackCorePx: { type: integer }
+        s1Mode: { type: string }
+        s2OrphanPx: { type: integer }
+        s2OrphanComponents: { type: integer }
+        s2TotalComponents: { type: integer }
+        s3StraightCuts:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteStraightCut' }
+        s3StraightCutCount: { type: integer }
+        s3MaxStraightCutPx: { type: integer }
+        s5DarkHaloPx: { type: integer }
+        s5Strict: { type: boolean }
+        passed: { type: boolean }
+        failures:
+          type: array
+          items: { type: string }
+        advisories:
+          type: array
+          items: { type: string }
+
+    SpriteWalkGaitReport:
+      type: object
+      required: [rowIndex, frameCount, torsoJitterPx, headYsPx, headBobRangePx, legSpansPx, legSpanRangePx, frontMinusBackLum, legLumSignFlips, adjLegDiffs, meanAdjLegDiff, hasStrideAlternation, passed, failures]
+      properties:
+        rowIndex: { type: integer }
+        frameCount: { type: integer }
+        torsoJitterPx: { type: number }
+        headYsPx:
+          type: array
+          items: { type: integer }
+        headBobRangePx: { type: integer }
+        legSpansPx:
+          type: array
+          items: { type: integer }
+        legSpanRangePx: { type: integer }
+        frontMinusBackLum:
+          type: array
+          items: { type: number }
+        legLumSignFlips: { type: integer }
+        adjLegDiffs:
+          type: array
+          items: { type: number }
+        meanAdjLegDiff: { type: number }
+        hasStrideAlternation: { type: boolean }
+        passed: { type: boolean }
+        failures:
+          type: array
+          items: { type: string }
+
+    SpriteSummary:
+      type: object
+      required: [id, cols, rows, cellWidth, cellHeight, anchorMode, layerAuditPassed, feedbackStatus, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        cols: { type: integer }
+        rows: { type: integer }
+        cellWidth: { type: integer }
+        cellHeight: { type: integer }
+        anchorMode: { type: string }
+        layerAuditPassed: { type: boolean }
+        walkAuditPassed: { type: boolean }
+        feedbackStatus: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    SpriteListResponse:
+      type: object
+      required: [sprites]
+      properties:
+        sprites:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteSummary' }
+
+    SpriteDetailResponse:
+      type: object
+      required: [id, meta, pngDataUrl, layerAudit, feedback, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        meta: { $ref: '#/components/schemas/SpriteSheetMeta' }
+        pngDataUrl: { type: string }
+        layerAudit: { $ref: '#/components/schemas/SpriteLayerAuditReport' }
+        walkAudit: { $ref: '#/components/schemas/SpriteWalkGaitReport' }
+        feedback: { $ref: '#/components/schemas/AssetFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+
+    ImportSpriteRequest:
+      type: object
+      properties:
+        id: { type: string }
+        mode:
+          type: string
+          enum: [sample, raw, sprite, spritesheet, double_bg_matte]
+        path: { type: string }
+        dataBase64: { type: string }
+        blackPath: { type: string }
+        blackBase64: { type: string }
+        whitePath: { type: string }
+        whiteBase64: { type: string }
+        cols: { type: integer, minimum: 1 }
+        rows: { type: integer, minimum: 1 }
+        targetHeight: { type: integer, minimum: 1 }
+        pad: { type: integer, minimum: 0 }
+        anchorMode:
+          type: string
+          enum: [foot, center]
+        keyColor:
+          type: string
+          enum: [green, magenta, none]
+        keyLow: { type: number }
+        keyHigh: { type: number }
+        bleedPx: { type: integer, minimum: 0 }
+        tolerance: { type: number }
+        edgeContrast: { type: number }
+        erodePasses: { type: integer, minimum: 0 }
+        cropTight: { type: boolean }
+        createDelivery: { type: boolean }
+
+    AdjustSpriteRequest:
+      type: object
+      properties:
+        offsets:
+          type: object
+          additionalProperties:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: { type: integer }
+        excluded:
+          type: array
+          items: { type: string }
+        bleedPx: { type: integer, minimum: 0 }
+
+    MirrorSpriteRowRequest:
+      type: object
+      required: [sourceRow]
+      properties:
+        sourceRow: { type: integer, minimum: 0 }
+        targetRow: { type: integer, minimum: 0 }
+        targetName: { type: string }
+        flipMode:
+          type: string
+          enum: [horizontal, vertical]
+        bleedPx: { type: integer, minimum: 0 }
+
+    AuditSpriteRequest:
+      type: object
+      properties:
+        checkDarkHalo: { type: boolean }
+        includeWalk: { type: boolean }
+        walkRow: { type: integer, minimum: 0 }
+
+    SpriteAuditResponse:
+      type: object
+      required: [id, passed, layerAudit]
+      properties:
+        id: { type: string }
+        passed: { type: boolean }
+        layerAudit: { $ref: '#/components/schemas/SpriteLayerAuditReport' }
+        walkAudit: { $ref: '#/components/schemas/SpriteWalkGaitReport' }

@@ -4,8 +4,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
   ArrowUpCircle,
+  Film,
   FolderGit2,
+  Inbox,
   Languages,
+  Layers,
   Moon,
   Palette,
   RefreshCw,
@@ -27,9 +30,18 @@ import { useI18n } from '@/locales'
 export interface CommandPaletteProps {
   workspaces: readonly WorkspaceSummary[]
   paletteHref: string
+  uiChromeHref: string
+  spriteHref: string
+  reviewsHref: string
 }
 
-export function CommandPalette({ workspaces, paletteHref }: CommandPaletteProps) {
+export function CommandPalette({
+  workspaces,
+  paletteHref,
+  uiChromeHref,
+  spriteHref,
+  reviewsHref,
+}: CommandPaletteProps) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -49,18 +61,39 @@ export function CommandPalette({ workspaces, paletteHref }: CommandPaletteProps)
   const commands = useMemo(() => {
     const navItems = [
       {
-        id: 'nav-doctor',
-        group: t.command.groupNav,
-        label: t.nav.doctor,
-        icon: Activity,
-        run: () => navigate('/doctor'),
-      },
-      {
         id: 'nav-palette',
         group: t.command.groupNav,
         label: t.nav.palette,
         icon: Palette,
         run: () => navigate(paletteHref),
+      },
+      {
+        id: 'nav-uichrome',
+        group: t.command.groupNav,
+        label: t.nav.uiChrome,
+        icon: Layers,
+        run: () => navigate(uiChromeHref),
+      },
+      {
+        id: 'nav-sprites',
+        group: t.command.groupNav,
+        label: t.nav.sprites,
+        icon: Film,
+        run: () => navigate(spriteHref),
+      },
+      {
+        id: 'nav-reviews',
+        group: t.command.groupNav,
+        label: t.nav.reviews,
+        icon: Inbox,
+        run: () => navigate(reviewsHref),
+      },
+      {
+        id: 'nav-doctor',
+        group: t.command.groupNav,
+        label: t.nav.doctor,
+        icon: Activity,
+        run: () => navigate('/doctor'),
       },
     ]
 
@@ -116,6 +149,9 @@ export function CommandPalette({ workspaces, paletteHref }: CommandPaletteProps)
     t,
     workspaces,
     paletteHref,
+    uiChromeHref,
+    spriteHref,
+    reviewsHref,
     theme,
     navigate,
     queryClient,

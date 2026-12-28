@@ -65,6 +65,58 @@
       "cli": "palette feedback-set",
       "mcp": "gf_save_palette_feedback"
     },
+    "listUiChromes": {
+      "cli": "ui list",
+      "mcp": "gf_ui_list"
+    },
+    "getUiChrome": {
+      "cli": "ui show",
+      "mcp": "gf_ui_get"
+    },
+    "saveUiChrome": {
+      "cli": "ui save",
+      "mcp": "gf_ui_save"
+    },
+    "auditUiChrome": {
+      "cli": "ui audit",
+      "mcp": "gf_ui_audit"
+    },
+    "exportUiChrome": {
+      "cli": "ui export",
+      "mcp": "gf_ui_export"
+    },
+    "listSprites": {
+      "cli": "sprite list",
+      "mcp": "gf_sprite_list"
+    },
+    "importSprite": {
+      "cli": "sprite import",
+      "mcp": "gf_sprite_import"
+    },
+    "getSprite": {
+      "cli": "sprite show",
+      "mcp": "gf_sprite_get"
+    },
+    "adjustSprite": {
+      "cli": "sprite adjust",
+      "mcp": "gf_sprite_adjust"
+    },
+    "mirrorSpriteRow": {
+      "cli": "sprite mirror-row",
+      "mcp": "gf_sprite_mirror_row"
+    },
+    "auditSprite": {
+      "cli": "sprite audit",
+      "mcp": "gf_sprite_audit"
+    },
+    "listWorkspaceReviews": {
+      "cli": "review list",
+      "mcp": "gf_list_reviews"
+    },
+    "saveAssetFeedback": {
+      "cli": "review set",
+      "mcp": "gf_save_asset_feedback"
+    },
     "getDaemonStatus": {
       "cli": "daemon status",
       "mcp": "gf_daemon_status"

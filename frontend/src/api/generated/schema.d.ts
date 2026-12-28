@@ -230,6 +230,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/ui-chrome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List UI chrome 9-slice specifications in a workspace */
+        get: operations["listUiChromes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/ui-chrome/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load a UI chrome spec with resolved ramp, baked PNG previews, live UIB001-UIB005 audit, and feedback */
+        get: operations["getUiChrome"];
+        /** Validate and atomically save a UI chrome 9-slice specification to disk */
+        put: operations["saveUiChrome"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/ui-chrome/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run UIB001-UIB005 border, symmetry, closure, and margin gates on a UI chrome spec */
+        post: operations["auditUiChrome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/ui-chrome/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deterministically compile 9-slice PNGs, .import files, and Godot StyleBoxTexture/Theme .tres assets */
+        post: operations["exportUiChrome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/sprites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List sprite sheets and standalone sprite PNGs in a workspace */
+        get: operations["listSprites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/sprites/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import, generate sample, chroma-key, slice, or double-background-matte a sprite into a workspace */
+        post: operations["importSprite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/sprites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load a sprite sheet PNG, metadata, S1-S5 layer audit, walk-gait audit, and feedback */
+        get: operations["getSprite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/sprites/{id}/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nudge individual sprite frames, compact excluded frames, re-bleed alpha, and persist */
+        post: operations["adjustSprite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/sprites/{id}/mirror-row": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mirror a sprite-sheet row horizontally or vertically around its anchor and persist */
+        post: operations["mirrorSpriteRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/sprites/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run S1-S5 RGBA layer integrity and optional bipedal walk-gait audits on a sprite */
+        post: operations["auditSprite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aggregate review queue items across palette, UI chrome, and sprite domains */
+        get: operations["listWorkspaceReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/reviews/{domain}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save structured human review feedback for any asset domain */
+        put: operations["saveAssetFeedback"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/daemon/status": {
         parameters: {
             query?: never;
@@ -350,6 +555,8 @@ export interface components {
             /** @enum {string} */
             engine: "godot4" | "gframework" | "generic";
             paletteCount: number;
+            uiChromeCount?: number;
+            spriteCount?: number;
             studioUrl?: string;
             /** Format: date-time */
             registeredAt: string;
@@ -386,7 +593,7 @@ export interface components {
             workspaceSlug?: string;
             workspacePath?: string;
             /** @enum {string} */
-            domain: "palette";
+            domain: "palette" | "uichrome" | "sprite";
             targetId: string;
             title?: string;
             summary?: string;
@@ -626,6 +833,308 @@ export interface components {
             action: string;
             message: string;
         };
+        AssetFeedback: {
+            /** @enum {string} */
+            domain: "palette" | "uichrome" | "sprite";
+            targetId: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "revise" | "dropped";
+            notes?: string;
+            detailJson?: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SaveAssetFeedbackRequest: {
+            /** @enum {string} */
+            status: "pending" | "approved" | "revise" | "dropped";
+            notes?: string;
+            detailJson?: string;
+        };
+        ReviewItem: {
+            /** @enum {string} */
+            domain: "palette" | "uichrome" | "sprite";
+            targetId: string;
+            name: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "revise" | "dropped";
+            notes?: string;
+            auditPassed: boolean;
+            failCount: number;
+            studioUrl: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ReviewListResponse: {
+            reviews: components["schemas"]["ReviewItem"][];
+        };
+        UiChromePaletteRef: {
+            paletteId: string;
+            biomeId: string;
+        };
+        UiChromeMargins: {
+            left: number;
+            top: number;
+            right: number;
+            bottom: number;
+        };
+        UiChromePlateSpec: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "panel_recessed" | "panel_elevated" | "button" | "tab" | "card" | "slot";
+            width: number;
+            height: number;
+            margins: components["schemas"]["UiChromeMargins"];
+            contentMargins: components["schemas"]["UiChromeMargins"];
+            cornerChamfer: number;
+            bevelWidth: number;
+            grainStrength: number;
+            states: ("normal" | "hover" | "pressed" | "disabled")[];
+        };
+        UiChromeSpec: {
+            schemaVersion: number;
+            id: string;
+            name: string;
+            paletteRef?: components["schemas"]["UiChromePaletteRef"];
+            rampHex: string[];
+            backdropHex: string;
+            /** Format: int64 */
+            seed: number;
+            plates: components["schemas"]["UiChromePlateSpec"][];
+        };
+        UiChromeGateFinding: {
+            gate: string;
+            plateId?: string;
+            state?: string;
+            passed: boolean;
+            message: string;
+            metric: number;
+            threshold: number;
+        };
+        UiChromeMarginBoundsCheck: {
+            margins: components["schemas"]["UiChromeMargins"];
+            horizontalSum: number;
+            verticalSum: number;
+            passed: boolean;
+        };
+        UiChromePngMetrics: {
+            edgeDeltas?: {
+                [key: string]: number;
+            };
+            edgeOpaqueCoverage?: {
+                [key: string]: number;
+            };
+            horizontalSymmetryDiff: number;
+            marginBounds?: components["schemas"]["UiChromeMarginBoundsCheck"];
+        };
+        UiChromePngAuditResult: {
+            path: string;
+            plateId?: string;
+            state?: string;
+            width: number;
+            height: number;
+            passed: boolean;
+            metrics: components["schemas"]["UiChromePngMetrics"];
+            failures: components["schemas"]["UiChromeGateFinding"][];
+        };
+        UiChromeAuditReport: {
+            chromeId: string;
+            passed: boolean;
+            passCount: number;
+            failCount: number;
+            findings: components["schemas"]["UiChromeGateFinding"][];
+            plateResults: components["schemas"]["UiChromePngAuditResult"][];
+        };
+        BakedPlatePreview: {
+            plateId: string;
+            state: string;
+            width: number;
+            height: number;
+            dataUrl: string;
+            sha256: string;
+        };
+        UiChromeSummary: {
+            id: string;
+            name: string;
+            plateCount: number;
+            paletteRef?: components["schemas"]["UiChromePaletteRef"];
+            auditPassed: boolean;
+            failCount: number;
+            feedbackStatus: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        UiChromeListResponse: {
+            uiChromes: components["schemas"]["UiChromeSummary"][];
+        };
+        UiChromeDetailResponse: {
+            spec: components["schemas"]["UiChromeSpec"];
+            resolvedRamp: string[];
+            bakedPlates: components["schemas"]["BakedPlatePreview"][];
+            audit: components["schemas"]["UiChromeAuditReport"];
+            feedback: components["schemas"]["AssetFeedback"];
+            filePath: string;
+            studioUrl: string;
+        };
+        ExportUiChromeRequest: {
+            targets: ("png" | "godot" | "all")[];
+            outDir?: string;
+            createDelivery?: boolean;
+        };
+        UiChromeExportedArtifact: {
+            target: string;
+            plateId: string;
+            state: string;
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        ExportUiChromeResponse: {
+            chromeId: string;
+            outDir: string;
+            provenancePath?: string;
+            delivery?: components["schemas"]["DeliveryItem"];
+            artifacts: components["schemas"]["UiChromeExportedArtifact"][];
+        };
+        SpriteSheetMeta: {
+            cols: number;
+            rows: number;
+            cellWidth: number;
+            cellHeight: number;
+            standingHeightRatio?: number;
+            bottomPadRatio: number;
+            anchorXRatio?: number;
+            /** @enum {string} */
+            anchorMode?: "foot" | "center";
+            animations?: {
+                [key: string]: number;
+            };
+            rowFrames?: number[];
+            fps?: number;
+            offsets?: {
+                [key: string]: number[];
+            };
+            excludedFrames?: string[];
+        };
+        SpriteStraightCut: {
+            orientation: string;
+            axis: number;
+            direction: string;
+            start: number;
+            length: number;
+        };
+        SpriteLayerAuditReport: {
+            size: number[];
+            s1BlackCorePx: number;
+            s1Mode: string;
+            s2OrphanPx: number;
+            s2OrphanComponents: number;
+            s2TotalComponents: number;
+            s3StraightCuts: components["schemas"]["SpriteStraightCut"][];
+            s3StraightCutCount: number;
+            s3MaxStraightCutPx: number;
+            s5DarkHaloPx: number;
+            s5Strict: boolean;
+            passed: boolean;
+            failures: string[];
+            advisories: string[];
+        };
+        SpriteWalkGaitReport: {
+            rowIndex: number;
+            frameCount: number;
+            torsoJitterPx: number;
+            headYsPx: number[];
+            headBobRangePx: number;
+            legSpansPx: number[];
+            legSpanRangePx: number;
+            frontMinusBackLum: number[];
+            legLumSignFlips: number;
+            adjLegDiffs: number[];
+            meanAdjLegDiff: number;
+            hasStrideAlternation: boolean;
+            passed: boolean;
+            failures: string[];
+        };
+        SpriteSummary: {
+            id: string;
+            cols: number;
+            rows: number;
+            cellWidth: number;
+            cellHeight: number;
+            anchorMode: string;
+            layerAuditPassed: boolean;
+            walkAuditPassed?: boolean;
+            feedbackStatus: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        SpriteListResponse: {
+            sprites: components["schemas"]["SpriteSummary"][];
+        };
+        SpriteDetailResponse: {
+            id: string;
+            meta: components["schemas"]["SpriteSheetMeta"];
+            pngDataUrl: string;
+            layerAudit: components["schemas"]["SpriteLayerAuditReport"];
+            walkAudit?: components["schemas"]["SpriteWalkGaitReport"];
+            feedback: components["schemas"]["AssetFeedback"];
+            filePath: string;
+            studioUrl: string;
+            delivery?: components["schemas"]["DeliveryItem"];
+        };
+        ImportSpriteRequest: {
+            id?: string;
+            /** @enum {string} */
+            mode?: "sample" | "raw" | "sprite" | "spritesheet" | "double_bg_matte";
+            path?: string;
+            dataBase64?: string;
+            blackPath?: string;
+            blackBase64?: string;
+            whitePath?: string;
+            whiteBase64?: string;
+            cols?: number;
+            rows?: number;
+            targetHeight?: number;
+            pad?: number;
+            /** @enum {string} */
+            anchorMode?: "foot" | "center";
+            /** @enum {string} */
+            keyColor?: "green" | "magenta" | "none";
+            keyLow?: number;
+            keyHigh?: number;
+            bleedPx?: number;
+            tolerance?: number;
+            edgeContrast?: number;
+            erodePasses?: number;
+            cropTight?: boolean;
+            createDelivery?: boolean;
+        };
+        AdjustSpriteRequest: {
+            offsets?: {
+                [key: string]: number[];
+            };
+            excluded?: string[];
+            bleedPx?: number;
+        };
+        MirrorSpriteRowRequest: {
+            sourceRow: number;
+            targetRow?: number;
+            targetName?: string;
+            /** @enum {string} */
+            flipMode?: "horizontal" | "vertical";
+            bleedPx?: number;
+        };
+        AuditSpriteRequest: {
+            checkDarkHalo?: boolean;
+            includeWalk?: boolean;
+            walkRow?: number;
+        };
+        SpriteAuditResponse: {
+            id: string;
+            passed: boolean;
+            layerAudit: components["schemas"]["SpriteLayerAuditReport"];
+            walkAudit?: components["schemas"]["SpriteWalkGaitReport"];
+        };
     };
     responses: {
         /** @description Invalid request */
@@ -650,6 +1159,8 @@ export interface components {
     parameters: {
         WorkspaceSlug: string;
         PaletteId: string;
+        AssetId: string;
+        ReviewDomain: "palette" | "uichrome" | "sprite";
     };
     requestBodies: never;
     headers: never;
@@ -1084,6 +1595,354 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaletteFeedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listUiChromes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UI chrome list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiChromeListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getUiChrome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UI chrome detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiChromeDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveUiChrome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiChromeSpec"];
+            };
+        };
+        responses: {
+            /** @description Saved UI chrome bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiChromeDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    auditUiChrome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UI chrome audit report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiChromeAuditReport"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportUiChrome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportUiChromeRequest"];
+            };
+        };
+        responses: {
+            /** @description Exported UI chrome artifacts and SHA-256 checksums */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportUiChromeResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSprites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sprite list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpriteListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    importSprite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportSpriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Imported sprite detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpriteDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSprite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sprite detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpriteDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adjustSprite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustSpriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Adjusted sprite detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpriteDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    mirrorSpriteRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorSpriteRowRequest"];
+            };
+        };
+        responses: {
+            /** @description Mirrored sprite detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpriteDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    auditSprite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AuditSpriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Sprite audit result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpriteAuditResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkspaceReviews: {
+        parameters: {
+            query?: {
+                domain?: "palette" | "uichrome" | "sprite";
+                status?: "pending" | "approved" | "revise" | "dropped";
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unified workspace review queue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveAssetFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                domain: components["parameters"]["ReviewDomain"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved asset review feedback */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetFeedback"];
                 };
             };
             400: components["responses"]["BadRequest"];

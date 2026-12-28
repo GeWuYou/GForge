@@ -171,15 +171,34 @@ func (a *App) pluginDirsForWorkspace(ctx context.Context, slugOrPath string) []s
 }
 
 // Helper conversions shared across service files.
-func paletteStudioURL(baseURL, slug, paletteID, deliveryID string) string {
-	url := fmt.Sprintf("%s/w/%s/palette", strings.TrimRight(baseURL, "/"), slug)
-	if strings.TrimSpace(paletteID) != "" {
-		url += "/" + paletteID
+func assetStudioURL(baseURL, slug, domainName, targetID, deliveryID string) string {
+	segment := "palette"
+	switch domainName {
+	case "uichrome":
+		segment = "ui-chrome"
+	case "sprite":
+		segment = "sprites"
+	}
+	url := fmt.Sprintf("%s/w/%s/%s", strings.TrimRight(baseURL, "/"), slug, segment)
+	if strings.TrimSpace(targetID) != "" {
+		url += "/" + targetID
 	}
 	if strings.TrimSpace(deliveryID) != "" {
 		url += "?delivery=" + deliveryID
 	}
 	return url
+}
+
+func paletteStudioURL(baseURL, slug, paletteID, deliveryID string) string {
+	return assetStudioURL(baseURL, slug, "palette", paletteID, deliveryID)
+}
+
+func uiChromeStudioURL(baseURL, slug, chromeID, deliveryID string) string {
+	return assetStudioURL(baseURL, slug, "uichrome", chromeID, deliveryID)
+}
+
+func spriteStudioURL(baseURL, slug, spriteID, deliveryID string) string {
+	return assetStudioURL(baseURL, slug, "sprite", spriteID, deliveryID)
 }
 
 // DefaultSamplePalette builds a valid starter palette passing PAL001-PAL004.

@@ -1,3 +1,4 @@
+import * as Tooltip from '@radix-ui/react-tooltip'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -8,6 +9,7 @@ import { AppSelect } from '@/components/AppSelect'
 import { useLocaleStore } from '@/locales'
 import { AppShellHeader } from './AppShellHeader'
 import { AppShellMobileBottomNav } from './AppShellMobileBottomNav'
+import { AppShellSidebar } from './AppShellSidebar'
 import { CommandPalette } from './CommandPalette'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 
@@ -128,36 +130,83 @@ describe('ResponsiveShell components', () => {
     expect(screen.getByText('Palette Lab')).toBeInTheDocument()
   })
 
-  it('AppShellMobileBottomNav renders navigation items and opens more drawer', () => {
+  it('AppShellMobileBottomNav renders 4 tabs and opens more drawer', () => {
     const onOpenMore = vi.fn()
     render(
       <MemoryRouter>
         <AppShellMobileBottomNav
           pathname="/w/alpha-game/palette"
           paletteHref="/w/alpha-game/palette"
+          uiChromeHref="/w/alpha-game/ui-chrome"
+          spriteHref="/w/alpha-game/sprites"
           hasUpdate
+          pendingReviewCount={3}
           onOpenMore={onOpenMore}
         />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Doctor')).toBeInTheDocument()
     expect(screen.getByText('Palette')).toBeInTheDocument()
+    expect(screen.getByText('UI Chrome')).toBeInTheDocument()
+    expect(screen.getByText('Sprites')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
     expect(onOpenMore).toHaveBeenCalledTimes(1)
   })
 
-  it('CommandPalette supports ArrowDown, ArrowUp, and Enter keyboard navigation', () => {
+  it('AppShellSidebar renders Studio Labs & Operations groups with Review Inbox pending badge', () => {
+    render(
+      <Tooltip.Provider>
+        <MemoryRouter>
+          <AppShellSidebar
+            collapsed={false}
+            pathname="/w/alpha-game/reviews"
+            paletteHref="/w/alpha-game/palette"
+            uiChromeHref="/w/alpha-game/ui-chrome"
+            spriteHref="/w/alpha-game/sprites"
+            reviewsHref="/w/alpha-game/reviews"
+            pendingReviewCount={5}
+            workspaces={sampleWorkspaces}
+            activeSlug="alpha-game"
+            onWorkspaceSelect={vi.fn()}
+            onRegisterWorkspace={vi.fn()}
+            onManageWorkspaces={vi.fn()}
+            displayVersion="v0.3.0"
+            hasUpdate={false}
+            onOpenUpdateModal={vi.fn()}
+          />
+        </MemoryRouter>
+      </Tooltip.Provider>,
+    )
+
+    expect(screen.getByText('Studio Labs')).toBeInTheDocument()
+    expect(screen.getByText('Operations')).toBeInTheDocument()
+    expect(screen.getByText('UI Chrome Lab')).toBeInTheDocument()
+    expect(screen.getByText('Sprite Sandbox')).toBeInTheDocument()
+    expect(screen.getByText('Review Inbox')).toBeInTheDocument()
+    expect(screen.getByLabelText('5 pending review items')).toHaveTextContent('5')
+  })
+
+  it('CommandPalette supports ArrowDown, ArrowUp, Enter, and new lab jump entries', () => {
     const queryClient = new QueryClient()
     useAppStore.getState().setCommandOpen(true)
 
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={['/doctor']}>
-          <CommandPalette workspaces={sampleWorkspaces} paletteHref="/w/alpha-game/palette" />
+          <CommandPalette
+            workspaces={sampleWorkspaces}
+            paletteHref="/w/alpha-game/palette"
+            uiChromeHref="/w/alpha-game/ui-chrome"
+            spriteHref="/w/alpha-game/sprites"
+            reviewsHref="/w/alpha-game/reviews"
+          />
         </MemoryRouter>
       </QueryClientProvider>,
     )
+
+    expect(screen.getByText('UI Chrome Lab')).toBeInTheDocument()
+    expect(screen.getByText('Sprite Sandbox')).toBeInTheDocument()
+    expect(screen.getByText('Review Inbox')).toBeInTheDocument()
 
     const input = screen.getByPlaceholderText(/Jump to page/i)
     const options = screen.getAllByRole('option')

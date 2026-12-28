@@ -76,7 +76,7 @@ interface RequestOptions {
 
 const MUTATION_METHODS = new Set<HttpMethod>(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
+export function buildQuery(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') {
@@ -87,7 +87,7 @@ function buildQuery(params: Record<string, string | number | undefined>): string
   return encoded ? `?${encoded}` : ''
 }
 
-async function requestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function requestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method: HttpMethod = options.method ?? 'GET'
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -299,3 +299,5 @@ export function applyUpdate(body: ApplyUpdateRequest = {}): Promise<UpdateResult
     body,
   })
 }
+
+export * from './assets'

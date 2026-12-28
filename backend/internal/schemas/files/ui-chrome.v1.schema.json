@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/ui-chrome.v1.schema.json",
+  "title": "GForge UI Chrome 9-Slice Specification (v1)",
+  "type": "object",
+  "required": ["schemaVersion", "id", "name", "rampHex", "backdropHex", "seed", "plates"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "paletteRef": {
+      "type": "object",
+      "required": ["paletteId", "biomeId"],
+      "additionalProperties": false,
+      "properties": {
+        "paletteId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "biomeId": { "type": "string", "minLength": 0, "maxLength": 64 }
+      }
+    },
+    "rampHex": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": { "$ref": "#/$defs/hexColor" }
+    },
+    "backdropHex": { "$ref": "#/$defs/hexColor" },
+    "seed": { "type": "integer" },
+    "plates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "width",
+          "height",
+          "margins",
+          "contentMargins",
+          "cornerChamfer",
+          "bevelWidth",
+          "grainStrength",
+          "states"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "kind": {
+            "type": "string",
+            "enum": ["panel_recessed", "panel_elevated", "button", "tab", "card", "slot"]
+          },
+          "width": { "type": "integer", "minimum": 16, "maximum": 512 },
+          "height": { "type": "integer", "minimum": 16, "maximum": 512 },
+          "margins": { "$ref": "#/$defs/margins" },
+          "contentMargins": { "$ref": "#/$defs/margins" },
+          "cornerChamfer": { "type": "integer", "minimum": 0, "maximum": 16 },
+          "bevelWidth": { "type": "integer", "minimum": 1, "maximum": 8 },
+          "grainStrength": { "type": "number", "minimum": 0, "maximum": 0.12 },
+          "states": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": ["normal", "hover", "pressed", "disabled"]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "margins": {
+      "type": "object",
+      "required": ["left", "top", "right", "bottom"],
+      "additionalProperties": false,
+      "properties": {
+        "left": { "type": "integer", "minimum": 0 },
+        "top": { "type": "integer", "minimum": 0 },
+        "right": { "type": "integer", "minimum": 0 },
+        "bottom": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

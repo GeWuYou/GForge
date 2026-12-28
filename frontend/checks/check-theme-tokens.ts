@@ -14,7 +14,7 @@ const RAW_TW_COLOR_RE =
 function isExempt(relPath: string): boolean {
   const normalized = relPath.replaceAll('\\', '/')
   if (normalized === 'styles/tokens.css') return true
-  if (normalized.startsWith('modules/palette/preview/')) return true
+  if (/^modules\/[^/]+\/preview\//.test(normalized)) return true
   if (normalized.startsWith('api/generated/')) return true
   if (/\.test\.(?:ts|tsx)$/.test(normalized)) return true
   return false

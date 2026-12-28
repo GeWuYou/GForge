@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { checkUpdate, getDaemonStatus, getHealth, listWorkspaces } from '@/api/client'
+import {
+  checkUpdate,
+  getDaemonStatus,
+  getHealth,
+  listWorkspaceReviews,
+  listWorkspaces,
+} from '@/api/client'
 import { useRealtimeStream } from '@/api/useRealtimeStream'
 import { ToastBanner } from '@/components/ToastBanner'
 import { UpdateDialog } from '@/components/UpdateDialog'
@@ -90,6 +96,21 @@ export function AppShell() {
     [workspaces, effectiveSlug],
   )
 
+  const reviewsQuery = useQuery({
+    queryKey: ['reviews', effectiveSlug],
+    queryFn: ({ signal }) => listWorkspaceReviews(effectiveSlug, undefined, signal),
+    enabled: Boolean(effectiveSlug),
+    retry: false,
+  })
+
+  const pendingReviewCount = useMemo(
+    () =>
+      (reviewsQuery.data?.reviews ?? []).filter(
+        (item) => item.status === 'pending' || item.status === 'revise',
+      ).length,
+    [reviewsQuery.data?.reviews],
+  )
+
   useEffect(() => {
     if (params.slug && params.slug !== activeWorkspaceSlug) {
       setActiveWorkspaceSlug(params.slug)
@@ -114,7 +135,16 @@ export function AppShell() {
 
   const handleWorkspaceSelect = (slug: string) => {
     setActiveWorkspaceSlug(slug)
-    navigate(`/w/${encodeURIComponent(slug)}/palette`)
+    const encoded = encodeURIComponent(slug)
+    if (location.pathname.includes('/ui-chrome')) {
+      navigate(`/w/${encoded}/ui-chrome`)
+    } else if (location.pathname.includes('/sprites')) {
+      navigate(`/w/${encoded}/sprites`)
+    } else if (location.pathname.includes('/reviews')) {
+      navigate(`/w/${encoded}/reviews`)
+    } else {
+      navigate(`/w/${encoded}/palette`)
+    }
   }
 
   const handleRegisterWorkspace = () => {
@@ -129,8 +159,21 @@ export function AppShell() {
   const displayVersion = currentVersion === 'dev' ? 'dev' : `v${currentVersion.replace(/^v/, '')}`
   const hasUpdate = Boolean(updateQuery.data?.updateAvailable)
   const latestTag = updateQuery.data?.latestTag
-  const paletteHref = effectiveSlug ? `/w/${encodeURIComponent(effectiveSlug)}/palette` : '/doctor'
-  const currentPageLabel = isLabRoute ? t.nav.palette : t.nav.doctor
+  const encodedSlug = effectiveSlug ? encodeURIComponent(effectiveSlug) : ''
+  const paletteHref = encodedSlug ? `/w/${encodedSlug}/palette` : '/doctor'
+  const uiChromeHref = encodedSlug ? `/w/${encodedSlug}/ui-chrome` : '/doctor'
+  const spriteHref = encodedSlug ? `/w/${encodedSlug}/sprites` : '/doctor'
+  const reviewsHref = encodedSlug ? `/w/${encodedSlug}/reviews` : '/doctor'
+
+  const currentPageLabel = location.pathname.includes('/ui-chrome')
+    ? t.nav.uiChrome
+    : location.pathname.includes('/sprites')
+      ? t.nav.sprites
+      : location.pathname.includes('/reviews')
+        ? t.nav.reviews
+        : location.pathname.includes('/palette')
+          ? t.nav.palette
+          : t.nav.doctor
 
   useEffect(() => {
     document.title =
@@ -146,6 +189,10 @@ export function AppShell() {
           collapsed={effectiveSidebarCollapsed}
           pathname={location.pathname}
           paletteHref={paletteHref}
+          uiChromeHref={uiChromeHref}
+          spriteHref={spriteHref}
+          reviewsHref={reviewsHref}
+          pendingReviewCount={pendingReviewCount}
           workspaces={workspaces}
           activeSlug={effectiveSlug}
           onWorkspaceSelect={handleWorkspaceSelect}
@@ -176,7 +223,10 @@ export function AppShell() {
           <AppShellMobileBottomNav
             pathname={location.pathname}
             paletteHref={paletteHref}
+            uiChromeHref={uiChromeHref}
+            spriteHref={spriteHref}
             hasUpdate={hasUpdate}
+            pendingReviewCount={pendingReviewCount}
             onOpenMore={() => setMobileMenuOpen(true)}
           />
         </div>
@@ -186,6 +236,10 @@ export function AppShell() {
           onOpenChange={setMobileMenuOpen}
           pathname={location.pathname}
           paletteHref={paletteHref}
+          uiChromeHref={uiChromeHref}
+          spriteHref={spriteHref}
+          reviewsHref={reviewsHref}
+          pendingReviewCount={pendingReviewCount}
           workspaces={workspaces}
           activeSlug={effectiveSlug}
           onWorkspaceSelect={handleWorkspaceSelect}
@@ -197,7 +251,13 @@ export function AppShell() {
           onOpenUpdateModal={() => setUpdateModalOpen(true)}
         />
 
-        <CommandPalette workspaces={workspaces} paletteHref={paletteHref} />
+        <CommandPalette
+          workspaces={workspaces}
+          paletteHref={paletteHref}
+          uiChromeHref={uiChromeHref}
+          spriteHref={spriteHref}
+          reviewsHref={reviewsHref}
+        />
 
         <UpdateDialog
           open={updateModalOpen}

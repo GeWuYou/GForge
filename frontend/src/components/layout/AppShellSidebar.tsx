@@ -1,6 +1,6 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { Link, NavLink } from 'react-router-dom'
-import { Activity, ArrowUpCircle, Palette, Server } from 'lucide-react'
+import { Activity, ArrowUpCircle, Film, Inbox, Layers, Palette, Server } from 'lucide-react'
 import type { DaemonStatusResponse, WorkspaceSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
@@ -14,6 +14,10 @@ export interface AppShellSidebarProps {
   collapsed: boolean
   pathname: string
   paletteHref: string
+  uiChromeHref: string
+  spriteHref: string
+  reviewsHref: string
+  pendingReviewCount?: number
   workspaces: readonly WorkspaceSummary[]
   activeSlug: string
   onWorkspaceSelect: (slug: string) => void
@@ -33,6 +37,10 @@ export function AppShellSidebar({
   collapsed,
   pathname,
   paletteHref,
+  uiChromeHref,
+  spriteHref,
+  reviewsHref,
+  pendingReviewCount = 0,
   workspaces,
   activeSlug,
   onWorkspaceSelect,
@@ -46,20 +54,58 @@ export function AppShellSidebar({
 }: AppShellSidebarProps) {
   const { t } = useI18n()
 
-  const navItems = [
+  const navGroups = [
     {
-      id: 'doctor',
-      to: '/doctor',
-      label: t.nav.doctor,
-      icon: Activity,
-      active: pathname === '/' || pathname.startsWith('/doctor'),
+      id: 'studio',
+      title: t.nav.groupStudio,
+      items: [
+        {
+          id: 'palette',
+          to: paletteHref,
+          label: t.nav.palette,
+          icon: Palette,
+          active: pathname.includes('/palette'),
+          badgeCount: 0,
+        },
+        {
+          id: 'uichrome',
+          to: uiChromeHref,
+          label: t.nav.uiChrome,
+          icon: Layers,
+          active: pathname.includes('/ui-chrome'),
+          badgeCount: 0,
+        },
+        {
+          id: 'sprites',
+          to: spriteHref,
+          label: t.nav.sprites,
+          icon: Film,
+          active: pathname.includes('/sprites'),
+          badgeCount: 0,
+        },
+      ],
     },
     {
-      id: 'palette',
-      to: paletteHref,
-      label: t.nav.palette,
-      icon: Palette,
-      active: pathname.startsWith('/w/'),
+      id: 'ops',
+      title: t.nav.groupOps,
+      items: [
+        {
+          id: 'reviews',
+          to: reviewsHref,
+          label: t.nav.reviews,
+          icon: Inbox,
+          active: pathname.includes('/reviews'),
+          badgeCount: pendingReviewCount,
+        },
+        {
+          id: 'doctor',
+          to: '/doctor',
+          label: t.nav.doctor,
+          icon: Activity,
+          active: pathname === '/' || pathname.startsWith('/doctor'),
+          badgeCount: 0,
+        },
+      ],
     },
   ]
 
@@ -148,46 +194,72 @@ export function AppShellSidebar({
       {/* Navigation */}
       <AppScrollArea className="min-h-0 flex-1">
         <nav className="space-y-4 px-2.5 py-3" aria-label={t.nav.mainNavigation}>
-          <div className="space-y-1">
-            {!collapsed ? (
-              <div className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-[var(--app-fg-faint)] uppercase">
-                {t.nav.groupStudio}
-              </div>
-            ) : null}
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const link = (
-                <NavLink
-                  key={item.id}
-                  to={item.to}
-                  aria-label={collapsed ? item.label : undefined}
-                  data-active={item.active ? 'true' : 'false'}
-                  className={cn(
-                    'app-rail-indicator relative flex items-center rounded-xl text-sm font-medium no-underline transition-colors',
-                    collapsed ? 'mx-auto h-11 w-11 justify-center' : 'h-10 gap-3 px-3.5',
-                    !item.active &&
-                      'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
-                  )}
-                >
-                  <Icon className="h-[18px] w-[18px] shrink-0" />
-                  {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                </NavLink>
-              )
+          {navGroups.map((group) => (
+            <div key={group.id} className="space-y-1">
+              {!collapsed ? (
+                <div className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-[var(--app-fg-faint)] uppercase">
+                  {group.title}
+                </div>
+              ) : null}
+              {group.items.map((item) => {
+                const Icon = item.icon
+                const link = (
+                  <NavLink
+                    key={item.id}
+                    to={item.to}
+                    aria-label={collapsed ? item.label : undefined}
+                    data-active={item.active ? 'true' : 'false'}
+                    className={cn(
+                      'app-rail-indicator relative flex items-center rounded-xl text-sm font-medium no-underline transition-colors',
+                      collapsed ? 'mx-auto h-11 w-11 justify-center' : 'h-10 gap-3 px-3.5',
+                      !item.active &&
+                        'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
+                    )}
+                  >
+                    <span className="relative inline-flex shrink-0">
+                      <Icon className="h-[18px] w-[18px] shrink-0" />
+                      {collapsed && item.badgeCount > 0 ? (
+                        <span
+                          aria-label={`${item.badgeCount} ${t.nav.pendingReviewsAria}`}
+                          className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[var(--app-primary)]"
+                        />
+                      ) : null}
+                    </span>
+                    {!collapsed ? (
+                      <>
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {item.badgeCount > 0 ? (
+                          <span
+                            aria-label={`${item.badgeCount} ${t.nav.pendingReviewsAria}`}
+                            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] px-1.5 font-mono text-[10px] font-semibold text-[var(--app-primary-text)]"
+                          >
+                            {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </NavLink>
+                )
 
-              if (!collapsed) return link
+                if (!collapsed) return link
 
-              return (
-                <Tooltip.Root key={item.id}>
-                  <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>
-                  <Tooltip.Portal>
-                    <Tooltip.Content side="right" sideOffset={8} className={TOOLTIP_CONTENT_CLASS}>
-                      {item.label}
-                    </Tooltip.Content>
-                  </Tooltip.Portal>
-                </Tooltip.Root>
-              )
-            })}
-          </div>
+                return (
+                  <Tooltip.Root key={item.id}>
+                    <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>
+                    <Tooltip.Portal>
+                      <Tooltip.Content
+                        side="right"
+                        sideOffset={8}
+                        className={TOOLTIP_CONTENT_CLASS}
+                      >
+                        {item.badgeCount > 0 ? `${item.label} (${item.badgeCount})` : item.label}
+                      </Tooltip.Content>
+                    </Tooltip.Portal>
+                  </Tooltip.Root>
+                )
+              })}
+            </div>
+          ))}
         </nav>
       </AppScrollArea>
 

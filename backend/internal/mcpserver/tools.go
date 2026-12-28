@@ -74,7 +74,7 @@ func (s *Server) allTools(ctx context.Context) []toolDefinition {
 			InputSchema: objSchema(map[string]any{
 				"workspaceSlug": strProp("Registered workspace slug"),
 				"workspacePath": strProp("Local workspace directory path (auto-registers if provided)"),
-				"domain":        strProp("Delivery domain (palette)"),
+				"domain":        strProp("Delivery domain: palette, uichrome, or sprite"),
 				"targetId":      strProp("Target asset or palette ID"),
 				"title":         strProp("Optional delivery title"),
 				"summary":       strProp("Optional summary"),
@@ -106,6 +106,9 @@ func (s *Server) allTools(ctx context.Context) []toolDefinition {
 		},
 	}
 	builtIn := append(core, paletteTools(ro, rw)...)
+	builtIn = append(builtIn, uiChromeTools(ro, rw)...)
+	builtIn = append(builtIn, spriteTools(ro, rw)...)
+	builtIn = append(builtIn, reviewTools(ro, rw)...)
 	return append(builtIn, s.pluginTools(ctx, builtIn)...)
 }
 
@@ -127,6 +130,15 @@ func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.Raw
 		return fn(ctx, rawArgs)
 	}
 	if res, handled := s.dispatchPaletteTool(ctx, name, rawArgs); handled {
+		return res
+	}
+	if res, handled := s.dispatchUIChromeTool(ctx, name, rawArgs); handled {
+		return res
+	}
+	if res, handled := s.dispatchSpriteTool(ctx, name, rawArgs); handled {
+		return res
+	}
+	if res, handled := s.dispatchReviewTool(ctx, name, rawArgs); handled {
 		return res
 	}
 	if res, handled := s.dispatchPluginTool(ctx, name, rawArgs); handled {

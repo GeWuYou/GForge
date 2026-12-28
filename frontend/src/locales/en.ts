@@ -1,3 +1,5 @@
+import { domainEn } from './domains.en'
+
 export const en = {
   app: {
     brand: 'GForge Studio',
@@ -19,8 +21,16 @@ export const en = {
     doctorShort: 'Doctor',
     palette: 'Palette Lab',
     paletteShort: 'Palette',
+    uiChrome: 'UI Chrome Lab',
+    uiChromeShort: 'UI Chrome',
+    sprites: 'Sprite Sandbox',
+    spritesShort: 'Sprites',
+    reviews: 'Review Inbox',
+    reviewsShort: 'Reviews',
     more: 'More',
-    groupStudio: 'Studio',
+    groupStudio: 'Studio Labs',
+    groupOps: 'Operations',
+    pendingReviewsAria: 'pending review items',
     mainNavigation: 'Main navigation',
     mobileNavigation: 'Mobile navigation',
     collapseSidebar: 'Collapse sidebar',
@@ -275,6 +285,7 @@ export const en = {
     lutShadowCool: 'Shadow Cool Shift',
     lutHighlightWarm: 'Highlight Warm Shift',
   },
+  ...domainEn,
 } as const
 
 type DeepStringify<T> = {

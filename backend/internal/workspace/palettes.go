@@ -31,6 +31,8 @@ type Validator struct {
 	biomeTheme     *jsonschema.Schema
 	feedback       *jsonschema.Schema
 	pluginManifest *jsonschema.Schema
+	uiChrome       *jsonschema.Schema
+	spriteSheet    *jsonschema.Schema
 }
 
 var (
@@ -56,6 +58,8 @@ func compileEmbeddedSchemas() (*Validator, error) {
 		"files/biome-theme.v1.schema.json",
 		"files/palette-feedback.v1.schema.json",
 		"files/plugin-manifest.v1.schema.json",
+		"files/ui-chrome.v1.schema.json",
+		"files/sprite-sheet.v1.schema.json",
 	}
 	urls := make(map[string]string, len(schemaFiles))
 	for _, f := range schemaFiles {
@@ -90,11 +94,21 @@ func compileEmbeddedSchemas() (*Validator, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compile plugin-manifest schema: %w", err)
 	}
+	uc, err := c.Compile(urls["files/ui-chrome.v1.schema.json"])
+	if err != nil {
+		return nil, fmt.Errorf("compile ui-chrome schema: %w", err)
+	}
+	ss, err := c.Compile(urls["files/sprite-sheet.v1.schema.json"])
+	if err != nil {
+		return nil, fmt.Errorf("compile sprite-sheet schema: %w", err)
+	}
 	return &Validator{
 		workspace:      ws,
 		biomeTheme:     bt,
 		feedback:       fb,
 		pluginManifest: pm,
+		uiChrome:       uc,
+		spriteSheet:    ss,
 	}, nil
 }
 
@@ -116,6 +130,16 @@ func (v *Validator) ValidateFeedback(val any) error {
 // ValidatePluginManifest validates a plugin manifest value against plugin-manifest.v1.schema.json.
 func (v *Validator) ValidatePluginManifest(val any) error {
 	return validateWithSchema(v.pluginManifest, "plugin-manifest.v1", val)
+}
+
+// ValidateUIChrome validates a UI chrome spec against ui-chrome.v1.schema.json.
+func (v *Validator) ValidateUIChrome(val any) error {
+	return validateWithSchema(v.uiChrome, "ui-chrome.v1", val)
+}
+
+// ValidateSpriteSheet validates a sprite sheet metadata value against sprite-sheet.v1.schema.json.
+func (v *Validator) ValidateSpriteSheet(val any) error {
+	return validateWithSchema(v.spriteSheet, "sprite-sheet.v1", val)
 }
 
 func validateWithSchema(sch *jsonschema.Schema, label string, val any) error {
@@ -152,11 +176,13 @@ type PaletteFileInfo struct {
 
 // WrittenArtifact describes a compiled export file persisted to disk with its SHA-256 digest.
 type WrittenArtifact struct {
-	Target  string
-	BiomeID string
-	Path    string
-	SHA256  string
-	Bytes   int
+	Target  string `json:"target"`
+	BiomeID string `json:"biomeId,omitempty"`
+	PlateID string `json:"plateId,omitempty"`
+	State   string `json:"state,omitempty"`
+	Path    string `json:"path"`
+	SHA256  string `json:"sha256"`
+	Bytes   int    `json:"bytes"`
 }
 
 // ListPalettes scans the workspace palettes directory for valid biome theme JSON files.

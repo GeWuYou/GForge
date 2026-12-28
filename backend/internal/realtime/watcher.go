@@ -309,13 +309,22 @@ func snapshotWorkspace(root string) map[string]fileStamp {
 
 	recordFile(filepath.Join(root, "gforge.toml"))
 	spec := resolveWatchSpec(root)
-	for _, rel := range spec.scanDirs() {
-		scanJSONDir(filepath.Join(root, filepath.FromSlash(rel)), recordFile)
+	for _, rel := range spec.paletteDirs {
+		scanMatchingDir(filepath.Join(root, filepath.FromSlash(rel)), recordFile, ".json")
+	}
+	if spec.uiChromeDir != "" {
+		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.uiChromeDir)), recordFile, ".json")
+	}
+	if spec.spritesDir != "" {
+		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.spritesDir)), recordFile, ".json", ".png")
+	}
+	for _, rel := range spec.assetDirs {
+		scanMatchingDir(filepath.Join(root, filepath.FromSlash(rel)), recordFile, ".json")
 	}
 	return snap
 }
 
-func scanJSONDir(dir string, record func(string)) {
+func scanMatchingDir(dir string, record func(string), suffixes ...string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -324,8 +333,12 @@ func scanJSONDir(dir string, record func(string)) {
 		if entry.IsDir() {
 			continue
 		}
-		if strings.HasSuffix(strings.ToLower(entry.Name()), ".json") {
-			record(filepath.Join(dir, entry.Name()))
+		lower := strings.ToLower(entry.Name())
+		for _, sfx := range suffixes {
+			if strings.HasSuffix(lower, sfx) {
+				record(filepath.Join(dir, entry.Name()))
+				break
+			}
 		}
 	}
 }

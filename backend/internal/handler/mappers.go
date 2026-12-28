@@ -66,15 +66,19 @@ func mapPlugins(items []plugin.Info) []generated.PluginInfo {
 }
 
 func mapWorkspaceSummary(w app.WorkspaceSummary) generated.WorkspaceSummary {
+	uiCount := w.UIChromeCount
+	spCount := w.SpriteCount
 	return generated.WorkspaceSummary{
-		Slug:         w.Slug,
-		Name:         w.Name,
-		Path:         w.Path,
-		Engine:       generated.WorkspaceSummaryEngine(w.Engine),
-		PaletteCount: w.PaletteCount,
-		StudioURL:    ptrString(w.StudioURL),
-		RegisteredAt: w.RegisteredAt,
-		UpdatedAt:    w.UpdatedAt,
+		Slug:          w.Slug,
+		Name:          w.Name,
+		Path:          w.Path,
+		Engine:        generated.WorkspaceSummaryEngine(w.Engine),
+		PaletteCount:  w.PaletteCount,
+		UIChromeCount: &uiCount,
+		SpriteCount:   &spCount,
+		StudioURL:     ptrString(w.StudioURL),
+		RegisteredAt:  w.RegisteredAt,
+		UpdatedAt:     w.UpdatedAt,
 	}
 }
 

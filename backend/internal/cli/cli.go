@@ -77,6 +77,12 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runDelivery(ctx, rest)
 	case "palette":
 		return rt.runPalette(ctx, rest)
+	case "ui":
+		return rt.runUIChrome(ctx, rest)
+	case "sprite":
+		return rt.runSprite(ctx, rest)
+	case "review":
+		return rt.runReview(ctx, rest)
 	case "daemon":
 		return rt.runDaemon(ctx, rest)
 	case "studio":
@@ -233,6 +239,9 @@ Commands:
   workspace    Manage registered workspaces (list|register|show|remove)
   delivery     Manage clickable Studio delivery links (list|create)
   palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|feedback-get|feedback-set)
+  ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export)
+  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
+  review       Unified cross-domain asset review queue (list|set)
   daemon       Manage local Studio background daemon (start|stop|status|restart|run|logs|install-service|uninstall-service)
   studio       Ensure daemon is running and print/open a clickable Studio URL
   mcp          Run JSON-RPC 2.0 MCP server over stdio

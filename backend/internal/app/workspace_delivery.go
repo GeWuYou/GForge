@@ -25,14 +25,16 @@ var nonSlugChars = regexp.MustCompile(`[^a-z0-9-]+`)
 
 // WorkspaceSummary is the rich view of a registered local game workspace.
 type WorkspaceSummary struct {
-	Slug         string    `json:"slug"`
-	Name         string    `json:"name"`
-	Path         string    `json:"path"`
-	Engine       string    `json:"engine"`
-	PaletteCount int       `json:"paletteCount"`
-	StudioURL    string    `json:"studioUrl"`
-	RegisteredAt time.Time `json:"registeredAt"`
-	UpdatedAt    time.Time `json:"updatedAt"`
+	Slug          string    `json:"slug"`
+	Name          string    `json:"name"`
+	Path          string    `json:"path"`
+	Engine        string    `json:"engine"`
+	PaletteCount  int       `json:"paletteCount"`
+	UIChromeCount int       `json:"uiChromeCount"`
+	SpriteCount   int       `json:"spriteCount"`
+	StudioURL     string    `json:"studioUrl"`
+	RegisteredAt  time.Time `json:"registeredAt"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 // RegisterWorkspaceInput describes parameters for registering a local workspace.
@@ -199,7 +201,7 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 	if dom == "" {
 		dom = "palette"
 	}
-	if dom != "palette" {
+	if dom != "palette" && dom != "uichrome" && dom != "sprite" {
 		return store.DeliveryRecord{}, domain.InvalidInputError("unsupported delivery domain: "+dom, map[string]string{"domain": dom})
 	}
 	targetID := strings.TrimSpace(in.TargetID)
@@ -244,7 +246,7 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 		TargetID:      targetID,
 		Title:         title,
 		Summary:       strings.TrimSpace(in.Summary),
-		StudioURL:     paletteStudioURL(base, wsSlug, targetID, deliveryID),
+		StudioURL:     assetStudioURL(base, wsSlug, dom, targetID, deliveryID),
 		ArtifactPaths: in.ArtifactPaths,
 	})
 	if err != nil {
@@ -282,19 +284,29 @@ func (a *App) SyncWorkspaceWatchers(ctx context.Context) {
 }
 
 func (a *App) summarizeWorkspace(rec store.WorkspaceRecord, baseURL string) WorkspaceSummary {
-	count := 0
+	paletteCount := 0
 	if items, err := workspace.ListPalettes(rec.Path); err == nil {
-		count = len(items)
+		paletteCount = len(items)
+	}
+	uiChromeCount := 0
+	if items, err := workspace.ListUIChromes(rec.Path); err == nil {
+		uiChromeCount = len(items)
+	}
+	spriteCount := 0
+	if items, err := workspace.ListSprites(rec.Path); err == nil {
+		spriteCount = len(items)
 	}
 	return WorkspaceSummary{
-		Slug:         rec.Slug,
-		Name:         rec.Name,
-		Path:         rec.Path,
-		Engine:       rec.Engine,
-		PaletteCount: count,
-		StudioURL:    paletteStudioURL(baseURL, rec.Slug, "", ""),
-		RegisteredAt: rec.RegisteredAt,
-		UpdatedAt:    rec.UpdatedAt,
+		Slug:          rec.Slug,
+		Name:          rec.Name,
+		Path:          rec.Path,
+		Engine:        rec.Engine,
+		PaletteCount:  paletteCount,
+		UIChromeCount: uiChromeCount,
+		SpriteCount:   spriteCount,
+		StudioURL:     paletteStudioURL(baseURL, rec.Slug, "", ""),
+		RegisteredAt:  rec.RegisteredAt,
+		UpdatedAt:     rec.UpdatedAt,
 	}
 }
 

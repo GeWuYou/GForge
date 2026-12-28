@@ -12,7 +12,11 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-const defaultPalettesRelDir = ".gforge/palettes"
+const (
+	defaultPalettesRelDir = ".gforge/palettes"
+	defaultUIChromeRelDir = ".gforge/ui-chrome"
+	defaultSpritesRelDir  = ".gforge/sprites"
+)
 
 var legacyPaletteRelDirs = []string{
 	"art/palettes",
@@ -32,38 +36,48 @@ type gforgeWatchTOML struct {
 
 type watchSpec struct {
 	paletteDirs []string
+	uiChromeDir string
+	spritesDir  string
 	assetDirs   []string
 	watchDirs   []string
 }
 
 func resolveWatchSpec(root string) watchSpec {
 	configuredPalette := defaultPalettesRelDir
+	configuredUIChrome := defaultUIChromeRelDir
+	configuredSprites := defaultSpritesRelDir
 	var rawAssetDirs []string
 
-	cfgPath := filepath.Join(root, "gforge.toml")
-	if raw, err := os.ReadFile(cfgPath); err == nil { //nolint:gosec // G304: workspace root gforge.toml config
-		var cfg gforgeWatchTOML
-		if _, decErr := toml.Decode(string(raw), &cfg); decErr == nil {
-			if palDir, ok := cleanRelWatchDir(cfg.Paths.Palettes); ok {
-				configuredPalette = palDir
-			}
-			rawAssetDirs = []string{
-				cfg.Paths.UIChrome,
-				cfg.Paths.Sprites,
-				cfg.Paths.Audio,
-				cfg.Paths.Portraits,
-				cfg.Paths.Trailers,
-			}
+	if cfg, ok := loadWatchTOML(root); ok {
+		if palDir, valid := cleanRelWatchDir(cfg.Paths.Palettes); valid {
+			configuredPalette = palDir
+		}
+		if uiDir, valid := cleanRelWatchDir(cfg.Paths.UIChrome); valid {
+			configuredUIChrome = uiDir
+		}
+		if spDir, valid := cleanRelWatchDir(cfg.Paths.Sprites); valid {
+			configuredSprites = spDir
+		}
+		rawAssetDirs = []string{
+			cfg.Paths.Audio,
+			cfg.Paths.Portraits,
+			cfg.Paths.Trailers,
 		}
 	}
 
-	spec := watchSpec{}
+	spec := watchSpec{
+		uiChromeDir: configuredUIChrome,
+		spritesDir:  configuredSprites,
+	}
 	spec.paletteDirs = appendUniqueStrings(spec.paletteDirs, configuredPalette)
 	for _, legacy := range legacyPaletteRelDirs {
 		spec.paletteDirs = appendUniqueStrings(spec.paletteDirs, legacy)
 	}
 	for _, rawDir := range rawAssetDirs {
-		if cleaned, ok := cleanRelWatchDir(rawDir); ok && !slices.Contains(spec.paletteDirs, cleaned) {
+		if cleaned, ok := cleanRelWatchDir(rawDir); ok &&
+			!slices.Contains(spec.paletteDirs, cleaned) &&
+			cleaned != spec.uiChromeDir &&
+			cleaned != spec.spritesDir {
 			spec.assetDirs = appendUniqueStrings(spec.assetDirs, cleaned)
 		}
 	}
@@ -74,9 +88,28 @@ func resolveWatchSpec(root string) watchSpec {
 	return spec
 }
 
+func loadWatchTOML(root string) (gforgeWatchTOML, bool) {
+	cfgPath := filepath.Join(root, "gforge.toml")
+	raw, err := os.ReadFile(cfgPath) //nolint:gosec // G304: workspace root gforge.toml config
+	if err != nil {
+		return gforgeWatchTOML{}, false
+	}
+	var cfg gforgeWatchTOML
+	if _, err := toml.Decode(string(raw), &cfg); err != nil {
+		return gforgeWatchTOML{}, false
+	}
+	return cfg, true
+}
+
 func (s watchSpec) scanDirs() []string {
-	out := make([]string, 0, len(s.paletteDirs)+len(s.assetDirs))
+	out := make([]string, 0, len(s.paletteDirs)+len(s.assetDirs)+2)
 	out = append(out, s.paletteDirs...)
+	if s.uiChromeDir != "" {
+		out = appendUniqueStrings(out, s.uiChromeDir)
+	}
+	if s.spritesDir != "" {
+		out = appendUniqueStrings(out, s.spritesDir)
+	}
 	out = append(out, s.assetDirs...)
 	return out
 }
@@ -89,12 +122,21 @@ func (s watchSpec) classifyRelPath(relSlash string) (Topic, bool) {
 	if relSlash == "gforge.toml" {
 		return TopicWorkspace, true
 	}
-	if strings.HasSuffix(strings.ToLower(relSlash), ".json") {
+	lower := strings.ToLower(relSlash)
+	isJSON := strings.HasSuffix(lower, ".json")
+	isPNG := strings.HasSuffix(lower, ".png")
+	if isJSON {
 		for _, dir := range s.paletteDirs {
 			if isDirectChildOf(relSlash, dir) {
 				return TopicPalette, true
 			}
 		}
+		if s.uiChromeDir != "" && isDirectChildOf(relSlash, s.uiChromeDir) {
+			return TopicUIChrome, true
+		}
+	}
+	if (isJSON || isPNG) && s.spritesDir != "" && isDirectChildOf(relSlash, s.spritesDir) {
+		return TopicSprite, true
 	}
 	for _, dir := range s.assetDirs {
 		if isUnderDir(relSlash, dir) {

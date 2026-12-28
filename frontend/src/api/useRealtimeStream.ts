@@ -9,8 +9,10 @@ import {
 
 const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = {
   workspace: [['workspaces'], ['daemon']],
-  palette: [['palettes'], ['palette'], ['palette-feedback']],
-  delivery: [['deliveries']],
+  palette: [['palettes'], ['palette'], ['palette-feedback'], ['reviews']],
+  uichrome: [['ui-chromes'], ['ui-chrome'], ['reviews']],
+  sprite: [['sprites'], ['sprite'], ['reviews']],
+  delivery: [['deliveries'], ['reviews']],
   doctor: [['doctor'], ['daemon']],
   plugins: [['plugins'], ['doctor']],
   update: [['update']],

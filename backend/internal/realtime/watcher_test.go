@@ -168,6 +168,10 @@ sprites = "art/sprites"
 			if err := os.MkdirAll(palDir, 0o755); err != nil {
 				t.Fatalf("mkdir .gforge/palettes: %v", err)
 			}
+			uiDir := filepath.Join(wsDir, ".gforge", "ui-chrome")
+			if err := os.MkdirAll(uiDir, 0o755); err != nil {
+				t.Fatalf("mkdir .gforge/ui-chrome: %v", err)
+			}
 			spritesDir := filepath.Join(wsDir, "art", "sprites")
 			if err := os.MkdirAll(spritesDir, 0o755); err != nil {
 				t.Fatalf("mkdir art/sprites: %v", err)
@@ -175,7 +179,7 @@ sprites = "art/sprites"
 
 			broker := NewBroker(WithCoalesceWindow(15 * time.Millisecond))
 			defer broker.Close()
-			sub, err := broker.Subscribe(TopicWorkspace, TopicPalette)
+			sub, err := broker.Subscribe(TopicWorkspace, TopicPalette, TopicUIChrome, TopicSprite)
 			if err != nil {
 				t.Fatalf("Subscribe failed: %v", err)
 			}
@@ -204,10 +208,20 @@ sprites = "art/sprites"
 			}
 			waitForTopic(t, sub, TopicPalette, 2*time.Second)
 
-			if err := os.WriteFile(filepath.Join(spritesDir, "hero.json"), []byte(`{"id":"hero"}`), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(uiDir, "hud.json"), []byte(`{"id":"hud"}`), 0o644); err != nil {
+				t.Fatalf("write hud.json: %v", err)
+			}
+			waitForTopic(t, sub, TopicUIChrome, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(spritesDir, "hero.sheet.json"), []byte(`{"cols":1}`), 0o644); err != nil {
 				t.Fatalf("write sprite json: %v", err)
 			}
-			waitForTopic(t, sub, TopicWorkspace, 2*time.Second)
+			waitForTopic(t, sub, TopicSprite, 2*time.Second)
+
+			if err := os.WriteFile(filepath.Join(spritesDir, "hero.png"), []byte{0x89, 0x50, 0x4E, 0x47}, 0o644); err != nil {
+				t.Fatalf("write sprite png: %v", err)
+			}
+			waitForTopic(t, sub, TopicSprite, 2*time.Second)
 		})
 
 		t.Run(mode+"/custom_paths_palettes", func(t *testing.T) {

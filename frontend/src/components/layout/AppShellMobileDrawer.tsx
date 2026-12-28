@@ -1,6 +1,17 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Link, NavLink } from 'react-router-dom'
-import { Activity, ArrowUpCircle, Check, Moon, Palette, Sun, X } from 'lucide-react'
+import {
+  Activity,
+  ArrowUpCircle,
+  Check,
+  Film,
+  Inbox,
+  Layers,
+  Moon,
+  Palette,
+  Sun,
+  X,
+} from 'lucide-react'
 import type { WorkspaceSummary } from '@/api/client'
 import { useAppStore, type AccentPreset } from '@/app/store'
 import { BrandMark } from '@/components/branding/BrandMark'
@@ -25,6 +36,10 @@ export interface AppShellMobileDrawerProps {
   onOpenChange: (open: boolean) => void
   pathname: string
   paletteHref: string
+  uiChromeHref: string
+  spriteHref: string
+  reviewsHref: string
+  pendingReviewCount?: number
   workspaces: readonly WorkspaceSummary[]
   activeSlug: string
   onWorkspaceSelect: (slug: string) => void
@@ -41,6 +56,10 @@ export function AppShellMobileDrawer({
   onOpenChange,
   pathname,
   paletteHref,
+  uiChromeHref,
+  spriteHref,
+  reviewsHref,
+  pendingReviewCount = 0,
   workspaces,
   activeSlug,
   onWorkspaceSelect,
@@ -114,33 +133,89 @@ export function AppShellMobileDrawer({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <nav className="space-y-1.5 p-3">
-              <NavLink
-                to="/doctor"
-                onClick={close}
-                data-active={pathname === '/' || pathname.startsWith('/doctor') ? 'true' : 'false'}
-                className={cn(
-                  'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
-                  !(pathname === '/' || pathname.startsWith('/doctor')) &&
-                    'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
-                )}
-              >
-                <Activity className="h-4 w-4 shrink-0" />
-                <span>{t.nav.doctor}</span>
-              </NavLink>
-              <NavLink
-                to={paletteHref}
-                onClick={close}
-                data-active={pathname.startsWith('/w/') ? 'true' : 'false'}
-                className={cn(
-                  'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
-                  !pathname.startsWith('/w/') &&
-                    'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
-                )}
-              >
-                <Palette className="h-4 w-4 shrink-0" />
-                <span>{t.nav.palette}</span>
-              </NavLink>
+            <nav className="space-y-3 p-3">
+              <div className="space-y-1">
+                <div className="px-3 text-[11px] font-semibold tracking-wider text-[var(--app-fg-faint)] uppercase">
+                  {t.nav.groupStudio}
+                </div>
+                {[
+                  {
+                    to: paletteHref,
+                    label: t.nav.palette,
+                    icon: Palette,
+                    active: pathname.includes('/palette'),
+                  },
+                  {
+                    to: uiChromeHref,
+                    label: t.nav.uiChrome,
+                    icon: Layers,
+                    active: pathname.includes('/ui-chrome'),
+                  },
+                  {
+                    to: spriteHref,
+                    label: t.nav.sprites,
+                    icon: Film,
+                    active: pathname.includes('/sprites'),
+                  },
+                ].map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink
+                      key={item.label}
+                      to={item.to}
+                      onClick={close}
+                      data-active={item.active ? 'true' : 'false'}
+                      className={cn(
+                        'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
+                        !item.active &&
+                          'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </NavLink>
+                  )
+                })}
+              </div>
+
+              <div className="space-y-1 border-t border-[var(--app-border)] pt-2">
+                <div className="px-3 text-[11px] font-semibold tracking-wider text-[var(--app-fg-faint)] uppercase">
+                  {t.nav.groupOps}
+                </div>
+                <NavLink
+                  to={reviewsHref}
+                  onClick={close}
+                  data-active={pathname.includes('/reviews') ? 'true' : 'false'}
+                  className={cn(
+                    'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
+                    !pathname.includes('/reviews') &&
+                      'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
+                  )}
+                >
+                  <Inbox className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{t.nav.reviews}</span>
+                  {pendingReviewCount > 0 ? (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] px-1.5 font-mono text-[10px] font-semibold text-[var(--app-primary-text)]">
+                      {pendingReviewCount > 99 ? '99+' : pendingReviewCount}
+                    </span>
+                  ) : null}
+                </NavLink>
+                <NavLink
+                  to="/doctor"
+                  onClick={close}
+                  data-active={
+                    pathname === '/' || pathname.startsWith('/doctor') ? 'true' : 'false'
+                  }
+                  className={cn(
+                    'app-rail-indicator flex h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium no-underline transition-colors',
+                    !(pathname === '/' || pathname.startsWith('/doctor')) &&
+                      'text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]',
+                  )}
+                >
+                  <Activity className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{t.nav.doctor}</span>
+                </NavLink>
+              </div>
             </nav>
 
             {/* Compact Appearance & Locale Controls for Mobile */}

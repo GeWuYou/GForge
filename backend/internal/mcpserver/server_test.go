@@ -63,8 +63,8 @@ func TestMCPInitializeListAndDoctorCall(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[1]), &listResp); err != nil {
 		t.Fatalf("decode tools/list: %v", err)
 	}
-	if len(listResp.Result.Tools) != 19 {
-		t.Fatalf("expected 19 registered MCP tools, got %d", len(listResp.Result.Tools))
+	if len(listResp.Result.Tools) != 32 {
+		t.Fatalf("expected 32 registered MCP tools, got %d", len(listResp.Result.Tools))
 	}
 }
 

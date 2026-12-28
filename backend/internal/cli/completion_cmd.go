@@ -66,7 +66,7 @@ _gforge_completions() {
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
 
-  local top_cmds="init doctor plugins workspace delivery palette daemon studio mcp update upgrade self-update completion version help"
+  local top_cmds="init doctor plugins workspace delivery palette ui sprite review daemon studio mcp update upgrade self-update completion version help"
 
   if [[ ${COMP_CWORD} -eq 1 ]]; then
     COMPREPLY=( $(compgen -W "${top_cmds} --data-dir --state-dir --json --version -v --help -h" -- "${cur}") )
@@ -86,6 +86,15 @@ _gforge_completions() {
       ;;
     palette)
       COMPREPLY=( $(compgen -W "list show extract save audit export sample feedback-get feedback-set" -- "${cur}") )
+      ;;
+    ui)
+      COMPREPLY=( $(compgen -W "list show sample save audit export" -- "${cur}") )
+      ;;
+    sprite)
+      COMPREPLY=( $(compgen -W "list show sample import adjust mirror-row audit process spritesheet double-bg-matte splice-row audit-layers audit-walk run-recipe" -- "${cur}") )
+      ;;
+    review)
+      COMPREPLY=( $(compgen -W "list set" -- "${cur}") )
       ;;
     daemon)
       COMPREPLY=( $(compgen -W "start stop status restart run logs install-service uninstall-service" -- "${cur}") )
@@ -115,6 +124,9 @@ _gforge() {
     'workspace:Manage registered local workspaces'
     'delivery:Manage clickable Studio delivery links'
     'palette:Multi-biome OKLCH color pipeline'
+    'ui:Procedural 9-slice UI chrome pipeline'
+    'sprite:2D sprite and spritesheet pipeline'
+    'review:Unified cross-domain asset review queue'
     'daemon:Manage local Studio daemon and systemd service'
     'studio:Ensure daemon is running and print clickable Studio URL'
     'mcp:Start built-in JSON-RPC 2.0 MCP server over stdio'
@@ -145,6 +157,9 @@ _gforge() {
         workspace) _values 'subcommand' list register show remove ;;
         delivery) _values 'subcommand' list create ;;
         palette) _values 'subcommand' list show extract save audit export sample feedback-get feedback-set ;;
+        ui) _values 'subcommand' list show sample save audit export ;;
+        sprite) _values 'subcommand' list show sample import adjust mirror-row audit process spritesheet double-bg-matte splice-row audit-layers audit-walk run-recipe ;;
+        review) _values 'subcommand' list set ;;
         daemon) _values 'subcommand' start stop status restart run logs install-service uninstall-service ;;
         update|upgrade|self-update) _values 'subcommand' check apply ;;
         completion) _values 'shell' bash zsh fish powershell ;;
@@ -158,7 +173,7 @@ compdef _gforge gforge
 
 const fishCompletionScript = `# fish completion for gforge
 complete -c gforge -f
-set -l top_cmds init doctor plugins workspace delivery palette daemon studio mcp update upgrade self-update completion version help
+set -l top_cmds init doctor plugins workspace delivery palette ui sprite review daemon studio mcp update upgrade self-update completion version help
 
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "init" -d "Initialize workspace"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "doctor" -d "Probe external tools"
@@ -166,6 +181,9 @@ complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "plugins" -
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "workspace" -d "Manage workspaces"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "delivery" -d "Manage deliveries"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "palette" -d "Multi-biome palette pipeline"
+complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "ui" -d "9-slice UI chrome pipeline"
+complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "sprite" -d "Sprite & spritesheet pipeline"
+complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "review" -d "Cross-domain review queue"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "daemon" -d "Manage local Studio daemon"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "studio" -d "Open Studio URL"
 complete -c gforge -n "not __fish_seen_subcommand_from $top_cmds" -a "mcp" -d "Start stdio MCP server"
@@ -177,6 +195,9 @@ complete -c gforge -n "__fish_seen_subcommand_from plugins" -a "list"
 complete -c gforge -n "__fish_seen_subcommand_from workspace" -a "list register show remove"
 complete -c gforge -n "__fish_seen_subcommand_from delivery" -a "list create"
 complete -c gforge -n "__fish_seen_subcommand_from palette" -a "list show extract save audit export sample feedback-get feedback-set"
+complete -c gforge -n "__fish_seen_subcommand_from ui" -a "list show sample save audit export"
+complete -c gforge -n "__fish_seen_subcommand_from sprite" -a "list show sample import adjust mirror-row audit process spritesheet double-bg-matte splice-row audit-layers audit-walk run-recipe"
+complete -c gforge -n "__fish_seen_subcommand_from review" -a "list set"
 complete -c gforge -n "__fish_seen_subcommand_from daemon" -a "start stop status restart run logs install-service uninstall-service"
 complete -c gforge -n "__fish_seen_subcommand_from update upgrade self-update" -a "check apply"
 complete -c gforge -n "__fish_seen_subcommand_from completion" -a "bash zsh fish powershell"
@@ -186,7 +207,7 @@ const powershellCompletionScript = `# PowerShell completion for gforge
 Register-ArgumentCompleter -Native -CommandName gforge -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     $tokens = $commandAst.CommandElements | ForEach-Object { $_.Extent.Text }
-    $topCmds = @('init','doctor','plugins','workspace','delivery','palette','daemon','studio','mcp','update','upgrade','self-update','completion','version','help')
+    $topCmds = @('init','doctor','plugins','workspace','delivery','palette','ui','sprite','review','daemon','studio','mcp','update','upgrade','self-update','completion','version','help')
     if ($tokens.Count -le 2) {
         $topCmds | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
@@ -198,6 +219,9 @@ Register-ArgumentCompleter -Native -CommandName gforge -ScriptBlock {
         'workspace'   = @('list','register','show','remove')
         'delivery'    = @('list','create')
         'palette'     = @('list','show','extract','save','audit','export','sample','feedback-get','feedback-set')
+        'ui'          = @('list','show','sample','save','audit','export')
+        'sprite'      = @('list','show','sample','import','adjust','mirror-row','audit','process','spritesheet','double-bg-matte','splice-row','audit-layers','audit-walk','run-recipe')
+        'review'      = @('list','set')
         'daemon'      = @('start','stop','status','restart','run','logs','install-service','uninstall-service')
         'update'      = @('check','apply','--check','--version','--channel','--force','--json')
         'upgrade'     = @('check','apply','--check','--version','--channel','--force','--json')

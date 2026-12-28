@@ -1,4 +1,5 @@
-export type RealtimeTopic = 'workspace' | 'palette' | 'delivery' | 'doctor' | 'plugins' | 'update'
+export type RealtimeTopic =
+  'workspace' | 'palette' | 'uichrome' | 'sprite' | 'delivery' | 'doctor' | 'plugins' | 'update'
 
 export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unavailable'
 
@@ -15,6 +16,8 @@ export interface ConnectEventStreamOptions {
 const VALID_TOPICS = new Set<RealtimeTopic>([
   'workspace',
   'palette',
+  'uichrome',
+  'sprite',
   'delivery',
   'doctor',
   'plugins',

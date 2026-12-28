@@ -98,10 +98,40 @@ func AtomicWriteFile(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
+// ProvenanceEntry describes one exported artifact row written into SOURCE.md.
+type ProvenanceEntry struct {
+	Target  string
+	Scope   string
+	RelPath string
+	SHA256  string
+	Bytes   int
+}
+
 // UpdateProvenance deterministically updates a marked SHA-256 provenance section in <root>/SOURCE.md.
 func UpdateProvenance(root, section string, artifacts []palette.ExportArtifact) (string, error) {
 	if strings.TrimSpace(section) == "" {
 		section = "palette-exports"
+	}
+	entries := make([]ProvenanceEntry, 0, len(artifacts))
+	for _, art := range artifacts {
+		entries = append(entries, ProvenanceEntry{
+			Target:  art.Target,
+			Scope:   art.BiomeID,
+			RelPath: art.RelPath,
+			SHA256:  art.SHA256,
+			Bytes:   len(art.Data),
+		})
+	}
+	return UpdateProvenanceEntries(root, section, "Biome", entries)
+}
+
+// UpdateProvenanceEntries deterministically updates a marked SHA-256 provenance table in <root>/SOURCE.md.
+func UpdateProvenanceEntries(root, section, scopeCol string, entries []ProvenanceEntry) (string, error) {
+	if strings.TrimSpace(section) == "" {
+		section = "exports"
+	}
+	if strings.TrimSpace(scopeCol) == "" {
+		scopeCol = "Scope"
 	}
 	sourcePath, err := ResolveSafePath(root, "SOURCE.md")
 	if err != nil {
@@ -116,7 +146,7 @@ func UpdateProvenance(root, section string, artifacts []palette.ExportArtifact) 
 		return "", fmt.Errorf("read SOURCE.md: %w", readErr)
 	}
 
-	block := renderProvenanceBlock(section, artifacts)
+	block := renderProvenanceEntriesBlock(section, scopeCol, entries)
 	updated := spliceProvenanceSection(existing, section, block)
 	if err := AtomicWriteFile(sourcePath, []byte(updated), 0o600); err != nil {
 		return "", fmt.Errorf("write SOURCE.md: %w", err)
@@ -124,9 +154,9 @@ func UpdateProvenance(root, section string, artifacts []palette.ExportArtifact) 
 	return sourcePath, nil
 }
 
-func renderProvenanceBlock(section string, artifacts []palette.ExportArtifact) string {
-	sorted := make([]palette.ExportArtifact, len(artifacts))
-	copy(sorted, artifacts)
+func renderProvenanceEntriesBlock(section, scopeCol string, entries []ProvenanceEntry) string {
+	sorted := make([]ProvenanceEntry, len(entries))
+	copy(sorted, entries)
 	sort.Slice(sorted, func(i, j int) bool {
 		if sorted[i].RelPath != sorted[j].RelPath {
 			return sorted[i].RelPath < sorted[j].RelPath
@@ -140,11 +170,11 @@ func renderProvenanceBlock(section string, artifacts []palette.ExportArtifact) s
 	var sb strings.Builder
 	sb.WriteString(startMarker + "\n")
 	fmt.Fprintf(&sb, "## GForge Provenance (%s)\n\n", section)
-	sb.WriteString("| Target | Biome | Path | Bytes | SHA-256 |\n")
+	fmt.Fprintf(&sb, "| Target | %s | Path | Bytes | SHA-256 |\n", scopeCol)
 	sb.WriteString("| --- | --- | --- | ---: | --- |\n")
 	for _, art := range sorted {
 		fmt.Fprintf(&sb, "| `%s` | `%s` | `%s` | %d | `%s` |\n",
-			art.Target, art.BiomeID, art.RelPath, len(art.Data), art.SHA256)
+			art.Target, art.Scope, art.RelPath, art.Bytes, art.SHA256)
 	}
 	sb.WriteString(endMarker)
 	return sb.String()

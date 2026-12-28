@@ -4,6 +4,9 @@ import { listWorkspaces } from '@/api/client'
 import { useI18n } from '@/locales'
 import { DoctorPage } from '@/modules/doctor/DoctorPage'
 import { PaletteLabPage } from '@/modules/palette/PaletteLabPage'
+import { ReviewInboxPage } from '@/modules/reviews/ReviewInboxPage'
+import { SpriteSandboxPage } from '@/modules/sprite/SpriteSandboxPage'
+import { UiChromeLabPage } from '@/modules/uichrome/UiChromeLabPage'
 import { AppShell } from './AppShell'
 import { useAppStore } from './store'
 
@@ -42,6 +45,11 @@ export function AppRouter() {
         <Route path="/doctor" element={<DoctorPage />} />
         <Route path="/w/:slug/palette" element={<PaletteLabPage />} />
         <Route path="/w/:slug/palette/:paletteId" element={<PaletteLabPage />} />
+        <Route path="/w/:slug/ui-chrome" element={<UiChromeLabPage />} />
+        <Route path="/w/:slug/ui-chrome/:chromeId" element={<UiChromeLabPage />} />
+        <Route path="/w/:slug/sprites" element={<SpriteSandboxPage />} />
+        <Route path="/w/:slug/sprites/:spriteId" element={<SpriteSandboxPage />} />
+        <Route path="/w/:slug/reviews" element={<ReviewInboxPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

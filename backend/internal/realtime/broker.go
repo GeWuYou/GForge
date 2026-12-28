@@ -18,6 +18,8 @@ type Topic string
 const (
 	TopicWorkspace Topic = "workspace"
 	TopicPalette   Topic = "palette"
+	TopicUIChrome  Topic = "uichrome"
+	TopicSprite    Topic = "sprite"
 	TopicDelivery  Topic = "delivery"
 	TopicDoctor    Topic = "doctor"
 	TopicPlugins   Topic = "plugins"
@@ -39,6 +41,8 @@ var (
 var allTopics = []Topic{
 	TopicWorkspace,
 	TopicPalette,
+	TopicUIChrome,
+	TopicSprite,
 	TopicDelivery,
 	TopicDoctor,
 	TopicPlugins,
