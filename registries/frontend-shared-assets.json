@@ -3,7 +3,7 @@
   "description": "Shared UI primitives, workbench shells, data tables, and design tokens reused across GForge Studio",
   "upstreamPackage": {
     "name": "@gewuyou/gkit-ui",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "exports": [
       "WorkbenchUiProvider",
       "AppScrollArea",
