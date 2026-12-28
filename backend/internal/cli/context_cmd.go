@@ -72,17 +72,36 @@ func (rt *Runtime) runObserve(ctx context.Context, args []string) error {
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	domFlag := fs.String("domain", "", "optional domain filter")
 	revStoreFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
+	qFlag := fs.String("q", "", "optional case-insensitive search substring")
+	presetFlag := fs.String("preset", "", "optional preset filter: all|changed|unreviewed|revise|failed|staged")
+	sortFlag := fs.String("sort", "", "optional sort field: name|status|gate|updated")
+	orderFlag := fs.String("order", "", "optional sort order: asc|desc")
+	pageFlag := fs.Int("page", 0, "optional 1-based page number")
+	pageSizeFlag := fs.Int("page-size", 0, "optional page size (1..200)")
+	refreshFlag := fs.Bool("refresh", false, "bypass cached workspace observation scan")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	cat, err := rt.App.ListObservedAssets(ctx, defaultWorkspaceArg(*wsFlag), *domFlag, *revStoreFlag)
+	cat, err := rt.App.ListObservedAssetsPage(ctx, defaultWorkspaceArg(*wsFlag), app.ObservedListOptions{
+		Domain:         *domFlag,
+		ReviewStoreURI: *revStoreFlag,
+		ListQueryOptions: app.ListQueryOptions{
+			Query:    *qFlag,
+			Preset:   *presetFlag,
+			Sort:     *sortFlag,
+			Order:    *orderFlag,
+			Page:     *pageFlag,
+			PageSize: *pageSizeFlag,
+			Refresh:  *refreshFlag,
+		},
+	})
 	if err != nil {
 		return err
 	}
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, cat)
 	}
-	_, _ = fmt.Fprintf(rt.Stdout, "Observed %d assets (%d warnings):\n", len(cat.Assets), len(cat.Warnings))
+	_, _ = fmt.Fprintf(rt.Stdout, "Observed %d/%d assets (page %d/%d, %d warnings):\n", len(cat.Assets), cat.Total, cat.Page, cat.TotalPages, len(cat.Warnings))
 	for _, a := range cat.Assets {
 		_, _ = fmt.Fprintf(rt.Stdout, "  %-9s %-12s %-8s %s (%s)\n", a.Domain, a.Kind, a.GitStatus, a.CanonicalID, a.RelPath)
 	}

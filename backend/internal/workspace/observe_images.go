@@ -4,10 +4,8 @@
 package workspace
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"image"
 	_ "image/gif"  // Register GIF decoder for image.DecodeConfig dimensions.
 	_ "image/jpeg" // Register JPEG decoder for image.DecodeConfig dimensions.
 	_ "image/png"  // Register PNG decoder for image.DecodeConfig dimensions.
@@ -64,12 +62,13 @@ func observeOneImageFile(
 	if !isSupportedImageExt(ext) {
 		return ObservedAsset{}, "", false
 	}
-	raw, err := wfs.ReadFile(rel)
+	wantDims := ext == ".png" || ext == ".jpg" || ext == ".jpeg"
+	inspected, err := inspectObservedFile(wfs, rel, statInspectOpts{wantDims: wantDims})
 	if err != nil {
 		return ObservedAsset{}, fmt.Sprintf("%s: read %s: %v", src.ID, rel, err), false
 	}
 	stem := strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel))
-	meta := buildImageMetadata(wfs, src, rel, ext, stem, raw, manifestMeta, asepriteByStem, themeTokens)
+	meta := buildImageMetadata(wfs, src, rel, stem, inspected, manifestMeta, asepriteByStem, themeTokens)
 
 	canonicalID := rel
 	if idVal, ok := meta["id"].(string); ok && strings.TrimSpace(idVal) != "" {
@@ -87,8 +86,8 @@ func observeOneImageFile(
 		Name:        name,
 		RelPath:     rel,
 		MIMEType:    inferMIME(rel),
-		ByteSize:    int64(len(raw)),
-		SHA256:      hashBytesHex(raw),
+		ByteSize:    inspected.size,
+		SHA256:      inspected.sha256,
 		GitStatus:   fileGitStatus(gitMap, rel),
 		Metadata:    meta,
 	}, "", true
@@ -106,18 +105,16 @@ func isSupportedImageExt(ext string) bool {
 func buildImageMetadata(
 	wfs FS,
 	src SourceConfig,
-	rel, ext, stem string,
-	raw []byte,
+	rel, stem string,
+	inspected statInspectResult,
 	manifestMeta map[string]map[string]any,
 	asepriteByStem map[string]string,
 	themeTokens map[string]any,
 ) map[string]any {
 	meta := map[string]any{}
-	if ext == ".png" || ext == ".jpg" || ext == ".jpeg" {
-		if imgCfg, _, decErr := image.DecodeConfig(bytes.NewReader(raw)); decErr == nil {
-			meta["width"] = imgCfg.Width
-			meta["height"] = imgCfg.Height
-		}
+	if inspected.hasDims {
+		meta["width"] = inspected.width
+		meta["height"] = inspected.height
 	}
 	if entry, ok := lookupManifestEntry(manifestMeta, rel, stem); ok {
 		for k, v := range entry {
@@ -165,7 +162,7 @@ func observeCelStripPortraits(wfs FS, src SourceConfig, gitMap map[string]string
 		sheetRel := dir + "/portrait_sheet.png"
 		refRel := dir + "/master_ref.png"
 
-		sheetBytes, sErr := wfs.ReadFile(sheetRel)
+		sheetInfo, sErr := inspectObservedFile(wfs, sheetRel, statInspectOpts{wantDims: true})
 		if sErr != nil {
 			warnings = append(warnings, fmt.Sprintf("%s: missing %s", src.ID, sheetRel))
 			continue
@@ -174,9 +171,9 @@ func observeCelStripPortraits(wfs FS, src SourceConfig, gitMap map[string]string
 			"animManifest": animRel,
 			"celAnim":      doc,
 		}
-		if imgCfg, _, decErr := image.DecodeConfig(bytes.NewReader(sheetBytes)); decErr == nil {
-			meta["sheetWidth"] = imgCfg.Width
-			meta["sheetHeight"] = imgCfg.Height
+		if sheetInfo.hasDims {
+			meta["sheetWidth"] = sheetInfo.width
+			meta["sheetHeight"] = sheetInfo.height
 		}
 		if _, rErr := wfs.Stat(refRel); rErr == nil {
 			meta["masterRefPath"] = refRel
@@ -196,8 +193,8 @@ func observeCelStripPortraits(wfs FS, src SourceConfig, gitMap map[string]string
 			Name:        charID,
 			RelPath:     sheetRel,
 			MIMEType:    "image/png",
-			ByteSize:    int64(len(sheetBytes)),
-			SHA256:      hashBytesHex(sheetBytes),
+			ByteSize:    sheetInfo.size,
+			SHA256:      sheetInfo.sha256,
 			GitStatus:   gitSt,
 			Metadata:    meta,
 		})

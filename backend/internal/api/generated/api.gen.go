@@ -1133,6 +1133,78 @@ func (e ListObservedAssetsParamsDomain) Valid() bool {
 	}
 }
 
+// Defines values for ListObservedAssetsParamsPreset.
+const (
+	ListObservedAssetsParamsPresetAll        ListObservedAssetsParamsPreset = "all"
+	ListObservedAssetsParamsPresetChanged    ListObservedAssetsParamsPreset = "changed"
+	ListObservedAssetsParamsPresetFailed     ListObservedAssetsParamsPreset = "failed"
+	ListObservedAssetsParamsPresetRevise     ListObservedAssetsParamsPreset = "revise"
+	ListObservedAssetsParamsPresetStaged     ListObservedAssetsParamsPreset = "staged"
+	ListObservedAssetsParamsPresetUnreviewed ListObservedAssetsParamsPreset = "unreviewed"
+)
+
+// Valid indicates whether the value is a known member of the ListObservedAssetsParamsPreset enum.
+func (e ListObservedAssetsParamsPreset) Valid() bool {
+	switch e {
+	case ListObservedAssetsParamsPresetAll:
+		return true
+	case ListObservedAssetsParamsPresetChanged:
+		return true
+	case ListObservedAssetsParamsPresetFailed:
+		return true
+	case ListObservedAssetsParamsPresetRevise:
+		return true
+	case ListObservedAssetsParamsPresetStaged:
+		return true
+	case ListObservedAssetsParamsPresetUnreviewed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListObservedAssetsParamsSort.
+const (
+	ListObservedAssetsParamsSortGate    ListObservedAssetsParamsSort = "gate"
+	ListObservedAssetsParamsSortName    ListObservedAssetsParamsSort = "name"
+	ListObservedAssetsParamsSortStatus  ListObservedAssetsParamsSort = "status"
+	ListObservedAssetsParamsSortUpdated ListObservedAssetsParamsSort = "updated"
+)
+
+// Valid indicates whether the value is a known member of the ListObservedAssetsParamsSort enum.
+func (e ListObservedAssetsParamsSort) Valid() bool {
+	switch e {
+	case ListObservedAssetsParamsSortGate:
+		return true
+	case ListObservedAssetsParamsSortName:
+		return true
+	case ListObservedAssetsParamsSortStatus:
+		return true
+	case ListObservedAssetsParamsSortUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListObservedAssetsParamsOrder.
+const (
+	ListObservedAssetsParamsOrderAsc  ListObservedAssetsParamsOrder = "asc"
+	ListObservedAssetsParamsOrderDesc ListObservedAssetsParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListObservedAssetsParamsOrder enum.
+func (e ListObservedAssetsParamsOrder) Valid() bool {
+	switch e {
+	case ListObservedAssetsParamsOrderAsc:
+		return true
+	case ListObservedAssetsParamsOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListWorkspaceReviewsParamsDomain.
 const (
 	ListWorkspaceReviewsParamsDomainAudio    ListWorkspaceReviewsParamsDomain = "audio"
@@ -1181,6 +1253,78 @@ func (e ListWorkspaceReviewsParamsStatus) Valid() bool {
 	case ListWorkspaceReviewsParamsStatusPending:
 		return true
 	case ListWorkspaceReviewsParamsStatusRevise:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkspaceReviewsParamsPreset.
+const (
+	ListWorkspaceReviewsParamsPresetAll        ListWorkspaceReviewsParamsPreset = "all"
+	ListWorkspaceReviewsParamsPresetChanged    ListWorkspaceReviewsParamsPreset = "changed"
+	ListWorkspaceReviewsParamsPresetFailed     ListWorkspaceReviewsParamsPreset = "failed"
+	ListWorkspaceReviewsParamsPresetRevise     ListWorkspaceReviewsParamsPreset = "revise"
+	ListWorkspaceReviewsParamsPresetStaged     ListWorkspaceReviewsParamsPreset = "staged"
+	ListWorkspaceReviewsParamsPresetUnreviewed ListWorkspaceReviewsParamsPreset = "unreviewed"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkspaceReviewsParamsPreset enum.
+func (e ListWorkspaceReviewsParamsPreset) Valid() bool {
+	switch e {
+	case ListWorkspaceReviewsParamsPresetAll:
+		return true
+	case ListWorkspaceReviewsParamsPresetChanged:
+		return true
+	case ListWorkspaceReviewsParamsPresetFailed:
+		return true
+	case ListWorkspaceReviewsParamsPresetRevise:
+		return true
+	case ListWorkspaceReviewsParamsPresetStaged:
+		return true
+	case ListWorkspaceReviewsParamsPresetUnreviewed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkspaceReviewsParamsSort.
+const (
+	ListWorkspaceReviewsParamsSortGate    ListWorkspaceReviewsParamsSort = "gate"
+	ListWorkspaceReviewsParamsSortName    ListWorkspaceReviewsParamsSort = "name"
+	ListWorkspaceReviewsParamsSortStatus  ListWorkspaceReviewsParamsSort = "status"
+	ListWorkspaceReviewsParamsSortUpdated ListWorkspaceReviewsParamsSort = "updated"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkspaceReviewsParamsSort enum.
+func (e ListWorkspaceReviewsParamsSort) Valid() bool {
+	switch e {
+	case ListWorkspaceReviewsParamsSortGate:
+		return true
+	case ListWorkspaceReviewsParamsSortName:
+		return true
+	case ListWorkspaceReviewsParamsSortStatus:
+		return true
+	case ListWorkspaceReviewsParamsSortUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkspaceReviewsParamsOrder.
+const (
+	ListWorkspaceReviewsParamsOrderAsc  ListWorkspaceReviewsParamsOrder = "asc"
+	ListWorkspaceReviewsParamsOrderDesc ListWorkspaceReviewsParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkspaceReviewsParamsOrder enum.
+func (e ListWorkspaceReviewsParamsOrder) Valid() bool {
+	switch e {
+	case ListWorkspaceReviewsParamsOrderAsc:
+		return true
+	case ListWorkspaceReviewsParamsOrderDesc:
 		return true
 	default:
 		return false
@@ -1928,8 +2072,13 @@ type ObservedAssetItemDomain string
 
 // ObservedCatalogResponse defines model for ObservedCatalogResponse.
 type ObservedCatalogResponse struct {
-	Assets   []ObservedAssetItem `json:"assets"`
-	Warnings *[]string           `json:"warnings,omitempty"`
+	Assets       []ObservedAssetItem `json:"assets"`
+	Page         *int                `json:"page,omitempty"`
+	PageSize     *int                `json:"pageSize,omitempty"`
+	PresetCounts *map[string]int     `json:"presetCounts,omitempty"`
+	Total        *int                `json:"total,omitempty"`
+	TotalPages   *int                `json:"totalPages,omitempty"`
+	Warnings     *[]string           `json:"warnings,omitempty"`
 }
 
 // OklchAnchor defines model for OklchAnchor.
@@ -2355,7 +2504,12 @@ type ReviewItemStatus string
 
 // ReviewListResponse defines model for ReviewListResponse.
 type ReviewListResponse struct {
-	Reviews []ReviewItem `json:"reviews"`
+	Page         *int            `json:"page,omitempty"`
+	PageSize     *int            `json:"pageSize,omitempty"`
+	PresetCounts *map[string]int `json:"presetCounts,omitempty"`
+	Reviews      []ReviewItem    `json:"reviews"`
+	Total        *int            `json:"total,omitempty"`
+	TotalPages   *int            `json:"totalPages,omitempty"`
 }
 
 // ReviewSummary defines model for ReviewSummary.
@@ -2989,10 +3143,26 @@ type GetWorkspaceContextParams struct {
 type ListObservedAssetsParams struct {
 	Domain      *ListObservedAssetsParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
 	ReviewStore *string                         `form:"reviewStore,omitempty" json:"reviewStore,omitempty"`
+	Q           *string                         `form:"q,omitempty" json:"q,omitempty"`
+	Preset      *ListObservedAssetsParamsPreset `form:"preset,omitempty" json:"preset,omitempty"`
+	Sort        *ListObservedAssetsParamsSort   `form:"sort,omitempty" json:"sort,omitempty"`
+	Order       *ListObservedAssetsParamsOrder  `form:"order,omitempty" json:"order,omitempty"`
+	Page        *int                            `form:"page,omitempty" json:"page,omitempty"`
+	PageSize    *int                            `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Refresh     *bool                           `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
 // ListObservedAssetsParamsDomain defines parameters for ListObservedAssets.
 type ListObservedAssetsParamsDomain string
+
+// ListObservedAssetsParamsPreset defines parameters for ListObservedAssets.
+type ListObservedAssetsParamsPreset string
+
+// ListObservedAssetsParamsSort defines parameters for ListObservedAssets.
+type ListObservedAssetsParamsSort string
+
+// ListObservedAssetsParamsOrder defines parameters for ListObservedAssets.
+type ListObservedAssetsParamsOrder string
 
 // ListWorkspaceReviewsParams defines parameters for ListWorkspaceReviews.
 type ListWorkspaceReviewsParams struct {
@@ -3001,6 +3171,13 @@ type ListWorkspaceReviewsParams struct {
 	ChangedOnly *bool                             `form:"changedOnly,omitempty" json:"changedOnly,omitempty"`
 	FailedOnly  *bool                             `form:"failedOnly,omitempty" json:"failedOnly,omitempty"`
 	ReviewStore *string                           `form:"reviewStore,omitempty" json:"reviewStore,omitempty"`
+	Q           *string                           `form:"q,omitempty" json:"q,omitempty"`
+	Preset      *ListWorkspaceReviewsParamsPreset `form:"preset,omitempty" json:"preset,omitempty"`
+	Sort        *ListWorkspaceReviewsParamsSort   `form:"sort,omitempty" json:"sort,omitempty"`
+	Order       *ListWorkspaceReviewsParamsOrder  `form:"order,omitempty" json:"order,omitempty"`
+	Page        *int                              `form:"page,omitempty" json:"page,omitempty"`
+	PageSize    *int                              `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Refresh     *bool                             `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
 // ListWorkspaceReviewsParamsDomain defines parameters for ListWorkspaceReviews.
@@ -3008,6 +3185,15 @@ type ListWorkspaceReviewsParamsDomain string
 
 // ListWorkspaceReviewsParamsStatus defines parameters for ListWorkspaceReviews.
 type ListWorkspaceReviewsParamsStatus string
+
+// ListWorkspaceReviewsParamsPreset defines parameters for ListWorkspaceReviews.
+type ListWorkspaceReviewsParamsPreset string
+
+// ListWorkspaceReviewsParamsSort defines parameters for ListWorkspaceReviews.
+type ListWorkspaceReviewsParamsSort string
+
+// ListWorkspaceReviewsParamsOrder defines parameters for ListWorkspaceReviews.
+type ListWorkspaceReviewsParamsOrder string
 
 // GetWorkspaceReviewSummaryParams defines parameters for GetWorkspaceReviewSummary.
 type GetWorkspaceReviewSummaryParams struct {
@@ -4014,6 +4200,62 @@ func (siw *ServerInterfaceWrapper) ListObservedAssets(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "preset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "preset", c.Request.URL.Query(), &params.Preset, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter preset: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", c.Request.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sort: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", c.Request.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter order: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter pageSize: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "refresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "refresh", c.Request.URL.Query(), &params.Refresh, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter refresh: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -4460,6 +4702,62 @@ func (siw *ServerInterfaceWrapper) ListWorkspaceReviews(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "reviewStore", c.Request.URL.Query(), &params.ReviewStore, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter reviewStore: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "preset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "preset", c.Request.URL.Query(), &params.Preset, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter preset: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", c.Request.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sort: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", c.Request.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter order: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter pageSize: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "refresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "refresh", c.Request.URL.Query(), &params.Refresh, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter refresh: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -6086,6 +6384,20 @@ func (response ListObservedAssets200JSONResponse) VisitListObservedAssetsRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListObservedAssets400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListObservedAssets400JSONResponse) VisitListObservedAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }

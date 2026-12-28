@@ -53,12 +53,12 @@ func observeLooseAudioFile(wfs FS, src SourceConfig, rel string, gitMap map[stri
 	if ext != ".wav" && ext != ".ogg" && ext != ".mp3" && ext != ".flac" {
 		return ObservedAsset{}, false
 	}
-	raw, err := wfs.ReadFile(rel)
+	inspected, err := inspectObservedFile(wfs, rel, statInspectOpts{wantWAV: ext == ".wav"})
 	if err != nil {
 		return ObservedAsset{}, false
 	}
 	meta := map[string]any{"category": inferAudioCategory(rel)}
-	auditPassed, failCount := attachWAVAuditMetrics(ext, raw, meta)
+	auditPassed, failCount := attachWAVAuditMetrics(inspected.wavMetrics, meta)
 	stem := strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel))
 	return ObservedAsset{
 		CanonicalID: src.ID + ":" + rel,
@@ -68,8 +68,8 @@ func observeLooseAudioFile(wfs FS, src SourceConfig, rel string, gitMap map[stri
 		Name:        stem,
 		RelPath:     rel,
 		MIMEType:    inferMIME(rel),
-		ByteSize:    int64(len(raw)),
-		SHA256:      hashBytesHex(raw),
+		ByteSize:    inspected.size,
+		SHA256:      inspected.sha256,
 		GitStatus:   fileGitStatus(gitMap, rel),
 		AuditPassed: auditPassed,
 		FailCount:   failCount,
@@ -77,12 +77,8 @@ func observeLooseAudioFile(wfs FS, src SourceConfig, rel string, gitMap map[stri
 	}, true
 }
 
-func attachWAVAuditMetrics(ext string, raw []byte, meta map[string]any) (*bool, int) {
-	if ext != ".wav" {
-		return nil, 0
-	}
-	metrics, ok := analyzeWAVMetrics(raw)
-	if !ok {
+func attachWAVAuditMetrics(metrics, meta map[string]any) (*bool, int) {
+	if len(metrics) == 0 {
 		return nil, 0
 	}
 	for k, v := range metrics {
@@ -150,13 +146,13 @@ func buildObservedAudioCue(
 			continue
 		}
 		used[rel] = struct{}{}
-		vMeta, fileBytes, sha, wavOK, clipped, err := inspectAudioVariant(wfs, rel, i)
+		vMeta, byteSize, sha, wavOK, clipped, err := inspectAudioVariant(wfs, rel, i)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("%s: cue %s missing %s", src.ID, entry.id, rel))
 			continue
 		}
 		if primaryRel == "" {
-			primaryRel, primaryHash, primaryBytes, primaryMIME = rel, sha, int64(len(fileBytes)), inferMIME(rel)
+			primaryRel, primaryHash, primaryBytes, primaryMIME = rel, sha, byteSize, inferMIME(rel)
 		}
 		if st := fileGitStatus(gitMap, rel); st != "clean" {
 			gitSt = st
@@ -196,32 +192,30 @@ func buildObservedAudioCue(
 	}, warnings, true
 }
 
-func inspectAudioVariant(wfs FS, rel string, idx int) (map[string]any, []byte, string, bool, bool, error) {
-	fileBytes, err := wfs.ReadFile(rel)
+func inspectAudioVariant(wfs FS, rel string, idx int) (map[string]any, int64, string, bool, bool, error) {
+	isWAV := strings.EqualFold(filepath.Ext(rel), ".wav")
+	inspected, err := inspectObservedFile(wfs, rel, statInspectOpts{wantWAV: isWAV})
 	if err != nil {
-		return nil, nil, "", false, false, err
+		return nil, 0, "", false, false, err
 	}
-	sha := hashBytesHex(fileBytes)
 	vMeta := map[string]any{
 		"index":    idx,
 		"relPath":  rel,
 		"filename": filepath.Base(rel),
 		"blobRef":  EncodeRelBlobRef(rel),
-		"sha256":   sha,
-		"byteSize": len(fileBytes),
+		"sha256":   inspected.sha256,
+		"byteSize": int(inspected.size),
 		"mimeType": inferMIME(rel),
 	}
 	wavOK, clipped := false, false
-	if strings.EqualFold(filepath.Ext(rel), ".wav") {
-		if m, ok := analyzeWAVMetrics(fileBytes); ok {
-			wavOK = true
-			for k, v := range m {
-				vMeta[k] = v
-			}
-			clipped, _ = m["clipped"].(bool)
+	if isWAV && len(inspected.wavMetrics) > 0 {
+		wavOK = true
+		for k, v := range inspected.wavMetrics {
+			vMeta[k] = v
 		}
+		clipped, _ = inspected.wavMetrics["clipped"].(bool)
 	}
-	return vMeta, fileBytes, sha, wavOK, clipped, nil
+	return vMeta, inspected.size, inspected.sha256, wavOK, clipped, nil
 }
 
 func buildCueMetadata(entry parsedCueEntry, manifestRel, primaryRel string, variants []map[string]any, recipeByCue map[string]map[string]any) map[string]any {

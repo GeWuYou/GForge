@@ -157,4 +157,53 @@ func TestZeroBase64AndBlobRangeStreaming(t *testing.T) {
 	if stagedRec.Code != http.StatusOK || !strings.HasPrefix(stagedRec.Body.String(), "RIFF") {
 		t.Fatalf("staged blob after source deletion failed: code=%d body=%q", stagedRec.Code, stagedRec.Body.String())
 	}
+
+	// 4. Verify additive server-side pagination, presetCounts, and search on GET /reviews and GET /observed.
+	revReq := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces/test-studio/reviews?sort=name&order=asc&page=1&pageSize=1", nil)
+	revReq.Host = "127.0.0.1:4173"
+	revRec := httptest.NewRecorder()
+	engine.ServeHTTP(revRec, revReq)
+	if revRec.Code != http.StatusOK {
+		t.Fatalf("GET paginated reviews status=%d body=%s", revRec.Code, revRec.Body.String())
+	}
+	var revPage struct {
+		Reviews      []json.RawMessage `json:"reviews"`
+		Total        int               `json:"total"`
+		Page         int               `json:"page"`
+		PageSize     int               `json:"pageSize"`
+		TotalPages   int               `json:"totalPages"`
+		PresetCounts map[string]int    `json:"presetCounts"`
+	}
+	if err := json.Unmarshal(revRec.Body.Bytes(), &revPage); err != nil {
+		t.Fatalf("decode paginated reviews: %v", err)
+	}
+	if len(revPage.Reviews) != 1 || revPage.Total < 3 || revPage.Page != 1 || revPage.PageSize != 1 || revPage.TotalPages != revPage.Total {
+		t.Fatalf("unexpected review pagination response: len=%d total=%d page=%d pageSize=%d totalPages=%d",
+			len(revPage.Reviews), revPage.Total, revPage.Page, revPage.PageSize, revPage.TotalPages)
+	}
+	if revPage.PresetCounts["staged"] != 1 || revPage.PresetCounts["all"] != revPage.Total {
+		t.Fatalf("unexpected review presetCounts: %+v", revPage.PresetCounts)
+	}
+
+	obsReq := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces/test-studio/observed?preset=all&sort=name&page=1&pageSize=10&refresh=true", nil)
+	obsReq.Host = "127.0.0.1:4173"
+	obsRec := httptest.NewRecorder()
+	engine.ServeHTTP(obsRec, obsReq)
+	if obsRec.Code != http.StatusOK {
+		t.Fatalf("GET paginated observed status=%d body=%s", obsRec.Code, obsRec.Body.String())
+	}
+	var obsPage struct {
+		Assets       []json.RawMessage `json:"assets"`
+		Total        int               `json:"total"`
+		Page         int               `json:"page"`
+		PageSize     int               `json:"pageSize"`
+		TotalPages   int               `json:"totalPages"`
+		PresetCounts map[string]int    `json:"presetCounts"`
+	}
+	if err := json.Unmarshal(obsRec.Body.Bytes(), &obsPage); err != nil {
+		t.Fatalf("decode paginated observed: %v", err)
+	}
+	if obsPage.Page != 1 || obsPage.PageSize != 10 || obsPage.TotalPages != 1 || obsPage.PresetCounts == nil {
+		t.Fatalf("unexpected observed pagination metadata: %+v", obsPage)
+	}
 }

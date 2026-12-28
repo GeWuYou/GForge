@@ -172,6 +172,10 @@ export function auditSprite(
   )
 }
 
+export type ListPresetFilter = 'all' | 'changed' | 'unreviewed' | 'revise' | 'failed' | 'staged'
+export type ListSortField = 'name' | 'status' | 'gate' | 'updated'
+export type ListSortOrder = 'asc' | 'desc'
+
 export function listWorkspaceReviews(
   slug: string,
   params?: {
@@ -180,6 +184,13 @@ export function listWorkspaceReviews(
     changedOnly?: boolean
     failedOnly?: boolean
     reviewStore?: string
+    q?: string
+    preset?: ListPresetFilter
+    sort?: ListSortField
+    order?: ListSortOrder
+    page?: number
+    pageSize?: number
+    refresh?: boolean
   },
   signal?: AbortSignal,
 ): Promise<ReviewListResponse> {
@@ -190,6 +201,13 @@ export function listWorkspaceReviews(
       changedOnly: params?.changedOnly ? 'true' : undefined,
       failedOnly: params?.failedOnly ? 'true' : undefined,
       reviewStore: params?.reviewStore,
+      q: params?.q,
+      preset: params?.preset,
+      sort: params?.sort,
+      order: params?.order,
+      page: params?.page,
+      pageSize: params?.pageSize,
+      refresh: params?.refresh ? 'true' : undefined,
     })}`,
     { signal },
   )

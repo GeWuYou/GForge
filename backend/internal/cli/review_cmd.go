@@ -46,23 +46,39 @@ func (rt *Runtime) runReviewList(ctx context.Context, args []string) error {
 	changedFlag := fs.Bool("changed", false, "only show assets modified/added/untracked vs git HEAD")
 	failedFlag := fs.Bool("failed", false, "only show assets with failing audit gates")
 	storeFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
+	qFlag := fs.String("q", "", "optional case-insensitive search substring")
+	presetFlag := fs.String("preset", "", "optional preset filter: all|changed|unreviewed|revise|failed|staged")
+	sortFlag := fs.String("sort", "", "optional sort field: name|status|gate|updated")
+	orderFlag := fs.String("order", "", "optional sort order: asc|desc")
+	pageFlag := fs.Int("page", 0, "optional 1-based page number")
+	pageSizeFlag := fs.Int("page-size", 0, "optional page size (1..200)")
+	refreshFlag := fs.Bool("refresh", false, "bypass cached workspace observation scan")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	items, err := rt.App.ListWorkspaceReviewsWithOptions(ctx, defaultWorkspaceArg(*wsFlag), app.ReviewListOptions{
+	page, err := rt.App.ListWorkspaceReviewsPage(ctx, defaultWorkspaceArg(*wsFlag), app.ReviewListOptions{
 		Domain:         *domainFlag,
 		Status:         *statusFlag,
 		ChangedOnly:    *changedFlag,
 		FailedOnly:     *failedFlag,
 		ReviewStoreURI: *storeFlag,
+		ListQueryOptions: app.ListQueryOptions{
+			Query:    *qFlag,
+			Preset:   *presetFlag,
+			Sort:     *sortFlag,
+			Order:    *orderFlag,
+			Page:     *pageFlag,
+			PageSize: *pageSizeFlag,
+			Refresh:  *refreshFlag,
+		},
 	})
 	if err != nil {
 		return err
 	}
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, map[string]any{"reviews": items})
+		return writeJSON(rt.Stdout, page)
 	}
-	for _, it := range items {
+	for _, it := range page.Reviews {
 		_, _ = fmt.Fprintf(rt.Stdout, "  %-9s %-28s status=%-8s git=%-9s audit=%v  %s\n",
 			it.Domain, it.TargetID, it.Status, it.GitStatus, it.AuditPassed, it.StudioPath)
 	}

@@ -6,7 +6,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"sort"
 	"strings"
 	"time"
 
@@ -87,6 +86,7 @@ type ReviewListOptions struct {
 	ChangedOnly    bool
 	FailedOnly     bool
 	ReviewStoreURI string
+	ListQueryOptions
 }
 
 // SaveFeedbackOptions configures optional structured anchors and pluggable review store target.
@@ -119,44 +119,36 @@ func (a *App) ListWorkspaceReviews(ctx context.Context, slugOrPath, domainFilter
 
 // ListWorkspaceReviewsWithOptions lists workspace reviews with git-diff, failure, and custom ReviewStore filters.
 func (a *App) ListWorkspaceReviewsWithOptions(ctx context.Context, slugOrPath string, opts ReviewListOptions) ([]ReviewItem, error) {
-	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
+	page, err := a.ListWorkspaceReviewsPage(ctx, slugOrPath, opts)
 	if err != nil {
 		return nil, err
+	}
+	return page.Reviews, nil
+}
+
+// ListWorkspaceReviewsPage lists workspace reviews with additive search, preset, sort, pagination, and preset counts.
+func (a *App) ListWorkspaceReviewsPage(ctx context.Context, slugOrPath string, opts ReviewListOptions) (ReviewListPage, error) {
+	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
+	if err != nil {
+		return ReviewListPage{}, err
 	}
 	domFilter := strings.TrimSpace(opts.Domain)
 	if domFilter != "" && !isValidAssetDomain(domFilter) {
-		return nil, domain.InvalidInputError("unsupported review domain filter: "+domFilter, nil)
+		return ReviewListPage{}, domain.InvalidInputError("unsupported review domain filter: "+domFilter, nil)
 	}
 	stFilter := strings.TrimSpace(opts.Status)
 	if stFilter != "" && !isValidReviewStatus(stFilter) {
-		return nil, domain.InvalidInputError("unsupported review status filter: "+stFilter, nil)
+		return ReviewListPage{}, domain.InvalidInputError("unsupported review status filter: "+stFilter, nil)
+	}
+	if err := validateListQueryOptions(opts.ListQueryOptions); err != nil {
+		return ReviewListPage{}, err
 	}
 
-	_, items, _, err := a.collectAllWorkspaceReviewItems(ctx, ws, domFilter, opts.ReviewStoreURI)
+	_, items, _, err := a.collectAllWorkspaceReviewItems(ctx, ws, domFilter, opts.ReviewStoreURI, opts.Refresh)
 	if err != nil {
-		return nil, err
+		return ReviewListPage{}, err
 	}
-
-	filtered := items[:0]
-	for _, it := range items {
-		if stFilter != "" && it.Status != stFilter {
-			continue
-		}
-		if opts.ChangedOnly && (it.GitStatus == "" || it.GitStatus == "clean") {
-			continue
-		}
-		if opts.FailedOnly && it.AuditPassed && it.FailCount == 0 {
-			continue
-		}
-		filtered = append(filtered, it)
-	}
-	sort.Slice(filtered, func(i, j int) bool {
-		if filtered[i].Domain != filtered[j].Domain {
-			return filtered[i].Domain < filtered[j].Domain
-		}
-		return filtered[i].TargetID < filtered[j].TargetID
-	})
-	return filtered, nil
+	return applyReviewListQuery(items, opts), nil
 }
 
 // GetWorkspaceReviewSummary returns lightweight aggregate review counts for sidebar badges and context digests.
@@ -170,7 +162,7 @@ func (a *App) GetWorkspaceReviewSummary(ctx context.Context, slugOrPath, reviewS
 }
 
 func (a *App) computeReviewSummaryAndCounts(ctx context.Context, ws store.WorkspaceRecord, reviewStoreURI string) (ReviewSummary, []ReviewItem, []string, error) {
-	storeURI, items, warnings, err := a.collectAllWorkspaceReviewItems(ctx, ws, "", reviewStoreURI)
+	storeURI, items, warnings, err := a.collectAllWorkspaceReviewItems(ctx, ws, "", reviewStoreURI, false)
 	if err != nil {
 		return ReviewSummary{}, nil, nil, err
 	}
@@ -199,7 +191,7 @@ func (a *App) computeReviewSummaryAndCounts(ctx context.Context, ws store.Worksp
 	return sum, items, warnings, nil
 }
 
-func (a *App) collectAllWorkspaceReviewItems(ctx context.Context, ws store.WorkspaceRecord, domFilter, reviewStoreURI string) (string, []ReviewItem, []string, error) {
+func (a *App) collectAllWorkspaceReviewItems(ctx context.Context, ws store.WorkspaceRecord, domFilter, reviewStoreURI string, forceRefresh bool) (string, []ReviewItem, []string, error) {
 	_, resolvedStoreURI, _ := a.OpenReviewStore(ws.Slug, ws.Path, reviewStoreURI)
 	revMap := a.loadReviewMap(ctx, ws, reviewStoreURI)
 	base := a.StudioBaseURL(ctx)
@@ -236,7 +228,7 @@ func (a *App) collectAllWorkspaceReviewItems(ctx context.Context, ws store.Works
 		appendUnique(a.collectMediaQAReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
 	}
 
-	obsItems, warnings := a.collectObservedAndStagedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap)
+	obsItems, warnings := a.collectObservedAndStagedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap, forceRefresh)
 	appendUnique(obsItems)
 	return resolvedStoreURI, items, warnings, nil
 }

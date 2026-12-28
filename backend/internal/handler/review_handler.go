@@ -23,12 +23,33 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 	if req.Params.Status != nil {
 		statusFilter = string(*req.Params.Status)
 	}
-	items, err := s.app.ListWorkspaceReviewsWithOptions(requestContext(ctx), req.Slug, app.ReviewListOptions{
+	preset := ""
+	if req.Params.Preset != nil {
+		preset = string(*req.Params.Preset)
+	}
+	sortBy := ""
+	if req.Params.Sort != nil {
+		sortBy = string(*req.Params.Sort)
+	}
+	order := ""
+	if req.Params.Order != nil {
+		order = string(*req.Params.Order)
+	}
+	page, err := s.app.ListWorkspaceReviewsPage(requestContext(ctx), req.Slug, app.ReviewListOptions{
 		Domain:         domFilter,
 		Status:         statusFilter,
 		ChangedOnly:    derefBool(req.Params.ChangedOnly),
 		FailedOnly:     derefBool(req.Params.FailedOnly),
 		ReviewStoreURI: derefString(req.Params.ReviewStore),
+		ListQueryOptions: app.ListQueryOptions{
+			Query:    derefString(req.Params.Q),
+			Preset:   preset,
+			Sort:     sortBy,
+			Order:    order,
+			Page:     derefInt(req.Params.Page),
+			PageSize: derefInt(req.Params.PageSize),
+			Refresh:  derefBool(req.Params.Refresh),
+		},
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -39,8 +60,8 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 		}
 		return nil, err
 	}
-	out := make([]generated.ReviewItem, 0, len(items))
-	for _, it := range items {
+	out := make([]generated.ReviewItem, 0, len(page.Reviews))
+	for _, it := range page.Reviews {
 		ts, parseErr := time.Parse(time.RFC3339, it.UpdatedAt)
 		if parseErr != nil {
 			ts = time.Now().UTC()
@@ -76,7 +97,18 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 		}
 		out = append(out, item)
 	}
-	return generated.ListWorkspaceReviews200JSONResponse(generated.ReviewListResponse{Reviews: out}), nil
+	resp := generated.ReviewListResponse{
+		Reviews:    out,
+		Total:      ptrIntValue(page.Total),
+		Page:       ptrIntValue(page.Page),
+		PageSize:   ptrIntValue(page.PageSize),
+		TotalPages: ptrIntValue(page.TotalPages),
+	}
+	if len(page.PresetCounts) > 0 {
+		counts := page.PresetCounts
+		resp.PresetCounts = &counts
+	}
+	return generated.ListWorkspaceReviews200JSONResponse(resp), nil
 }
 
 // GetWorkspaceReviewSummary handles GET /api/v1/workspaces/{slug}/reviews/summary.
