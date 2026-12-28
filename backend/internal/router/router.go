@@ -5,8 +5,11 @@ package router
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -42,13 +45,28 @@ func New(opts Options) *gin.Engine {
 	if opts.Security != nil {
 		policy = *opts.Security
 	}
-	r.Use(gin.Recovery(), SecurityMiddleware(policy))
+	r.Use(jsonRecoveryMiddleware(), SecurityMiddleware(policy))
 
-	strict := handler.New(opts.App, opts.Broker)
-	generated.RegisterHandlers(r, generated.NewStrictHandler(strict, nil))
-
-	// Binary media streaming endpoints with ETag & HTTP Range support (zero inline base64).
 	if opts.App != nil {
+		strict := handler.New(opts.App, opts.Broker)
+		strictHandler := generated.NewStrictHandlerWithOptions(strict, nil, generated.StrictGinServerOptions{
+			RequestErrorHandlerFunc: func(c *gin.Context, err error) {
+				handler.WriteRequestBindError(c, err, http.StatusBadRequest)
+			},
+			HandlerErrorFunc: func(c *gin.Context, err error) {
+				handler.WriteAPIError(c, err)
+			},
+			ResponseErrorHandlerFunc: func(c *gin.Context, err error) {
+				handler.WriteAPIError(c, err)
+			},
+		})
+		generated.RegisterHandlersWithOptions(r, strictHandler, generated.GinServerOptions{
+			ErrorHandler: func(c *gin.Context, err error, statusCode int) {
+				handler.WriteRequestBindError(c, err, statusCode)
+			},
+		})
+
+		// Binary media streaming endpoints with ETag & HTTP Range support (zero inline base64).
 		r.GET("/api/v1/workspaces/:slug/blobs/head/*relPath", handler.MakeGitHeadBlobHandler(opts.App))
 		r.GET("/api/v1/workspaces/:slug/blobs/:ref", handler.MakeBlobHandler(opts.App))
 	}
@@ -62,9 +80,33 @@ func New(opts Options) *gin.Engine {
 
 	spa := webui.NewHandler()
 	r.NoRoute(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+			c.JSON(http.StatusNotFound, gin.H{
+				"code":    "not_found",
+				"message": "endpoint not found",
+			})
+			return
+		}
 		spa.ServeHTTP(c.Writer, c.Request)
 	})
 	return r
+}
+
+func jsonRecoveryMiddleware() gin.HandlerFunc {
+	return gin.CustomRecovery(func(c *gin.Context, recovered any) {
+		method, reqPath := "", ""
+		if c.Request != nil {
+			method = c.Request.Method
+			if c.Request.URL != nil {
+				reqPath = c.Request.URL.Path
+			}
+		}
+		slog.Error("panic recovered", "method", method, "path", reqPath, "panic", fmt.Sprint(recovered))
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
+			"code":    "internal_error",
+			"message": "internal server error",
+		})
+	})
 }
 
 func makeDaemonNotifyHandler(opts Options) gin.HandlerFunc {

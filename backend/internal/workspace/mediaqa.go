@@ -98,11 +98,11 @@ func ListVfxManifests(root string) ([]VfxManifestFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
-			return nil, err
+			continue
 		}
 		manifest, err := readAndValidateVfxManifest(fullPath, validator)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		out = append(out, VfxManifestFileInfo{
 			ID:            manifest.ID,
@@ -230,11 +230,11 @@ func ListTrailerManifests(root string) ([]TrailerManifestFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
-			return nil, err
+			continue
 		}
 		manifest, err := readAndValidateTrailerManifest(fullPath, validator)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		out = append(out, TrailerManifestFileInfo{
 			ID:               manifest.ID,

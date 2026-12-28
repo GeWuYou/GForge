@@ -281,15 +281,26 @@ func TestRunCheckOnlyUpToDateAndDevSkip(t *testing.T) {
 		t.Fatalf("unexpected up-to-date result: %+v", res)
 	}
 
-	// Dev build skipped without --force.
+	// Dev build skipped without --force and does not falsely claim an update is available.
 	devOpts := base
 	devOpts.CurrentVersion = "dev"
 	res, err = Run(context.Background(), devOpts)
 	if err != nil {
 		t.Fatalf("dev-skip Run failed: %v", err)
 	}
-	if res.Action != ActionDevBuildSkipped || res.Updated {
+	if res.Action != ActionDevBuildSkipped || res.Updated || res.UpdateAvailable || res.CanApply || res.LatestTag != "v0.2.0" {
 		t.Fatalf("unexpected dev-skip result: %+v", res)
+	}
+
+	// Dev build check-only also reports UpdateAvailable=false and CanApply=false while keeping LatestTag.
+	devCheckOpts := devOpts
+	devCheckOpts.CheckOnly = true
+	res, err = Run(context.Background(), devCheckOpts)
+	if err != nil {
+		t.Fatalf("dev check-only Run failed: %v", err)
+	}
+	if res.Action != ActionCheckOnly || res.UpdateAvailable || res.CanApply || res.LatestTag != "v0.2.0" {
+		t.Fatalf("unexpected dev check-only result: %+v", res)
 	}
 }
 

@@ -424,23 +424,8 @@ func (a *App) SyncWorkspaceReviews(ctx context.Context, slugOrPath, fromURI, toU
 }
 
 func (a *App) getStoredAssetFeedback(ctx context.Context, slug, domainName, targetID string) AssetFeedback {
-	if ws, err := a.store.GetWorkspace(ctx, slug); err == nil {
-		if rs, uri, rErr := a.OpenReviewStore(ws.Slug, ws.Path, ""); rErr == nil {
-			if rec, ok, gErr := rs.Get(ctx, ws.Slug, domainName, targetID); gErr == nil && ok {
-				return AssetFeedback{
-					Domain:        domainName,
-					TargetID:      targetID,
-					Status:        rec.Status,
-					Notes:         rec.Notes,
-					DetailJSON:    rec.DetailJSON,
-					ContentSHA256: rec.ContentSHA256,
-					Origin:        rec.Origin,
-					SubTarget:     rec.SubTarget,
-					StoreURI:      uri,
-					UpdatedAt:     rec.UpdatedAt.UTC().Format(time.RFC3339),
-				}
-			}
-		}
+	if fb, ok := a.getReviewStoreFeedback(ctx, slug, domainName, targetID); ok {
+		return fb
 	}
 	if a.store != nil {
 		if rec, err := a.store.GetAssetFeedback(ctx, slug, domainName, targetID); err == nil {
@@ -461,4 +446,34 @@ func (a *App) getStoredAssetFeedback(ctx context.Context, slug, domainName, targ
 		Status:    palette.FeedbackPending,
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
+}
+
+func (a *App) getReviewStoreFeedback(ctx context.Context, slug, domainName, targetID string) (AssetFeedback, bool) {
+	if a.store == nil {
+		return AssetFeedback{}, false
+	}
+	ws, err := a.store.GetWorkspace(ctx, slug)
+	if err != nil {
+		return AssetFeedback{}, false
+	}
+	rs, uri, err := a.OpenReviewStore(ws.Slug, ws.Path, "")
+	if err != nil {
+		return AssetFeedback{}, false
+	}
+	rec, ok, err := rs.Get(ctx, ws.Slug, domainName, targetID)
+	if err != nil || !ok {
+		return AssetFeedback{}, false
+	}
+	return AssetFeedback{
+		Domain:        domainName,
+		TargetID:      targetID,
+		Status:        rec.Status,
+		Notes:         rec.Notes,
+		DetailJSON:    rec.DetailJSON,
+		ContentSHA256: rec.ContentSHA256,
+		Origin:        rec.Origin,
+		SubTarget:     rec.SubTarget,
+		StoreURI:      uri,
+		UpdatedAt:     rec.UpdatedAt.UTC().Format(time.RFC3339),
+	}, true
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAppStore } from '@/app/store'
 import {
@@ -65,6 +65,7 @@ export function useRealtimeStream(enabled = true): RealtimeConnectionStatus {
   const setRealtimeStatus = useAppStore((s) => s.setRealtimeStatus)
   const [status, setStatus] = useState<RealtimeConnectionStatus>('connecting')
   const [epoch, setEpoch] = useState(0)
+  const hasConnectedOnceRef = useRef(false)
 
   useEffect(() => {
     const bump = () => {
@@ -85,6 +86,13 @@ export function useRealtimeStream(enabled = true): RealtimeConnectionStatus {
       onStatus: (next) => {
         setStatus(next)
         setRealtimeStatus(next)
+      },
+      onConnected: () => {
+        if (hasConnectedOnceRef.current) {
+          void queryClient.invalidateQueries({ refetchType: 'active' })
+        } else {
+          hasConnectedOnceRef.current = true
+        }
       },
       onInvalidate: (topics, scopes) => {
         const slugs = new Set<string>()

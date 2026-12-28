@@ -117,11 +117,17 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
       message: response.statusText || `Request failed (${response.status})`,
     }
     try {
-      const json = (await response.json()) as Partial<ErrorResponse>
+      const json = (await response.json()) as Partial<ErrorResponse> & { msg?: unknown }
       if (json && typeof json === 'object') {
+        const message =
+          typeof json.message === 'string' && json.message
+            ? json.message
+            : typeof json.msg === 'string' && json.msg
+              ? json.msg
+              : parsed.message
         parsed = {
           code: typeof json.code === 'string' ? json.code : parsed.code,
-          message: typeof json.message === 'string' ? json.message : parsed.message,
+          message,
           messageKey: typeof json.messageKey === 'string' ? json.messageKey : undefined,
           messageParams:
             json.messageParams && typeof json.messageParams === 'object'
@@ -287,10 +293,14 @@ export function getDaemonStatus(signal?: AbortSignal): Promise<DaemonStatusRespo
 }
 
 export function checkUpdate(
-  channel?: 'stable' | 'beta',
+  channel: 'stable' | 'beta' = 'stable',
   signal?: AbortSignal,
+  refresh = false,
 ): Promise<UpdateResult> {
-  return requestJson<UpdateResult>(`/api/v1/system/update${buildQuery({ channel })}`, { signal })
+  return requestJson<UpdateResult>(
+    `/api/v1/system/update${buildQuery({ channel, refresh: refresh ? 'true' : undefined })}`,
+    { signal },
+  )
 }
 
 export function applyUpdate(body: ApplyUpdateRequest = {}): Promise<UpdateResult> {

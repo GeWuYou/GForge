@@ -35,12 +35,16 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 	if req.Params.Order != nil {
 		order = string(*req.Params.Order)
 	}
+	reviewStore := derefString(req.Params.ReviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return generated.ListWorkspaceReviews400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+	}
 	page, err := s.app.ListWorkspaceReviewsPage(requestContext(ctx), req.Slug, app.ReviewListOptions{
 		Domain:         domFilter,
 		Status:         statusFilter,
 		ChangedOnly:    derefBool(req.Params.ChangedOnly),
 		FailedOnly:     derefBool(req.Params.FailedOnly),
-		ReviewStoreURI: derefString(req.Params.ReviewStore),
+		ReviewStoreURI: reviewStore,
 		ListQueryOptions: app.ListQueryOptions{
 			Query:    derefString(req.Params.Q),
 			Kind:     derefString(req.Params.Kind),
@@ -63,40 +67,7 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 	}
 	out := make([]generated.ReviewItem, 0, len(page.Reviews))
 	for _, it := range page.Reviews {
-		ts, parseErr := time.Parse(time.RFC3339, it.UpdatedAt)
-		if parseErr != nil {
-			ts = time.Now().UTC()
-		}
-		item := generated.ReviewItem{
-			Domain:         generated.ReviewItemDomain(it.Domain),
-			TargetID:       it.TargetID,
-			Name:           it.Name,
-			RelPath:        ptrString(it.RelPath),
-			Kind:           ptrString(it.Kind),
-			Status:         generated.ReviewItemStatus(it.Status),
-			Notes:          ptrString(it.Notes),
-			AuditPassed:    it.AuditPassed,
-			FailCount:      it.FailCount,
-			ContentSha256:  ptrString(it.ContentSHA256),
-			GitStatus:      ptrString(it.GitStatus),
-			Origin:         ptrString(it.Origin),
-			PreviewURL:     ptrString(it.PreviewURL),
-			HeadPreviewURL: ptrString(it.HeadPreviewURL),
-			MimeType:       ptrString(it.MIMEType),
-			StoreURI:       ptrString(it.StoreURI),
-			StudioPath:     ptrString(it.StudioPath),
-			StudioURL:      it.StudioURL,
-			UpdatedAt:      ts,
-		}
-		if it.Stale {
-			st := true
-			item.Stale = &st
-		}
-		if len(it.SubTarget) > 0 {
-			sub := it.SubTarget
-			item.SubTarget = &sub
-		}
-		out = append(out, item)
+		out = append(out, mapReviewItem(it))
 	}
 	resp := generated.ReviewListResponse{
 		Reviews:    out,
@@ -116,9 +87,50 @@ func (s *Server) ListWorkspaceReviews(ctx context.Context, req generated.ListWor
 	return generated.ListWorkspaceReviews200JSONResponse(resp), nil
 }
 
+func mapReviewItem(it app.ReviewItem) generated.ReviewItem {
+	ts, parseErr := time.Parse(time.RFC3339, it.UpdatedAt)
+	if parseErr != nil {
+		ts = time.Now().UTC()
+	}
+	item := generated.ReviewItem{
+		Domain:         generated.ReviewItemDomain(it.Domain),
+		TargetID:       it.TargetID,
+		Name:           it.Name,
+		RelPath:        ptrString(it.RelPath),
+		Kind:           ptrString(it.Kind),
+		Status:         generated.ReviewItemStatus(it.Status),
+		Notes:          ptrString(it.Notes),
+		AuditPassed:    it.AuditPassed,
+		FailCount:      it.FailCount,
+		ContentSha256:  ptrString(it.ContentSHA256),
+		GitStatus:      ptrString(it.GitStatus),
+		Origin:         ptrString(it.Origin),
+		PreviewURL:     ptrString(it.PreviewURL),
+		HeadPreviewURL: ptrString(it.HeadPreviewURL),
+		MimeType:       ptrString(it.MIMEType),
+		StoreURI:       ptrString(it.StoreURI),
+		StudioPath:     ptrString(it.StudioPath),
+		StudioURL:      it.StudioURL,
+		UpdatedAt:      ts,
+	}
+	if it.Stale {
+		st := true
+		item.Stale = &st
+	}
+	if len(it.SubTarget) > 0 {
+		sub := it.SubTarget
+		item.SubTarget = &sub
+	}
+	return item
+}
+
 // GetWorkspaceReviewSummary handles GET /api/v1/workspaces/{slug}/reviews/summary.
 func (s *Server) GetWorkspaceReviewSummary(ctx context.Context, req generated.GetWorkspaceReviewSummaryRequestObject) (generated.GetWorkspaceReviewSummaryResponseObject, error) {
-	sum, err := s.app.GetWorkspaceReviewSummary(requestContext(ctx), req.Slug, derefString(req.Params.ReviewStore))
+	reviewStore := derefString(req.Params.ReviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return nil, err
+	}
+	sum, err := s.app.GetWorkspaceReviewSummary(requestContext(ctx), req.Slug, reviewStore)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.GetWorkspaceReviewSummary404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -132,6 +144,10 @@ func (s *Server) GetWorkspaceReviewSummary(ctx context.Context, req generated.Ge
 func (s *Server) BatchSaveAssetFeedback(ctx context.Context, req generated.BatchSaveAssetFeedbackRequestObject) (generated.BatchSaveAssetFeedbackResponseObject, error) {
 	if req.Body == nil {
 		return generated.BatchSaveAssetFeedback400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("batch items are required", nil))}, nil
+	}
+	reviewStore := derefString(req.Body.ReviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return generated.BatchSaveAssetFeedback400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
 	}
 	items := make([]app.BatchFeedbackItem, 0, len(req.Body.Items))
 	for _, raw := range req.Body.Items {
@@ -150,7 +166,7 @@ func (s *Server) BatchSaveAssetFeedback(ctx context.Context, req generated.Batch
 			SubTarget:     sub,
 		})
 	}
-	saved, err := s.app.BatchSaveAssetFeedback(requestContext(ctx), req.Slug, items, derefString(req.Body.ReviewStore))
+	saved, err := s.app.BatchSaveAssetFeedback(requestContext(ctx), req.Slug, items, reviewStore)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.BatchSaveAssetFeedback404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -172,6 +188,10 @@ func (s *Server) SaveAssetFeedback(ctx context.Context, req generated.SaveAssetF
 	if req.Body == nil {
 		return generated.SaveAssetFeedback400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("feedback body is required", nil))}, nil
 	}
+	reviewStore := derefString(req.Body.ReviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return generated.SaveAssetFeedback400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+	}
 	var sub map[string]any
 	if req.Body.SubTarget != nil {
 		sub = *req.Body.SubTarget
@@ -188,7 +208,7 @@ func (s *Server) SaveAssetFeedback(ctx context.Context, req generated.SaveAssetF
 			ContentSHA256:  derefString(req.Body.ContentSha256),
 			Origin:         derefString(req.Body.Origin),
 			SubTarget:      sub,
-			ReviewStoreURI: derefString(req.Body.ReviewStore),
+			ReviewStoreURI: reviewStore,
 		},
 	)
 	if err != nil {

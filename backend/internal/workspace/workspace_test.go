@@ -4,6 +4,7 @@
 package workspace
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -251,4 +252,55 @@ unknownDomain = ".gforge/unknown"
 			t.Fatalf("expected ErrSchemaValidation for unknown path key, got %v", err)
 		}
 	})
+}
+
+func TestMissingConfigFallbackAndCorruptListResilience(t *testing.T) {
+	root := t.TempDir()
+
+	// Without gforge.toml, ListPalettes and ObserveWorkspace must return empty results cleanly.
+	pals, err := ListPalettes(root)
+	if err != nil || len(pals) != 0 {
+		t.Fatalf("ListPalettes without gforge.toml = (%d, %v), want (0, nil)", len(pals), err)
+	}
+	cat, err := ObserveWorkspace(context.Background(), root, "")
+	if err != nil || len(cat.Assets) != 0 {
+		t.Fatalf("ObserveWorkspace without gforge.toml = (%d, %v), want (0, nil)", len(cat.Assets), err)
+	}
+
+	// Corrupt individual files in each asset directory must be skipped rather than failing the list call.
+	for _, rel := range []string{
+		".gforge/audio/corrupt.json",
+		".gforge/ui-chrome/corrupt.json",
+		".gforge/portraits/corrupt.json",
+		".gforge/vfx/corrupt.json",
+		".gforge/trailers/corrupt.json",
+		".gforge/sprites/corrupt.png",
+	} {
+		full := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+			t.Fatalf("mkdir %s: %v", rel, err)
+		}
+		if err := os.WriteFile(full, []byte("{not valid content"), 0o600); err != nil {
+			t.Fatalf("write %s: %v", rel, err)
+		}
+	}
+
+	if items, err := ListAudioPacks(root); err != nil || len(items) != 0 {
+		t.Fatalf("ListAudioPacks should skip corrupt file: len=%d err=%v", len(items), err)
+	}
+	if items, err := ListUIChromes(root); err != nil || len(items) != 0 {
+		t.Fatalf("ListUIChromes should skip corrupt file: len=%d err=%v", len(items), err)
+	}
+	if items, err := ListSprites(root); err != nil || len(items) != 0 {
+		t.Fatalf("ListSprites should skip corrupt file: len=%d err=%v", len(items), err)
+	}
+	if items, err := ListPortraits(root); err != nil || len(items) != 0 {
+		t.Fatalf("ListPortraits should skip corrupt file: len=%d err=%v", len(items), err)
+	}
+	if items, err := ListVfxManifests(root); err != nil || len(items) != 0 {
+		t.Fatalf("ListVfxManifests should skip corrupt file: len=%d err=%v", len(items), err)
+	}
+	if items, err := ListTrailerManifests(root); err != nil || len(items) != 0 {
+		t.Fatalf("ListTrailerManifests should skip corrupt file: len=%d err=%v", len(items), err)
+	}
 }

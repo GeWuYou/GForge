@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -104,7 +105,10 @@ func SpawnRestartHandoff(exePath, host string, port int, paths Paths, waitPID in
 		if err != nil {
 			return fmt.Errorf("resolve executable path: %w", err)
 		}
-		exe = resolved
+		if canonical, evalErr := filepath.EvalSymlinks(resolved); evalErr == nil {
+			resolved = canonical
+		}
+		exe = strings.TrimSuffix(resolved, " (deleted)")
 	}
 	if err := os.MkdirAll(paths.StateDir, 0o750); err != nil {
 		return err

@@ -5,11 +5,15 @@ package reviewstore_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/store"
 	"github.com/GeWuYou/GForge/internal/store/reviewstore"
 	"github.com/GeWuYou/GForge/internal/store/sqlite"
@@ -127,5 +131,60 @@ func TestAllLocalDriversAndSync(t *testing.T) {
 	}
 	if got.Status != "revise" || got.ContentSHA256 != "aaaa" || got.Origin != "worktree:01" {
 		t.Fatalf("unexpected record: %+v", got)
+	}
+}
+
+func TestFileStoreConcurrentInstancesSerializeSafely(t *testing.T) {
+	ctx := context.Background()
+	target := filepath.Join(t.TempDir(), "reviews.json")
+
+	const workers = 8
+	var wg sync.WaitGroup
+	errCh := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			fs, err := reviewstore.NewFileStore("local://project", target)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			_, err = fs.Upsert(ctx, reviewstore.ReviewRecord{
+				ProjectID:  "proj",
+				Domain:     "sprite",
+				RelAssetID: fmt.Sprintf("asset-%02d", idx),
+				Status:     "approved",
+				UpdatedAt:  time.Now().UTC(),
+			})
+			if err != nil {
+				errCh <- err
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatalf("concurrent FileStore.Upsert failed: %v", err)
+	}
+
+	verifyStore, err := reviewstore.NewFileStore("local://project", target)
+	if err != nil {
+		t.Fatalf("NewFileStore: %v", err)
+	}
+	recs, err := verifyStore.List(ctx, reviewstore.ListFilter{ProjectID: "proj"})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(recs) != workers {
+		t.Fatalf("expected %d persisted records without lost writes, got %d", workers, len(recs))
+	}
+
+	// Corrupt JSON must return domain.ErrInvalidInput.
+	if err := os.WriteFile(target, []byte("{corrupt json"), 0o600); err != nil {
+		t.Fatalf("write corrupt file: %v", err)
+	}
+	if _, err := verifyStore.List(ctx, reviewstore.ListFilter{ProjectID: "proj"}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("expected domain.ErrInvalidInput on corrupt reviews.json, got %v", err)
 	}
 }

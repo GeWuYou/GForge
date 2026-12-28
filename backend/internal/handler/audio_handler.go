@@ -102,13 +102,23 @@ func (s *Server) AuditAudioPack(ctx context.Context, req generated.AuditAudioPac
 
 // ExportAudioPack handles POST /api/v1/workspaces/{slug}/audio/{id}/export.
 func (s *Server) ExportAudioPack(ctx context.Context, req generated.ExportAudioPackRequestObject) (generated.ExportAudioPackResponseObject, error) {
+	reqCtx := requestContext(ctx)
 	in := app.ExportAudioPackInput{}
 	if req.Body != nil {
 		in.OutDir = derefString(req.Body.OutDir)
 		in.SourcesDir = derefString(req.Body.SourcesDir)
 		in.CreateDelivery = derefBool(req.Body.CreateDelivery)
 	}
-	res, err := s.app.ExportAudioPack(requestContext(ctx), req.Slug, req.ID, in)
+	if err := s.jailOptionalWorkspacePaths(reqCtx, req.Slug, &in.SourcesDir); err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return generated.ExportAudioPack404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if isBadRequest(err) {
+			return generated.ExportAudioPack400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		}
+		return nil, err
+	}
+	res, err := s.app.ExportAudioPack(reqCtx, req.Slug, req.ID, in)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.ExportAudioPack404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil

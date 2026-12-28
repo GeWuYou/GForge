@@ -3144,6 +3144,7 @@ type ListPluginsParams struct {
 // CheckUpdateParams defines parameters for CheckUpdate.
 type CheckUpdateParams struct {
 	Channel *CheckUpdateParamsChannel `form:"channel,omitempty" json:"channel,omitempty"`
+	Refresh *bool                     `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
 // CheckUpdateParamsChannel defines parameters for CheckUpdate.
@@ -3641,6 +3642,14 @@ func (siw *ServerInterfaceWrapper) CheckUpdate(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "channel", c.Request.URL.Query(), &params.Channel, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter channel: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "refresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "refresh", c.Request.URL.Query(), &params.Refresh, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter refresh: %w", err), http.StatusBadRequest)
 		return
 	}
 

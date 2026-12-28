@@ -209,9 +209,15 @@ func (s *DirStore) PutRef(_ context.Context, sourcePath, filename, mimeType stri
 	// #nosec G304 -- explicit caller-provided file path for ref staging.
 	f, err := os.Open(abs)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return BlobMeta{}, domain.NotFoundError("ref source file not found: "+filepath.Base(abs), nil)
+		}
 		return BlobMeta{}, fmt.Errorf("open ref source: %w", err)
 	}
 	defer func() { _ = f.Close() }()
+	if info, sErr := f.Stat(); sErr == nil && info.IsDir() {
+		return BlobMeta{}, domain.InvalidInputError("ref source path must be a file, not a directory", nil)
+	}
 
 	h := sha256.New()
 	var head [512]byte
@@ -301,6 +307,9 @@ func (s *DirStore) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser, 
 	// #nosec G304 -- target is validated CAS path or explicitly staged ref path.
 	f, err := os.Open(target)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, BlobMeta{}, domain.NotFoundError("blob content missing: "+clean, nil)
+		}
 		return nil, BlobMeta{}, err
 	}
 	return f, meta, nil

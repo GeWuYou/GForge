@@ -260,13 +260,14 @@ func WriteExports(root, outDir string, artifacts []palette.ExportArtifact) ([]Wr
 }
 
 func resolvePalettesDir(root string) (string, error) {
+	rel := ".gforge/palettes"
 	cfg, err := LoadConfig(root)
-	if err != nil {
+	if err == nil {
+		if strings.TrimSpace(cfg.Paths.Palettes) != "" {
+			rel = cfg.Paths.Palettes
+		}
+	} else if !errors.Is(err, domain.ErrNotFound) {
 		return "", err
-	}
-	rel := strings.TrimSpace(cfg.Paths.Palettes)
-	if rel == "" {
-		rel = ".gforge/palettes"
 	}
 	return ResolveSafePath(root, rel)
 }

@@ -126,3 +126,35 @@ func TestBrokerConcurrentRaceSafety(_ *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestBrokerBatchesNoSnowballFromUnreadLegacyChannel(t *testing.T) {
+	b := NewBroker(WithCoalesceWindow(0))
+	defer b.Close()
+
+	sub, err := b.Subscribe(TopicUpdate, TopicPalette)
+	if err != nil {
+		t.Fatalf("Subscribe failed: %v", err)
+	}
+
+	b.Publish(TopicUpdate)
+	select {
+	case first := <-sub.Batches():
+		if !slices.Equal(first.Topics, []Topic{TopicUpdate}) {
+			t.Fatalf("first batch = %v, want [%s]", first.Topics, TopicUpdate)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for first batch")
+	}
+
+	// Never read sub.Events(); subsequent publish on a different topic must not re-deliver TopicUpdate.
+	b.Publish(TopicPalette)
+	select {
+	case second := <-sub.Batches():
+		want := []Topic{TopicPalette}
+		if !slices.Equal(second.Topics, want) {
+			t.Fatalf("second batch = %v, want %v (topic snowballed from legacy channel)", second.Topics, want)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for second batch")
+	}
+}

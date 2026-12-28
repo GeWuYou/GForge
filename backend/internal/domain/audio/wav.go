@@ -5,9 +5,10 @@ package audio
 
 import (
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"math"
+
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
 func finalizeBuffer(
@@ -195,7 +196,7 @@ func EncodeWAV(samples []float64, sampleRate int) []byte {
 // DecodeWAV decodes a 16-bit PCM WAV byte slice, downmixing multi-channel input to mono [-1, 1].
 func DecodeWAV(raw []byte) (sampleRate, channels int, mono []float64, err error) {
 	if len(raw) < 44 || string(raw[0:4]) != "RIFF" || string(raw[8:12]) != "WAVE" {
-		return 0, 0, nil, errors.New("invalid RIFF/WAVE header")
+		return 0, 0, nil, domain.InvalidInputError("invalid RIFF/WAVE header", nil)
 	}
 
 	var (
@@ -213,13 +214,13 @@ func DecodeWAV(raw []byte) (sampleRate, channels int, mono []float64, err error)
 		dataStart := pos + 8
 		dataEnd := dataStart + chunkSize
 		if chunkSize < 0 || dataEnd > len(raw) {
-			return 0, 0, nil, fmt.Errorf("truncated WAV chunk %q", chunkID)
+			return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("truncated WAV chunk %q", chunkID), nil)
 		}
 
 		switch chunkID {
 		case "fmt ":
 			if chunkSize < 16 {
-				return 0, 0, nil, errors.New("WAV fmt chunk too short")
+				return 0, 0, nil, domain.InvalidInputError("WAV fmt chunk too short", nil)
 			}
 			audioFormat = binary.LittleEndian.Uint16(raw[dataStart : dataStart+2])
 			channels = int(binary.LittleEndian.Uint16(raw[dataStart+2 : dataStart+4]))
@@ -238,16 +239,16 @@ func DecodeWAV(raw []byte) (sampleRate, channels int, mono []float64, err error)
 	}
 
 	if !hasFmt || !hasData {
-		return 0, 0, nil, errors.New("WAV missing required fmt or data chunk")
+		return 0, 0, nil, domain.InvalidInputError("WAV missing required fmt or data chunk", nil)
 	}
 	if audioFormat != 1 {
-		return 0, 0, nil, fmt.Errorf("unsupported WAV audio format %d (expected PCM=1)", audioFormat)
+		return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("unsupported WAV audio format %d (expected PCM=1)", audioFormat), nil)
 	}
 	if bitsPerSample != 16 {
-		return 0, 0, nil, fmt.Errorf("unsupported WAV bit depth %d (expected 16)", bitsPerSample)
+		return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("unsupported WAV bit depth %d (expected 16)", bitsPerSample), nil)
 	}
 	if channels < 1 || sampleRate <= 0 {
-		return 0, 0, nil, fmt.Errorf("invalid WAV parameters (channels=%d, sampleRate=%d)", channels, sampleRate)
+		return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("invalid WAV parameters (channels=%d, sampleRate=%d)", channels, sampleRate), nil)
 	}
 
 	return sampleRate, channels, decodePCM16Mono(pcmData, channels), nil

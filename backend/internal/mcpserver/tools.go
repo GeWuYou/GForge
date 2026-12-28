@@ -319,9 +319,10 @@ func (s *Server) toolDaemonStatus(ctx context.Context, _ json.RawMessage) toolCa
 func (s *Server) toolCheckUpdate(ctx context.Context, rawArgs json.RawMessage) toolCallResult {
 	var a struct {
 		Channel string `json:"channel"`
+		Refresh bool   `json:"refresh"`
 	}
 	_ = unmarshalOptional(rawArgs, &a)
-	return resultOrErr(s.app.CheckUpdate(ctx, a.Channel))
+	return resultOrErr(s.app.CheckUpdate(ctx, a.Channel, a.Refresh))
 }
 
 func (s *Server) toolApplyUpdate(ctx context.Context, rawArgs json.RawMessage) toolCallResult {

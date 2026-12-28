@@ -143,7 +143,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		AssetName:        assetName,
 		ManifestVerified: manifestVerified,
 		ExecutablePath:   resolvedExe,
-		UpdateAvailable:  !isRelease || Compare(targetSV, curSV) > 0,
+		UpdateAvailable:  isRelease && Compare(targetSV, curSV) > 0,
 		CanApply:         isRelease || opts.Force || opts.TargetVersion != "",
 		CheckError:       checkErr,
 	}

@@ -58,11 +58,11 @@ func ListUIChromes(root string) ([]UIChromeFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
-			return nil, err
+			continue
 		}
 		spec, err := readAndValidateUIChrome(fullPath, validator)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		out = append(out, UIChromeFileInfo{
 			ID:         spec.ID,

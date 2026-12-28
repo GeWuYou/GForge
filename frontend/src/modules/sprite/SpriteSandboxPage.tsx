@@ -293,6 +293,19 @@ export function SpriteSandboxPage() {
     />
   ) : null
 
+  const errorBanner =
+    spritesQuery.isError || detailQuery.isError ? (
+      <QueryErrorBanner
+        error={spritesQuery.error ?? detailQuery.error}
+        title={t.errorBoundary.queryFailed}
+        retryLabel={t.errorBoundary.queryRetry}
+        onRetry={() => {
+          void spritesQuery.refetch()
+          void detailQuery.refetch()
+        }}
+      />
+    ) : null
+
   return (
     <>
       <StudioLabShell
@@ -300,6 +313,7 @@ export function SpriteSandboxPage() {
         icon={Film}
         headerControls={modeSwitcher}
         headerActions={headerActions}
+        errorBanner={errorBanner}
         isLoading={spritesQuery.isLoading || (Boolean(selectedSpriteId) && detailQuery.isLoading)}
         isEmpty={!detail}
         emptyState={

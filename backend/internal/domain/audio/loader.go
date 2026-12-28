@@ -5,12 +5,15 @@ package audio
 
 import (
 	"archive/zip"
+	"errors"
 	"fmt"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
 const maxSampleBytes = 32 << 20 // 32 MiB cap for pure-Go WAV/ZIP sample loading.
@@ -81,13 +84,20 @@ func readSourceSpecBytes(cleanRoot, sourceSpec string) ([]byte, error) {
 		return nil, err
 	}
 	// #nosec G304 -- filePath is verified to stay within cleanRoot via safeJoinUnder.
-	return os.ReadFile(filePath)
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, domain.InvalidInputError(fmt.Sprintf("sample file %q not found", sourceSpec), nil)
+		}
+		return nil, domain.InvalidInputError(fmt.Sprintf("read sample %q: %v", sourceSpec, err), nil)
+	}
+	return data, nil
 }
 
 func readZipEntryBytes(archivePath, innerName string) ([]byte, error) {
 	zr, err := zip.OpenReader(archivePath)
 	if err != nil {
-		return nil, fmt.Errorf("open zip %q: %w", archivePath, err)
+		return nil, domain.InvalidInputError(fmt.Sprintf("open zip %q: %v", filepath.Base(archivePath), err), nil)
 	}
 	defer func() { _ = zr.Close() }()
 
@@ -98,34 +108,34 @@ func readZipEntryBytes(archivePath, innerName string) ([]byte, error) {
 		}
 		return readLimitedZipFile(f, innerName)
 	}
-	return nil, fmt.Errorf("zip entry %q not found in %q", innerName, archivePath)
+	return nil, domain.InvalidInputError(fmt.Sprintf("zip entry %q not found in %q", innerName, filepath.Base(archivePath)), nil)
 }
 
 func readLimitedZipFile(f *zip.File, innerName string) ([]byte, error) {
 	rc, err := f.Open()
 	if err != nil {
-		return nil, fmt.Errorf("open zip entry %q: %w", innerName, err)
+		return nil, domain.InvalidInputError(fmt.Sprintf("open zip entry %q: %v", innerName, err), nil)
 	}
 	defer func() { _ = rc.Close() }()
 
 	data, err := io.ReadAll(io.LimitReader(rc, maxSampleBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("read zip entry %q: %w", innerName, err)
+		return nil, domain.InvalidInputError(fmt.Sprintf("read zip entry %q: %v", innerName, err), nil)
 	}
 	if len(data) > maxSampleBytes {
-		return nil, fmt.Errorf("zip entry %q exceeds %d byte limit", innerName, maxSampleBytes)
+		return nil, domain.InvalidInputError(fmt.Sprintf("zip entry %q exceeds %d byte limit", innerName, maxSampleBytes), nil)
 	}
 	return data, nil
 }
 
 func safeJoinUnder(root, rel string) (string, error) {
 	if filepath.IsAbs(rel) {
-		return "", fmt.Errorf("sample path %q must be relative", rel)
+		return "", domain.InvalidInputError(fmt.Sprintf("sample path %q must be relative", rel), nil)
 	}
 	joined := filepath.Clean(filepath.Join(root, rel))
 	relCheck, err := filepath.Rel(root, joined)
 	if err != nil || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(os.PathSeparator)) {
-		return "", fmt.Errorf("sample path %q escapes sources directory", rel)
+		return "", domain.PathEscapeError(rel)
 	}
 	return joined, nil
 }

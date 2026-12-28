@@ -105,11 +105,12 @@ type Subscriber struct {
 	ch             chan []Topic
 	batchCh        chan InvalidationBatch
 
-	mu     sync.Mutex
-	dirty  map[Topic]bool
-	scopes map[ScopedScope]struct{}
-	timer  *time.Timer
-	closed bool
+	mu          sync.Mutex
+	legacyDirty map[Topic]bool
+	batchDirty  map[Topic]bool
+	scopes      map[ScopedScope]struct{}
+	timer       *time.Timer
+	closed      bool
 }
 
 // Events returns the legacy topic-slice channel delivering sorted topic invalidation batches.
@@ -131,7 +132,8 @@ func (s *Subscriber) enqueue(topics []Topic, scope *ScopedScope) {
 	matched := false
 	for _, t := range topics {
 		if s.allowed[t] {
-			s.dirty[t] = true
+			s.legacyDirty[t] = true
+			s.batchDirty[t] = true
 			matched = true
 		}
 	}
@@ -161,35 +163,46 @@ func (s *Subscriber) flushLocked() {
 		s.timer.Stop()
 		s.timer = nil
 	}
-	if s.closed || len(s.dirty) == 0 {
+	if s.closed {
 		return
 	}
-	// Merge any unread queued batches so slow clients never block publishers or lose topics.
+	// Merge unread items per delivery channel independently so consuming only Batches()
+	// never snowballs unread topics from the legacy Events() channel (and vice versa).
+	if len(s.legacyDirty) > 0 {
+		s.flushLegacyLocked()
+	}
+	if len(s.batchDirty) > 0 {
+		s.flushBatchLocked()
+	}
+}
+
+func (s *Subscriber) flushLegacyLocked() {
 	select {
 	case prev := <-s.ch:
 		for _, t := range prev {
-			s.dirty[t] = true
+			s.legacyDirty[t] = true
 		}
 	default:
 	}
+	topics := sortedDirtyTopics(s.legacyDirty)
+	select {
+	case s.ch <- topics:
+	default:
+	}
+}
+
+func (s *Subscriber) flushBatchLocked() {
 	select {
 	case prevBatch := <-s.batchCh:
 		for _, t := range prevBatch.Topics {
-			s.dirty[t] = true
+			s.batchDirty[t] = true
 		}
 		for _, sc := range prevBatch.Scopes {
 			s.scopes[sc] = struct{}{}
 		}
 	default:
 	}
-
-	topics := make([]Topic, 0, len(s.dirty))
-	for t := range s.dirty {
-		topics = append(topics, t)
-	}
-	slices.Sort(topics)
-	clear(s.dirty)
-
+	topics := sortedDirtyTopics(s.batchDirty)
 	var scopes []ScopedScope
 	if len(s.scopes) > 0 {
 		scopes = make([]ScopedScope, 0, len(s.scopes))
@@ -198,15 +211,20 @@ func (s *Subscriber) flushLocked() {
 		}
 		clear(s.scopes)
 	}
-
-	select {
-	case s.ch <- topics:
-	default:
-	}
 	select {
 	case s.batchCh <- InvalidationBatch{Topics: topics, Scopes: scopes}:
 	default:
 	}
+}
+
+func sortedDirtyTopics(dirty map[Topic]bool) []Topic {
+	topics := make([]Topic, 0, len(dirty))
+	for t := range dirty {
+		topics = append(topics, t)
+	}
+	slices.Sort(topics)
+	clear(dirty)
+	return topics
 }
 
 func (s *Subscriber) close() {
@@ -274,7 +292,8 @@ func (b *Broker) Subscribe(topics ...Topic) (*Subscriber, error) {
 		coalesceWindow: b.coalesceWindow,
 		ch:             make(chan []Topic, 1),
 		batchCh:        make(chan InvalidationBatch, 1),
-		dirty:          make(map[Topic]bool),
+		legacyDirty:    make(map[Topic]bool),
+		batchDirty:     make(map[Topic]bool),
 		scopes:         make(map[ScopedScope]struct{}),
 	}
 	b.subs[sub] = struct{}{}

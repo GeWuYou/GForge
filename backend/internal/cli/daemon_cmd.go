@@ -322,10 +322,11 @@ func (rt *Runtime) runUpdate(ctx context.Context, args []string) error {
 func (rt *Runtime) runUpdateCheck(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("update check", rt.JSONOut)
 	chFlag := fs.String("channel", "stable", "release channel: stable|beta")
+	refreshFlag := fs.Bool("refresh", false, "bypass cached update metadata and query upstream")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	res, err := rt.App.CheckUpdate(ctx, *chFlag)
+	res, err := rt.App.CheckUpdate(ctx, *chFlag, *refreshFlag)
 	if err != nil {
 		return err
 	}
@@ -362,6 +363,7 @@ func (rt *Runtime) runUpdateApply(ctx context.Context, args []string) error {
 func (rt *Runtime) runUpdateShorthand(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("update", rt.JSONOut)
 	checkFlag := fs.Bool("check", false, "check for updates without downloading or replacing")
+	refreshFlag := fs.Bool("refresh", false, "bypass cached update metadata when used with --check")
 	chFlag := fs.String("channel", "stable", "release channel: stable|beta")
 	verFlag := fs.String("version", "", "explicit version tag")
 	forceFlag := fs.Bool("force", false, "overwrite dev build")
@@ -370,7 +372,7 @@ func (rt *Runtime) runUpdateShorthand(ctx context.Context, args []string) error 
 		return err
 	}
 	if *checkFlag {
-		res, err := rt.App.CheckUpdate(ctx, *chFlag)
+		res, err := rt.App.CheckUpdate(ctx, *chFlag, *refreshFlag)
 		if err != nil {
 			return err
 		}

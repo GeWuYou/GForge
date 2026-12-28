@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -219,6 +220,9 @@ func (a *App) OpenWorkspaceBlob(ctx context.Context, slugOrPath, ref, storeURI s
 		if sErr != nil {
 			return nil, blobstore.BlobMeta{}, domain.NotFoundError("asset file not found: "+relPath, nil)
 		}
+		if info.IsDir() {
+			return nil, blobstore.BlobMeta{}, domain.InvalidInputError("asset path refers to a directory: "+relPath, nil)
+		}
 		// #nosec G304 -- resolved is strictly jailed within ws.Path via ResolveSafePath.
 		f, oErr := os.Open(resolved)
 		if oErr != nil {
@@ -341,6 +345,16 @@ func stageOneFile(ctx context.Context, bs blobstore.BlobStore, ws store.Workspac
 	if err != nil {
 		return blobstore.StagedItem{}, domain.InvalidInputError(fmt.Sprintf("invalid file path %s: %v", rawPath, err), nil)
 	}
+	info, statErr := os.Stat(abs)
+	if statErr != nil {
+		if errors.Is(statErr, os.ErrNotExist) {
+			return blobstore.StagedItem{}, domain.NotFoundError("stage file not found: "+rawPath, nil)
+		}
+		return blobstore.StagedItem{}, domain.InvalidInputError(fmt.Sprintf("invalid stage file %s: %v", rawPath, statErr), nil)
+	}
+	if info.IsDir() {
+		return blobstore.StagedItem{}, domain.InvalidInputError("stage path must be a file, not a directory: "+rawPath, nil)
+	}
 	var meta blobstore.BlobMeta
 	if mode == "ref" {
 		meta, err = bs.PutRef(ctx, abs, filepath.Base(abs), "")
@@ -348,7 +362,10 @@ func stageOneFile(ctx context.Context, bs blobstore.BlobStore, ws store.Workspac
 		// #nosec G304 -- explicit caller-supplied file path for staging into BlobStore.
 		raw, rErr := os.ReadFile(abs)
 		if rErr != nil {
-			return blobstore.StagedItem{}, fmt.Errorf("read %s: %w", rawPath, rErr)
+			if errors.Is(rErr, os.ErrNotExist) {
+				return blobstore.StagedItem{}, domain.NotFoundError("stage file not found: "+rawPath, nil)
+			}
+			return blobstore.StagedItem{}, domain.InvalidInputError(fmt.Sprintf("read %s: %v", rawPath, rErr), nil)
 		}
 		meta, err = bs.Put(ctx, raw, filepath.Base(abs), "")
 	}
@@ -456,6 +473,9 @@ func (a *App) ListProjectCheckouts(ctx context.Context, slugOrPath string) ([]st
 
 // ActivateProjectCheckout switches the active checkout/worktree for a logical project and updates watchers.
 func (a *App) ActivateProjectCheckout(ctx context.Context, slugOrPath, checkoutID string) (store.ProjectCheckoutRecord, error) {
+	if a.store == nil {
+		return store.ProjectCheckoutRecord{}, domain.InvalidInputError("workspace store is not configured", nil)
+	}
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return store.ProjectCheckoutRecord{}, err

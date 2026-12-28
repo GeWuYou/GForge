@@ -130,9 +130,8 @@ func TestZeroBase64AndBlobRangeStreaming(t *testing.T) {
 		t.Fatalf("expected audit_cache hit after first review list: ok=%v err=%v", ok, err)
 	}
 
-	// 3. Stage an external file from a scratch dir into a custom dir:// preview store, delete scratch file, and fetch blob.
+	// 3. Stage an external file from a scratch dir into a custom repo:// preview store, delete scratch file, and fetch blob.
 	scratchDir := t.TempDir()
-	customStoreDir := t.TempDir()
 	scratchFile := filepath.Join(scratchDir, "take01.wav")
 	if err := os.WriteFile(scratchFile, []byte("RIFF\x24\x00\x00\x00WAVEfmt test"), 0o600); err != nil {
 		t.Fatal(err)
@@ -142,7 +141,7 @@ func TestZeroBase64AndBlobRangeStreaming(t *testing.T) {
 		Title:           "Scratch Takes",
 		Origin:          "scratch",
 		Files:           []string{scratchFile},
-		PreviewStoreURI: "dir://" + customStoreDir,
+		PreviewStoreURI: "repo://.gforge/custom-previews",
 		Mode:            "copy",
 	})
 	if err != nil || len(batch.Items) != 1 {
