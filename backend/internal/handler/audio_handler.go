@@ -157,8 +157,11 @@ func mapAudioPackDetail(d app.AudioPackDetail) (generated.AudioPackDetailRespons
 			CueID:        v.CueID,
 			VariantIndex: v.VariantIndex,
 			Filename:     v.Filename,
-			DataURL:      v.DataURL,
+			PreviewURL:   v.PreviewURL,
+			DataURL:      ptrString(v.DataURL),
 			Sha256:       v.SHA256,
+			ByteSize:     ptrInt64(v.ByteSize),
+			MimeType:     ptrString(v.MIMEType),
 			DurationMs:   v.DurationMs,
 			Waveform:     wf,
 		})

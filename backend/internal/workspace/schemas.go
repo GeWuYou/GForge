@@ -16,9 +16,10 @@ import (
 	"github.com/GeWuYou/GForge/internal/schemas"
 )
 
-// Validator holds compiled embedded canonical JSON Schemas for GForge v1 documents.
+// Validator holds compiled embedded canonical JSON Schemas for GForge documents.
 type Validator struct {
 	workspace       *jsonschema.Schema
+	workspaceV2     *jsonschema.Schema
 	biomeTheme      *jsonschema.Schema
 	feedback        *jsonschema.Schema
 	pluginManifest  *jsonschema.Schema
@@ -36,7 +37,7 @@ var (
 	defaultValidatorErr  error
 )
 
-// NewValidator compiles (and caches) all embedded v1 JSON Schemas.
+// NewValidator compiles (and caches) all embedded JSON Schemas.
 func NewValidator() (*Validator, error) {
 	defaultValidatorOnce.Do(func() {
 		defaultValidatorInst, defaultValidatorErr = compileEmbeddedSchemas()
@@ -50,6 +51,7 @@ func compileEmbeddedSchemas() (*Validator, error) {
 
 	schemaFiles := []string{
 		"files/workspace.v1.schema.json",
+		"files/workspace.v2.schema.json",
 		"files/biome-theme.v1.schema.json",
 		"files/palette-feedback.v1.schema.json",
 		"files/plugin-manifest.v1.schema.json",
@@ -87,6 +89,7 @@ func compileEmbeddedSchemas() (*Validator, error) {
 
 	return &Validator{
 		workspace:       compiled["files/workspace.v1.schema.json"],
+		workspaceV2:     compiled["files/workspace.v2.schema.json"],
 		biomeTheme:      compiled["files/biome-theme.v1.schema.json"],
 		feedback:        compiled["files/palette-feedback.v1.schema.json"],
 		pluginManifest:  compiled["files/plugin-manifest.v1.schema.json"],
@@ -99,8 +102,31 @@ func compileEmbeddedSchemas() (*Validator, error) {
 	}, nil
 }
 
-// ValidateWorkspace validates a workspace configuration value against workspace.v1.schema.json.
+// ValidateWorkspace validates a workspace configuration value against workspace.v1 or workspace.v2 schema.
 func (v *Validator) ValidateWorkspace(val any) error {
+	version := 1
+	switch typed := val.(type) {
+	case Config:
+		if typed.SchemaVersion > 0 {
+			version = typed.SchemaVersion
+		}
+	case *Config:
+		if typed != nil && typed.SchemaVersion > 0 {
+			version = typed.SchemaVersion
+		}
+	default:
+		if raw, err := json.Marshal(val); err == nil {
+			var probe struct {
+				SchemaVersion int `json:"schemaVersion"`
+			}
+			if json.Unmarshal(raw, &probe) == nil && probe.SchemaVersion > 0 {
+				version = probe.SchemaVersion
+			}
+		}
+	}
+	if version == 2 {
+		return validateWithSchema(v.workspaceV2, "workspace.v2", val)
+	}
 	return validateWithSchema(v.workspace, "workspace.v1", val)
 }
 
@@ -169,4 +195,35 @@ func validateWithSchema(sch *jsonschema.Schema, label string, val any) error {
 		return domain.SchemaValidationError(fmt.Sprintf("%s schema validation failed", label), err)
 	}
 	return nil
+}
+
+// ListEmbeddedSchemas returns the sorted canonical schema names available via ReadEmbeddedSchema.
+func ListEmbeddedSchemas() []string {
+	return []string{
+		"workspace.v1",
+		"workspace.v2",
+		"biome-theme.v1",
+		"palette-feedback.v1",
+		"plugin-manifest.v1",
+		"ui-chrome.v1",
+		"sprite-sheet.v1",
+		"audio-recipes.v1",
+		"portrait-rig.v1",
+		"vfx-preview.v1",
+		"trailer-manifest.v1",
+	}
+}
+
+// ReadEmbeddedSchema returns the raw JSON Schema bytes for a short name (e.g. "workspace.v2")
+// or full filename (e.g. "workspace.v2.schema.json").
+func ReadEmbeddedSchema(name string) ([]byte, error) {
+	clean := filepath.Base(name)
+	if !bytes.HasSuffix([]byte(clean), []byte(".schema.json")) {
+		clean += ".schema.json"
+	}
+	raw, err := schemas.Files.ReadFile("files/" + clean)
+	if err != nil {
+		return nil, domain.NotFoundError("unknown schema: "+name, map[string]string{"schema": name})
+	}
+	return raw, nil
 }

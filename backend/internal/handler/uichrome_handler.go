@@ -136,12 +136,15 @@ func mapUIChromeDetail(d app.UIChromeDetail) generated.UIChromeDetailResponse {
 	previews := make([]generated.BakedPlatePreview, 0, len(d.BakedPlates))
 	for _, p := range d.BakedPlates {
 		previews = append(previews, generated.BakedPlatePreview{
-			PlateID: p.PlateID,
-			State:   p.State,
-			Width:   p.Width,
-			Height:  p.Height,
-			DataURL: p.DataURL,
-			Sha256:  p.SHA256,
+			PlateID:    p.PlateID,
+			State:      p.State,
+			Width:      p.Width,
+			Height:     p.Height,
+			PreviewURL: p.PreviewURL,
+			DataURL:    ptrString(p.DataURL),
+			Sha256:     p.SHA256,
+			ByteSize:   ptrInt64(p.ByteSize),
+			MimeType:   ptrString(p.MIMEType),
 		})
 	}
 	resolved := make([]string, len(d.ResolvedRamp))

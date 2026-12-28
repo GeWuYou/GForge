@@ -1,11 +1,12 @@
 // Copyright (c) 2026 GeWuYou
 // SPDX-License-Identifier: Apache-2.0
 
-// Package router builds the Gin HTTP engine with local loopback security guards,
-// OpenAPI strict handlers, SSE streaming, Streamable HTTP MCP, and embedded SPA fallback.
+// Package router builds the Gin HTTP engine with configurable loopback or bearer security guards,
+// OpenAPI strict handlers, SSE streaming, binary blob streaming, Streamable HTTP MCP, and SPA fallback.
 package router
 
 import (
+	"crypto/subtle"
 	"net"
 	"net/http"
 	"net/url"
@@ -16,10 +17,60 @@ import (
 	"github.com/GeWuYou/GForge/internal/daemon"
 )
 
+// SecurityPolicyMode controls whether the router enforces strict loopback-only access
+// or allows remote/LAN access guarded by Bearer token + allowed Origin list.
+type SecurityPolicyMode string
+
+const (
+	// SecurityModeLoopback is the default zero-login local-first daemon policy.
+	SecurityModeLoopback SecurityPolicyMode = "loopback"
+	// SecurityModeBearer allows remote/LAN access when Authorization: Bearer matches BearerToken.
+	SecurityModeBearer SecurityPolicyMode = "bearer"
+)
+
+// SecurityPolicy configures HTTP request host/origin/auth enforcement.
+type SecurityPolicy struct {
+	Mode           SecurityPolicyMode
+	BearerToken    string
+	AllowedOrigins []string
+}
+
+// DefaultSecurityPolicy returns strict loopback-only protection.
+func DefaultSecurityPolicy() SecurityPolicy {
+	return SecurityPolicy{Mode: SecurityModeLoopback}
+}
+
 // LocalSecurityMiddleware guards a loopback Studio daemon against DNS rebinding and
-// cross-origin mutation requests from arbitrary browser tabs without requiring logins.
+// cross-origin mutation requests without requiring logins.
 func LocalSecurityMiddleware() gin.HandlerFunc {
+	return SecurityMiddleware(DefaultSecurityPolicy())
+}
+
+// SecurityMiddleware enforces either strict loopback protection (default) or Bearer-token remote auth.
+func SecurityMiddleware(policy SecurityPolicy) gin.HandlerFunc {
+	if policy.Mode == "" {
+		policy.Mode = SecurityModeLoopback
+	}
 	return func(c *gin.Context) {
+		if policy.Mode == SecurityModeBearer {
+			if !authorizeBearerRequest(c.Request, policy) {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+					"code":    "unauthorized",
+					"message": "valid Authorization: Bearer token required by remote security policy",
+				})
+				return
+			}
+			if isMutatingMethod(c.Request.Method) && !isAllowedRemoteOrigin(c.Request, policy.AllowedOrigins) {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+					"code":    "forbidden_origin",
+					"message": "cross-origin mutation request rejected by security policy",
+				})
+				return
+			}
+			c.Next()
+			return
+		}
+
 		if !isAllowedLocalHost(c.Request.Host) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"code":    "forbidden_host",
@@ -36,6 +87,42 @@ func LocalSecurityMiddleware() gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+func authorizeBearerRequest(r *http.Request, policy SecurityPolicy) bool {
+	if isAllowedLocalHost(r.Host) && strings.TrimSpace(policy.BearerToken) == "" {
+		return true
+	}
+	expected := strings.TrimSpace(policy.BearerToken)
+	if expected == "" {
+		return false
+	}
+	// Allow health probe without token for process supervision.
+	if r.Method == http.MethodGet && r.URL.Path == "/api/v1/health" {
+		return true
+	}
+	authz := strings.TrimSpace(r.Header.Get("Authorization"))
+	if !strings.HasPrefix(authz, "Bearer ") {
+		return false
+	}
+	provided := strings.TrimSpace(strings.TrimPrefix(authz, "Bearer "))
+	return subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1
+}
+
+func isAllowedRemoteOrigin(r *http.Request, allowed []string) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return true
+	}
+	if u, err := url.Parse(origin); err == nil && isAllowedLocalHost(u.Host) {
+		return true
+	}
+	for _, a := range allowed {
+		if strings.EqualFold(strings.TrimSpace(a), origin) || strings.TrimSpace(a) == "*" {
+			return true
+		}
+	}
+	return false
 }
 
 func isAllowedLocalHost(hostHeader string) bool {

@@ -5,7 +5,6 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -42,11 +41,15 @@ type SpriteSummary struct {
 	StudioURL        string `json:"studioUrl"`
 }
 
-// SpriteDetail bundles PNG data URL, SheetMeta, layer/walk audits, and review feedback.
+// SpriteDetail bundles sprite preview URL, SheetMeta, layer/walk audits, and review feedback.
 type SpriteDetail struct {
 	ID         string                  `json:"id"`
 	Meta       sprite.SheetMeta        `json:"meta"`
-	PNGDataURL string                  `json:"pngDataUrl"`
+	PreviewURL string                  `json:"previewUrl"`
+	PNGDataURL string                  `json:"pngDataUrl,omitempty"`
+	SHA256     string                  `json:"sha256,omitempty"`
+	ByteSize   int64                   `json:"byteSize,omitempty"`
+	MIMEType   string                  `json:"mimeType,omitempty"`
 	LayerAudit sprite.LayerAuditReport `json:"layerAudit"`
 	WalkAudit  *sprite.WalkGaitReport  `json:"walkAudit,omitempty"`
 	Feedback   AssetFeedback           `json:"feedback"`
@@ -158,7 +161,7 @@ func (a *App) GetSprite(ctx context.Context, slugOrPath, id string) (SpriteDetai
 	if err != nil {
 		return SpriteDetail{}, err
 	}
-	return a.buildSpriteDetail(ctx, ws.Slug, id, pngBytes, meta, filePath)
+	return a.buildSpriteDetail(ctx, ws, id, pngBytes, meta, filePath)
 }
 
 // CreateSampleSprite generates and saves the built-in 4x4 procedural sample sprite sheet.
@@ -195,7 +198,7 @@ func (a *App) ImportSprite(ctx context.Context, slugOrPath string, in ImportSpri
 		return SpriteDetail{}, err
 	}
 
-	detail, err := a.buildSpriteDetail(ctx, ws.Slug, id, pngBytes, meta, pngPath)
+	detail, err := a.buildSpriteDetail(ctx, ws, id, pngBytes, meta, pngPath)
 	if err != nil {
 		return SpriteDetail{}, err
 	}
@@ -322,7 +325,7 @@ func (a *App) saveAndRefreshSprite(ctx context.Context, ws store.WorkspaceRecord
 	if err != nil {
 		return SpriteDetail{}, err
 	}
-	detail, err := a.buildSpriteDetail(ctx, ws.Slug, id, outBytes, meta, pngPath)
+	detail, err := a.buildSpriteDetail(ctx, ws, id, outBytes, meta, pngPath)
 	if err != nil {
 		return SpriteDetail{}, err
 	}
@@ -336,7 +339,7 @@ func (a *App) saveAndRefreshSprite(ctx context.Context, ws store.WorkspaceRecord
 	return detail, nil
 }
 
-func (a *App) buildSpriteDetail(ctx context.Context, slug, id string, pngBytes []byte, meta sprite.SheetMeta, filePath string) (SpriteDetail, error) {
+func (a *App) buildSpriteDetail(ctx context.Context, ws store.WorkspaceRecord, id string, pngBytes []byte, meta sprite.SheetMeta, filePath string) (SpriteDetail, error) {
 	img, err := sprite.DecodePNG(pngBytes)
 	if err != nil {
 		return SpriteDetail{}, domain.InvalidInputError(fmt.Sprintf("decode sprite png: %v", err), nil)
@@ -352,16 +355,20 @@ func (a *App) buildSpriteDetail(ctx context.Context, slug, id string, pngBytes [
 		wr := sprite.AuditWalkGait(img, meta, walkOpts)
 		walkReport = &wr
 	}
-	fb := a.getStoredAssetFeedback(ctx, slug, DomainSprite, id)
+	prevURL, blobMeta := a.PutWorkspaceBlob(ctx, ws.Slug, ws.Path, pngBytes, id+".png", "image/png")
+	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainSprite, id)
 	return SpriteDetail{
 		ID:         id,
 		Meta:       meta,
-		PNGDataURL: "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes),
+		PreviewURL: prevURL,
+		SHA256:     blobMeta.SHA256,
+		ByteSize:   blobMeta.ByteSize,
+		MIMEType:   "image/png",
 		LayerAudit: layerReport,
 		WalkAudit:  walkReport,
 		Feedback:   fb,
 		FilePath:   filePath,
-		StudioURL:  spriteStudioURL(a.StudioBaseURL(ctx), slug, id, ""),
+		StudioURL:  spriteStudioURL(a.StudioBaseURL(ctx), ws.Slug, id, ""),
 	}, nil
 }
 

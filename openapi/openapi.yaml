@@ -864,6 +864,147 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/context:
+    get:
+      operationId: getWorkspaceContext
+      summary: Return compact AI-native project snapshot, counts, active stores, and checkout info
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: reviewStore
+          in: query
+          required: false
+          schema: { type: string }
+        - name: previewStore
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Compact workspace context digest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceContextResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/checkouts:
+    get:
+      operationId: listWorkspaceCheckouts
+      summary: List physical checkouts and git worktrees bound to a logical project
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Project checkouts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCheckoutListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/checkouts/activate:
+    post:
+      operationId: activateWorkspaceCheckout
+      summary: Switch the active checkout or git worktree for a logical project
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivateCheckoutRequest'
+      responses:
+        '200':
+          description: Activated project checkout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCheckoutItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/observed:
+    get:
+      operationId: listObservedAssets
+      summary: List read-only observed repository assets declared by gforge.toml v2 sources
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: domain
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        - name: reviewStore
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Observed repository assets and discovery warnings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservedCatalogResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/staged:
+    get:
+      operationId: listStagedBatches
+      summary: List staged candidate preview batches for a project
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: domain
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: Staged candidate preview batches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StagedBatchListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createStagedBatch
+      summary: Stage candidate media files into the configured pluggable preview blob store
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStagedBatchRequest'
+      responses:
+        '200':
+          description: Created staged preview batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StagedBatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/workspaces/{slug}/reviews:
     get:
       operationId: listWorkspaceReviews
@@ -882,6 +1023,18 @@ paths:
           schema:
             type: string
             enum: [pending, approved, revise, dropped]
+        - name: changedOnly
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: failedOnly
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: reviewStore
+          in: query
+          required: false
+          schema: { type: string }
       responses:
         '200':
           description: Unified workspace review queue
@@ -889,6 +1042,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReviewListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/reviews/summary:
+    get:
+      operationId: getWorkspaceReviewSummary
+      summary: Return lightweight aggregate review counts for sidebar badges and AI context digests
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: reviewStore
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Review summary counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/reviews/batch:
+    post:
+      operationId: batchSaveAssetFeedback
+      summary: Save one or more structured review verdicts atomically in the active review store
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchSaveAssetFeedbackRequest'
+      responses:
+        '200':
+          description: Saved review feedback items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchSaveAssetFeedbackResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -1557,6 +1754,12 @@ components:
           enum: [pending, approved, revise, dropped]
         notes: { type: string }
         detailJson: { type: string }
+        contentSha256: { type: string }
+        origin: { type: string }
+        subTarget:
+          type: object
+          additionalProperties: true
+        storeUri: { type: string }
         updatedAt: { type: string, format: date-time }
 
     SaveAssetFeedbackRequest:
@@ -1568,6 +1771,62 @@ components:
           enum: [pending, approved, revise, dropped]
         notes: { type: string }
         detailJson: { type: string }
+        contentSha256: { type: string }
+        origin: { type: string }
+        subTarget:
+          type: object
+          additionalProperties: true
+        reviewStore: { type: string }
+
+    BatchFeedbackItem:
+      type: object
+      required: [domain, targetId, status]
+      properties:
+        domain:
+          type: string
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        targetId: { type: string, minLength: 1 }
+        status:
+          type: string
+          enum: [pending, approved, revise, dropped]
+        notes: { type: string }
+        detailJson: { type: string }
+        contentSha256: { type: string }
+        origin: { type: string }
+        subTarget:
+          type: object
+          additionalProperties: true
+
+    BatchSaveAssetFeedbackRequest:
+      type: object
+      required: [items]
+      properties:
+        reviewStore: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BatchFeedbackItem' }
+
+    BatchSaveAssetFeedbackResponse:
+      type: object
+      required: [saved]
+      properties:
+        saved:
+          type: array
+          items: { $ref: '#/components/schemas/AssetFeedback' }
+
+    ReviewSummary:
+      type: object
+      required: [total, pending, approved, revise, dropped, failedGates, changedVsHead, stale, storeUri]
+      properties:
+        total: { type: integer }
+        pending: { type: integer }
+        approved: { type: integer }
+        revise: { type: integer }
+        dropped: { type: integer }
+        failedGates: { type: integer }
+        changedVsHead: { type: integer }
+        stale: { type: integer }
+        storeUri: { type: string }
 
     ReviewItem:
       type: object
@@ -1578,12 +1837,26 @@ components:
           enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
         targetId: { type: string }
         name: { type: string }
+        relPath: { type: string }
+        kind: { type: string }
         status:
           type: string
           enum: [pending, approved, revise, dropped]
         notes: { type: string }
         auditPassed: { type: boolean }
         failCount: { type: integer }
+        contentSha256: { type: string }
+        stale: { type: boolean }
+        gitStatus: { type: string }
+        origin: { type: string }
+        previewUrl: { type: string }
+        headPreviewUrl: { type: string }
+        mimeType: { type: string }
+        subTarget:
+          type: object
+          additionalProperties: true
+        storeUri: { type: string }
+        studioPath: { type: string }
         studioUrl: { type: string }
         updatedAt: { type: string, format: date-time }
 
@@ -1720,14 +1993,17 @@ components:
 
     BakedPlatePreview:
       type: object
-      required: [plateId, state, width, height, dataUrl, sha256]
+      required: [plateId, state, width, height, previewUrl, sha256]
       properties:
         plateId: { type: string }
         state: { type: string }
         width: { type: integer }
         height: { type: integer }
+        previewUrl: { type: string }
         dataUrl: { type: string }
         sha256: { type: string }
+        byteSize: { type: integer, format: int64 }
+        mimeType: { type: string }
 
     UiChromeSummary:
       type: object
@@ -1931,11 +2207,15 @@ components:
 
     SpriteDetailResponse:
       type: object
-      required: [id, meta, pngDataUrl, layerAudit, feedback, filePath, studioUrl]
+      required: [id, meta, previewUrl, layerAudit, feedback, filePath, studioUrl]
       properties:
         id: { type: string }
         meta: { $ref: '#/components/schemas/SpriteSheetMeta' }
+        previewUrl: { type: string }
         pngDataUrl: { type: string }
+        sha256: { type: string }
+        byteSize: { type: integer, format: int64 }
+        mimeType: { type: string }
         layerAudit: { $ref: '#/components/schemas/SpriteLayerAuditReport' }
         walkAudit: { $ref: '#/components/schemas/SpriteWalkGaitReport' }
         feedback: { $ref: '#/components/schemas/AssetFeedback' }
@@ -2200,13 +2480,16 @@ components:
 
     RenderedVariantPreview:
       type: object
-      required: [cueId, variantIndex, filename, dataUrl, sha256, durationMs, waveform]
+      required: [cueId, variantIndex, filename, previewUrl, sha256, durationMs, waveform]
       properties:
         cueId: { type: string }
         variantIndex: { type: integer }
         filename: { type: string }
+        previewUrl: { type: string }
         dataUrl: { type: string }
         sha256: { type: string }
+        byteSize: { type: integer, format: int64 }
+        mimeType: { type: string }
         durationMs: { type: number, format: double }
         waveform:
           type: array
@@ -2570,8 +2853,11 @@ components:
         name: { type: string }
         category: { type: string }
         path: { type: string }
+        previewUrl: { type: string }
         dataUrl: { type: string }
         sha256: { type: string }
+        byteSize: { type: integer, format: int64 }
+        mimeType: { type: string }
 
     VfxSpecimenMetrics:
       type: object
@@ -2802,3 +3088,155 @@ components:
         trailerManifests:
           type: array
           items: { $ref: '#/components/schemas/TrailerManifestSummary' }
+
+    ProjectCheckoutItem:
+      type: object
+      required: [projectId, checkoutId, label, path, isActive, isPrimary, updatedAt]
+      properties:
+        projectId: { type: string }
+        checkoutId: { type: string }
+        label: { type: string }
+        path: { type: string }
+        branch: { type: string }
+        isActive: { type: boolean }
+        isPrimary: { type: boolean }
+        reviewStoreUri: { type: string }
+        previewStoreUri: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    ProjectCheckoutListResponse:
+      type: object
+      required: [checkouts]
+      properties:
+        checkouts:
+          type: array
+          items: { $ref: '#/components/schemas/ProjectCheckoutItem' }
+
+    ActivateCheckoutRequest:
+      type: object
+      required: [checkoutId]
+      properties:
+        checkoutId: { type: string, minLength: 1 }
+
+    WorkspaceContextResponse:
+      type: object
+      required: [projectId, name, engine, activeCheckout, reviewStoreUri, previewStoreUri, studioPath, studioUrl, countsByDomain, reviewSummary, stagedBatches]
+      properties:
+        projectId: { type: string }
+        name: { type: string }
+        engine: { type: string }
+        activeCheckout: { type: string }
+        branch: { type: string }
+        styleBible: { type: string }
+        provenance: { type: string }
+        theme: { type: string }
+        reviewStoreUri: { type: string }
+        previewStoreUri: { type: string }
+        studioPath: { type: string }
+        studioUrl: { type: string }
+        countsByDomain:
+          type: object
+          additionalProperties: { type: integer }
+        reviewSummary: { $ref: '#/components/schemas/ReviewSummary' }
+        stagedBatches: { type: integer }
+        checkouts:
+          type: array
+          items: { $ref: '#/components/schemas/ProjectCheckoutItem' }
+        warnings:
+          type: array
+          items: { type: string }
+
+    ObservedAssetItem:
+      type: object
+      required: [canonicalId, domain, sourceId, kind, name, relPath, byteSize, gitStatus, failCount, previewUrl, reviewStatus]
+      properties:
+        canonicalId: { type: string }
+        domain:
+          type: string
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        sourceId: { type: string }
+        kind: { type: string }
+        name: { type: string }
+        relPath: { type: string }
+        mimeType: { type: string }
+        byteSize: { type: integer, format: int64 }
+        sha256: { type: string }
+        gitStatus: { type: string }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        previewUrl: { type: string }
+        headPreviewUrl: { type: string }
+        reviewStatus: { type: string }
+        reviewNotes: { type: string }
+        stale: { type: boolean }
+        metadata:
+          type: object
+          additionalProperties: true
+
+    ObservedCatalogResponse:
+      type: object
+      required: [assets]
+      properties:
+        assets:
+          type: array
+          items: { $ref: '#/components/schemas/ObservedAssetItem' }
+        warnings:
+          type: array
+          items: { type: string }
+
+    StagedItem:
+      type: object
+      required: [id, name, sha256, byteSize, mimeType, mode, previewUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        relPath: { type: string }
+        sha256: { type: string }
+        byteSize: { type: integer, format: int64 }
+        mimeType: { type: string }
+        mode: { type: string }
+        previewUrl: { type: string }
+
+    StagedBatch:
+      type: object
+      required: [id, projectId, domain, title, origin, storeUri, items, createdAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        domain:
+          type: string
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        title: { type: string }
+        origin: { type: string }
+        storeUri: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StagedItem' }
+        createdAt: { type: string, format: date-time }
+
+    StagedBatchListResponse:
+      type: object
+      required: [batches]
+      properties:
+        batches:
+          type: array
+          items: { $ref: '#/components/schemas/StagedBatch' }
+
+    CreateStagedBatchRequest:
+      type: object
+      required: [files]
+      properties:
+        batchId: { type: string }
+        domain:
+          type: string
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        title: { type: string }
+        origin: { type: string }
+        previewStore: { type: string }
+        mode:
+          type: string
+          enum: [copy, ref]
+        files:
+          type: array
+          minItems: 1
+          items: { type: string }

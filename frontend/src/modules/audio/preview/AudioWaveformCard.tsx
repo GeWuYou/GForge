@@ -101,9 +101,10 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
       if (opts?.stopExisting !== false) {
         stopAll()
       }
-      if (typeof Audio === 'undefined' || !variant.dataUrl) return
+      const src = variant.previewUrl || variant.dataUrl
+      if (typeof Audio === 'undefined' || !src) return
 
-      const el = new Audio(variant.dataUrl)
+      const el = new Audio(src)
       activeAudiosRef.current.add(el)
       setPlayingFilename(variant.filename)
 

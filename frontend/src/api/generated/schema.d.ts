@@ -624,6 +624,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Return compact AI-native project snapshot, counts, active stores, and checkout info */
+        get: operations["getWorkspaceContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/checkouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List physical checkouts and git worktrees bound to a logical project */
+        get: operations["listWorkspaceCheckouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/checkouts/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch the active checkout or git worktree for a logical project */
+        post: operations["activateWorkspaceCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/observed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List read-only observed repository assets declared by gforge.toml v2 sources */
+        get: operations["listObservedAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/staged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List staged candidate preview batches for a project */
+        get: operations["listStagedBatches"];
+        put?: never;
+        /** Stage candidate media files into the configured pluggable preview blob store */
+        post: operations["createStagedBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{slug}/reviews": {
         parameters: {
             query?: never;
@@ -635,6 +721,40 @@ export interface paths {
         get: operations["listWorkspaceReviews"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/reviews/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Return lightweight aggregate review counts for sidebar badges and AI context digests */
+        get: operations["getWorkspaceReviewSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/reviews/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save one or more structured review verdicts atomically in the active review store */
+        post: operations["batchSaveAssetFeedback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1067,6 +1187,12 @@ export interface components {
             status: "pending" | "approved" | "revise" | "dropped";
             notes?: string;
             detailJson?: string;
+            contentSha256?: string;
+            origin?: string;
+            subTarget?: {
+                [key: string]: unknown;
+            };
+            storeUri?: string;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -1075,17 +1201,69 @@ export interface components {
             status: "pending" | "approved" | "revise" | "dropped";
             notes?: string;
             detailJson?: string;
+            contentSha256?: string;
+            origin?: string;
+            subTarget?: {
+                [key: string]: unknown;
+            };
+            reviewStore?: string;
+        };
+        BatchFeedbackItem: {
+            /** @enum {string} */
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            targetId: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "revise" | "dropped";
+            notes?: string;
+            detailJson?: string;
+            contentSha256?: string;
+            origin?: string;
+            subTarget?: {
+                [key: string]: unknown;
+            };
+        };
+        BatchSaveAssetFeedbackRequest: {
+            reviewStore?: string;
+            items: components["schemas"]["BatchFeedbackItem"][];
+        };
+        BatchSaveAssetFeedbackResponse: {
+            saved: components["schemas"]["AssetFeedback"][];
+        };
+        ReviewSummary: {
+            total: number;
+            pending: number;
+            approved: number;
+            revise: number;
+            dropped: number;
+            failedGates: number;
+            changedVsHead: number;
+            stale: number;
+            storeUri: string;
         };
         ReviewItem: {
             /** @enum {string} */
             domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
             targetId: string;
             name: string;
+            relPath?: string;
+            kind?: string;
             /** @enum {string} */
             status: "pending" | "approved" | "revise" | "dropped";
             notes?: string;
             auditPassed: boolean;
             failCount: number;
+            contentSha256?: string;
+            stale?: boolean;
+            gitStatus?: string;
+            origin?: string;
+            previewUrl?: string;
+            headPreviewUrl?: string;
+            mimeType?: string;
+            subTarget?: {
+                [key: string]: unknown;
+            };
+            storeUri?: string;
+            studioPath?: string;
             studioUrl: string;
             /** Format: date-time */
             updatedAt: string;
@@ -1176,8 +1354,12 @@ export interface components {
             state: string;
             width: number;
             height: number;
-            dataUrl: string;
+            previewUrl: string;
+            dataUrl?: string;
             sha256: string;
+            /** Format: int64 */
+            byteSize?: number;
+            mimeType?: string;
         };
         UiChromeSummary: {
             id: string;
@@ -1300,7 +1482,12 @@ export interface components {
         SpriteDetailResponse: {
             id: string;
             meta: components["schemas"]["SpriteSheetMeta"];
-            pngDataUrl: string;
+            previewUrl: string;
+            pngDataUrl?: string;
+            sha256?: string;
+            /** Format: int64 */
+            byteSize?: number;
+            mimeType?: string;
             layerAudit: components["schemas"]["SpriteLayerAuditReport"];
             walkAudit?: components["schemas"]["SpriteWalkGaitReport"];
             feedback: components["schemas"]["AssetFeedback"];
@@ -1541,8 +1728,12 @@ export interface components {
             cueId: string;
             variantIndex: number;
             filename: string;
-            dataUrl: string;
+            previewUrl: string;
+            dataUrl?: string;
             sha256: string;
+            /** Format: int64 */
+            byteSize?: number;
+            mimeType?: string;
             /** Format: double */
             durationMs: number;
             waveform: number[];
@@ -1823,8 +2014,12 @@ export interface components {
             name: string;
             category: string;
             path: string;
+            previewUrl?: string;
             dataUrl?: string;
             sha256?: string;
+            /** Format: int64 */
+            byteSize?: number;
+            mimeType?: string;
         };
         VfxSpecimenMetrics: {
             width: number;
@@ -2012,6 +2207,111 @@ export interface components {
         MediaQaListResponse: {
             vfxManifests: components["schemas"]["VfxManifestSummary"][];
             trailerManifests: components["schemas"]["TrailerManifestSummary"][];
+        };
+        ProjectCheckoutItem: {
+            projectId: string;
+            checkoutId: string;
+            label: string;
+            path: string;
+            branch?: string;
+            isActive: boolean;
+            isPrimary: boolean;
+            reviewStoreUri?: string;
+            previewStoreUri?: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProjectCheckoutListResponse: {
+            checkouts: components["schemas"]["ProjectCheckoutItem"][];
+        };
+        ActivateCheckoutRequest: {
+            checkoutId: string;
+        };
+        WorkspaceContextResponse: {
+            projectId: string;
+            name: string;
+            engine: string;
+            activeCheckout: string;
+            branch?: string;
+            styleBible?: string;
+            provenance?: string;
+            theme?: string;
+            reviewStoreUri: string;
+            previewStoreUri: string;
+            studioPath: string;
+            studioUrl: string;
+            countsByDomain: {
+                [key: string]: number;
+            };
+            reviewSummary: components["schemas"]["ReviewSummary"];
+            stagedBatches: number;
+            checkouts?: components["schemas"]["ProjectCheckoutItem"][];
+            warnings?: string[];
+        };
+        ObservedAssetItem: {
+            canonicalId: string;
+            /** @enum {string} */
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            sourceId: string;
+            kind: string;
+            name: string;
+            relPath: string;
+            mimeType?: string;
+            /** Format: int64 */
+            byteSize: number;
+            sha256?: string;
+            gitStatus: string;
+            auditPassed?: boolean;
+            failCount: number;
+            previewUrl: string;
+            headPreviewUrl?: string;
+            reviewStatus: string;
+            reviewNotes?: string;
+            stale?: boolean;
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        ObservedCatalogResponse: {
+            assets: components["schemas"]["ObservedAssetItem"][];
+            warnings?: string[];
+        };
+        StagedItem: {
+            id: string;
+            name: string;
+            relPath?: string;
+            sha256: string;
+            /** Format: int64 */
+            byteSize: number;
+            mimeType: string;
+            mode: string;
+            previewUrl: string;
+        };
+        StagedBatch: {
+            id: string;
+            projectId: string;
+            /** @enum {string} */
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            title: string;
+            origin: string;
+            storeUri: string;
+            items: components["schemas"]["StagedItem"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StagedBatchListResponse: {
+            batches: components["schemas"]["StagedBatch"][];
+        };
+        CreateStagedBatchRequest: {
+            batchId?: string;
+            /** @enum {string} */
+            domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            title?: string;
+            origin?: string;
+            previewStore?: string;
+            /** @enum {string} */
+            mode?: "copy" | "ref";
+            files: string[];
         };
     };
     responses: {
@@ -3161,11 +3461,171 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getWorkspaceContext: {
+        parameters: {
+            query?: {
+                reviewStore?: string;
+                previewStore?: string;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compact workspace context digest */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceContextResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkspaceCheckouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project checkouts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCheckoutListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    activateWorkspaceCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateCheckoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Activated project checkout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCheckoutItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listObservedAssets: {
+        parameters: {
+            query?: {
+                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+                reviewStore?: string;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Observed repository assets and discovery warnings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservedCatalogResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStagedBatches: {
+        parameters: {
+            query?: {
+                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staged candidate preview batches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StagedBatchListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createStagedBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStagedBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Created staged preview batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StagedBatch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listWorkspaceReviews: {
         parameters: {
             query?: {
                 domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
                 status?: "pending" | "approved" | "revise" | "dropped";
+                changedOnly?: boolean;
+                failedOnly?: boolean;
+                reviewStore?: string;
             };
             header?: never;
             path: {
@@ -3182,6 +3642,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkspaceReviewSummary: {
+        parameters: {
+            query?: {
+                reviewStore?: string;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Review summary counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSummary"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    batchSaveAssetFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchSaveAssetFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved review feedback items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchSaveAssetFeedbackResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

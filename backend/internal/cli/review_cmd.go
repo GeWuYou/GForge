@@ -5,37 +5,57 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 
+	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
 )
 
 func (rt *Runtime) runReview(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("review requires a subcommand: list|set")
+		return errors.New("review requires a subcommand: inbox|list|summary|set|batch|sync|export")
 	}
 	sub := args[0]
 	rest := args[1:]
 	switch sub {
-	case "list":
+	case "list", "inbox":
 		return rt.runReviewList(ctx, rest)
+	case "summary":
+		return rt.runReviewSummary(ctx, rest)
 	case "set":
 		return rt.runReviewSet(ctx, rest)
+	case "batch":
+		return rt.runReviewBatch(ctx, rest)
+	case "sync":
+		return rt.runReviewSync(ctx, rest)
+	case "export":
+		return rt.runReviewExport(ctx, rest)
 	default:
 		return fmt.Errorf("unknown review subcommand %q", sub)
 	}
 }
 
 func (rt *Runtime) runReviewList(ctx context.Context, args []string) error {
-	fs, jsonFlag := newFlagSet("review list", rt.JSONOut)
+	fs, jsonFlag := newFlagSet("review inbox", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	domainFlag := fs.String("domain", "", "optional domain filter: palette|uichrome|sprite|audio|portrait|mediaqa")
 	statusFlag := fs.String("status", "", "optional status filter: pending|approved|revise|dropped")
+	changedFlag := fs.Bool("changed", false, "only show assets modified/added/untracked vs git HEAD")
+	failedFlag := fs.Bool("failed", false, "only show assets with failing audit gates")
+	storeFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	items, err := rt.App.ListWorkspaceReviews(ctx, defaultWorkspaceArg(*wsFlag), *domainFlag, *statusFlag)
+	items, err := rt.App.ListWorkspaceReviewsWithOptions(ctx, defaultWorkspaceArg(*wsFlag), app.ReviewListOptions{
+		Domain:         *domainFlag,
+		Status:         *statusFlag,
+		ChangedOnly:    *changedFlag,
+		FailedOnly:     *failedFlag,
+		ReviewStoreURI: *storeFlag,
+	})
 	if err != nil {
 		return err
 	}
@@ -43,10 +63,29 @@ func (rt *Runtime) runReviewList(ctx context.Context, args []string) error {
 		return writeJSON(rt.Stdout, map[string]any{"reviews": items})
 	}
 	for _, it := range items {
-		_, _ = fmt.Fprintf(rt.Stdout, "  %-10s %-20s status=%-8s audit=%v  %s\n",
-			it.Domain, it.TargetID, it.Status, it.AuditPassed, it.StudioURL)
+		_, _ = fmt.Fprintf(rt.Stdout, "  %-9s %-28s status=%-8s git=%-9s audit=%v  %s\n",
+			it.Domain, it.TargetID, it.Status, it.GitStatus, it.AuditPassed, it.StudioPath)
 	}
 	return nil
+}
+
+func (rt *Runtime) runReviewSummary(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("review summary", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	storeFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	sum, err := rt.App.GetWorkspaceReviewSummary(ctx, defaultWorkspaceArg(*wsFlag), *storeFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, sum)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Total=%d pending=%d revise=%d approved=%d dropped=%d failed=%d changed=%d stale=%d (store=%s)\n",
+		sum.Total, sum.Pending, sum.Revise, sum.Approved, sum.Dropped, sum.FailedGates, sum.ChangedVsHead, sum.Stale, sum.StoreURI)
+	return err
 }
 
 func (rt *Runtime) runReviewSet(ctx context.Context, args []string) error {
@@ -55,17 +94,109 @@ func (rt *Runtime) runReviewSet(ctx context.Context, args []string) error {
 	statusFlag := fs.String("status", palette.FeedbackApproved, "status: pending|approved|revise|dropped")
 	notesFlag := fs.String("notes", "", "review notes")
 	detailFlag := fs.String("detail-json", "", "optional structured detail JSON")
+	shaFlag := fs.String("sha256", "", "optional content SHA-256 anchor")
+	originFlag := fs.String("origin", "", "optional origin tag")
+	subTargetFlag := fs.String("sub-target", "", "optional JSON subTarget object (e.g. '{\"frame\":2}')")
+	storeFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
 	pos, err := splitFlagsAndPositionals(fs, args)
 	if err != nil || len(pos) < 2 {
 		return errors.New("review set requires <domain> <id>")
 	}
-	saved, err := rt.App.SaveAssetFeedback(ctx, defaultWorkspaceArg(*wsFlag), pos[0], pos[1], *statusFlag, *notesFlag, *detailFlag)
+	var subTarget map[string]any
+	if *subTargetFlag != "" {
+		if uErr := json.Unmarshal([]byte(*subTargetFlag), &subTarget); uErr != nil {
+			return fmt.Errorf("parse --sub-target JSON: %w", uErr)
+		}
+	}
+	saved, err := rt.App.SaveAssetFeedbackWithOptions(ctx, defaultWorkspaceArg(*wsFlag), pos[0], pos[1], *statusFlag, *notesFlag, *detailFlag, app.SaveFeedbackOptions{
+		ContentSHA256:  *shaFlag,
+		Origin:         *originFlag,
+		SubTarget:      subTarget,
+		ReviewStoreURI: *storeFlag,
+	})
 	if err != nil {
 		return err
 	}
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, saved)
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Saved %s review for %s: status=%s\n", saved.Domain, saved.TargetID, saved.Status)
+	_, err = fmt.Fprintf(rt.Stdout, "Saved %s review for %s: status=%s (store=%s)\n", saved.Domain, saved.TargetID, saved.Status, saved.StoreURI)
+	return err
+}
+
+func (rt *Runtime) runReviewBatch(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("review batch", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	fileFlag := fs.String("file", "", "JSON file containing {\"items\":[...]} or [...]")
+	storeFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	if *fileFlag == "" {
+		return errors.New("review batch requires --file <path>")
+	}
+	// #nosec G304 -- explicit CLI --file argument.
+	raw, err := os.ReadFile(*fileFlag)
+	if err != nil {
+		return err
+	}
+	var items []app.BatchFeedbackItem
+	var wrapper struct {
+		Items []app.BatchFeedbackItem `json:"items"`
+	}
+	if json.Unmarshal(raw, &wrapper) == nil && len(wrapper.Items) > 0 {
+		items = wrapper.Items
+	} else if err := json.Unmarshal(raw, &items); err != nil {
+		return fmt.Errorf("parse batch file: %w", err)
+	}
+	saved, err := rt.App.BatchSaveAssetFeedback(ctx, defaultWorkspaceArg(*wsFlag), items, *storeFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"saved": saved})
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Saved %d review verdicts.\n", len(saved))
+	return err
+}
+
+func (rt *Runtime) runReviewSync(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("review sync", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	fromFlag := fs.String("from", "", "source review store URI")
+	toFlag := fs.String("to", "", "destination review store URI")
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	if *fromFlag == "" || *toFlag == "" {
+		return errors.New("review sync requires --from <uri> and --to <uri>")
+	}
+	count, err := rt.App.SyncWorkspaceReviews(ctx, defaultWorkspaceArg(*wsFlag), *fromFlag, *toFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"synced": count, "from": *fromFlag, "to": *toFlag})
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Synced %d review record(s) from %s to %s.\n", count, *fromFlag, *toFlag)
+	return err
+}
+
+func (rt *Runtime) runReviewExport(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("review export", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	fromFlag := fs.String("from", rt.ReviewStore, "source review store URI (defaults to active store)")
+	toFlag := fs.String("to", "repo://.gforge/reviews/reviews.json", "destination review store URI")
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	count, err := rt.App.SyncWorkspaceReviews(ctx, defaultWorkspaceArg(*wsFlag), *fromFlag, *toFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"exported": count, "to": *toFlag})
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Exported %d review record(s) to %s.\n", count, *toFlag)
 	return err
 }

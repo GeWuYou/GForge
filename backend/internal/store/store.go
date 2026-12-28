@@ -93,6 +93,45 @@ type UpdateCacheRecord struct {
 	CheckedAt        time.Time
 }
 
+// ProjectCheckoutRecord binds a physical local checkout/worktree to a logical project ID.
+type ProjectCheckoutRecord struct {
+	ProjectID       string
+	CheckoutID      string
+	Label           string
+	Path            string
+	Branch          string
+	IsActive        bool
+	IsPrimary       bool
+	ReviewStoreURI  string
+	PreviewStoreURI string
+	UpdatedAt       time.Time
+}
+
+// AuditCacheRecord caches domain gate results keyed by (project_id, domain, rel_asset_id, content_sha256).
+type AuditCacheRecord struct {
+	ProjectID     string
+	Domain        string
+	RelAssetID    string
+	ContentSHA256 string
+	Passed        bool
+	PassCount     int
+	FailCount     int
+	SummaryJSON   string
+	UpdatedAt     time.Time
+}
+
+// StagedBatchRecord records a candidate preview batch staged from any local or remote origin.
+type StagedBatchRecord struct {
+	ID           string
+	ProjectID    string
+	Domain       string
+	Title        string
+	Origin       string
+	StoreURI     string
+	ManifestJSON string
+	CreatedAt    time.Time
+}
+
 // Store defines the persistence contract for local GForge daemon state.
 type Store interface {
 	Ping(ctx context.Context) error
@@ -104,6 +143,18 @@ type Store interface {
 	GetWorkspaceByPath(ctx context.Context, path string) (WorkspaceRecord, error)
 	ListWorkspaces(ctx context.Context) ([]WorkspaceRecord, error)
 	DeleteWorkspace(ctx context.Context, slug string) error
+
+	UpsertProjectCheckout(ctx context.Context, rec ProjectCheckoutRecord) (ProjectCheckoutRecord, error)
+	ListProjectCheckouts(ctx context.Context, projectID string) ([]ProjectCheckoutRecord, error)
+	ActivateProjectCheckout(ctx context.Context, projectID, checkoutID string) (ProjectCheckoutRecord, error)
+	DeleteProjectCheckout(ctx context.Context, projectID, checkoutID string) error
+
+	GetAuditCache(ctx context.Context, projectID, domainName, relAssetID, contentSHA256 string) (AuditCacheRecord, bool, error)
+	PutAuditCache(ctx context.Context, rec AuditCacheRecord) error
+
+	UpsertStagedBatch(ctx context.Context, rec StagedBatchRecord) (StagedBatchRecord, error)
+	ListStagedBatches(ctx context.Context, projectID, domainName string, limit int) ([]StagedBatchRecord, error)
+	GetStagedBatch(ctx context.Context, id string) (StagedBatchRecord, error)
 
 	CreateDelivery(ctx context.Context, rec DeliveryRecord) (DeliveryRecord, error)
 	ListDeliveries(ctx context.Context, workspaceSlug string, limit int) ([]DeliveryRecord, error)

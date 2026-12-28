@@ -65,8 +65,8 @@ func TestMultiDomainAssetHTTPEndpoints(t *testing.T) {
 	}
 
 	getUIResp := doJSONReq(t, engine, http.MethodGet, "/api/v1/workspaces/demo-game/ui-chrome/hud-frame", nil, http.StatusOK)
-	if !strings.Contains(getUIResp, `data:image/png;base64,`) {
-		t.Fatalf("getUiChrome missing baked base64 preview: %s", getUIResp)
+	if !strings.Contains(getUIResp, `"/api/v1/workspaces/`) || !strings.Contains(getUIResp, `/blobs/`) {
+		t.Fatalf("getUiChrome missing blob previewUrl: %s", getUIResp)
 	}
 
 	auditUIResp := doJSONReq(t, engine, http.MethodPost, "/api/v1/workspaces/demo-game/ui-chrome/hud-frame/audit", nil, http.StatusOK)

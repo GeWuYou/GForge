@@ -38,8 +38,17 @@ function getBackdropStyle(backdrop: ChromeBackdropId, gameHex: string): CSSPrope
   return { backgroundColor: CHROME_BACKDROP_HEX[backdrop] }
 }
 
-function toImgSrc(dataUrl: string): string {
-  return dataUrl.startsWith('data:') ? dataUrl : `data:image/png;base64,${dataUrl}`
+function toImgSrc(src?: string): string {
+  if (!src) return ''
+  if (
+    src.startsWith('data:') ||
+    src.startsWith('/') ||
+    src.startsWith('http://') ||
+    src.startsWith('https://')
+  ) {
+    return src
+  }
+  return `data:image/png;base64,${src}`
 }
 
 function buildNineSliceStyle(
@@ -121,7 +130,7 @@ export function ChromePreviewCanvas({
           {activeBake ? (
             <div className="relative shrink-0" style={{ width: w, height: h }}>
               <img
-                src={toImgSrc(activeBake.dataUrl)}
+                src={toImgSrc(activeBake.previewUrl || activeBake.dataUrl)}
                 alt={`${plate.name} (${currentState}) ${scale}x`}
                 width={w}
                 height={h}
@@ -258,7 +267,9 @@ export function ChromePreviewCanvas({
                   className="flex shrink-0 cursor-pointer items-center justify-center text-xs font-semibold tracking-wider select-none"
                   style={{
                     ...buildNineSliceStyle(
-                      toImgSrc((buttonBake ?? activeBake).dataUrl),
+                      toImgSrc(
+                        (buttonBake ?? activeBake).previewUrl || (buttonBake ?? activeBake).dataUrl,
+                      ),
                       plate,
                       220,
                       48,
@@ -272,7 +283,12 @@ export function ChromePreviewCanvas({
                 <div
                   className="flex shrink-0 flex-col justify-between"
                   style={{
-                    ...buildNineSliceStyle(toImgSrc(activeBake.dataUrl), plate, 320, 160),
+                    ...buildNineSliceStyle(
+                      toImgSrc(activeBake.previewUrl || activeBake.dataUrl),
+                      plate,
+                      320,
+                      160,
+                    ),
                     color: textColor,
                   }}
                 >
@@ -287,7 +303,12 @@ export function ChromePreviewCanvas({
                 <div
                   className="flex shrink-0 flex-col justify-between"
                   style={{
-                    ...buildNineSliceStyle(toImgSrc(activeBake.dataUrl), plate, 150, 180),
+                    ...buildNineSliceStyle(
+                      toImgSrc(activeBake.previewUrl || activeBake.dataUrl),
+                      plate,
+                      150,
+                      180,
+                    ),
                     color: textColor,
                   }}
                 >

@@ -22,9 +22,13 @@ import (
 
 // GlobalOptions captures top-level flags parsed before subcommand dispatch.
 type GlobalOptions struct {
-	DataDir  string
-	StateDir string
-	JSONOut  bool
+	DataDir      string
+	StateDir     string
+	ServerURL    string
+	Token        string
+	ReviewStore  string
+	PreviewStore string
+	JSONOut      bool
 }
 
 // DaemonRunOptions configures foreground Studio daemon execution.
@@ -37,17 +41,22 @@ type DaemonRunOptions struct {
 
 // Runtime bundles dependencies needed by CLI subcommands.
 type Runtime struct {
-	App       *app.App
-	Build     app.BuildInfo
-	Paths     daemon.Paths
-	Stdout    io.Writer
-	Stderr    io.Writer
-	Stdin     io.Reader
-	JSONOut   bool
-	RunDaemon func(ctx context.Context, opts DaemonRunOptions) error
+	App          *app.App
+	Build        app.BuildInfo
+	Paths        daemon.Paths
+	Remote       *RemoteClient
+	ReviewStore  string
+	PreviewStore string
+	Stdout       io.Writer
+	Stderr       io.Writer
+	Stdin        io.Reader
+	JSONOut      bool
+	RunDaemon    func(ctx context.Context, opts DaemonRunOptions) error
 }
 
 // DispatchCommand routes a gforge root subcommand to its handler or an external gforge-<name> plugin.
+//
+//nolint:funlen // Top-level CLI subcommand dispatch table kept flat for readability and static parity inspection.
 func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 	if len(args) == 0 {
 		printRootUsage(rt.Stdout)
@@ -66,6 +75,18 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runCompletion(rest)
 	case "init":
 		return rt.runInit(ctx, rest)
+	case "register":
+		return rt.runWorkspaceRegister(ctx, rest)
+	case "context":
+		return rt.runContext(ctx, rest)
+	case "observe":
+		return rt.runObserve(ctx, rest)
+	case "stage":
+		return rt.runStage(ctx, rest)
+	case "staged":
+		return rt.runStaged(ctx, rest)
+	case "schema":
+		return rt.runSchema(rest)
 	case "doctor":
 		return rt.runDoctor(ctx, rest)
 	case "plugins":
@@ -231,14 +252,20 @@ func printRootUsage(w io.Writer) {
 	_, _ = fmt.Fprint(w, `GForge — AI-native offline game development toolchain
 
 Usage:
-  gforge [--data-dir <dir>] [--state-dir <dir>] [--json] <command> [args]
+  gforge [--data-dir <dir>] [--state-dir <dir>] [--server <url>] [--token <tok>] [--review-store <uri>] [--preview-store <uri>] [--json] <command> [args]
 
 Commands:
   version      Print version metadata
-  init         Initialize gforge.toml in a game workspace
+  init         Initialize gforge.toml in a game workspace (--detect for v2 read-only observe mode)
+  register     Register a workspace/worktree with the local daemon
+  context      Emit compact AI-native project snapshot, counts, active stores, and Studio URL
+  observe      List read-only observed repository assets declared in gforge.toml v2
+  stage        Stage candidate audio/image/media files into the pluggable preview blob store
+  staged       List staged candidate preview batches
+  schema       Print embedded canonical JSON Schemas on demand (e.g. workspace.v2)
   doctor       Probe installed external game tools and plugins
   plugins      List discovered external gforge-<name> plugins
-  workspace    Manage registered workspaces (list|register|show|remove)
+  workspace    Manage registered workspaces and checkouts (list|register|show|remove|checkouts|switch-checkout)
   delivery     Manage clickable Studio delivery links (list|create)
   palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|feedback-get|feedback-set)
   ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export)
@@ -247,7 +274,7 @@ Commands:
   portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit)
   vfx          2D VFX craft preview QA pipeline (list|show|sample|audit)
   trailer      Game trailer deliverable QA & contact-sheet pipeline (list|show|sample|audit|contact-sheet)
-  review       Unified cross-domain asset review queue (list|set)
+  review       Unified cross-domain asset review queue (inbox|list|summary|set|batch|sync|export)
   daemon       Manage local Studio background daemon (start|stop|status|restart|run|logs|install-service|uninstall-service)
   studio       Ensure daemon is running and print/open a clickable Studio URL
   mcp          Run JSON-RPC 2.0 MCP server over stdio or emit client config (install-config)
@@ -270,9 +297,14 @@ func writeJSON(w io.Writer, v any) error {
 	return enc.Encode(v)
 }
 
-// ParseGlobalFlags strips leading --data-dir / --state-dir / --json flags before subcommand dispatch.
+// ParseGlobalFlags strips leading global flags before subcommand dispatch.
 func ParseGlobalFlags(args []string) (GlobalOptions, []string, error) {
-	var opts GlobalOptions
+	opts := GlobalOptions{
+		ServerURL:    strings.TrimSpace(os.Getenv("GFORGE_URL")),
+		Token:        strings.TrimSpace(os.Getenv("GFORGE_TOKEN")),
+		ReviewStore:  strings.TrimSpace(os.Getenv("GFORGE_REVIEW_STORE")),
+		PreviewStore: strings.TrimSpace(os.Getenv("GFORGE_PREVIEW_STORE")),
+	}
 	rest := args
 	for len(rest) > 0 {
 		arg := rest[0]
@@ -297,6 +329,42 @@ func ParseGlobalFlags(args []string) (GlobalOptions, []string, error) {
 			rest = rest[2:]
 		case strings.HasPrefix(arg, "--state-dir="):
 			opts.StateDir = strings.TrimPrefix(arg, "--state-dir=")
+			rest = rest[1:]
+		case arg == "--server":
+			if len(rest) < 2 {
+				return opts, nil, errors.New("--server requires a value")
+			}
+			opts.ServerURL = rest[1]
+			rest = rest[2:]
+		case strings.HasPrefix(arg, "--server="):
+			opts.ServerURL = strings.TrimPrefix(arg, "--server=")
+			rest = rest[1:]
+		case arg == "--token":
+			if len(rest) < 2 {
+				return opts, nil, errors.New("--token requires a value")
+			}
+			opts.Token = rest[1]
+			rest = rest[2:]
+		case strings.HasPrefix(arg, "--token="):
+			opts.Token = strings.TrimPrefix(arg, "--token=")
+			rest = rest[1:]
+		case arg == "--review-store":
+			if len(rest) < 2 {
+				return opts, nil, errors.New("--review-store requires a value")
+			}
+			opts.ReviewStore = rest[1]
+			rest = rest[2:]
+		case strings.HasPrefix(arg, "--review-store="):
+			opts.ReviewStore = strings.TrimPrefix(arg, "--review-store=")
+			rest = rest[1:]
+		case arg == "--preview-store":
+			if len(rest) < 2 {
+				return opts, nil, errors.New("--preview-store requires a value")
+			}
+			opts.PreviewStore = rest[1]
+			rest = rest[2:]
+		case strings.HasPrefix(arg, "--preview-store="):
+			opts.PreviewStore = strings.TrimPrefix(arg, "--preview-store=")
 			rest = rest[1:]
 		default:
 			return opts, rest, nil

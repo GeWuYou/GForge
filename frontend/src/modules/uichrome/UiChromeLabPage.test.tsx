@@ -89,6 +89,7 @@ describe('UiChromeLabPage', () => {
           state: 'normal',
           width: 96,
           height: 96,
+          previewUrl: TINY_PNG,
           dataUrl: TINY_PNG,
           sha256: 'abc123def456',
         },

@@ -207,7 +207,11 @@ func mapSpriteDetail(d app.SpriteDetail) generated.SpriteDetailResponse {
 	resp := generated.SpriteDetailResponse{
 		ID:         d.ID,
 		Meta:       mapSpriteSheetMeta(d.Meta),
-		PngDataURL: d.PNGDataURL,
+		PreviewURL: d.PreviewURL,
+		PngDataURL: ptrString(d.PNGDataURL),
+		Sha256:     ptrString(d.SHA256),
+		ByteSize:   ptrInt64(d.ByteSize),
+		MimeType:   ptrString(d.MIMEType),
 		LayerAudit: mapSpriteLayerAudit(d.LayerAudit),
 		WalkAudit:  mapSpriteWalkAudit(d.WalkAudit),
 		Feedback:   mapAssetFeedback(d.Feedback),

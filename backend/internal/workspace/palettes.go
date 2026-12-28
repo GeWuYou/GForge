@@ -75,7 +75,7 @@ func ListPalettes(root string) ([]PaletteFileInfo, error) {
 		}
 		spec, err := readAndValidatePalette(fullPath, validator)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		out = append(out, PaletteFileInfo{
 			ID:           spec.ID,
@@ -226,6 +226,9 @@ func WriteExports(root, outDir string, artifacts []palette.ExportArtifact) ([]Wr
 			return nil, "", err
 		}
 		targetDir = cfg.Paths.Exports
+		if strings.TrimSpace(targetDir) == "" {
+			targetDir = "exports/gforge"
+		}
 	}
 	absOutDir, err := ResolveSafePath(root, targetDir)
 	if err != nil {
@@ -261,7 +264,11 @@ func resolvePalettesDir(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return ResolveSafePath(root, cfg.Paths.Palettes)
+	rel := strings.TrimSpace(cfg.Paths.Palettes)
+	if rel == "" {
+		rel = ".gforge/palettes"
+	}
+	return ResolveSafePath(root, rel)
 }
 
 func readAndValidatePalette(filePath string, validator *Validator) (palette.BiomeThemeSpec, error) {

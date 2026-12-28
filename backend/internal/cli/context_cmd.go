@@ -1,0 +1,186 @@
+// Copyright (c) 2026 GeWuYou
+// SPDX-License-Identifier: Apache-2.0
+
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+
+	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/workspace"
+)
+
+func (rt *Runtime) runContext(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("context", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path (defaults to nearest ancestor gforge.toml)")
+	revStoreFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
+	prevStoreFlag := fs.String("preview-store", rt.PreviewStore, "override preview/blob store URI")
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil {
+		return err
+	}
+	wsArg := *wsFlag
+	if wsArg == "" && len(pos) > 0 {
+		wsArg = pos[0]
+	}
+	target := defaultWorkspaceArg(wsArg)
+
+	if rt.Remote != nil {
+		q := url.Values{}
+		if *revStoreFlag != "" {
+			q.Set("reviewStore", *revStoreFlag)
+		}
+		if *prevStoreFlag != "" {
+			q.Set("previewStore", *prevStoreFlag)
+		}
+		ep := fmt.Sprintf("/api/v1/workspaces/%s/context", url.PathEscape(target))
+		if enc := q.Encode(); enc != "" {
+			ep += "?" + enc
+		}
+		raw, rErr := rt.Remote.DoJSON(ctx, "GET", ep, nil)
+		if rErr != nil {
+			return rErr
+		}
+		_, wErr := rt.Stdout.Write(append(raw, '\n'))
+		return wErr
+	}
+
+	wctx, err := rt.App.GetWorkspaceContext(ctx, target, *revStoreFlag, *prevStoreFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, wctx)
+	}
+	_, _ = fmt.Fprintf(rt.Stdout, "Project: %s (%s, engine=%s, checkout=%s, branch=%s)\n",
+		wctx.Name, wctx.ProjectID, wctx.Engine, wctx.ActiveCheckout, wctx.Branch)
+	_, _ = fmt.Fprintf(rt.Stdout, "Stores:  review=%s | preview=%s\n", wctx.ReviewStoreURI, wctx.PreviewStoreURI)
+	_, _ = fmt.Fprintf(rt.Stdout, "Reviews: total=%d pending=%d revise=%d approved=%d failedGates=%d changedVsHead=%d\n",
+		wctx.ReviewSummary.Total, wctx.ReviewSummary.Pending, wctx.ReviewSummary.Revise,
+		wctx.ReviewSummary.Approved, wctx.ReviewSummary.FailedGates, wctx.ReviewSummary.ChangedVsHead)
+	_, err = fmt.Fprintf(rt.Stdout, "Studio:  %s\n", wctx.StudioURL)
+	return err
+}
+
+func (rt *Runtime) runObserve(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("observe", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	domFlag := fs.String("domain", "", "optional domain filter")
+	revStoreFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	cat, err := rt.App.ListObservedAssets(ctx, defaultWorkspaceArg(*wsFlag), *domFlag, *revStoreFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, cat)
+	}
+	_, _ = fmt.Fprintf(rt.Stdout, "Observed %d assets (%d warnings):\n", len(cat.Assets), len(cat.Warnings))
+	for _, a := range cat.Assets {
+		_, _ = fmt.Fprintf(rt.Stdout, "  %-9s %-12s %-8s %s (%s)\n", a.Domain, a.Kind, a.GitStatus, a.CanonicalID, a.RelPath)
+	}
+	return nil
+}
+
+func (rt *Runtime) runStage(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("stage", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	domFlag := fs.String("domain", "mediaqa", "domain: palette|uichrome|sprite|audio|portrait|mediaqa")
+	batchFlag := fs.String("batch", "", "optional batch ID")
+	titleFlag := fs.String("title", "", "batch title")
+	originFlag := fs.String("origin", "", "origin tag (e.g. worktree:01, scratch, candidate)")
+	storeFlag := fs.String("preview-store", rt.PreviewStore, "override preview/blob store URI (cas://local|repo://...|dir://...)")
+	modeFlag := fs.String("mode", "", "staging mode: copy (default) or ref")
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return errors.New("stage requires one or more file paths: gforge stage <file1> [file2...]")
+	}
+	batch, err := rt.App.StageAssets(ctx, defaultWorkspaceArg(*wsFlag), app.StageAssetsInput{
+		BatchID:         *batchFlag,
+		Domain:          *domFlag,
+		Title:           *titleFlag,
+		Origin:          *originFlag,
+		Files:           pos,
+		PreviewStoreURI: *storeFlag,
+		Mode:            *modeFlag,
+	})
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, batch)
+	}
+	_, _ = fmt.Fprintf(rt.Stdout, "Staged batch %s (%d items, store=%s):\n", batch.ID, len(batch.Items), batch.StoreURI)
+	for _, it := range batch.Items {
+		_, _ = fmt.Fprintf(rt.Stdout, "  %s -> %s (%s, %d B)\n", it.Name, it.PreviewURL, it.Mode, it.ByteSize)
+	}
+	return nil
+}
+
+func (rt *Runtime) runStaged(ctx context.Context, args []string) error {
+	sub := "list"
+	rest := args
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		sub = args[0]
+		rest = args[1:]
+	}
+	if sub != "list" {
+		return fmt.Errorf("unknown staged subcommand %q (expected: list)", sub)
+	}
+	fs, jsonFlag := newFlagSet("staged list", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	domFlag := fs.String("domain", "", "optional domain filter")
+	limitFlag := fs.Int("limit", 50, "maximum batches")
+	if _, err := splitFlagsAndPositionals(fs, rest); err != nil {
+		return err
+	}
+	batches, err := rt.App.ListStagedBatches(ctx, defaultWorkspaceArg(*wsFlag), *domFlag, *limitFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"batches": batches})
+	}
+	for _, b := range batches {
+		_, _ = fmt.Fprintf(rt.Stdout, "  %s  %-9s  %d items  store=%s  %s\n", b.ID, b.Domain, len(b.Items), b.StoreURI, b.Title)
+	}
+	return nil
+}
+
+func (rt *Runtime) runSchema(args []string) error {
+	fs, jsonFlag := newFlagSet("schema", rt.JSONOut)
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 || pos[0] == "list" {
+		names := workspace.ListEmbeddedSchemas()
+		if *jsonFlag {
+			return writeJSON(rt.Stdout, map[string]any{"schemas": names})
+		}
+		for _, n := range names {
+			_, _ = fmt.Fprintln(rt.Stdout, n)
+		}
+		return nil
+	}
+	raw, err := workspace.ReadEmbeddedSchema(pos[0])
+	if err != nil {
+		return err
+	}
+	var parsed any
+	if json.Unmarshal(raw, &parsed) == nil {
+		return writeJSON(rt.Stdout, parsed)
+	}
+	_, err = rt.Stdout.Write(raw)
+	return err
+}
