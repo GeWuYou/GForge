@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppCheckbox } from '@gewuyou/gkit-ui'
+import { AppCheckbox, AppSelect } from '@gewuyou/gkit-ui'
 import { CheckCircle2, Download, ExternalLink, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import {
   auditAudioPack,
@@ -34,6 +34,7 @@ export function AudioAuditExportPanel({
   const showToast = useAppStore((s) => s.showToast)
 
   const [liveAudit, setLiveAudit] = useState<AudioPackAuditReport>(audit)
+  const [targetEngine, setTargetEngine] = useState<'godot' | 'unity' | 'unreal'>('godot')
   const [createDelivery, setCreateDelivery] = useState(true)
   const [exportResult, setExportResult] = useState<ExportAudioPackResponse | null>(null)
 
@@ -51,7 +52,8 @@ export function AudioAuditExportPanel({
   })
 
   const exportMutation = useMutation({
-    mutationFn: () => exportAudioPack(workspaceSlug, packId, { createDelivery }),
+    mutationFn: () =>
+      exportAudioPack(workspaceSlug, packId, { target: targetEngine, createDelivery }),
     onSuccess: (res) => {
       setExportResult(res)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
@@ -129,6 +131,23 @@ export function AudioAuditExportPanel({
           </div>
         </AppCardHeader>
         <AppCardContent className="space-y-3 text-xs">
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">
+              {t.p2.exportEngineLabel}
+            </span>
+            <AppSelect
+              layout="field"
+              value={targetEngine}
+              onValueChange={(v) => setTargetEngine(v as 'godot' | 'unity' | 'unreal')}
+              ariaLabel={t.p2.exportEngineLabel}
+              options={[
+                { value: 'godot', label: t.p2.exportEngineGodot },
+                { value: 'unity', label: t.p2.exportEngineUnity },
+                { value: 'unreal', label: t.p2.exportEngineUnreal },
+              ]}
+            />
+          </div>
+
           <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--app-fg-muted)]">
             <AppCheckbox
               checked={createDelivery}

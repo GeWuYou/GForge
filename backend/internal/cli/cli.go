@@ -93,7 +93,7 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runSchema(rest)
 	case "doctor":
 		return rt.runDoctor(ctx, rest)
-	case "plugins":
+	case "plugin", "plugins":
 		return rt.runPlugins(ctx, rest)
 	case "workspace":
 		return rt.runWorkspace(ctx, rest)
@@ -109,10 +109,18 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runAudio(ctx, rest)
 	case "portrait":
 		return rt.runPortrait(ctx, rest)
+	case "tileset":
+		return rt.runTileset(ctx, rest)
+	case "typography":
+		return rt.runTypography(ctx, rest)
 	case "vfx":
 		return rt.runVfx(ctx, rest)
 	case "trailer":
 		return rt.runTrailer(ctx, rest)
+	case "snapshot":
+		return rt.runSnapshot(ctx, rest)
+	case "pack":
+		return rt.runPack(ctx, rest)
 	case "review":
 		return rt.runReview(ctx, rest)
 	case "job":
@@ -289,17 +297,21 @@ Commands:
   stage        Stage candidate audio/image/media files into the pluggable preview blob store
   staged       List staged candidate preview batches
   schema       Print embedded canonical JSON Schemas on demand (e.g. workspace.v2)
-  doctor       Probe installed external game tools and plugins
-  plugins      List discovered external gforge-<name> plugins
+  doctor       Probe installed external game tools and plugins (--fix [--apply] for safe remediation)
+  plugin       Manage external gforge-<name> plugins (list|init|doctor|trust)
   workspace    Manage registered workspaces and checkouts (list|register|show|remove|checkouts|switch-checkout)
   delivery     Manage clickable Studio delivery links (list|create)
   palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|delete|rename|duplicate|tag|feedback-get|feedback-set)
   ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
-  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|delete|rename|duplicate|tag|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
+  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|export|delete|rename|duplicate|tag|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
   audio        Procedural & sample audio pipeline (list|show|sample|save|audit|export|render|delete|rename|duplicate|tag)
-  portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit|delete|rename|duplicate|tag)
+  portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
+  tileset      Tileset & autotile QA pipeline (list|get|sample|save|audit|export|delete|rename|duplicate|tag)
+  typography   Typography & localization QA pipeline (list|get|sample|save|audit|export|delete|rename|duplicate|tag)
   vfx          2D VFX craft preview QA pipeline (list|show|sample|audit|delete|rename|duplicate|tag)
   trailer      Game trailer deliverable QA & contact-sheet pipeline (list|show|sample|audit|contact-sheet|delete|rename|duplicate|tag)
+  snapshot     Versioned spec snapshot history & rollback (list|create|diff|rollback)
+  pack         Portable offline .gforge-pack.zip review packs (export|import|merge)
   review       Unified cross-domain asset review queue (inbox|list|summary|set|batch|annotate|reply|resolve|sync|export)
   job          Persistent async background jobs (list|get|run|cancel|watch)
   ci           Unified workspace asset CI runner (json|sarif|junit|github, exit 2 on failure)

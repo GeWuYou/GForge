@@ -29,6 +29,8 @@ func (s *Server) allTools(ctx context.Context) []toolDefinition {
 			mediaQATools(ro, rw),
 			reviewTools(ro, rw),
 			jobTools(ro, rw, del),
+			tilesetTools(ro, rw),
+			typographyTools(ro, rw),
 		)
 	} else if len(s.opts.Profiles) > 0 {
 		builtIn = s.appendProfileTools(builtIn, ro, rw, del)
@@ -38,15 +40,17 @@ func (s *Server) allTools(ctx context.Context) []toolDefinition {
 
 func (s *Server) appendProfileTools(base []toolDefinition, ro, rw, del *toolAnnotations) []toolDefinition {
 	groups := map[string]func() []toolDefinition{
-		"system":   func() []toolDefinition { return coreTools(ro, rw, del) },
-		"palette":  func() []toolDefinition { return paletteTools(ro, rw) },
-		"uichrome": func() []toolDefinition { return uiChromeTools(ro, rw) },
-		"sprite":   func() []toolDefinition { return spriteTools(ro, rw) },
-		"audio":    func() []toolDefinition { return audioTools(ro, rw) },
-		"portrait": func() []toolDefinition { return portraitTools(ro, rw) },
-		"mediaqa":  func() []toolDefinition { return mediaQATools(ro, rw) },
-		"review":   func() []toolDefinition { return reviewTools(ro, rw) },
-		"jobs":     func() []toolDefinition { return jobTools(ro, rw, del) },
+		"system":     func() []toolDefinition { return coreTools(ro, rw, del) },
+		"palette":    func() []toolDefinition { return paletteTools(ro, rw) },
+		"uichrome":   func() []toolDefinition { return uiChromeTools(ro, rw) },
+		"sprite":     func() []toolDefinition { return spriteTools(ro, rw) },
+		"audio":      func() []toolDefinition { return audioTools(ro, rw) },
+		"portrait":   func() []toolDefinition { return portraitTools(ro, rw) },
+		"mediaqa":    func() []toolDefinition { return mediaQATools(ro, rw) },
+		"review":     func() []toolDefinition { return reviewTools(ro, rw) },
+		"jobs":       func() []toolDefinition { return jobTools(ro, rw, del) },
+		"tileset":    func() []toolDefinition { return tilesetTools(ro, rw) },
+		"typography": func() []toolDefinition { return typographyTools(ro, rw) },
 	}
 	out := base
 	for _, raw := range s.opts.Profiles {
@@ -59,6 +63,7 @@ func (s *Server) appendProfileTools(base []toolDefinition, ro, rw, del *toolAnno
 				coreTools(ro, rw, del), paletteTools(ro, rw), uiChromeTools(ro, rw),
 				spriteTools(ro, rw), audioTools(ro, rw), portraitTools(ro, rw),
 				mediaQATools(ro, rw), reviewTools(ro, rw), jobTools(ro, rw, del),
+				tilesetTools(ro, rw), typographyTools(ro, rw),
 			)
 		}
 		if fn, ok := groups[name]; ok {
@@ -232,6 +237,9 @@ func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.Raw
 		return res
 	}
 	if res, handled := s.dispatchJobTool(ctx, name, rawArgs); handled {
+		return res
+	}
+	if res, handled := s.dispatchP2Tool(ctx, name, rawArgs); handled {
 		return res
 	}
 	if res, handled := s.dispatchPluginTool(ctx, name, rawArgs); handled {

@@ -2,6 +2,7 @@ import { dailiesZhCN } from './dailies.zh-CN'
 import { domainZhCN } from './domains.zh-CN'
 import { mediaZhCN } from './media.zh-CN'
 import { p1ZhCN } from './p1.zh-CN'
+import { p2ZhCN } from './p2.zh-CN'
 import type { LocaleMessages } from './en'
 
 export const zhCN: LocaleMessages = {
@@ -267,6 +268,9 @@ export const zhCN: LocaleMessages = {
       godot: 'Godot 主题 (.tres)',
       aseprite: 'Aseprite 色板 (.gpl)',
       gframework: 'GFramework 规范 (.yaml)',
+      unity: 'Unity URP (.hlsl + .json)',
+      unreal: 'Unreal 数据表 (.json)',
+      css: 'CSS 自定义属性 (.css)',
     },
     exportCreateDelivery: '同时生成可点击交付链接',
     exportRun: '导出所选目标',
@@ -312,4 +316,5 @@ export const zhCN: LocaleMessages = {
   ...mediaZhCN,
   ...dailiesZhCN,
   ...p1ZhCN,
+  ...p2ZhCN,
 }

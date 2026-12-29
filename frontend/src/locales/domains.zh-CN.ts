@@ -84,6 +84,9 @@ export const domainZhCN: DomainLocaleMessages = {
     exportTargets: {
       png: '烘焙九宫格 PNG (.png)',
       godot: 'Godot StyleBox / Theme (.tres)',
+      unity: 'Unity 主题 (.asset.json)',
+      unreal: 'Unreal Slate 数据表 (.json)',
+      css: 'CSS 九宫格变量 (.css)',
       all: '全部目标',
     },
     exportCreateDelivery: '同时生成可点击交付链接',
@@ -236,6 +239,8 @@ export const domainZhCN: DomainLocaleMessages = {
       audio: '音频',
       portrait: '立绘绑定',
       mediaqa: '媒体 QA',
+      tileset: '瓦片集',
+      typography: '字体本地化',
     },
     auditPass: '门禁通过',
     auditFail: '项失败',

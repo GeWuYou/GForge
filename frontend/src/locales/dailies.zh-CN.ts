@@ -72,6 +72,8 @@ export const dailiesZhCN = {
       audio: '音频',
       portrait: '立绘',
       mediaqa: '媒体 QA',
+      tileset: '瓦片集',
+      typography: '字体',
       sfx: '音效',
     },
     playAudio: '播放音频',

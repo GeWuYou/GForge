@@ -271,19 +271,19 @@ func (rt *Runtime) runStandaloneUIAudit(target string, isDir bool, bgStr string,
 func (rt *Runtime) runUIExport(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("ui export", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	targetsFlag := fs.String("targets", "all", "comma-separated export targets: png,godot,all")
+	targetsFlag := fs.String("targets", "all", "comma-separated export targets: png,godot,unity,unreal,css,all")
+	targetFlag := fs.String("target", "", "alias for --targets")
 	outDirFlag := fs.String("out", "", "optional relative export output directory")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link after export")
 	pos, err := requirePositionals(fs, args, 1, "ui export requires <id>")
 	if err != nil {
 		return err
 	}
-	var targets []string
-	for _, t := range strings.Split(*targetsFlag, ",") {
-		if trimmed := strings.TrimSpace(t); trimmed != "" {
-			targets = append(targets, trimmed)
-		}
+	rawTargets := *targetsFlag
+	if strings.TrimSpace(*targetFlag) != "" {
+		rawTargets = *targetFlag
 	}
+	targets := splitCSVTargets(rawTargets, "all")
 	ws := defaultWorkspaceArg(*wsFlag)
 	var res app.ExportUIChromeResult
 	if rt.Remote != nil {

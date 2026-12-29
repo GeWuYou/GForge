@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { NumberScrubberInput } from '@gewuyou/gkit-ui'
-import { AlertTriangle, CheckCircle2, Link2, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
+import { AppSelect, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Link2,
+  RefreshCw,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react'
 import {
   auditPortrait,
   createDelivery,
+  exportPortrait,
   type AssetFeedback,
   type PortraitAuditReport,
 } from '@/api/client'
@@ -39,6 +48,7 @@ export function PortraitGatePanel({
   const [liveAudit, setLiveAudit] = useState<PortraitAuditReport>(audit)
   const [phases, setPhases] = useState<number>(audit.phases || 12)
   const [grid, setGrid] = useState<number>(audit.grid || 12)
+  const [exportTarget, setExportTarget] = useState<'godot' | 'unity' | 'unreal'>('godot')
 
   useEffect(() => {
     setLiveAudit(audit)
@@ -63,6 +73,16 @@ export function PortraitGatePanel({
       }),
     onSuccess: () => {
       showToast('success', t.portrait.deliveryCreated)
+      void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
+    },
+    onError: (err: Error) => showToast('error', err.message),
+  })
+
+  const exportMutation = useMutation({
+    mutationFn: () =>
+      exportPortrait(workspaceSlug, portraitId, { targets: [exportTarget], layerFormat: 'webp' }),
+    onSuccess: (res) => {
+      showToast('success', `${t.palette.exportArtifactsTitle}: ${res.artifacts.length}`)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
     },
     onError: (err: Error) => showToast('error', err.message),
@@ -188,6 +208,31 @@ export function PortraitGatePanel({
               ) : null}
             </div>
           ) : null}
+
+          <div className="flex items-center gap-2 border-t border-[var(--app-border)] pt-2.5">
+            <div className="flex-1">
+              <AppSelect
+                layout="field"
+                value={exportTarget}
+                onValueChange={(v) => setExportTarget(v as 'godot' | 'unity' | 'unreal')}
+                ariaLabel={t.p2.exportEngineLabel}
+                options={[
+                  { value: 'godot', label: t.p2.exportEngineGodot },
+                  { value: 'unity', label: t.p2.exportEngineUnity },
+                  { value: 'unreal', label: t.p2.exportEngineUnreal },
+                ]}
+              />
+            </div>
+            <AppButton
+              variant="primary"
+              size="sm"
+              disabled={exportMutation.isPending}
+              onClick={() => exportMutation.mutate()}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {exportMutation.isPending ? t.palette.exporting : t.palette.exportRun}
+            </AppButton>
+          </div>
 
           <AppButton
             variant="soft"

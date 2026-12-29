@@ -1,0 +1,181 @@
+// Copyright (c) 2026 GeWuYou
+// SPDX-License-Identifier: Apache-2.0
+
+package blobstore
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const defaultHTTPChunkSize = 4 << 20 // 4 MiB chunks for resumable uploads.
+
+// Put uploads data to the remote HTTP blob store using resumable chunked uploads
+// (`POST /uploads` session + `PATCH` with `Content-Range` + `Upload-Offset` resume),
+// falling back automatically to single `PUT /<sha256>` when `/uploads` is unavailable.
+func (s *HTTPStore) Put(ctx context.Context, data []byte, filename, mimeType string) (BlobMeta, error) {
+	sum := sha256.Sum256(data)
+	shaHex := hex.EncodeToString(sum[:])
+	mt := DetectMIME(filename, mimeType, data)
+	chunkSize := s.chunkSize
+	if chunkSize <= 0 {
+		chunkSize = defaultHTTPChunkSize
+	}
+
+	sessionURL, offset, supported, err := s.initResumableUpload(ctx, shaHex, filename, mt, len(data))
+	if err != nil {
+		return BlobMeta{}, err
+	}
+	if !supported {
+		if err := s.putSingle(ctx, shaHex, data, filename, mt); err != nil {
+			return BlobMeta{}, err
+		}
+	} else {
+		if err := s.uploadChunks(ctx, sessionURL, shaHex, data, offset, chunkSize, mt); err != nil {
+			return BlobMeta{}, err
+		}
+	}
+
+	return BlobMeta{
+		SHA256:    shaHex,
+		ByteSize:  int64(len(data)),
+		MIMEType:  mt,
+		Filename:  filepath.Base(filename),
+		Mode:      "copy",
+		StoreURI:  s.uri,
+		CreatedAt: time.Now().UTC(),
+	}, nil
+}
+
+func (s *HTTPStore) initResumableUpload(ctx context.Context, shaHex, filename, mimeType string, total int) (string, int64, bool, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.uri+"/uploads", nil)
+	if err != nil {
+		return "", 0, false, err
+	}
+	s.applyAuth(req)
+	req.Header.Set("X-Blob-SHA256", shaHex)
+	req.Header.Set("X-Blob-Filename", filepath.Base(filename))
+	req.Header.Set("Upload-Length", strconv.Itoa(total))
+	req.Header.Set("Content-Type", mimeType)
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return "", 0, false, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+		return "", 0, false, nil
+	}
+	if resp.StatusCode >= 400 {
+		return "", 0, false, fmt.Errorf("remote blob upload init failed (%d)", resp.StatusCode)
+	}
+
+	loc := strings.TrimSpace(resp.Header.Get("Location"))
+	if loc == "" {
+		sessID := strings.TrimSpace(resp.Header.Get("Upload-Session"))
+		if sessID != "" {
+			loc = s.uri + "/uploads/" + sessID
+		} else {
+			loc = s.uri + "/uploads/" + shaHex
+		}
+	} else if strings.HasPrefix(loc, "/") {
+		loc = s.uri + loc
+	}
+
+	var offset int64
+	if rawOff := strings.TrimSpace(resp.Header.Get("Upload-Offset")); rawOff != "" {
+		if parsed, pErr := strconv.ParseInt(rawOff, 10, 64); pErr == nil && parsed >= 0 {
+			offset = parsed
+		}
+	}
+	return loc, offset, true, nil
+}
+
+func (s *HTTPStore) uploadChunks(ctx context.Context, sessionURL, shaHex string, data []byte, startOffset int64, chunkSize int, mimeType string) error {
+	total := int64(len(data))
+	if total == 0 {
+		return s.patchChunk(ctx, sessionURL, shaHex, nil, 0, 0, 0, mimeType)
+	}
+	offset := startOffset
+	if offset > total {
+		offset = 0
+	}
+	for offset < total {
+		end := min(offset+int64(chunkSize), total)
+		chunk := data[offset:end]
+		if err := s.patchChunk(ctx, sessionURL, shaHex, chunk, offset, end-1, total, mimeType); err != nil {
+			return err
+		}
+		offset = end
+	}
+	return nil
+}
+
+func (s *HTTPStore) patchChunk(ctx context.Context, sessionURL, shaHex string, chunk []byte, start, end, total int64, mimeType string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, sessionURL, bytes.NewReader(chunk))
+	if err != nil {
+		return err
+	}
+	s.applyAuth(req)
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set("X-Blob-SHA256", shaHex)
+	req.Header.Set("X-Blob-Mime-Type", mimeType)
+	req.Header.Set("Upload-Offset", strconv.FormatInt(start, 10))
+	if total > 0 {
+		req.Header.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, total))
+	} else {
+		req.Header.Set("Content-Range", "bytes */0")
+	}
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode >= 400 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("remote blob chunk PATCH %d-%d/%d failed (%d): %s", start, end, total, resp.StatusCode, strings.TrimSpace(string(msg)))
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return nil
+}
+
+func (s *HTTPStore) putSingle(ctx context.Context, shaHex string, data []byte, filename, mimeType string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, s.uri+"/"+shaHex, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	s.applyAuth(req)
+	req.Header.Set("Content-Type", mimeType)
+	req.Header.Set("X-Blob-SHA256", shaHex)
+	req.Header.Set("X-Blob-Filename", filepath.Base(filename))
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode >= 400 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("remote blob PUT %s failed (%d): %s", shaHex, resp.StatusCode, strings.TrimSpace(string(msg)))
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return nil
+}
+
+func (s *HTTPStore) applyAuth(req *http.Request) {
+	if s.token != "" {
+		req.Header.Set("Authorization", "Bearer "+s.token)
+	}
+}

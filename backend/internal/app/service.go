@@ -267,6 +267,10 @@ func RelativeStudioPath(slug, domainName, targetID, deliveryID string) string {
 		segment = "portraits"
 	case "mediaqa":
 		segment = "media-qa"
+	case "tileset":
+		segment = "tilesets"
+	case "typography":
+		segment = "typography"
 	}
 	p := fmt.Sprintf("/w/%s/%s", slug, segment)
 	if strings.TrimSpace(targetID) != "" {

@@ -164,13 +164,13 @@ func TestCompileExportsDeterministicAndComplete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CompileExports first run failed: %v", err)
 	}
-	artifactsB, err := CompileExports(spec, spec.RampHex, []string{TargetGodot, TargetPNG})
+	artifactsB, err := CompileExports(spec, spec.RampHex, []string{TargetGodot, TargetPNG, TargetUnity, TargetUnreal, TargetCSS})
 	if err != nil {
 		t.Fatalf("CompileExports second run failed: %v", err)
 	}
-	// 6 PNGs + 6 .png.import + 6 StyleBoxTexture .tres + 1 combined _theme.tres = 19 artifacts.
-	if len(artifactsA) != 19 {
-		t.Fatalf("expected 19 export artifacts, got %d", len(artifactsA))
+	// 6 PNGs + 6 .png.import + 6 StyleBoxTexture .tres + 1 combined _theme.tres + unity + unreal + css = 22 artifacts.
+	if len(artifactsA) != 22 {
+		t.Fatalf("expected 22 export artifacts, got %d", len(artifactsA))
 	}
 	if len(artifactsA) != len(artifactsB) {
 		t.Fatalf("artifact count mismatch: %d vs %d", len(artifactsA), len(artifactsB))

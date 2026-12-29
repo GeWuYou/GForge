@@ -69,10 +69,10 @@ func normalizeExportTargets(targets []string) ([]string, error) {
 		return nil, domain.InvalidInputError("at least one export target is required", nil)
 	}
 	seen := make(map[string]bool, len(targets))
-	validOrder := []string{TargetLUT, TargetRamp, TargetGodot, TargetAseprite, TargetGFramework}
+	validOrder := []string{TargetLUT, TargetRamp, TargetGodot, TargetAseprite, TargetGFramework, TargetUnity, TargetUnreal, TargetCSS}
 	for _, t := range targets {
 		switch t {
-		case TargetLUT, TargetRamp, TargetGodot, TargetAseprite, TargetGFramework:
+		case TargetLUT, TargetRamp, TargetGodot, TargetAseprite, TargetGFramework, TargetUnity, TargetUnreal, TargetCSS:
 			seen[t] = true
 		default:
 			return nil, domain.InvalidInputError(fmt.Sprintf("unsupported export target %q", t), nil)
@@ -99,6 +99,12 @@ func compileTarget(spec BiomeThemeSpec, synth []SynthesizedBiome, target string,
 		return compileAsepriteArtifacts(spec, synth)
 	case TargetGFramework:
 		return compileGFrameworkArtifacts(spec, synth)
+	case TargetUnity:
+		return compileUnityArtifacts(spec, synth)
+	case TargetUnreal:
+		return compileUnrealArtifacts(spec, synth)
+	case TargetCSS:
+		return compileCSSArtifacts(spec, synth)
 	default:
 		return nil, domain.InvalidInputError(fmt.Sprintf("unsupported export target %q", target), nil)
 	}

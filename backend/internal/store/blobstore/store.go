@@ -144,6 +144,12 @@ func Open(opts OpenOptions) (BlobStore, error) {
 			return nil, domain.InvalidInputError("dir:// preview store requires a directory path", nil)
 		}
 		return &DirStore{uri: rawURI, rootDir: filepath.Clean(dir)}, nil
+	case strings.HasPrefix(rawURI, "s3://"):
+		cfg, err := ParseS3URI(rawURI, opts.HTTPClient)
+		if err != nil {
+			return nil, err
+		}
+		return NewS3Store(cfg)
 	case strings.HasPrefix(rawURI, "http://") || strings.HasPrefix(rawURI, "https://"):
 		client := opts.HTTPClient
 		if client == nil {

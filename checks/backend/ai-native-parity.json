@@ -316,6 +316,102 @@
     "runWorkspaceGc": {
       "cli": "gc",
       "mcp": ""
+    },
+    "planDoctorFix": {
+      "cli": "doctor",
+      "mcp": "gf_doctor"
+    },
+    "exportSprite": {
+      "cli": "sprite export",
+      "mcp": ""
+    },
+    "exportPortrait": {
+      "cli": "portrait export",
+      "mcp": ""
+    },
+    "listSpecSnapshots": {
+      "cli": "snapshot list",
+      "mcp": ""
+    },
+    "createSpecSnapshot": {
+      "cli": "snapshot create",
+      "mcp": ""
+    },
+    "diffSpecSnapshot": {
+      "cli": "snapshot diff",
+      "mcp": ""
+    },
+    "rollbackSpecSnapshot": {
+      "cli": "snapshot rollback",
+      "mcp": ""
+    },
+    "exportReviewPack": {
+      "cli": "pack export",
+      "mcp": ""
+    },
+    "importReviewPack": {
+      "cli": "pack import",
+      "mcp": ""
+    },
+    "mergeReviewPack": {
+      "cli": "pack merge",
+      "mcp": ""
+    },
+    "listTilesets": {
+      "cli": "tileset list",
+      "mcp": "gf_tileset_list"
+    },
+    "createSampleTileset": {
+      "cli": "tileset sample",
+      "mcp": ""
+    },
+    "getTileset": {
+      "cli": "tileset get",
+      "mcp": "gf_tileset_get"
+    },
+    "saveTileset": {
+      "cli": "tileset save",
+      "mcp": "gf_tileset_save"
+    },
+    "deleteTileset": {
+      "cli": "tileset delete",
+      "mcp": ""
+    },
+    "auditTileset": {
+      "cli": "tileset audit",
+      "mcp": "gf_tileset_audit"
+    },
+    "exportTileset": {
+      "cli": "tileset export",
+      "mcp": "gf_tileset_export"
+    },
+    "listTypography": {
+      "cli": "typography list",
+      "mcp": "gf_typography_list"
+    },
+    "createSampleTypography": {
+      "cli": "typography sample",
+      "mcp": ""
+    },
+    "getTypography": {
+      "cli": "typography get",
+      "mcp": "gf_typography_get"
+    },
+    "saveTypography": {
+      "cli": "typography save",
+      "mcp": "gf_typography_save"
+    },
+    "deleteTypography": {
+      "cli": "typography delete",
+      "mcp": ""
+    },
+    "auditTypography": {
+      "cli": "typography audit",
+      "mcp": "gf_typography_audit"
+    },
+    "exportTypography": {
+      "cli": "typography export",
+      "mcp": "gf_typography_export"
     }
   },
   "exemptions": {

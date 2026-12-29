@@ -2,6 +2,7 @@ import { dailiesEn } from './dailies.en'
 import { domainEn } from './domains.en'
 import { mediaEn } from './media.en'
 import { p1En } from './p1.en'
+import { p2En } from './p2.en'
 
 export const en = {
   app: {
@@ -270,6 +271,9 @@ export const en = {
       godot: 'Godot Theme (.tres)',
       aseprite: 'Aseprite Palette (.gpl)',
       gframework: 'GFramework Spec (.yaml)',
+      unity: 'Unity URP (.hlsl + .json)',
+      unreal: 'Unreal DataTable (.json)',
+      css: 'CSS Custom Properties (.css)',
     },
     exportCreateDelivery: 'Create clickable delivery record',
     exportRun: 'Export Selected',
@@ -315,6 +319,7 @@ export const en = {
   ...mediaEn,
   ...dailiesEn,
   ...p1En,
+  ...p2En,
 } as const
 
 type DeepStringify<T> = {

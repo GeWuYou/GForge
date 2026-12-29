@@ -171,6 +171,8 @@ function AppShellInner() {
     else if (location.pathname.includes('/audio')) navigate(`/w/${encoded}/audio`)
     else if (location.pathname.includes('/portraits')) navigate(`/w/${encoded}/portraits`)
     else if (location.pathname.includes('/media-qa')) navigate(`/w/${encoded}/media-qa`)
+    else if (location.pathname.includes('/tilesets')) navigate(`/w/${encoded}/tilesets`)
+    else if (location.pathname.includes('/typography')) navigate(`/w/${encoded}/typography`)
     else if (location.pathname.includes('/reviews')) navigate(`/w/${encoded}/reviews`)
     else navigate(`/w/${encoded}/palette`)
   }

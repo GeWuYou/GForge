@@ -12,6 +12,9 @@ export type RealtimeTopic =
   | 'audio'
   | 'portrait'
   | 'mediaqa'
+  | 'tileset'
+  | 'typography'
+  | 'snapshot'
   | 'delivery'
   | 'doctor'
   | 'plugins'
@@ -46,6 +49,9 @@ const VALID_TOPICS = new Set<RealtimeTopic>([
   'audio',
   'portrait',
   'mediaqa',
+  'tileset',
+  'typography',
+  'snapshot',
   'delivery',
   'doctor',
   'plugins',

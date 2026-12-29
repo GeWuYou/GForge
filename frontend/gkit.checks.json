@@ -8,7 +8,9 @@
     "src/modules/sprite/preview/",
     "src/modules/audio/preview/",
     "src/modules/portrait/preview/",
-    "src/modules/mediaqa/preview/"
+    "src/modules/mediaqa/preview/",
+    "src/modules/tileset/preview/",
+    "src/modules/typography/preview/"
   ],
   "ui": {
     "uiStorePath": "src/locales/index.ts",
@@ -27,7 +29,9 @@
       "src/modules/sprite/preview/",
       "src/modules/audio/preview/",
       "src/modules/portrait/preview/",
-      "src/modules/mediaqa/preview/"
+      "src/modules/mediaqa/preview/",
+      "src/modules/tileset/preview/",
+      "src/modules/typography/preview/"
     ]
   },
   "boundaries": {

@@ -65,15 +65,19 @@ type AudioPackDetail struct {
 type ExportAudioPackInput struct {
 	OutDir         string
 	SourcesDir     string
+	Target         string // godot | unity | unreal
+	TargetLUFS     float64
 	CreateDelivery bool
 }
 
-// ExportAudioPackResult summarizes written WAVs, audio_manifest.json, SOURCE.md provenance, and optional delivery.
+// ExportAudioPackResult summarizes written WAVs, audio_manifest.json, LUFS loudness report, SOURCE.md provenance, and optional delivery.
 type ExportAudioPackResult struct {
 	PackID         string                      `json:"packId"`
 	OutDir         string                      `json:"outDir"`
+	Target         string                      `json:"target,omitempty"`
 	ManifestPath   string                      `json:"manifestPath"`
 	ProvenancePath string                      `json:"provenancePath"`
+	Loudness       *audio.LoudnessReport       `json:"loudness,omitempty"`
 	Delivery       *store.DeliveryRecord       `json:"delivery,omitempty"`
 	Artifacts      []workspace.WrittenArtifact `json:"artifacts"`
 }
@@ -220,11 +224,27 @@ func (a *App) ExportAudioPack(ctx context.Context, slugOrPath, id string, in Exp
 	if err != nil {
 		return ExportAudioPackResult{}, err
 	}
+	target := strings.ToLower(strings.TrimSpace(in.Target))
+	if target == "" {
+		target = audio.TargetGodot
+	}
+	engineArts, loudReport, engErr := audio.CompileEngineArtifacts(spec, manifest, variants, target, in.TargetLUFS)
+	if engErr != nil {
+		return ExportAudioPackResult{}, engErr
+	}
+	if extraWritten, extraProv, wErr := workspace.WriteAudioEngineExports(ws.Path, outDir, spec.ID, engineArts); wErr == nil {
+		written = append(written, extraWritten...)
+		if extraProv != "" {
+			provPath = extraProv
+		}
+	}
 	res := ExportAudioPackResult{
 		PackID:         spec.ID,
 		OutDir:         outDir,
+		Target:         target,
 		ManifestPath:   manifestPath,
 		ProvenancePath: provPath,
+		Loudness:       &loudReport,
 		Artifacts:      written,
 	}
 	if in.CreateDelivery {

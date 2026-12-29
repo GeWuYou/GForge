@@ -14,6 +14,7 @@ import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { GateBadge } from '@/components/GateBadge'
+import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
@@ -33,6 +34,9 @@ const ALL_EXPORT_TARGETS: readonly ExportTarget[] = [
   'godot',
   'aseprite',
   'gframework',
+  'unity',
+  'unreal',
+  'css',
 ] as const
 
 export function ExportFeedbackPanel({
@@ -233,19 +237,30 @@ export function ExportFeedbackPanel({
       ) : null}
 
       {showFeedback ? (
-        <AssetReviewPanel
-          workspaceSlug={workspaceSlug}
-          domain="palette"
-          targetId={paletteId}
-          title={t.palette.feedbackTitle}
-          notesPlaceholder={t.palette.feedbackNotesPlaceholder}
-          feedback={feedback}
-          activeBiomeId={activeBiomeId}
-          invalidateKeys={[
-            ['palette', workspaceSlug, paletteId],
-            ['palettes', workspaceSlug],
-          ]}
-        />
+        <>
+          <SnapshotHistoryPanel
+            workspaceSlug={workspaceSlug}
+            domain="palette"
+            targetId={paletteId}
+            invalidateKeys={[
+              ['palette', workspaceSlug, paletteId],
+              ['palettes', workspaceSlug],
+            ]}
+          />
+          <AssetReviewPanel
+            workspaceSlug={workspaceSlug}
+            domain="palette"
+            targetId={paletteId}
+            title={t.palette.feedbackTitle}
+            notesPlaceholder={t.palette.feedbackNotesPlaceholder}
+            feedback={feedback}
+            activeBiomeId={activeBiomeId}
+            invalidateKeys={[
+              ['palette', workspaceSlug, paletteId],
+              ['palettes', workspaceSlug],
+            ]}
+          />
+        </>
       ) : null}
     </div>
   )

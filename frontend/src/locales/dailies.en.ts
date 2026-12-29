@@ -74,6 +74,8 @@ export const dailiesEn = {
       audio: 'Audio',
       portrait: 'Portrait',
       mediaqa: 'Media QA',
+      tileset: 'Tileset',
+      typography: 'Typography',
       sfx: 'SFX',
     },
     playAudio: 'Play audio',

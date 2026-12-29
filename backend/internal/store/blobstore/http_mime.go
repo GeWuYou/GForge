@@ -18,20 +18,16 @@ import (
 
 // HTTPStore is a remote proxy seam for cloud/remote blob storage.
 type HTTPStore struct {
-	uri    string
-	token  string
-	client *http.Client
+	uri       string
+	token     string
+	client    *http.Client
+	chunkSize int
 }
 
 var _ BlobStore = (*HTTPStore)(nil)
 
 // URI returns the remote blob store base URL.
 func (s *HTTPStore) URI() string { return s.uri }
-
-// Put is reserved for future remote blob upload.
-func (s *HTTPStore) Put(_ context.Context, _ []byte, _, _ string) (BlobMeta, error) {
-	return BlobMeta{}, domain.InvalidInputError("remote blob upload requires gforge sync (not enabled in local daemon)", nil)
-}
 
 // PutRef is unsupported on remote HTTP blob stores.
 func (s *HTTPStore) PutRef(_ context.Context, _, _, _ string) (BlobMeta, error) {

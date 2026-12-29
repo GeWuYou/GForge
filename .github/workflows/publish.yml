@@ -32,6 +32,8 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   resolve:
@@ -414,6 +416,14 @@ jobs:
         with:
           config: .github/cliff.toml
           args: --latest --strip header
+
+      - name: Attest release artifacts with keyless OIDC Sigstore provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist-release/*.tar.gz
+            dist-release/*.zip
+            dist-release/SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

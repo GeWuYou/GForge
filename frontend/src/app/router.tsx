@@ -10,6 +10,8 @@ import { PaletteLabPage } from '@/modules/palette/PaletteLabPage'
 import { PortraitLabPage } from '@/modules/portrait/PortraitLabPage'
 import { ReviewInboxPage } from '@/modules/reviews/ReviewInboxPage'
 import { SpriteSandboxPage } from '@/modules/sprite/SpriteSandboxPage'
+import { TilesetLabPage } from '@/modules/tileset/TilesetLabPage'
+import { TypographyLabPage } from '@/modules/typography/TypographyLabPage'
 import { UiChromeLabPage } from '@/modules/uichrome/UiChromeLabPage'
 import { AppShell } from './AppShell'
 import { useAppStore } from './store'
@@ -61,6 +63,10 @@ export function AppRouter() {
         <Route path="/w/:slug/media-qa" element={<MediaQaPage />} />
         <Route path="/w/:slug/media-qa/:id" element={<MediaQaPage />} />
         <Route path="/w/:slug/media-qa/:kind/:id" element={<MediaQaPage />} />
+        <Route path="/w/:slug/tilesets" element={<TilesetLabPage />} />
+        <Route path="/w/:slug/tilesets/:tilesetId" element={<TilesetLabPage />} />
+        <Route path="/w/:slug/typography" element={<TypographyLabPage />} />
+        <Route path="/w/:slug/typography/:typographyId" element={<TypographyLabPage />} />
         <Route path="/w/:slug/reviews" element={<ReviewInboxPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -148,8 +148,8 @@ func TestMCPProfilesAndAllToolsCatalog(t *testing.T) {
 	if err := json.Unmarshal(rawAll, &allResp); err != nil {
 		t.Fatalf("decode all tools/list: %v", err)
 	}
-	if len(allResp.Result.Tools) != 63 {
-		t.Fatalf("expected 63 deduplicated tools in --all-tools mode, got %d", len(allResp.Result.Tools))
+	if len(allResp.Result.Tools) != 73 {
+		t.Fatalf("expected 73 deduplicated tools in --all-tools mode, got %d", len(allResp.Result.Tools))
 	}
 
 	// Verify --profile jobs exposes gf_jobs / gf_job_status / gf_job_cancel and gf_audit(scope="workspace") works.

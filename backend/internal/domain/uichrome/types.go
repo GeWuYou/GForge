@@ -36,9 +36,12 @@ const (
 
 // Supported export target identifiers.
 const (
-	TargetPNG   = "png"
-	TargetGodot = "godot"
-	TargetAll   = "all"
+	TargetPNG    = "png"
+	TargetGodot  = "godot"
+	TargetUnity  = "unity"
+	TargetUnreal = "unreal"
+	TargetCSS    = "css"
+	TargetAll    = "all"
 )
 
 // DefaultBackdropHex is the default dark studio backdrop matching audit_ui_chrome.py (21, 23, 28).

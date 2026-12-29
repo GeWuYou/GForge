@@ -26,12 +26,17 @@ const (
 	KindTrailerProbe        = "trailer_probe"
 	KindTrailerContactSheet = "trailer_contact_sheet"
 	KindPluginExec          = "plugin_exec"
+	KindAsepriteExport      = "aseprite_export"
+	KindResvgRasterize      = "resvg_rasterize"
+	KindGodotHeadless       = "godot_headless"
+	KindBlenderRender       = "blender_render"
 )
 
 // IsValidKind reports whether kind is a supported async job kind.
 func IsValidKind(kind string) bool {
 	switch kind {
-	case KindAudioRender, KindUIBake, KindTrailerProbe, KindTrailerContactSheet, KindPluginExec:
+	case KindAudioRender, KindUIBake, KindTrailerProbe, KindTrailerContactSheet, KindPluginExec,
+		KindAsepriteExport, KindResvgRasterize, KindGodotHeadless, KindBlenderRender:
 		return true
 	default:
 		return false

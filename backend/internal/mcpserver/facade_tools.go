@@ -282,8 +282,12 @@ func (s *Server) toolFacadeAudit(ctx context.Context, rawArgs json.RawMessage) t
 		return resultOrErr(s.app.AuditVfxManifest(ctx, a.Workspace, a.ID))
 	case "trailer":
 		return resultOrErr(s.app.AuditTrailerManifest(ctx, a.Workspace, a.ID, app.AuditTrailerInput{}))
+	case "tileset":
+		return resultOrErr(s.app.AuditTileset(ctx, a.Workspace, a.ID))
+	case "typography":
+		return resultOrErr(s.app.AuditTypography(ctx, a.Workspace, a.ID))
 	default:
-		return errResult(fmt.Errorf("unsupported gf_audit domain %q (expected: palette|uichrome|sprite|audio|portrait|vfx|trailer or scope=workspace)", a.Domain))
+		return errResult(fmt.Errorf("unsupported gf_audit domain %q (expected: palette|uichrome|sprite|audio|portrait|vfx|trailer|tileset|typography or scope=workspace)", a.Domain))
 	}
 }
 
@@ -357,7 +361,7 @@ func (s *Server) toolFacadeSchema(ctx context.Context, rawArgs json.RawMessage) 
 	case "stores":
 		return okResult(map[string]any{
 			"reviewStores":  []string{"local://project", "repo://<rel-path>", "file://<path>", "dir://<path>", "sqlite://local", "http(s)://<remote>"},
-			"previewStores": []string{"cas://local", "repo://<rel-path>", "dir://<path>", "http(s)://<remote>"},
+			"previewStores": []string{"cas://local", "repo://<rel-path>", "dir://<path>", "s3://<bucket>[/prefix]", "http(s)://<remote>"},
 			"precedence":    []string{"CLI flag (--review-store / --preview-store)", "ENV (GFORGE_REVIEW_STORE / GFORGE_PREVIEW_STORE)", "workspace gforge.toml", "user config (~/.config/gforge/config.toml)", "default (local://project, cas://local)"},
 		})
 	case "schemas":

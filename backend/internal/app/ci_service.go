@@ -78,39 +78,7 @@ func (a *App) RunWorkspaceCI(ctx context.Context, slugOrPath string, opts CIOpti
 		return filepath.ToSlash(p)
 	}
 
-	findings := make([]CIFinding, 0)
-	assetsChecked := 0
-
-	if wantDomain(DomainPalette) {
-		n, f := a.ciCheckPalettes(ws.Path, relOf)
-		assetsChecked += n
-		findings = append(findings, f...)
-	}
-	if wantDomain(DomainUIChrome) {
-		n, f := a.ciCheckUIChromes(ws.Path, relOf)
-		assetsChecked += n
-		findings = append(findings, f...)
-	}
-	if wantDomain(DomainSprite) {
-		n, f := a.ciCheckSprites(ws.Path, relOf)
-		assetsChecked += n
-		findings = append(findings, f...)
-	}
-	if wantDomain(DomainAudio) {
-		n, f := a.ciCheckAudio(ctx, ws.Path, relOf)
-		assetsChecked += n
-		findings = append(findings, f...)
-	}
-	if wantDomain(DomainPortrait) {
-		n, f := a.ciCheckPortraits(ws.Path, relOf)
-		assetsChecked += n
-		findings = append(findings, f...)
-	}
-	if wantDomain(DomainMediaQA) {
-		n, f := a.ciCheckMediaQA(ctx, ws.Slug, ws.Path, relOf)
-		assetsChecked += n
-		findings = append(findings, f...)
-	}
+	assetsChecked, findings := a.runManagedDomainCIChecks(ctx, ws, relOf, wantDomain)
 
 	obsCatalog, _ := a.observeWorkspaceCached(ctx, ws.Path, "", true)
 	obsCount, obsFindings := ciCheckObserved(obsCatalog, wantDomain)

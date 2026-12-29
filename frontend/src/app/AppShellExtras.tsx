@@ -15,6 +15,7 @@ import {
   Clapperboard,
   FileCheck2,
   Film,
+  Grid3x3,
   Inbox,
   Keyboard,
   Layers,
@@ -22,6 +23,7 @@ import {
   ListChecks,
   Palette,
   ScanFace,
+  Type,
   Volume2,
 } from 'lucide-react'
 import { AppBadge } from '@/components/AppBadge'
@@ -115,6 +117,8 @@ export interface StudioRouteLinks {
   audioHref: string
   portraitHref: string
   mediaQaHref: string
+  tilesetHref: string
+  typographyHref: string
   reviewsHref: string
 }
 
@@ -127,6 +131,8 @@ export function buildStudioRouteLinks(encodedSlug: string): StudioRouteLinks {
     audioHref: encodedSlug ? `/w/${encodedSlug}/audio` : '/doctor',
     portraitHref: encodedSlug ? `/w/${encodedSlug}/portraits` : '/doctor',
     mediaQaHref: encodedSlug ? `/w/${encodedSlug}/media-qa` : '/doctor',
+    tilesetHref: encodedSlug ? `/w/${encodedSlug}/tilesets` : '/doctor',
+    typographyHref: encodedSlug ? `/w/${encodedSlug}/typography` : '/doctor',
     reviewsHref: encodedSlug ? `/w/${encodedSlug}/reviews` : '/doctor',
   }
 }
@@ -141,6 +147,8 @@ export function deriveStudioRouteMeta(
   if (pathname.includes('/audio')) return { label: t.nav.audio, domain: 'audio' }
   if (pathname.includes('/portraits')) return { label: t.nav.portraits, domain: 'portrait' }
   if (pathname.includes('/media-qa')) return { label: t.nav.mediaQa, domain: 'mediaqa' }
+  if (pathname.includes('/tilesets')) return { label: t.p2.navTilesets, domain: 'tileset' }
+  if (pathname.includes('/typography')) return { label: t.p2.navTypography, domain: 'typography' }
   if (pathname.includes('/reviews')) return { label: t.nav.reviews, domain: 'reviews' }
   if (pathname.includes('/palette')) return { label: t.nav.palette, domain: 'palette' }
   return { label: t.nav.doctor, domain: 'doctor' }
@@ -181,6 +189,8 @@ export function buildStudioNavGroups(
         { id: 'audio', to: links.audioHref, label: t.nav.audio, icon: Volume2 },
         { id: 'portraits', to: links.portraitHref, label: t.nav.portraits, icon: ScanFace },
         { id: 'mediaqa', to: links.mediaQaHref, label: t.nav.mediaQa, icon: Clapperboard },
+        { id: 'tilesets', to: links.tilesetHref, label: t.p2.navTilesets, icon: Grid3x3 },
+        { id: 'typography', to: links.typographyHref, label: t.p2.navTypography, icon: Type },
       ],
     },
     {

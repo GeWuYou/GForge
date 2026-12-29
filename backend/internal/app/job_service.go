@@ -26,6 +26,7 @@ func (a *App) initJobRunner() {
 	runner.Register(jobs.KindTrailerProbe, a.execTrailerProbeJob)
 	runner.Register(jobs.KindTrailerContactSheet, a.execTrailerContactSheetJob)
 	runner.Register(jobs.KindPluginExec, a.execPluginJob)
+	a.registerToolAdapterJobs(runner)
 	a.jobRunner = runner
 }
 
