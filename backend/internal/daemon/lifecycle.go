@@ -22,12 +22,21 @@ const (
 	lifecyclePollInterval = 100 * time.Millisecond
 )
 
+// SecurityOptions carries daemon HTTP security configuration across process starts and restart handoffs.
+// BearerToken is always forwarded via GFORGE_BEARER_TOKEN in process env, never in argv.
+type SecurityOptions struct {
+	Mode           string
+	BearerToken    string
+	AllowedOrigins []string
+}
+
 // StartOptions configures starting a detached GForge Studio daemon process.
 type StartOptions struct {
 	ExecutablePath string
 	Host           string
 	Port           int
 	Paths          Paths
+	Security       SecurityOptions
 	StartupTimeout time.Duration
 	Client         *Client
 }
@@ -77,7 +86,9 @@ func Start(ctx context.Context, opts StartOptions) (State, error) {
 		"--data-dir", opts.Paths.DataDir,
 		"--state-dir", opts.Paths.StateDir,
 	}
+	args = appendSecurityArgs(args, opts.Security)
 	cmd := exec.Command(exePath, args...) //nolint:noctx // detached daemon intentionally outlives start ctx
+	cmd.Env = BuildRestartHandoffEnv(os.Environ(), opts.Security)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	ConfigureDetached(cmd)
@@ -94,9 +105,70 @@ func Start(ctx context.Context, opts StartOptions) (State, error) {
 	return waitForDaemonReady(ctx, client, opts, childPID, baseURL)
 }
 
+// BuildRestartHandoffArgs builds the CLI argv for a replacement daemon handoff,
+// preserving --security-mode and --allowed-origins while never exposing bearer tokens on argv.
+func BuildRestartHandoffArgs(host string, port int, paths Paths, waitPID int, sec SecurityOptions) []string {
+	paths = ensurePaths(paths)
+	if strings.TrimSpace(host) == "" {
+		host = DefaultHost
+	}
+	if port <= 0 {
+		port = DefaultPort
+	}
+	args := []string{
+		"daemon", "run",
+		"--foreground",
+		"--wait-pid", strconv.Itoa(waitPID),
+		"--host", host,
+		"--port", strconv.Itoa(port),
+		"--data-dir", paths.DataDir,
+		"--state-dir", paths.StateDir,
+	}
+	return appendSecurityArgs(args, sec)
+}
+
+func appendSecurityArgs(args []string, sec SecurityOptions) []string {
+	if mode := strings.ToLower(strings.TrimSpace(sec.Mode)); mode != "" {
+		args = append(args, "--security-mode", mode)
+	}
+	var cleanedOrigins []string
+	for _, origin := range sec.AllowedOrigins {
+		if trimmed := strings.TrimSpace(origin); trimmed != "" {
+			cleanedOrigins = append(cleanedOrigins, trimmed)
+		}
+	}
+	if len(cleanedOrigins) > 0 {
+		args = append(args, "--allowed-origins", strings.Join(cleanedOrigins, ","))
+	}
+	return args
+}
+
+// BuildRestartHandoffEnv builds the child environment for a replacement daemon handoff,
+// forwarding GFORGE_BEARER_TOKEN strictly via environment variable (never argv).
+func BuildRestartHandoffEnv(baseEnv []string, sec SecurityOptions) []string {
+	token := strings.TrimSpace(sec.BearerToken)
+	if token == "" {
+		return append([]string(nil), baseEnv...)
+	}
+	out := make([]string, 0, len(baseEnv)+1)
+	replaced := false
+	for _, kv := range baseEnv {
+		if key, _, ok := strings.Cut(kv, "="); ok && key == "GFORGE_BEARER_TOKEN" {
+			out = append(out, "GFORGE_BEARER_TOKEN="+token)
+			replaced = true
+			continue
+		}
+		out = append(out, kv)
+	}
+	if !replaced {
+		out = append(out, "GFORGE_BEARER_TOKEN="+token)
+	}
+	return out
+}
+
 // SpawnRestartHandoff launches a detached replacement daemon that waits for waitPID to exit
-// before binding host:port. Used for seamless self-update restarts outside systemd.
-func SpawnRestartHandoff(exePath, host string, port int, paths Paths, waitPID int) error {
+// before binding host:port, preserving security mode, allowed origins, and bearer token via env.
+func SpawnRestartHandoff(exePath, host string, port int, paths Paths, waitPID int, sec SecurityOptions) error {
 	paths = ensurePaths(paths)
 	if strings.TrimSpace(host) == "" {
 		host = DefaultHost
@@ -122,16 +194,9 @@ func SpawnRestartHandoff(exePath, host string, port int, paths Paths, waitPID in
 	if err != nil {
 		return fmt.Errorf("open daemon log file %s: %w", paths.LogFile, err)
 	}
-	args := []string{
-		"daemon", "run",
-		"--foreground",
-		"--wait-pid", strconv.Itoa(waitPID),
-		"--host", host,
-		"--port", strconv.Itoa(port),
-		"--data-dir", paths.DataDir,
-		"--state-dir", paths.StateDir,
-	}
+	args := BuildRestartHandoffArgs(host, port, paths, waitPID, sec)
 	cmd := exec.Command(exe, args...) //nolint:noctx // detached replacement daemon outlives current process
+	cmd.Env = BuildRestartHandoffEnv(os.Environ(), sec)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	ConfigureDetached(cmd)

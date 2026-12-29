@@ -6,6 +6,8 @@ package blobstore
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"mime"
@@ -47,7 +49,7 @@ func (s *HTTPStore) Stat(ctx context.Context, shaHex string) (BlobMeta, bool, er
 	if s.token != "" {
 		req.Header.Set("Authorization", "Bearer "+s.token)
 	}
-	resp, err := s.client.Do(req)
+	resp, err := s.httpClient().Do(req)
 	if err != nil {
 		return BlobMeta{}, false, err
 	}
@@ -79,7 +81,7 @@ func (s *HTTPStore) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser,
 	if s.token != "" {
 		req.Header.Set("Authorization", "Bearer "+s.token)
 	}
-	resp, err := s.client.Do(req)
+	resp, err := s.httpClient().Do(req)
 	if err != nil {
 		return nil, BlobMeta{}, err
 	}
@@ -96,6 +98,11 @@ func (s *HTTPStore) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser,
 	}
 	if int64(len(data)) > maxHTTPBlobBytes {
 		return nil, BlobMeta{}, domain.InvalidInputError(fmt.Sprintf("remote blob %s exceeds %d byte limit", clean, maxHTTPBlobBytes), nil)
+	}
+	sum := sha256.Sum256(data)
+	actual := hex.EncodeToString(sum[:])
+	if !strings.EqualFold(actual, clean) {
+		return nil, BlobMeta{}, domain.ConflictError(fmt.Sprintf("remote blob %s sha256 mismatch (got %s)", clean, actual), nil)
 	}
 	mt := resp.Header.Get("Content-Type")
 	if mt == "" {

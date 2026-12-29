@@ -110,4 +110,30 @@ func TestP2CLICommands(t *testing.T) {
 	}
 	packFile, _ := packRes["outPath"].(string)
 	_ = run("pack", "merge", "--workspace", wsDir, "--strategy", "strictest", packFile)
+
+	// 7. Local `gforge job run` without --server defaults to waiting for terminal state
+	// and rejects explicit --wait=false instead of cancelling immediately on exit.
+	if _, err := application.CreateSampleUIChrome(ctx, wsDir, "hud-job", "HUD Job", "", ""); err != nil {
+		t.Fatalf("CreateSampleUIChrome: %v", err)
+	}
+	jobOut := run("job", "run", "--workspace", wsDir, "--kind", "ui_bake", "--target", "hud-job")
+	var jobRes map[string]any
+	if err := json.Unmarshal([]byte(jobOut), &jobRes); err != nil {
+		t.Fatalf("job run json: %v", err)
+	}
+	if jobRes["status"] != "succeeded" {
+		t.Fatalf("expected local job run without --wait to wait until succeeded, got %+v", jobRes)
+	}
+	var out2, err2 bytes.Buffer
+	rtDetach := &Runtime{
+		App:     application,
+		Build:   app.BuildInfo{Version: "0.12.0"},
+		Paths:   paths,
+		Stdout:  &out2,
+		Stderr:  &err2,
+		JSONOut: true,
+	}
+	if err := DispatchCommand(ctx, rtDetach, []string{"job", "run", "--workspace", wsDir, "--kind", "ui_bake", "--target", "hud-job", "--wait=false"}); err == nil {
+		t.Fatal("expected local job run with --wait=false to return an explicit error")
+	}
 }

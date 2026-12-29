@@ -63,9 +63,14 @@ func WithStrictSlugLookup(ctx context.Context) context.Context {
 	return context.WithValue(ctx, strictSlugLookupKey{}, true)
 }
 
-func isStrictSlugLookup(ctx context.Context) bool {
+// IsStrictSlugLookup reports whether ctx enforces strict slug-only lookup and HTTP/MCP safety guards.
+func IsStrictSlugLookup(ctx context.Context) bool {
 	v, _ := ctx.Value(strictSlugLookupKey{}).(bool)
 	return v
+}
+
+func isStrictSlugLookup(ctx context.Context) bool {
+	return IsStrictSlugLookup(ctx)
 }
 
 // App coordinates all GForge domain operations across CLI, MCP, and Studio HTTP surfaces.
@@ -179,7 +184,7 @@ func (a *App) PublishScoped(ctx context.Context, scope realtime.ScopedScope, top
 }
 
 // OpenReviewStore opens the active pluggable ReviewStore for a project using strict URI precedence.
-func (a *App) OpenReviewStore(projectID, wsPath, explicitURI string) (reviewstore.ReviewStore, string, error) {
+func (a *App) OpenReviewStore(ctx context.Context, projectID, wsPath, explicitURI string) (reviewstore.ReviewStore, string, error) {
 	wsURI := ""
 	if cfg, err := workspace.LoadConfig(wsPath); err == nil && cfg.Review != nil {
 		wsURI = cfg.Review.Store
@@ -188,6 +193,9 @@ func (a *App) OpenReviewStore(projectID, wsPath, explicitURI string) (reviewstor
 		ExplicitURI:  explicitURI,
 		WorkspaceURI: wsURI,
 	})
+	if err := validateStoreURIForContext(ctx, uri); err != nil {
+		return nil, uri, err
+	}
 	rs, err := reviewstore.Open(reviewstore.OpenOptions{
 		URI:           uri,
 		ProjectID:     projectID,
@@ -202,7 +210,7 @@ func (a *App) OpenReviewStore(projectID, wsPath, explicitURI string) (reviewstor
 }
 
 // OpenBlobStore opens the active pluggable BlobStore/PreviewStore using strict URI precedence.
-func (a *App) OpenBlobStore(wsPath, explicitURI string) (blobstore.BlobStore, string, error) {
+func (a *App) OpenBlobStore(ctx context.Context, wsPath, explicitURI string) (blobstore.BlobStore, string, error) {
 	wsURI := ""
 	if cfg, err := workspace.LoadConfig(wsPath); err == nil && cfg.Preview != nil {
 		wsURI = cfg.Preview.Store
@@ -211,6 +219,9 @@ func (a *App) OpenBlobStore(wsPath, explicitURI string) (blobstore.BlobStore, st
 		ExplicitURI:  explicitURI,
 		WorkspaceURI: wsURI,
 	})
+	if err := validateStoreURIForContext(ctx, uri); err != nil {
+		return nil, uri, err
+	}
 	bs, err := blobstore.Open(blobstore.OpenOptions{
 		URI:           uri,
 		WorkspaceRoot: wsPath,
@@ -225,7 +236,7 @@ func (a *App) OpenBlobStore(wsPath, explicitURI string) (blobstore.BlobStore, st
 // PutWorkspaceBlob stores preview bytes into the workspace BlobStore and returns its relative URL & metadata.
 // When the content-addressed blob already exists, it reuses the existing metadata without triggering a disk fsync.
 func (a *App) PutWorkspaceBlob(ctx context.Context, slug, wsPath string, data []byte, filename, mimeType string) (string, blobstore.BlobMeta) {
-	bs, _, err := a.OpenBlobStore(wsPath, "")
+	bs, _, err := a.OpenBlobStore(ctx, wsPath, "")
 	if err != nil {
 		return "", blobstore.BlobMeta{}
 	}
@@ -242,7 +253,7 @@ func (a *App) PutWorkspaceBlob(ctx context.Context, slug, wsPath string, data []
 }
 
 func blobPreviewURL(slug, ref, storeURI string) string {
-	u := fmt.Sprintf("/api/v1/workspaces/%s/blobs/%s", slug, ref)
+	u := fmt.Sprintf("/api/v1/workspaces/%s/blobs/%s", url.PathEscape(slug), ref)
 	if strings.TrimSpace(storeURI) != "" && storeURI != blobstore.DefaultURI {
 		u += "?store=" + url.QueryEscape(storeURI)
 	}
@@ -250,7 +261,12 @@ func blobPreviewURL(slug, ref, storeURI string) string {
 }
 
 func headBlobPreviewURL(slug, relPath string) string {
-	return fmt.Sprintf("/api/v1/workspaces/%s/blobs/head/%s", slug, strings.TrimPrefix(filepath.ToSlash(relPath), "/"))
+	clean := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(relPath)), "/")
+	parts := strings.Split(clean, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	return fmt.Sprintf("/api/v1/workspaces/%s/blobs/head/%s", url.PathEscape(slug), strings.Join(parts, "/"))
 }
 
 // RelativeStudioPath builds a transport-independent relative Studio route path (cloud-ready seam).

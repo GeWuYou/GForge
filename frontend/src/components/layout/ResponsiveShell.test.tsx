@@ -1,6 +1,6 @@
 import { AppSelect, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { Film } from 'lucide-react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -161,6 +161,83 @@ describe('ResponsiveShell components', () => {
     const zenButton = screen.getByRole('button', { name: /Zen Mode/i })
     fireEvent.click(zenButton)
     expect(useAppStore.getState().zenMode).toBe(true)
+  })
+
+  it('StudioLabShell exposes PanelLeft/PanelRight toggles at 1280px and auto-opens left rail on resize >= 1440px', () => {
+    let currentWidth = 1280
+    const listeners = new Map<string, Set<(e: MediaQueryListEvent) => void>>()
+    const evalQuery = (query: string, w: number) => {
+      const minMatch = /min-width:\s*(\d+)px/.exec(query)
+      const maxMatch = /max-width:\s*(\d+)px/.exec(query)
+      const minOk = minMatch ? w >= Number(minMatch[1]) : true
+      const maxOk = maxMatch ? w <= Number(maxMatch[1]) : true
+      return minOk && maxOk
+    }
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        get matches() {
+          return evalQuery(query, currentWidth)
+        },
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: (_type: string, cb: (e: MediaQueryListEvent) => void) => {
+          const set = listeners.get(query) ?? new Set()
+          set.add(cb)
+          listeners.set(query, set)
+        },
+        removeEventListener: (_type: string, cb: (e: MediaQueryListEvent) => void) => {
+          listeners.get(query)?.delete(cb)
+        },
+        dispatchEvent: vi.fn(),
+      })),
+    })
+
+    render(
+      <WorkbenchUiProvider locale="en">
+        <StudioLabShell
+          title="Audio Lab"
+          icon={Film}
+          isEmpty={false}
+          emptyState={<div />}
+          sidebar={<div data-testid="left-rail-content">Left Rail</div>}
+          stage={<div data-testid="stage-content">Stage</div>}
+          wideInspector={<div data-testid="right-inspector-content">Right Inspector</div>}
+        />
+      </WorkbenchUiProvider>,
+    )
+
+    const leftToggle = screen.getByRole('button', { name: /Toggle Left Panel/i })
+    const rightToggle = screen.getByRole('button', { name: /Toggle Right Inspector/i })
+    expect(leftToggle).toHaveAttribute('aria-pressed', 'false')
+    expect(rightToggle).toHaveAttribute('aria-pressed', 'true')
+
+    // User can open the left rail on 1024-1439px viewports.
+    fireEvent.click(leftToggle)
+    expect(leftToggle).toHaveAttribute('aria-pressed', 'true')
+
+    // User can close it back and toggle right inspector.
+    fireEvent.click(leftToggle)
+    expect(leftToggle).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(rightToggle)
+    expect(rightToggle).toHaveAttribute('aria-pressed', 'false')
+
+    // Resizing from 1280px across 1440px automatically opens the left rail.
+    act(() => {
+      currentWidth = 1520
+      for (const [q, cbs] of listeners.entries()) {
+        const matches = evalQuery(q, currentWidth)
+        for (const cb of cbs) {
+          cb({ matches, media: q } as MediaQueryListEvent)
+        }
+      }
+    })
+    expect(screen.getByRole('button', { name: /Toggle Left Panel/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('AppShell route transition keeps collapsed sidebar and renders Overview + 6 Studio Labs', async () => {

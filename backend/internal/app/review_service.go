@@ -205,7 +205,10 @@ func (a *App) computeReviewSummaryAndCounts(ctx context.Context, ws store.Worksp
 }
 
 func (a *App) collectAllWorkspaceReviewItems(ctx context.Context, ws store.WorkspaceRecord, domFilter, reviewStoreURI string, forceRefresh bool) (string, []ReviewItem, []string, error) {
-	_, resolvedStoreURI, _ := a.OpenReviewStore(ws.Slug, ws.Path, reviewStoreURI)
+	_, resolvedStoreURI, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, reviewStoreURI)
+	if err != nil {
+		return "", nil, nil, err
+	}
 	revMap := a.loadReviewMap(ctx, ws, reviewStoreURI)
 	base := a.StudioBaseURL(ctx)
 
@@ -318,7 +321,7 @@ func (a *App) SaveAssetFeedbackWithOptions(ctx context.Context, slugOrPath, doma
 		}
 	}
 
-	rs, storeURI, err := a.OpenReviewStore(ws.Slug, ws.Path, opts.ReviewStoreURI)
+	rs, storeURI, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, opts.ReviewStoreURI)
 	if err != nil {
 		return AssetFeedback{}, err
 	}
@@ -389,7 +392,7 @@ func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, ite
 	if err != nil {
 		return nil, err
 	}
-	rs, storeURI, err := a.OpenReviewStore(ws.Slug, ws.Path, reviewStoreURI)
+	rs, storeURI, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, reviewStoreURI)
 	if err != nil {
 		return nil, err
 	}

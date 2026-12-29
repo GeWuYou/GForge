@@ -28,10 +28,11 @@ const (
 
 // Options configures a Runner worker pool.
 type Options struct {
-	Workers        int
-	QueueSize      int
-	DefaultTimeout time.Duration
-	MaxTimeout     time.Duration
+	Workers           int
+	QueueSize         int
+	DefaultTimeout    time.Duration
+	MaxTimeout        time.Duration
+	WithStrictContext func(context.Context) context.Context
 }
 
 type queuedTask struct {
@@ -45,6 +46,7 @@ type Runner struct {
 	broker         *realtime.Broker
 	defaultTimeout time.Duration
 	maxTimeout     time.Duration
+	withStrictCtx  func(context.Context) context.Context
 
 	mu        sync.Mutex
 	closed    bool
@@ -83,6 +85,7 @@ func NewRunner(st store.Store, broker *realtime.Broker, opts Options) *Runner {
 		broker:         broker,
 		defaultTimeout: defTimeout,
 		maxTimeout:     maxTimeout,
+		withStrictCtx:  opts.WithStrictContext,
 		executors:      make(map[string]Executor),
 		cancels:        make(map[string]context.CancelFunc),
 		cancelled:      make(map[string]bool),
@@ -91,6 +94,7 @@ func NewRunner(st store.Store, broker *realtime.Broker, opts Options) *Runner {
 		baseCancel:     cancel,
 		queue:          make(chan queuedTask, qSize),
 	}
+	r.reconcileOrphanedJobs()
 	for i := 0; i < workers; i++ {
 		r.wg.Add(1)
 		go r.workerLoop()
@@ -139,6 +143,8 @@ func (r *Runner) Submit(ctx context.Context, req SubmitRequest) (Job, error) {
 	rec, err := r.store.CreateJob(ctx, store.JobRecord{
 		WorkspaceSlug: req.WorkspaceSlug,
 		Kind:          req.Kind,
+		TargetID:      req.TargetID,
+		ParamsJSON:    marshalScrubbedParams(req.Params),
 		Status:        StatusQueued,
 		ProgressPct:   0,
 		Message:       "queued",
@@ -201,7 +207,7 @@ func (r *Runner) List(ctx context.Context, workspaceSlug, status string, limit i
 	return out, nil
 }
 
-// Cancel cancels a queued or running job and persists its cancelled state.
+// Cancel cancels a queued or running job and persists its cancelled state atomically under r.mu.
 func (r *Runner) Cancel(ctx context.Context, id string) (Job, error) {
 	cleanID := strings.TrimSpace(id)
 	if cleanID == "" {
@@ -210,36 +216,46 @@ func (r *Runner) Cancel(ctx context.Context, id string) (Job, error) {
 	if r.store == nil {
 		return Job{}, domain.InvalidInputError("job store is unavailable", nil)
 	}
-	rec, err := r.store.GetJob(ctx, cleanID)
-	if err != nil {
-		return Job{}, err
+
+	r.mu.Lock()
+	rec, cached := r.records[cleanID]
+	if !cached {
+		loaded, err := r.store.GetJob(ctx, cleanID)
+		if err != nil {
+			r.mu.Unlock()
+			return Job{}, err
+		}
+		rec = loaded
 	}
 	if IsTerminalStatus(rec.Status) {
+		delete(r.records, cleanID)
+		r.mu.Unlock()
 		return recordToJob(rec), nil
 	}
 
-	r.mu.Lock()
-	r.cancelled[cleanID] = true
 	cancelFn := r.cancels[cleanID]
-	if cached, ok := r.records[cleanID]; ok {
-		rec = cached
-	}
 	now := time.Now().UTC()
 	rec.Status = StatusCancelled
 	rec.Message = "cancelled"
 	rec.Error = "cancelled by user"
 	rec.FinishedAt = &now
 	rec.LogsJSON = appendLogJSON(rec.LogsJSON, fmt.Sprintf("[%s] cancelled", now.Format(time.RFC3339)))
-	r.records[cleanID] = rec
-	r.mu.Unlock()
 
-	if cancelFn != nil {
-		cancelFn()
-	}
 	updated, err := r.store.UpdateJob(ctx, rec)
 	if err != nil {
+		r.mu.Unlock()
 		return Job{}, err
 	}
+	delete(r.records, cleanID)
+	delete(r.cancels, cleanID)
+	if updated.Status == StatusCancelled {
+		r.cancelled[cleanID] = true
+		if cancelFn != nil {
+			cancelFn()
+		}
+	}
+	r.mu.Unlock()
+
 	r.publishJobEvent(updated.WorkspaceSlug, updated.ID)
 	return recordToJob(updated), nil
 }
@@ -298,6 +314,9 @@ func (r *Runner) executeTask(task queuedTask) {
 	timeout := r.resolveTimeout(task.req.TimeoutSec)
 	jobCtx, cancel := context.WithTimeout(r.baseCtx, timeout)
 	defer cancel()
+	if task.req.StrictOrigin && r.withStrictCtx != nil {
+		jobCtx = r.withStrictCtx(jobCtx)
+	}
 
 	now := time.Now().UTC()
 	r.mu.Lock()
@@ -313,15 +332,21 @@ func (r *Runner) executeTask(task queuedTask) {
 	rec.Message = "running"
 	rec.StartedAt = &now
 	rec.LogsJSON = appendLogJSON(rec.LogsJSON, fmt.Sprintf("[%s] started %s (timeout=%s)", now.Format(time.RFC3339), task.req.Kind, timeout))
-	r.records[task.jobID] = rec
+	updated := r.persistRecordLocked(rec)
+	if IsTerminalStatus(updated.Status) {
+		delete(r.cancels, task.jobID)
+		delete(r.records, task.jobID)
+		r.mu.Unlock()
+		return
+	}
+	r.records[task.jobID] = updated
 	r.mu.Unlock()
 
-	r.persistRecord(rec)
-	r.publishJobEvent(rec.WorkspaceSlug, rec.ID)
+	r.publishJobEvent(updated.WorkspaceSlug, updated.ID)
 
 	handle := &Handle{runner: r, jobID: task.jobID}
 	result, execErr := execFn(jobCtx, task.req, handle)
-	r.finishTask(task.jobID, rec, result, execErr)
+	r.finishTask(task.jobID, updated, result, execErr)
 }
 
 func (r *Runner) finishTask(jobID string, fallbackRec store.JobRecord, result any, execErr error) {
@@ -330,12 +355,19 @@ func (r *Runner) finishTask(jobID string, fallbackRec store.JobRecord, result an
 	delete(r.cancels, jobID)
 	wasCancelled := r.cancelled[jobID]
 	delete(r.cancelled, jobID)
-	rec := fallbackRec
-	if latest, exists := r.records[jobID]; exists {
-		rec = latest
+	rec, exists := r.records[jobID]
+	if !exists {
+		if wasCancelled {
+			r.mu.Unlock()
+			return
+		}
+		rec = fallbackRec
 	}
 	delete(r.records, jobID)
-	r.mu.Unlock()
+	if IsTerminalStatus(rec.Status) {
+		r.mu.Unlock()
+		return
+	}
 
 	rec.FinishedAt = &finished
 	switch {
@@ -364,8 +396,10 @@ func (r *Runner) finishTask(jobID string, fallbackRec store.JobRecord, result an
 		rec.LogsJSON = appendLogJSON(rec.LogsJSON, fmt.Sprintf("[%s] succeeded", finished.Format(time.RFC3339)))
 	}
 
-	r.persistRecord(rec)
-	r.publishJobEvent(rec.WorkspaceSlug, rec.ID)
+	persisted := r.persistRecordLocked(rec)
+	r.mu.Unlock()
+
+	r.publishJobEvent(persisted.WorkspaceSlug, persisted.ID)
 }
 
 func (r *Runner) resolveTimeout(requestedSec int) time.Duration {
@@ -383,7 +417,7 @@ func (r *Runner) updateProgress(jobID string, pct int, msg string) {
 	clamped := min(max(pct, 0), 100)
 	r.mu.Lock()
 	rec, ok := r.records[jobID]
-	if !ok || IsTerminalStatus(rec.Status) {
+	if !ok || IsTerminalStatus(rec.Status) || r.cancelled[jobID] {
 		r.mu.Unlock()
 		return
 	}
@@ -391,11 +425,15 @@ func (r *Runner) updateProgress(jobID string, pct int, msg string) {
 	if trimmed := strings.TrimSpace(msg); trimmed != "" {
 		rec.Message = trimmed
 	}
-	r.records[jobID] = rec
+	persisted := r.persistRecordLocked(rec)
+	if IsTerminalStatus(persisted.Status) {
+		delete(r.records, jobID)
+	} else {
+		r.records[jobID] = persisted
+	}
 	r.mu.Unlock()
 
-	r.persistRecord(rec)
-	r.publishJobEvent(rec.WorkspaceSlug, rec.ID)
+	r.publishJobEvent(persisted.WorkspaceSlug, persisted.ID)
 }
 
 func (r *Runner) appendLog(jobID, line string) {
@@ -405,25 +443,33 @@ func (r *Runner) appendLog(jobID, line string) {
 	}
 	r.mu.Lock()
 	rec, ok := r.records[jobID]
-	if !ok || IsTerminalStatus(rec.Status) {
+	if !ok || IsTerminalStatus(rec.Status) || r.cancelled[jobID] {
 		r.mu.Unlock()
 		return
 	}
 	rec.LogsJSON = appendLogJSON(rec.LogsJSON, fmt.Sprintf("[%s] %s", time.Now().UTC().Format(time.RFC3339), trimmed))
-	r.records[jobID] = rec
+	persisted := r.persistRecordLocked(rec)
+	if IsTerminalStatus(persisted.Status) {
+		delete(r.records, jobID)
+	} else {
+		r.records[jobID] = persisted
+	}
 	r.mu.Unlock()
 
-	r.persistRecord(rec)
-	r.publishJobEvent(rec.WorkspaceSlug, rec.ID)
+	r.publishJobEvent(persisted.WorkspaceSlug, persisted.ID)
 }
 
-func (r *Runner) persistRecord(rec store.JobRecord) {
+func (r *Runner) persistRecordLocked(rec store.JobRecord) store.JobRecord {
 	if r.store == nil {
-		return
+		return rec
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), jobStoreOpTimeoutSec*time.Second)
 	defer cancel()
-	_, _ = r.store.UpdateJob(ctx, rec)
+	updated, err := r.store.UpdateJob(ctx, rec)
+	if err != nil {
+		return rec
+	}
+	return updated
 }
 
 func (r *Runner) publishJobEvent(slug, jobID string) {
@@ -436,48 +482,4 @@ func (r *Runner) publishJobEvent(slug, jobID string) {
 		Domain:        "job",
 		TargetID:      jobID,
 	}, realtime.TopicJob)
-}
-
-func appendLogJSON(existingJSON, line string) string {
-	var logs []string
-	if strings.TrimSpace(existingJSON) != "" {
-		_ = json.Unmarshal([]byte(existingJSON), &logs)
-	}
-	logs = append(logs, line)
-	if len(logs) > maxJobLogLines {
-		logs = logs[len(logs)-maxJobLogLines:]
-	}
-	raw, err := json.Marshal(logs)
-	if err != nil {
-		return "[]"
-	}
-	return string(raw)
-}
-
-func recordToJob(rec store.JobRecord) Job {
-	var logs []string
-	if strings.TrimSpace(rec.LogsJSON) != "" {
-		_ = json.Unmarshal([]byte(rec.LogsJSON), &logs)
-	}
-	if logs == nil {
-		logs = []string{}
-	}
-	var result any
-	if strings.TrimSpace(rec.ResultJSON) != "" {
-		_ = json.Unmarshal([]byte(rec.ResultJSON), &result)
-	}
-	return Job{
-		ID:            rec.ID,
-		WorkspaceSlug: rec.WorkspaceSlug,
-		Kind:          rec.Kind,
-		Status:        rec.Status,
-		ProgressPct:   rec.ProgressPct,
-		Message:       rec.Message,
-		Result:        result,
-		Error:         rec.Error,
-		Logs:          logs,
-		CreatedAt:     rec.CreatedAt,
-		StartedAt:     rec.StartedAt,
-		FinishedAt:    rec.FinishedAt,
-	}
 }

@@ -20,7 +20,9 @@ import (
 )
 
 func (a *App) initJobRunner() {
-	runner := jobs.NewRunner(a.store, a.broker, jobs.Options{})
+	runner := jobs.NewRunner(a.store, a.broker, jobs.Options{
+		WithStrictContext: WithStrictSlugLookup,
+	})
 	runner.Register(jobs.KindAudioRender, a.execAudioRenderJob)
 	runner.Register(jobs.KindUIBake, a.execUIBakeJob)
 	runner.Register(jobs.KindTrailerProbe, a.execTrailerProbeJob)
@@ -56,6 +58,9 @@ func (a *App) SubmitJob(ctx context.Context, slugOrPath string, req jobs.SubmitR
 		return jobs.Job{}, err
 	}
 	req.WorkspaceSlug = ws.Slug
+	if IsStrictSlugLookup(ctx) {
+		req.StrictOrigin = true
+	}
 	return a.jobRunner.Submit(ctx, req)
 }
 
@@ -88,6 +93,18 @@ func (a *App) execAudioRenderJob(ctx context.Context, req jobs.SubmitRequest, h 
 	h.ReportProgress(35, fmt.Sprintf("rendering %d audio cue(s)", len(spec.Cues)))
 	outDir := paramString(req.Params, "outDir")
 	sourcesDir := paramString(req.Params, "sourcesDir")
+	if sourcesDir != "" {
+		safeSrc, pErr := workspace.ResolveSafePath(ws.Path, sourcesDir)
+		if pErr != nil {
+			return nil, pErr
+		}
+		sourcesDir = safeSrc
+	}
+	if outDir != "" {
+		if _, pErr := workspace.ResolveSafePath(ws.Path, outDir); pErr != nil {
+			return nil, pErr
+		}
+	}
 	if outDir != "" || paramBool(req.Params, "export") {
 		res, expErr := a.ExportAudioPack(ctx, ws.Slug, packID, ExportAudioPackInput{
 			OutDir:         outDir,
@@ -102,7 +119,11 @@ func (a *App) execAudioRenderJob(ctx context.Context, req jobs.SubmitRequest, h 
 		return res, nil
 	}
 
-	variants, manifest, err := audio.RenderPack(spec, a.workspaceAudioLoader(ctx, ws.Path))
+	loader := a.workspaceAudioLoader(ctx, ws.Path)
+	if sourcesDir != "" {
+		loader = NewSampleLoaderWithFFmpegFallback(ctx, sourcesDir)
+	}
+	variants, manifest, err := audio.RenderPack(spec, loader)
 	if err != nil {
 		return nil, err
 	}
@@ -189,6 +210,17 @@ func (a *App) execTrailerProbeJob(ctx context.Context, req jobs.SubmitRequest, h
 	h.ReportProgress(20, "probing trailer deliverables")
 	in := AuditTrailerInput{
 		RawDir: paramString(req.Params, "rawDir"),
+	}
+	if in.RawDir != "" {
+		ws, wsErr := a.ResolveWorkspace(ctx, req.WorkspaceSlug)
+		if wsErr != nil {
+			return nil, wsErr
+		}
+		safeRaw, pErr := workspace.ResolveSafePath(ws.Path, in.RawDir)
+		if pErr != nil {
+			return nil, pErr
+		}
+		in.RawDir = safeRaw
 	}
 	if _, has := req.Params["checkVolume"]; has {
 		v := paramBool(req.Params, "checkVolume")

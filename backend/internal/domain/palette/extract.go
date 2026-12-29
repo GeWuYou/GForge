@@ -84,6 +84,9 @@ func clampClusterCount(k int) int {
 }
 
 func decodePixelsOKLab(data []byte) ([]OKLab, error) {
+	if _, _, err := domain.ValidateImageConfigBytes(data); err != nil {
+		return nil, err
+	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, domain.InvalidInputError(fmt.Sprintf("decode image failed: %v", err), nil)

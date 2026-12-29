@@ -38,6 +38,9 @@ func ResolveSafePath(root, rel string) (string, error) {
 	if filepath.IsAbs(rel) {
 		candidate = filepath.Clean(rel)
 	} else {
+		if strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, `\`) || filepath.VolumeName(rel) != "" || hasWindowsDrivePrefix(rel) {
+			return "", domain.PathEscapeError(rel)
+		}
 		cleaned := filepath.Clean(rel)
 		if cleaned == ".." || strings.HasPrefix(cleaned, ".."+string(filepath.Separator)) {
 			return "", domain.PathEscapeError(rel)
@@ -246,4 +249,8 @@ func isWithinRoot(root, candidate string) bool {
 		return false
 	}
 	return !filepath.IsAbs(rel)
+}
+
+func hasWindowsDrivePrefix(p string) bool {
+	return len(p) >= 2 && p[1] == ':' && ((p[0] >= 'a' && p[0] <= 'z') || (p[0] >= 'A' && p[0] <= 'Z'))
 }

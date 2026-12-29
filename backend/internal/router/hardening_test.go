@@ -113,6 +113,9 @@ func TestSecurityOriginPortAndSensitiveGetGuards(t *testing.T) {
 	if corp := rec.Header().Get("Cross-Origin-Resource-Policy"); corp != "same-origin" {
 		t.Fatalf("CORP header = %q, want same-origin", corp)
 	}
+	if csp := rec.Header().Get("Content-Security-Policy"); csp != "sandbox" {
+		t.Fatalf("CSP header = %q, want sandbox for all blobs", csp)
+	}
 	etag := rec.Header().Get("ETag")
 	if etag == "" {
 		t.Fatalf("expected non-empty ETag on blob response")

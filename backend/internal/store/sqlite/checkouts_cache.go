@@ -238,8 +238,16 @@ ON CONFLICT(id) DO UPDATE SET
 
 // ListStagedBatches lists staged preview batches for a project (optionally filtered by domain).
 func (s *Store) ListStagedBatches(ctx context.Context, projectID, domainName string, limit int) ([]store.StagedBatchRecord, error) {
+	return s.ListStagedBatchesPage(ctx, projectID, domainName, limit, 0)
+}
+
+// ListStagedBatchesPage lists staged preview batches with explicit limit and offset pagination.
+func (s *Store) ListStagedBatchesPage(ctx context.Context, projectID, domainName string, limit, offset int) ([]store.StagedBatchRecord, error) {
 	if limit <= 0 {
 		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
 	}
 	var rows *sql.Rows
 	var err error
@@ -248,15 +256,15 @@ func (s *Store) ListStagedBatches(ctx context.Context, projectID, domainName str
 SELECT id, project_id, domain, title, origin, store_uri, manifest_json, created_at
 FROM staged_batches
 WHERE project_id = ? AND domain = ?
-ORDER BY created_at DESC
-LIMIT ?;`, projectID, domainName, limit)
+ORDER BY created_at DESC, id DESC
+LIMIT ? OFFSET ?;`, projectID, domainName, limit, offset)
 	} else {
 		rows, err = s.db.QueryContext(ctx, `
 SELECT id, project_id, domain, title, origin, store_uri, manifest_json, created_at
 FROM staged_batches
 WHERE project_id = ?
-ORDER BY created_at DESC
-LIMIT ?;`, projectID, limit)
+ORDER BY created_at DESC, id DESC
+LIMIT ? OFFSET ?;`, projectID, limit, offset)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list staged batches: %w", err)

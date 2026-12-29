@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import * as apiClient from '@/api/client'
 import { TilesetLabPage } from './TilesetLabPage'
@@ -121,5 +121,15 @@ describe('TilesetLabPage', () => {
       expect(screen.getByTestId('tileset-autotile-canvas')).toBeInTheDocument()
     })
     expect(screen.getByText('TIL001')).toBeInTheDocument()
+    expect(screen.getByText('Saved to disk')).toBeInTheDocument()
+
+    // Mutate autotile mode -> LabDraftToolbar marks dirty and enables Undo.
+    const modeSelect = screen.getAllByLabelText('Tileset')[1]!
+    fireEvent.click(modeSelect)
+    fireEvent.click(screen.getByRole('option', { name: /16-Tile Wang/i }))
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Undo/i }))
+    expect(screen.getByText('Saved to disk')).toBeInTheDocument()
   })
 })

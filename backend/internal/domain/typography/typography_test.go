@@ -38,4 +38,20 @@ func TestTypographyAuditAndExports(t *testing.T) {
 	if !strings.Contains(string(arts[3].Data), ":lang(ar)") {
 		t.Fatalf("expected RTL locale rule in CSS output")
 	}
+
+	// Verify escaping of quotes/newlines in BMFont .fnt and CSS exports.
+	tricky := SampleTypographySpec("hud-main", "HUD")
+	tricky.FontFamily = `My "Quoted" Font` + "\n}; body { color: red; }"
+	trickyArts, err := CompileExports(tricky, []string{TargetBMFont, TargetCSS})
+	if err != nil {
+		t.Fatalf("CompileExports tricky: %v", err)
+	}
+	fnt := string(trickyArts[0].Data)
+	if !strings.Contains(fnt, `face="My \"Quoted\" Font`) || strings.Contains(strings.Split(fnt, "\n")[0], "body { color: red; }\"") && !strings.Contains(fnt, `\"Quoted\"`) {
+		t.Fatalf("expected escaped quotes in .fnt: %s", fnt)
+	}
+	css := string(trickyArts[1].Data)
+	if !strings.Contains(css, `--gf-font-hud-main-family: "My \"Quoted\" Font\a }; body { color: red; }", sans-serif;`) {
+		t.Fatalf("expected escaped CSS string literal, got:\n%s", css)
+	}
 }

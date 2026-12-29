@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -103,7 +104,7 @@ func (a *App) ExportReviewPack(ctx context.Context, slugOrPath string, in Export
 		return ExportPackResult{}, err
 	}
 
-	rs, _, err := a.OpenReviewStore(ws.Slug, ws.Path, "")
+	rs, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, "")
 	if err != nil {
 		return ExportPackResult{}, err
 	}
@@ -127,7 +128,7 @@ func (a *App) ExportReviewPack(ctx context.Context, slugOrPath string, in Export
 	checksums := make(map[string]string)
 
 	bundle := ReviewPackBundle{
-		BaseReviews:     reviews,
+		BaseReviews:     nil,
 		IncomingReviews: reviews,
 		Annotations:     annotations,
 		Replies:         replies,
@@ -142,7 +143,11 @@ func (a *App) ExportReviewPack(ctx context.Context, slugOrPath string, in Export
 
 	blobCount := 0
 	if in.IncludeBlobs {
-		blobCount = a.appendPackBlobs(ctx, ws.Path, reviews, zw, checksums)
+		var bErr error
+		blobCount, bErr = a.appendPackBlobs(ctx, ws.Path, reviews, zw, checksums)
+		if bErr != nil {
+			return ExportPackResult{}, bErr
+		}
 	}
 
 	manifest := ReviewPackManifest{
@@ -208,7 +213,7 @@ func (a *App) MergeReviewPack(ctx context.Context, slugOrPath, packPath, strateg
 		return MergePackResult{}, err
 	}
 
-	rs, _, err := a.OpenReviewStore(ws.Slug, ws.Path, "")
+	rs, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, "")
 	if err != nil {
 		return MergePackResult{}, err
 	}
@@ -223,6 +228,13 @@ func (a *App) MergeReviewPack(ctx context.Context, slugOrPath, packPath, strateg
 		Strategy:      mode,
 		Conflicts:     make([]MergePackConflict, 0),
 	}
+	// Import blobs first so review records never reference missing CAS payloads.
+	blobsImported, err := a.importPackBlobs(ctx, ws.Path, blobs)
+	if err != nil {
+		return MergePackResult{}, err
+	}
+	res.BlobsImported = blobsImported
+
 	toUpsert := computePackReviewUpserts(ws.Slug, bundle, localList, mode, &res)
 	if len(toUpsert) > 0 {
 		if _, err := rs.BatchUpsert(ctx, toUpsert); err != nil {
@@ -232,7 +244,6 @@ func (a *App) MergeReviewPack(ctx context.Context, slugOrPath, packPath, strateg
 	if a.store != nil {
 		res.AnnotationsImported, res.RepliesImported = a.mergePackThreads(ctx, ws.Slug, bundle.Annotations, bundle.Replies)
 	}
-	res.BlobsImported = a.importPackBlobs(ctx, ws.Path, blobs)
 
 	a.PublishScoped(ctx, realtime.ScopedScope{WorkspaceSlug: ws.Slug, ProjectID: ws.Slug}, realtime.TopicDelivery, realtime.TopicWorkspace)
 	return res, nil
@@ -251,10 +262,10 @@ func normalizeMergeStrategy(strategy string) (string, error) {
 	}
 }
 
-func (a *App) appendPackBlobs(ctx context.Context, wsPath string, reviews []reviewstore.ReviewRecord, zw *zip.Writer, checksums map[string]string) int {
-	bs, _, bsErr := a.OpenBlobStore(wsPath, "")
+func (a *App) appendPackBlobs(ctx context.Context, wsPath string, reviews []reviewstore.ReviewRecord, zw *zip.Writer, checksums map[string]string) (int, error) {
+	bs, _, bsErr := a.OpenBlobStore(ctx, wsPath, "")
 	if bsErr != nil {
-		return 0
+		return 0, bsErr
 	}
 	seenBlobs := make(map[string]bool)
 	count := 0
@@ -265,68 +276,117 @@ func (a *App) appendPackBlobs(ctx context.Context, wsPath string, reviews []revi
 		}
 		rc, meta, oErr := bs.Open(ctx, sha)
 		if oErr != nil {
-			continue
+			if errors.Is(oErr, domain.ErrNotFound) {
+				continue
+			}
+			return count, fmt.Errorf("open blob %s for pack export: %w", sha, oErr)
 		}
-		blobData, rErr := io.ReadAll(io.LimitReader(rc, maxPackEntryBytes))
+		blobData, rErr := io.ReadAll(io.LimitReader(rc, maxPackEntryBytes+1))
 		_ = rc.Close()
 		if rErr != nil {
-			continue
+			return count, fmt.Errorf("read blob %s for pack export: %w", sha, rErr)
+		}
+		if int64(len(blobData)) > maxPackEntryBytes {
+			return count, domain.InvalidInputError(fmt.Sprintf("blob %s exceeds %d byte review pack entry limit", sha, maxPackEntryBytes), nil)
 		}
 		seenBlobs[sha] = true
 		count++
-		_ = addZipEntry(zw, "blobs/"+sha, blobData, checksums)
-		metaRaw, _ := json.Marshal(meta)
-		_ = addZipEntry(zw, "blobs/"+sha+".meta.json", metaRaw, checksums)
+		if err := addZipEntry(zw, "blobs/"+sha, blobData, checksums); err != nil {
+			return count, err
+		}
+		metaRaw, err := json.Marshal(meta)
+		if err != nil {
+			return count, err
+		}
+		if err := addZipEntry(zw, "blobs/"+sha+".meta.json", metaRaw, checksums); err != nil {
+			return count, err
+		}
 	}
-	return count
+	return count, nil
 }
 
-func (a *App) importPackBlobs(ctx context.Context, wsPath string, blobs map[string][]byte) int {
+func (a *App) importPackBlobs(ctx context.Context, wsPath string, blobs map[string][]byte) (int, error) {
 	if len(blobs) == 0 {
-		return 0
+		return 0, nil
 	}
-	bs, _, bsErr := a.OpenBlobStore(wsPath, "")
+	bs, _, bsErr := a.OpenBlobStore(ctx, wsPath, "")
 	if bsErr != nil {
-		return 0
+		return 0, bsErr
 	}
 	imported := 0
 	for sha, data := range blobs {
-		if _, exists, _ := bs.Stat(ctx, sha); exists {
+		if _, exists, err := bs.Stat(ctx, sha); err != nil {
+			return imported, err
+		} else if exists {
 			continue
 		}
-		if _, pErr := bs.Put(ctx, data, sha, ""); pErr == nil {
-			imported++
+		if _, pErr := bs.Put(ctx, data, sha, ""); pErr != nil {
+			return imported, fmt.Errorf("import pack blob %s: %w", sha, pErr)
 		}
+		imported++
 	}
-	return imported
+	return imported, nil
 }
 
 func (a *App) mergePackThreads(ctx context.Context, slug string, anns []store.ReviewAnnotationRecord, replies []store.ReviewReplyRecord) (int, int) {
-	annAdded, repAdded := 0, 0
+	annAdded, ownedAnnIDs := a.mergePackAnnotations(ctx, slug, anns)
+	repAdded := a.mergePackReplies(ctx, slug, replies, ownedAnnIDs)
+	return annAdded, repAdded
+}
+
+func (a *App) mergePackAnnotations(ctx context.Context, slug string, anns []store.ReviewAnnotationRecord) (int, map[string]bool) {
+	annAdded := 0
+	ownedAnnIDs := make(map[string]bool, len(anns))
 	for _, ann := range anns {
 		ann.WorkspaceSlug = slug
-		if _, err := a.store.GetReviewAnnotation(ctx, ann.ID); err == nil {
+		if existing, err := a.store.GetReviewAnnotation(ctx, ann.ID); err == nil {
+			if existing.WorkspaceSlug == slug {
+				ownedAnnIDs[existing.ID] = true
+			}
 			continue
 		}
-		if _, err := a.store.CreateReviewAnnotation(ctx, ann); err == nil {
+		if created, err := a.store.CreateReviewAnnotation(ctx, ann); err == nil {
 			annAdded++
+			ownedAnnIDs[created.ID] = true
 		}
 	}
+	return annAdded, ownedAnnIDs
+}
+
+func (a *App) mergePackReplies(ctx context.Context, slug string, replies []store.ReviewReplyRecord, ownedAnnIDs map[string]bool) int {
+	repAdded := 0
 	for _, rep := range replies {
-		existing, _ := a.store.ListReviewReplies(ctx, rep.AnnotationID)
-		dup := false
-		for _, e := range existing {
-			if e.ID == rep.ID {
-				dup = true
-				break
-			}
+		if !a.annotationOwnedByWorkspace(ctx, slug, rep.AnnotationID, ownedAnnIDs) {
+			continue
 		}
-		if dup {
+		existing, err := a.store.ListReviewReplies(ctx, rep.AnnotationID)
+		if err != nil || replyExistsByID(existing, rep.ID) {
 			continue
 		}
 		if _, err := a.store.CreateReviewReply(ctx, rep); err == nil {
 			repAdded++
 		}
 	}
-	return annAdded, repAdded
+	return repAdded
+}
+
+func (a *App) annotationOwnedByWorkspace(ctx context.Context, slug, annID string, cache map[string]bool) bool {
+	if cache[annID] {
+		return true
+	}
+	ann, err := a.store.GetReviewAnnotation(ctx, annID)
+	if err != nil || ann.WorkspaceSlug != slug {
+		return false
+	}
+	cache[annID] = true
+	return true
+}
+
+func replyExistsByID(existing []store.ReviewReplyRecord, id string) bool {
+	for _, e := range existing {
+		if e.ID == id {
+			return true
+		}
+	}
+	return false
 }

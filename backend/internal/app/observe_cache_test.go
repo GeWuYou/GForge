@@ -234,7 +234,7 @@ func TestListPaginationPresetsSearchSortAndBackwardCompat(t *testing.T) {
 	})
 
 	// Seed verdicts with deterministic distinct RFC3339 timestamps & statuses.
-	rs, _, err := application.OpenReviewStore(slug, wsPath, "")
+	rs, _, err := application.OpenReviewStore(ctx, slug, wsPath, "")
 	if err != nil {
 		t.Fatalf("open review store: %v", err)
 	}

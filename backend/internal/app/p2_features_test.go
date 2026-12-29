@@ -143,8 +143,8 @@ func TestP2SnapshotsPacksExportersAndNewLabs(t *testing.T) {
 		t.Fatalf("expected rolled-back name 'Meadow', got %q (err=%v)", reloaded.Spec.Name, err)
 	}
 
-	// 5. Offline Review Pack export + 3-way merge
-	if _, err := application.SaveAssetFeedback(ctx, ws.Slug, DomainPalette, palSpec.ID, palette.FeedbackPending, "initial note", ""); err != nil {
+	// 5. Offline Review Pack export + real 3-way divergence merge (strictest & incoming)
+	if _, err := application.SaveAssetFeedback(ctx, ws.Slug, DomainPalette, palSpec.ID, palette.FeedbackRevise, "pack revise note", ""); err != nil {
 		t.Fatalf("SaveAssetFeedback initial: %v", err)
 	}
 	packExp, err := application.ExportReviewPack(ctx, ws.Slug, ExportPackInput{IncludeBlobs: true})
@@ -154,15 +154,34 @@ func TestP2SnapshotsPacksExportersAndNewLabs(t *testing.T) {
 	if _, statErr := os.Stat(packExp.OutPath); statErr != nil {
 		t.Fatalf("exported pack missing: %v", statErr)
 	}
-	// Mutate local to approved while pack has pending; incoming unchanged -> local stays.
+	// Identical local vs pack -> unchanged.
+	sameRes, err := application.MergeReviewPack(ctx, ws.Slug, packExp.OutPath, "strictest")
+	if err != nil {
+		t.Fatalf("MergeReviewPack identical: %v", err)
+	}
+	if sameRes.ReviewsUnchanged == 0 || len(sameRes.Conflicts) != 0 {
+		t.Fatalf("expected unchanged review when identical: %+v", sameRes)
+	}
+	// Mutate local to approved while pack has revise; under strictest, revise beats approved.
 	if _, err := application.SaveAssetFeedback(ctx, ws.Slug, DomainPalette, palSpec.ID, palette.FeedbackApproved, "local approved", ""); err != nil {
 		t.Fatalf("SaveAssetFeedback local: %v", err)
 	}
 	mergeRes, err := application.MergeReviewPack(ctx, ws.Slug, packExp.OutPath, "strictest")
 	if err != nil {
-		t.Fatalf("MergeReviewPack: %v", err)
+		t.Fatalf("MergeReviewPack strictest: %v", err)
 	}
-	if mergeRes.ReviewsUnchanged == 0 {
-		t.Fatalf("expected unchanged review when pack matches base: %+v", mergeRes)
+	if mergeRes.ReviewsImported != 1 || len(mergeRes.Conflicts) != 1 || mergeRes.Conflicts[0].ResolvedStatus != palette.FeedbackRevise {
+		t.Fatalf("expected strictest conflict resolving approved vs revise -> revise, got %+v", mergeRes)
+	}
+	// ImportReviewPack uses incoming strategy: mutate local to dropped, incoming revise wins.
+	if _, err := application.SaveAssetFeedback(ctx, ws.Slug, DomainPalette, palSpec.ID, palette.FeedbackDropped, "local dropped", ""); err != nil {
+		t.Fatalf("SaveAssetFeedback dropped: %v", err)
+	}
+	impRes, err := application.ImportReviewPack(ctx, ws.Slug, packExp.OutPath)
+	if err != nil {
+		t.Fatalf("ImportReviewPack: %v", err)
+	}
+	if impRes.ReviewsImported != 1 || len(impRes.Conflicts) != 1 || impRes.Conflicts[0].ResolvedStatus != palette.FeedbackRevise {
+		t.Fatalf("expected incoming strategy to apply pack verdict revise, got %+v", impRes)
 	}
 }

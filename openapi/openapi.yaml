@@ -4047,6 +4047,7 @@ components:
         category: { type: string }
         path: { type: string }
         previewUrl: { type: string }
+        headPreviewUrl: { type: string }
         dataUrl: { type: string }
         sha256: { type: string }
         byteSize: { type: integer, format: int64 }
@@ -4165,6 +4166,8 @@ components:
         fps: { type: number, format: double }
         durationSec: { type: number, format: double }
         maxMb: { type: number, format: double }
+        previewUrl: { type: string }
+        headPreviewUrl: { type: string }
 
     TrailerManifest:
       type: object

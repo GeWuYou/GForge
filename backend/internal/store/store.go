@@ -137,6 +137,8 @@ type JobRecord struct {
 	ID            string
 	WorkspaceSlug string
 	Kind          string
+	TargetID      string
+	ParamsJSON    string
 	Status        string
 	ProgressPct   int
 	Message       string
@@ -221,6 +223,7 @@ type Store interface {
 
 	UpsertStagedBatch(ctx context.Context, rec StagedBatchRecord) (StagedBatchRecord, error)
 	ListStagedBatches(ctx context.Context, projectID, domainName string, limit int) ([]StagedBatchRecord, error)
+	ListStagedBatchesPage(ctx context.Context, projectID, domainName string, limit, offset int) ([]StagedBatchRecord, error)
 	GetStagedBatch(ctx context.Context, id string) (StagedBatchRecord, error)
 
 	CreateDelivery(ctx context.Context, rec DeliveryRecord) (DeliveryRecord, error)
@@ -246,6 +249,7 @@ type Store interface {
 	UpdateJob(ctx context.Context, rec JobRecord) (JobRecord, error)
 	GetJob(ctx context.Context, id string) (JobRecord, error)
 	ListJobs(ctx context.Context, workspaceSlug, status string, limit int) ([]JobRecord, error)
+	FailOrphanedJobs(ctx context.Context, reason string, finishedAt time.Time) (int64, error)
 
 	CreateReviewAnnotation(ctx context.Context, rec ReviewAnnotationRecord) (ReviewAnnotationRecord, error)
 	ListReviewAnnotations(ctx context.Context, workspaceSlug, domainName, targetID string) ([]ReviewAnnotationRecord, error)

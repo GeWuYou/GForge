@@ -41,15 +41,19 @@ type Paths struct {
 }
 
 // State is persisted atomically in daemon.json while the daemon is running.
+// Non-secret security policy settings (mode & allowed origins) are recorded so
+// CLI-triggered restarts preserve policy; bearer tokens are NEVER persisted to disk.
 type State struct {
-	PID       int       `json:"pid"`
-	Host      string    `json:"host"`
-	Port      int       `json:"port"`
-	URL       string    `json:"url"`
-	Version   string    `json:"version"`
-	DataDir   string    `json:"dataDir"`
-	StateDir  string    `json:"stateDir"`
-	StartedAt time.Time `json:"startedAt"`
+	PID            int       `json:"pid"`
+	Host           string    `json:"host"`
+	Port           int       `json:"port"`
+	URL            string    `json:"url"`
+	Version        string    `json:"version"`
+	DataDir        string    `json:"dataDir"`
+	StateDir       string    `json:"stateDir"`
+	SecurityMode   string    `json:"securityMode,omitempty"`
+	AllowedOrigins []string  `json:"allowedOrigins,omitempty"`
+	StartedAt      time.Time `json:"startedAt"`
 }
 
 // Status summarizes the live daemon state returned by InspectStatus and /api/v1/daemon/status.

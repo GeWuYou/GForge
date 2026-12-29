@@ -30,3 +30,14 @@ func TestCompileAudioEngineArtifactsAndLUFS(t *testing.T) {
 		}
 	}
 }
+
+func TestGodotWAVImportLoopMode(t *testing.T) {
+	loopImport := string(renderGodotWAVImport("res://assets/audio", "amb_wind.wav", true))
+	if !strings.Contains(loopImport, "edit/loop_mode=2\n") {
+		t.Fatalf("expected Godot 4 forward loop edit/loop_mode=2, got:\n%s", loopImport)
+	}
+	oneShotImport := string(renderGodotWAVImport("res://assets/audio", "hit.wav", false))
+	if !strings.Contains(oneShotImport, "edit/loop_mode=1\n") {
+		t.Fatalf("expected Godot 4 disabled loop edit/loop_mode=1, got:\n%s", oneShotImport)
+	}
+}

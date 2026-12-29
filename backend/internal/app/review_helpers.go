@@ -25,11 +25,11 @@ func (a *App) SyncWorkspaceReviews(ctx context.Context, slugOrPath, fromURI, toU
 	if err != nil {
 		return 0, err
 	}
-	src, _, err := a.OpenReviewStore(ws.Slug, ws.Path, fromURI)
+	src, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, fromURI)
 	if err != nil {
 		return 0, err
 	}
-	dst, _, err := a.OpenReviewStore(ws.Slug, ws.Path, toURI)
+	dst, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, toURI)
 	if err != nil {
 		return 0, err
 	}
@@ -69,7 +69,7 @@ func (a *App) getReviewStoreFeedback(ctx context.Context, slug, domainName, targ
 	if err != nil {
 		return AssetFeedback{}, false
 	}
-	rs, uri, err := a.OpenReviewStore(ws.Slug, ws.Path, "")
+	rs, uri, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, "")
 	if err != nil {
 		return AssetFeedback{}, false
 	}

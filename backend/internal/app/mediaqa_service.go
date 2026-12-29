@@ -54,15 +54,16 @@ type MediaQAList struct {
 
 // VfxSpecimenPreview bundles one specimen's metadata and blob preview URL.
 type VfxSpecimenPreview struct {
-	Key        string `json:"key"`
-	Name       string `json:"name"`
-	Category   string `json:"category"`
-	Path       string `json:"path"`
-	PreviewURL string `json:"previewUrl,omitempty"`
-	DataURL    string `json:"dataUrl,omitempty"`
-	SHA256     string `json:"sha256,omitempty"`
-	ByteSize   int64  `json:"byteSize,omitempty"`
-	MIMEType   string `json:"mimeType,omitempty"`
+	Key            string `json:"key"`
+	Name           string `json:"name"`
+	Category       string `json:"category"`
+	Path           string `json:"path"`
+	PreviewURL     string `json:"previewUrl,omitempty"`
+	HeadPreviewURL string `json:"headPreviewUrl,omitempty"`
+	DataURL        string `json:"dataUrl,omitempty"`
+	SHA256         string `json:"sha256,omitempty"`
+	ByteSize       int64  `json:"byteSize,omitempty"`
+	MIMEType       string `json:"mimeType,omitempty"`
 }
 
 // VfxManifestDetail bundles a VFX preview manifest, specimen previews, live audit, and feedback.
@@ -77,11 +78,12 @@ type VfxManifestDetail struct {
 
 // TrailerManifestDetail bundles a trailer manifest, latest recorded audit if any, and feedback.
 type TrailerManifestDetail struct {
-	Manifest    mediaqa.TrailerManifest     `json:"manifest"`
-	LatestAudit *mediaqa.TrailerAuditReport `json:"latestAudit,omitempty"`
-	Feedback    AssetFeedback               `json:"feedback"`
-	FilePath    string                      `json:"filePath"`
-	StudioURL   string                      `json:"studioUrl"`
+	Manifest        mediaqa.TrailerManifest         `json:"manifest"`
+	DeliverableURLs map[string]DeliverableMediaURLs `json:"deliverableUrls,omitempty"`
+	LatestAudit     *mediaqa.TrailerAuditReport     `json:"latestAudit,omitempty"`
+	Feedback        AssetFeedback                   `json:"feedback"`
+	FilePath        string                          `json:"filePath"`
+	StudioURL       string                          `json:"studioUrl"`
 }
 
 // AuditTrailerInput configures optional TRL001-TRL005 evaluation overrides.
@@ -240,11 +242,12 @@ func (a *App) GetTrailerManifest(ctx context.Context, slugOrPath, id string) (Tr
 	}
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, manifest.ID)
 	return TrailerManifestDetail{
-		Manifest:    manifest,
-		LatestAudit: a.loadLatestTrailerAudit(ctx, ws.Slug, manifest.ID),
-		Feedback:    fb,
-		FilePath:    filePath,
-		StudioURL:   mediaQAStudioURL(a.StudioBaseURL(ctx), ws.Slug, manifest.ID, ""),
+		Manifest:        manifest,
+		DeliverableURLs: buildTrailerDeliverableURLs(ws.Slug, ws.Path, manifest),
+		LatestAudit:     a.loadLatestTrailerAudit(ctx, ws.Slug, manifest.ID),
+		Feedback:        fb,
+		FilePath:        filePath,
+		StudioURL:       mediaQAStudioURL(a.StudioBaseURL(ctx), ws.Slug, manifest.ID, ""),
 	}, nil
 }
 
@@ -262,10 +265,11 @@ func (a *App) CreateSampleTrailerManifest(ctx context.Context, slugOrPath, id, n
 	a.PublishTopics(ctx, realtime.TopicMediaQA, realtime.TopicWorkspace)
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, manifest.ID)
 	return TrailerManifestDetail{
-		Manifest:  manifest,
-		Feedback:  fb,
-		FilePath:  filePath,
-		StudioURL: mediaQAStudioURL(a.StudioBaseURL(ctx), ws.Slug, manifest.ID, ""),
+		Manifest:        manifest,
+		DeliverableURLs: buildTrailerDeliverableURLs(ws.Slug, ws.Path, manifest),
+		Feedback:        fb,
+		FilePath:        filePath,
+		StudioURL:       mediaQAStudioURL(a.StudioBaseURL(ctx), ws.Slug, manifest.ID, ""),
 	}, nil
 }
 
@@ -382,15 +386,24 @@ func (a *App) buildVfxManifestDetail(
 			prevURL = u
 			byteSize = blobMeta.ByteSize
 		}
+		relPath := resolveVfxSpecimenRelPath(ws.Path, manifest.ID, spec.Path)
+		headURL := ""
+		if relPath != "" {
+			headURL = headBlobPreviewURL(ws.Slug, relPath)
+			if prevURL == "" {
+				prevURL = blobPreviewURL(ws.Slug, workspace.EncodeRelBlobRef(relPath), "")
+			}
+		}
 		previews = append(previews, VfxSpecimenPreview{
-			Key:        spec.Key,
-			Name:       spec.Name,
-			Category:   spec.Category,
-			Path:       spec.Path,
-			PreviewURL: prevURL,
-			SHA256:     shaByKey[spec.Key],
-			ByteSize:   byteSize,
-			MIMEType:   "image/png",
+			Key:            spec.Key,
+			Name:           spec.Name,
+			Category:       spec.Category,
+			Path:           spec.Path,
+			PreviewURL:     prevURL,
+			HeadPreviewURL: headURL,
+			SHA256:         shaByKey[spec.Key],
+			ByteSize:       byteSize,
+			MIMEType:       "image/png",
 		})
 	}
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, manifest.ID)

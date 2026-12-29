@@ -99,9 +99,9 @@ func compileBMFontFNT(spec TypographySpec, glyphs []rune) ExportArtifact {
 	scaleH := nextPOT(((len(glyphs) + cols - 1) / cols) * cell)
 
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "info face=\"%s\" size=%d bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1\n", spec.FontFamily, size)
+	fmt.Fprintf(&sb, "info face=\"%s\" size=%d bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1\n", escapeFNTString(spec.FontFamily), size)
 	fmt.Fprintf(&sb, "common lineHeight=%d base=%d scaleW=%d scaleH=%d pages=1 packed=0\n", lineH, base, scaleW, scaleH)
-	fmt.Fprintf(&sb, "page id=0 file=\"%s_atlas.png\"\n", spec.ID)
+	fmt.Fprintf(&sb, "page id=0 file=\"%s_atlas.png\"\n", escapeFNTString(spec.ID))
 	fmt.Fprintf(&sb, "chars count=%d\n", len(glyphs))
 	for i, r := range glyphs {
 		x := (i % cols) * cell
@@ -160,11 +160,13 @@ func compileUnityTMPMetrics(spec TypographySpec, glyphs []rune) (ExportArtifact,
 
 func compileCSSTypography(spec TypographySpec) ExportArtifact {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "/* Generated deterministically by GForge — Typography %s */\n:root {\n", spec.ID)
-	fmt.Fprintf(&sb, "  --gf-font-%s-family: \"%s\", sans-serif;\n", spec.ID, spec.FontFamily)
-	fmt.Fprintf(&sb, "  --gf-font-%s-size: %dpx;\n", spec.ID, max(8, spec.BaseSizePx))
-	fmt.Fprintf(&sb, "  --gf-font-%s-line-height: %.2f;\n", spec.ID, max(1.0, spec.LineHeight))
-	fmt.Fprintf(&sb, "  --gf-font-%s-letter-spacing: %.2fpx;\n", spec.ID, spec.LetterSpacingPx)
+	cssID := sanitizeCSSIdent(spec.ID)
+	commentID := strings.ReplaceAll(strings.ReplaceAll(spec.ID, "*/", ""), "\n", " ")
+	fmt.Fprintf(&sb, "/* Generated deterministically by GForge — Typography %s */\n:root {\n", commentID)
+	fmt.Fprintf(&sb, "  --gf-font-%s-family: \"%s\", sans-serif;\n", cssID, escapeCSSString(spec.FontFamily))
+	fmt.Fprintf(&sb, "  --gf-font-%s-size: %dpx;\n", cssID, max(8, spec.BaseSizePx))
+	fmt.Fprintf(&sb, "  --gf-font-%s-line-height: %.2f;\n", cssID, max(1.0, spec.LineHeight))
+	fmt.Fprintf(&sb, "  --gf-font-%s-letter-spacing: %.2fpx;\n", cssID, spec.LetterSpacingPx)
 	sb.WriteString("}\n")
 	for _, loc := range spec.Locales {
 		lh := round2(max(1.0, spec.LineHeight) * resolveLineHeightMult(loc))
@@ -172,10 +174,46 @@ func compileCSSTypography(spec TypographySpec) ExportArtifact {
 		if loc.RTL {
 			dir = "rtl"
 		}
-		fmt.Fprintf(&sb, ":lang(%s) {\n  line-height: %.2f;\n  direction: %s;\n}\n", loc.Locale, lh, dir)
+		fmt.Fprintf(&sb, ":lang(%s) {\n  line-height: %.2f;\n  direction: %s;\n}\n", sanitizeCSSIdent(loc.Locale), lh, dir)
 	}
 	rel := path.Join(spec.ID, "css", spec.ID+"_typography.css")
 	return newTypographyArtifact(TargetCSS, rel, []byte(sb.String()))
+}
+
+func escapeFNTString(raw string) string {
+	r := strings.NewReplacer(
+		`\`, `\\`,
+		`"`, `\"`,
+		"\n", " ",
+		"\r", " ",
+	)
+	return r.Replace(raw)
+}
+
+func escapeCSSString(raw string) string {
+	r := strings.NewReplacer(
+		`\`, `\\`,
+		`"`, `\"`,
+		"\n", `\a `,
+		"\r", "",
+	)
+	return r.Replace(raw)
+}
+
+func sanitizeCSSIdent(raw string) string {
+	var sb strings.Builder
+	for _, r := range raw {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			sb.WriteRune(r)
+		} else {
+			sb.WriteByte('-')
+		}
+	}
+	cleaned := strings.Trim(sb.String(), "-")
+	if cleaned == "" {
+		return "font"
+	}
+	return cleaned
 }
 
 func glyphAdvancePx(r rune, size int) int {

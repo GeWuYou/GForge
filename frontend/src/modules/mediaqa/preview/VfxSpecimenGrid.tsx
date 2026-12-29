@@ -90,9 +90,15 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
           const sha = rep?.sha256 || spec.sha256 || ''
           const metrics = rep?.metrics
           const src = spec.previewUrl || spec.dataUrl
-          const headUrl = workspaceSlug
-            ? `/api/v1/workspaces/${encodeURIComponent(workspaceSlug)}/blobs/head/${encodeURIComponent(spec.path)}`
-            : undefined
+          const headUrl =
+            spec.headPreviewUrl ||
+            (workspaceSlug
+              ? `/api/v1/workspaces/${encodeURIComponent(workspaceSlug)}/blobs/head/${spec.path
+                  .replace(/^\/+/, '')
+                  .split('/')
+                  .map((seg) => encodeURIComponent(seg))
+                  .join('/')}`
+              : undefined)
           return (
             <AppCard key={spec.key}>
               <AppCardHeader className="flex-wrap">

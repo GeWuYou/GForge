@@ -200,8 +200,8 @@ func (a *App) ExportAudioPack(ctx context.Context, slugOrPath, id string, in Exp
 	sourcesDir := strings.TrimSpace(in.SourcesDir)
 	if sourcesDir == "" {
 		sourcesDir = a.defaultAudioSourcesDir(ws.Path)
-	} else {
-		safeSrc, pErr := jailPathForContext(ctx, ws.Path, sourcesDir)
+	} else if IsStrictSlugLookup(ctx) {
+		safeSrc, pErr := workspace.ResolveSafePath(ws.Path, sourcesDir)
 		if pErr != nil {
 			return ExportAudioPackResult{}, pErr
 		}

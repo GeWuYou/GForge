@@ -75,10 +75,15 @@ func compileGodotTileSetTRES(spec TilesetSpec) ExportArtifact {
 		prefix = "res://assets/tilesets"
 	}
 	resPath := prefix + "/" + strings.TrimLeft(tex, "/")
+	mode := normalizeMode(spec.AutotileMode)
+	terrainMode := 0 // Godot 4 TileSet: 0 = MATCH_CORNERS_AND_SIDES (blob47)
+	if mode == ModeWang16 {
+		terrainMode = 2 // Godot 4 TileSet: 2 = MATCH_SIDES (4-bit N/E/S/W wang16)
+	}
 
 	var sb strings.Builder
 	sb.WriteString("[gd_resource type=\"TileSet\" load_steps=3 format=3]\n\n")
-	fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"%s\" id=\"1_atlas\"]\n\n", resPath)
+	fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"%s\" id=\"1_atlas\"]\n\n", escapeGodotString(resPath))
 	sb.WriteString("[sub_resource type=\"TileSetAtlasSource\" id=\"TileSetAtlasSource_1\"]\n")
 	sb.WriteString("texture = ExtResource(\"1_atlas\")\n")
 	fmt.Fprintf(&sb, "margins = Vector2i(%d, %d)\n", spec.MarginPx, spec.MarginPx)
@@ -92,20 +97,37 @@ func compileGodotTileSetTRES(spec TilesetSpec) ExportArtifact {
 		fmt.Fprintf(&sb, "%d:%d/0 = 0\n", slot.Col, slot.Row)
 		fmt.Fprintf(&sb, "%d:%d/0/terrain_set = 0\n", slot.Col, slot.Row)
 		fmt.Fprintf(&sb, "%d:%d/0/terrain = 0\n", slot.Col, slot.Row)
-		writeGodotPeeringBits(&sb, slot)
+		writeGodotPeeringBits(&sb, mode, slot)
 	}
 
 	sb.WriteString("\n[resource]\n")
 	fmt.Fprintf(&sb, "tile_size = Vector2i(%d, %d)\n", spec.TileWidth, spec.TileHeight)
-	sb.WriteString("terrain_set_0/mode = 0\n")
-	fmt.Fprintf(&sb, "terrain_set_0/terrain_0/name = \"%s\"\n", spec.Name)
+	fmt.Fprintf(&sb, "terrain_set_0/mode = %d\n", terrainMode)
+	fmt.Fprintf(&sb, "terrain_set_0/terrain_0/name = \"%s\"\n", escapeGodotString(spec.Name))
 	sb.WriteString("sources/0 = SubResource(\"TileSetAtlasSource_1\")\n")
 
 	rel := path.Join(spec.ID, spec.ID+"_tileset.tres")
 	return newTilesetArtifact(TargetGodot, rel, []byte(sb.String()))
 }
 
-func writeGodotPeeringBits(sb *strings.Builder, slot TileSlot) {
+func writeGodotPeeringBits(sb *strings.Builder, mode string, slot TileSlot) {
+	if mode == ModeWang16 {
+		wangBits := []struct {
+			flag int
+			key  string
+		}{
+			{WangBitN, "top_side"},
+			{WangBitE, "right_side"},
+			{WangBitS, "bottom_side"},
+			{WangBitW, "left_side"},
+		}
+		for _, b := range wangBits {
+			if slot.Bitmask&b.flag != 0 {
+				fmt.Fprintf(sb, "%d:%d/0/terrains_peering_bit/%s = 0\n", slot.Col, slot.Row, b.key)
+			}
+		}
+		return
+	}
 	bits := []struct {
 		flag int
 		key  string
@@ -126,35 +148,38 @@ func writeGodotPeeringBits(sb *strings.Builder, slot TileSlot) {
 	}
 }
 
+func escapeGodotString(raw string) string {
+	r := strings.NewReplacer(
+		`\`, `\\`,
+		`"`, `\"`,
+		"\n", `\n`,
+		"\r", `\r`,
+		"\t", `\t`,
+	)
+	return r.Replace(raw)
+}
+
 type unityRuleTileRule struct {
 	Bitmask   int    `json:"bitmask"`
 	SpriteCol int    `json:"spriteCol"`
 	SpriteRow int    `json:"spriteRow"`
 	Label     string `json:"label"`
-	Neighbors [8]int `json:"neighbors"` // N, NE, E, SE, S, SW, W, NW (1=This, 2=NotThis)
+	Neighbors [8]int `json:"neighbors"` // N, NE, E, SE, S, SW, W, NW (0=DontCare, 1=This, 2=NotThis)
 }
 
 func compileUnityRuleTileJSON(spec TilesetSpec) (ExportArtifact, error) {
+	mode := normalizeMode(spec.AutotileMode)
 	rules := make([]unityRuleTileRule, 0, len(spec.Tiles))
-	flags := [8]int{BitN, BitNE, BitE, BitSE, BitS, BitSW, BitW, BitNW}
 	for _, slot := range spec.Tiles {
 		if !slot.Present {
 			continue
-		}
-		var n [8]int
-		for i, fl := range flags {
-			if slot.Bitmask&fl != 0 {
-				n[i] = 1
-			} else {
-				n[i] = 2
-			}
 		}
 		rules = append(rules, unityRuleTileRule{
 			Bitmask:   slot.Bitmask,
 			SpriteCol: slot.Col,
 			SpriteRow: slot.Row,
 			Label:     slot.Label,
-			Neighbors: n,
+			Neighbors: buildUnityNeighbors(mode, slot.Bitmask),
 		})
 	}
 	doc := map[string]any{
@@ -162,7 +187,7 @@ func compileUnityRuleTileJSON(spec TilesetSpec) (ExportArtifact, error) {
 		"assetType":     "GForge.UnityRuleTile",
 		"id":            spec.ID,
 		"name":          spec.Name,
-		"autotileMode":  normalizeMode(spec.AutotileMode),
+		"autotileMode":  mode,
 		"tileWidth":     spec.TileWidth,
 		"tileHeight":    spec.TileHeight,
 		"texturePath":   spec.TexturePath,
@@ -174,6 +199,52 @@ func compileUnityRuleTileJSON(spec TilesetSpec) (ExportArtifact, error) {
 	}
 	rel := path.Join(spec.ID, "unity", spec.ID+".ruletile.json")
 	return newTilesetArtifact(TargetUnity, rel, append(raw, '\n')), nil
+}
+
+func buildUnityNeighbors(mode string, bitmask int) [8]int {
+	const (
+		dontCare = 0
+		thisTile = 1
+		notThis  = 2
+	)
+	pick := func(active bool) int {
+		if active {
+			return thisTile
+		}
+		return notThis
+	}
+	if mode == ModeWang16 {
+		return [8]int{
+			pick(bitmask&WangBitN != 0),
+			dontCare,
+			pick(bitmask&WangBitE != 0),
+			dontCare,
+			pick(bitmask&WangBitS != 0),
+			dontCare,
+			pick(bitmask&WangBitW != 0),
+			dontCare,
+		}
+	}
+	hasN := bitmask&BitN != 0
+	hasE := bitmask&BitE != 0
+	hasS := bitmask&BitS != 0
+	hasW := bitmask&BitW != 0
+	diag := func(adjA, adjB, bit bool) int {
+		if !adjA || !adjB {
+			return dontCare
+		}
+		return pick(bit)
+	}
+	return [8]int{
+		pick(hasN),
+		diag(hasN, hasE, bitmask&BitNE != 0),
+		pick(hasE),
+		diag(hasE, hasS, bitmask&BitSE != 0),
+		pick(hasS),
+		diag(hasS, hasW, bitmask&BitSW != 0),
+		pick(hasW),
+		diag(hasW, hasN, bitmask&BitNW != 0),
+	}
 }
 
 func newTilesetArtifact(target, relPath string, data []byte) ExportArtifact {

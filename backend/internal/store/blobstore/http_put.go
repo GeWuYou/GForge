@@ -8,9 +8,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -67,7 +69,7 @@ func (s *HTTPStore) initResumableUpload(ctx context.Context, shaHex, filename, m
 	req.Header.Set("Upload-Length", strconv.Itoa(total))
 	req.Header.Set("Content-Type", mimeType)
 
-	resp, err := s.client.Do(req)
+	resp, err := s.httpClient().Do(req)
 	if err != nil {
 		return "", 0, false, err
 	}
@@ -89,8 +91,12 @@ func (s *HTTPStore) initResumableUpload(ctx context.Context, shaHex, filename, m
 		} else {
 			loc = s.uri + "/uploads/" + shaHex
 		}
-	} else if strings.HasPrefix(loc, "/") {
-		loc = s.uri + loc
+	} else {
+		resolvedLoc, locErr := s.resolveSameOriginLocation(loc)
+		if locErr != nil {
+			return "", 0, false, locErr
+		}
+		loc = resolvedLoc
 	}
 
 	var offset int64
@@ -138,7 +144,7 @@ func (s *HTTPStore) patchChunk(ctx context.Context, sessionURL, shaHex string, c
 		req.Header.Set("Content-Range", "bytes */0")
 	}
 
-	resp, err := s.client.Do(req)
+	resp, err := s.httpClient().Do(req)
 	if err != nil {
 		return err
 	}
@@ -161,7 +167,7 @@ func (s *HTTPStore) putSingle(ctx context.Context, shaHex string, data []byte, f
 	req.Header.Set("X-Blob-SHA256", shaHex)
 	req.Header.Set("X-Blob-Filename", filepath.Base(filename))
 
-	resp, err := s.client.Do(req)
+	resp, err := s.httpClient().Do(req)
 	if err != nil {
 		return err
 	}
@@ -178,4 +184,56 @@ func (s *HTTPStore) applyAuth(req *http.Request) {
 	if s.token != "" {
 		req.Header.Set("Authorization", "Bearer "+s.token)
 	}
+}
+
+func (s *HTTPStore) resolveSameOriginLocation(rawLocation string) (string, error) {
+	baseURL, err := url.Parse(s.uri)
+	if err != nil || baseURL.Scheme == "" || baseURL.Host == "" {
+		return "", fmt.Errorf("invalid remote blob store base URL %q", s.uri)
+	}
+	targetURL, err := baseURL.Parse(rawLocation)
+	if err != nil {
+		return "", fmt.Errorf("invalid remote blob upload Location %q: %w", rawLocation, err)
+	}
+	if targetURL.User != nil {
+		return "", fmt.Errorf("remote blob upload Location %q must not contain userinfo", rawLocation)
+	}
+	if !sameURLOrigin(baseURL, targetURL) {
+		return "", fmt.Errorf("remote blob upload Location %q does not match store origin %s://%s", rawLocation, baseURL.Scheme, baseURL.Host)
+	}
+	return targetURL.String(), nil
+}
+
+func (s *HTTPStore) httpClient() *http.Client {
+	return wrapHTTPClientForRedirects(s.client)
+}
+
+func wrapHTTPClientForRedirects(base *http.Client) *http.Client {
+	var clone http.Client
+	if base != nil {
+		clone = *base
+	} else {
+		clone = http.Client{Timeout: 30 * time.Second}
+	}
+	prevCheck := clone.CheckRedirect
+	clone.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if len(via) > 0 && !sameURLOrigin(via[0].URL, req.URL) {
+			req.Header.Del("Authorization")
+		}
+		if prevCheck != nil {
+			return prevCheck(req, via)
+		}
+		return nil
+	}
+	return &clone
+}
+
+func sameURLOrigin(a, b *url.URL) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	return strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Host, b.Host)
 }

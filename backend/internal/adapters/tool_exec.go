@@ -4,12 +4,9 @@
 package adapters
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"runtime"
@@ -17,6 +14,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/GeWuYou/GForge/internal/domain"
+	"github.com/GeWuYou/GForge/internal/plugin"
 )
 
 const (
@@ -111,10 +111,19 @@ type AsepriteExportOptions struct {
 // RunAsepriteExport runs `aseprite -b` non-interactively to export a spritesheet and JSON metadata.
 func RunAsepriteExport(ctx context.Context, opts AsepriteExportOptions, onLog func(string)) (ToolExecResult, error) {
 	if strings.TrimSpace(opts.InputPath) == "" {
-		return ToolExecResult{}, errors.New("aseprite export requires inputPath")
+		return ToolExecResult{}, domain.InvalidInputError("aseprite export requires inputPath", nil)
 	}
 	if strings.TrimSpace(opts.SheetOut) == "" {
-		return ToolExecResult{}, errors.New("aseprite export requires sheetOut")
+		return ToolExecResult{}, domain.InvalidInputError("aseprite export requires sheetOut", nil)
+	}
+	if err := rejectFlagArg("inputPath", opts.InputPath); err != nil {
+		return ToolExecResult{}, err
+	}
+	if err := rejectFlagArg("sheetOut", opts.SheetOut); err != nil {
+		return ToolExecResult{}, err
+	}
+	if err := rejectFlagArg("dataOut", opts.DataOut); err != nil {
+		return ToolExecResult{}, err
 	}
 	args := []string{"-b", opts.InputPath}
 	if opts.Scale > 1 {
@@ -125,6 +134,9 @@ func RunAsepriteExport(ctx context.Context, opts AsepriteExportOptions, onLog fu
 		format := strings.TrimSpace(opts.Format)
 		if format == "" {
 			format = "json-hash"
+		}
+		if format != "json-hash" && format != "json-array" {
+			return ToolExecResult{}, domain.InvalidInputError(fmt.Sprintf("unsupported aseprite format %q (expected: json-hash|json-array)", format), nil)
 		}
 		args = append(args, "--data", opts.DataOut, "--format", format)
 	}
@@ -150,7 +162,13 @@ type ResvgOptions struct {
 // RunResvgRasterize runs `resvg` non-interactively to rasterize an SVG icon or UI vector to PNG.
 func RunResvgRasterize(ctx context.Context, opts ResvgOptions, onLog func(string)) (ToolExecResult, error) {
 	if strings.TrimSpace(opts.InputSVG) == "" || strings.TrimSpace(opts.OutputPNG) == "" {
-		return ToolExecResult{}, errors.New("resvg rasterize requires inputSvg and outputPng")
+		return ToolExecResult{}, domain.InvalidInputError("resvg rasterize requires inputSvg and outputPng", nil)
+	}
+	if err := rejectFlagArg("inputSvg", opts.InputSVG); err != nil {
+		return ToolExecResult{}, err
+	}
+	if err := rejectFlagArg("outputPng", opts.OutputPNG); err != nil {
+		return ToolExecResult{}, err
 	}
 	args := make([]string, 0, 8)
 	if opts.Width > 0 {
@@ -181,7 +199,21 @@ type GodotHeadlessOptions struct {
 // RunGodotHeadless invokes `godot4`/`godot --headless` non-interactively.
 func RunGodotHeadless(ctx context.Context, opts GodotHeadlessOptions, onLog func(string)) (ToolExecResult, error) {
 	if strings.TrimSpace(opts.ProjectPath) == "" {
-		return ToolExecResult{}, errors.New("godot headless requires projectPath")
+		return ToolExecResult{}, domain.InvalidInputError("godot headless requires projectPath", nil)
+	}
+	for name, val := range map[string]string{
+		"projectPath": opts.ProjectPath,
+		"scriptPath":  opts.ScriptPath,
+		"scenePath":   opts.ScenePath,
+		"movieOut":    opts.MovieOut,
+	} {
+		if err := rejectFlagArg(name, val); err != nil {
+			return ToolExecResult{}, err
+		}
+	}
+	safeExtra, err := ValidateGodotExtraArgs(opts.ExtraArgs)
+	if err != nil {
+		return ToolExecResult{}, err
 	}
 	mode := strings.ToLower(strings.TrimSpace(opts.Mode))
 	if mode == "" {
@@ -193,12 +225,12 @@ func RunGodotHeadless(ctx context.Context, opts GodotHeadlessOptions, onLog func
 		args = append(args, "--import", "--quit")
 	case "script":
 		if strings.TrimSpace(opts.ScriptPath) == "" {
-			return ToolExecResult{}, errors.New("godot script mode requires scriptPath")
+			return ToolExecResult{}, domain.InvalidInputError("godot script mode requires scriptPath", nil)
 		}
 		args = append(args, "--script", opts.ScriptPath)
 	case "movie":
 		if strings.TrimSpace(opts.MovieOut) == "" {
-			return ToolExecResult{}, errors.New("godot movie mode requires movieOut")
+			return ToolExecResult{}, domain.InvalidInputError("godot movie mode requires movieOut", nil)
 		}
 		args = append(args, "--write-movie", opts.MovieOut)
 		if opts.FixedFPS > 0 {
@@ -211,9 +243,9 @@ func RunGodotHeadless(ctx context.Context, opts GodotHeadlessOptions, onLog func
 			args = append(args, opts.ScenePath)
 		}
 	default:
-		return ToolExecResult{}, fmt.Errorf("unsupported godot headless mode %q (expected: import|script|movie)", opts.Mode)
+		return ToolExecResult{}, domain.InvalidInputError(fmt.Sprintf("unsupported godot headless mode %q (expected: import|script|movie)", opts.Mode), nil)
 	}
-	args = append(args, opts.ExtraArgs...)
+	args = append(args, safeExtra...)
 	return runExternalTool(ctx, "godot", []string{"godot4", "godot"}, args, opts.ProjectPath, onLog)
 }
 
@@ -230,9 +262,23 @@ type BlenderOptions struct {
 // RunBlenderBackground invokes `blender --background` non-interactively with optional script or frame render.
 func RunBlenderBackground(ctx context.Context, opts BlenderOptions, onLog func(string)) (ToolExecResult, error) {
 	if strings.TrimSpace(opts.BlendFile) == "" && strings.TrimSpace(opts.PythonScript) == "" {
-		return ToolExecResult{}, errors.New("blender background requires blendFile or pythonScript")
+		return ToolExecResult{}, domain.InvalidInputError("blender background requires blendFile or pythonScript", nil)
+	}
+	for name, val := range map[string]string{
+		"blendFile":    opts.BlendFile,
+		"pythonScript": opts.PythonScript,
+		"renderOutput": opts.RenderOutput,
+	} {
+		if err := rejectFlagArg(name, val); err != nil {
+			return ToolExecResult{}, err
+		}
+	}
+	safeExtra, err := ValidateBlenderExtraArgs(opts.ExtraArgs)
+	if err != nil {
+		return ToolExecResult{}, err
 	}
 	args := []string{"--background"}
+	args = append(args, safeExtra...)
 	if strings.TrimSpace(opts.BlendFile) != "" {
 		args = append(args, opts.BlendFile)
 	}
@@ -247,11 +293,55 @@ func RunBlenderBackground(ctx context.Context, opts BlenderOptions, onLog func(s
 			args = append(args, "--render-frame", "1")
 		}
 	}
-	if len(opts.ExtraArgs) > 0 {
-		args = append(args, "--")
-		args = append(args, opts.ExtraArgs...)
-	}
 	return runExternalTool(ctx, "blender", []string{"blender"}, args, opts.WorkDir, onLog)
+}
+
+// ValidateGodotExtraArgs allowlists safe non-script boolean flags for Godot headless execution.
+func ValidateGodotExtraArgs(raw []string) ([]string, error) {
+	return filterAllowedFlags("godot", raw, map[string]bool{
+		"--verbose":             true,
+		"--quiet":               true,
+		"--disable-render-loop": true,
+	})
+}
+
+// ValidateBlenderExtraArgs allowlists safe non-script boolean flags for Blender background execution.
+func ValidateBlenderExtraArgs(raw []string) ([]string, error) {
+	return filterAllowedFlags("blender", raw, map[string]bool{
+		"--factory-startup": true,
+	})
+}
+
+func filterAllowedFlags(tool string, raw []string, allowed map[string]bool) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		trimmed := strings.TrimSpace(item)
+		if trimmed == "" {
+			continue
+		}
+		if !allowed[trimmed] {
+			return nil, domain.InvalidInputError(fmt.Sprintf("disallowed %s extraArgs value %q", tool, trimmed), nil)
+		}
+		out = append(out, trimmed)
+	}
+	return out, nil
+}
+
+func rejectFlagArg(field, raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	if strings.HasPrefix(trimmed, "-") {
+		return domain.InvalidInputError(fmt.Sprintf("%s must not start with '-': %q", field, trimmed), nil)
+	}
+	if strings.ContainsRune(trimmed, '\x00') {
+		return domain.InvalidInputError(fmt.Sprintf("%s contains invalid NUL byte", field), nil)
+	}
+	return nil
 }
 
 func runExternalTool(
@@ -288,34 +378,33 @@ func runExternalTool(
 		cmd.Dir = workDir
 	}
 	if cmd.Env == nil {
-		cmd.Env = os.Environ()
+		cmd.Env = plugin.ScrubEnv(os.Environ())
+	} else {
+		cmd.Env = plugin.ScrubEnv(cmd.Env)
 	}
 
-	stdoutPipe, err := cmd.StdoutPipe()
-	if err != nil {
-		return ToolExecResult{}, fmt.Errorf("%s stdout pipe: %w", toolName, err)
-	}
-	stderrPipe, err := cmd.StderrPipe()
-	if err != nil {
-		return ToolExecResult{}, fmt.Errorf("%s stderr pipe: %w", toolName, err)
-	}
-
-	start := time.Now()
-	if err := cmd.Start(); err != nil {
-		return ToolExecResult{}, fmt.Errorf("start %s: %w", toolName, err)
-	}
+	procGuard := newToolSubprocessGuard(cmd)
+	defer procGuard.Close()
 
 	var stdoutBuf, stderrBuf boundedLogBuffer
 	stdoutBuf.limit = maxToolOutputBytes
 	stderrBuf.limit = maxToolOutputBytes
 
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go streamToolPipe(stdoutPipe, &stdoutBuf, "stdout", onLog, &wg)
-	go streamToolPipe(stderrPipe, &stderrBuf, "stderr", onLog, &wg)
-	wg.Wait()
+	stdoutW := newToolLineWriter(&stdoutBuf, "stdout", onLog)
+	stderrW := newToolLineWriter(&stderrBuf, "stderr", onLog)
+	cmd.Stdout = stdoutW
+	cmd.Stderr = stderrW
+
+	start := time.Now()
+	if err := cmd.Start(); err != nil {
+		return ToolExecResult{}, fmt.Errorf("start %s: %w", toolName, err)
+	}
+	procGuard.Attach(cmd)
 
 	waitErr := cmd.Wait()
+	stdoutW.Flush()
+	stderrW.Flush()
+
 	res := ToolExecResult{
 		Tool:       toolName,
 		Executable: exe,
@@ -335,45 +424,4 @@ func runExternalTool(
 		return res, fmt.Errorf("%s exited with code %d: %w", toolName, res.ExitCode, waitErr)
 	}
 	return res, nil
-}
-
-func streamToolPipe(r io.Reader, dst *boundedLogBuffer, streamName string, onLog func(string), wg *sync.WaitGroup) {
-	defer wg.Done()
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 16*1024), 512*1024)
-	for sc.Scan() {
-		line := sc.Text()
-		dst.WriteLine(line)
-		if onLog != nil && strings.TrimSpace(line) != "" {
-			onLog(streamName + ": " + line)
-		}
-	}
-}
-
-type boundedLogBuffer struct {
-	mu    sync.Mutex
-	buf   bytes.Buffer
-	limit int
-}
-
-func (b *boundedLogBuffer) WriteLine(line string) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.buf.Len() >= b.limit {
-		return
-	}
-	if b.buf.Len() > 0 {
-		_ = b.buf.WriteByte('\n')
-	}
-	rem := b.limit - b.buf.Len()
-	if len(line) > rem {
-		line = line[:rem]
-	}
-	_, _ = b.buf.WriteString(line)
-}
-
-func (b *boundedLogBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
 }

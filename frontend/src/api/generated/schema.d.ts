@@ -2644,6 +2644,7 @@ export interface components {
             category: string;
             path: string;
             previewUrl?: string;
+            headPreviewUrl?: string;
             dataUrl?: string;
             sha256?: string;
             /** Format: int64 */
@@ -2742,6 +2743,8 @@ export interface components {
             durationSec?: number;
             /** Format: double */
             maxMb?: number;
+            previewUrl?: string;
+            headPreviewUrl?: string;
         };
         TrailerManifest: {
             schemaVersion: number;

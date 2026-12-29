@@ -23,6 +23,15 @@ const (
 	BitNW = 128
 )
 
+// Neighbor bit constants for 4-way Wang16 autotile bitmasking (clockwise starting North):
+// N=1, E=2, S=4, W=8 (spanning bitmasks 0..15).
+const (
+	WangBitN = 1
+	WangBitE = 2
+	WangBitS = 4
+	WangBitW = 8
+)
+
 // Blob47Bitmasks returns the canonical sorted list of 47 valid 8-neighbor blob autotile bitmasks,
 // where diagonal corners are only active when both adjacent cardinal edges are active.
 func Blob47Bitmasks() []int {
