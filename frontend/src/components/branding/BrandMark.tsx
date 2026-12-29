@@ -1,5 +1,5 @@
+import { cn } from '@gewuyou/gkit-ui'
 import { useId } from 'react'
-import { cn } from '@/components/cn'
 import { BRAND_MARK_PATHS, BRAND_MARK_VIEWBOX } from './brandMarkGeometry'
 
 export interface BrandMarkProps {

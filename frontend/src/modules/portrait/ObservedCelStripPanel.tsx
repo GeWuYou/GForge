@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AppSlider } from '@gewuyou/gkit-ui'
+import { AppSlider, Button, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
 import {
   AppBackdropSwitcher,
   getMediaBackdropStyle,
@@ -7,8 +7,6 @@ import {
 } from '@gewuyou/gkit-ui/media'
 import { Eye, Pause, Play, ScanFace } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import type { AssetTableRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
@@ -98,23 +96,23 @@ export function ObservedCelStripPanel({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <ScanFace className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.observed.celStripTitle}</AppCardTitle>
+            <CardTitle>{t.observed.celStripTitle}</CardTitle>
           </div>
           <AppBackdropSwitcher value={backdrop} onChange={setBackdrop} size="xs" />
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+        </CardHeader>
+        <CardContent className="space-y-3">
           {active?.previewUrl ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <AppButton size="sm" variant="soft" onClick={() => setPlaying((prev) => !prev)}>
+                  <Button size="sm" variant="soft" onClick={() => setPlaying((prev) => !prev)}>
                     {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                     {playing ? t.observed.celStripPause : t.observed.celStripPlay}
-                  </AppButton>
+                  </Button>
                   <div className="flex items-center gap-2 text-xs text-[var(--app-fg-muted)]">
                     <span>{t.observed.celStripFps}</span>
                     <AppSlider
@@ -130,16 +128,16 @@ export function ObservedCelStripPanel({
                   </div>
                 </div>
                 {masterRefUrl ? (
-                  <AppButton
+                  <Button
                     size="sm"
-                    variant={holdMaster ? 'primary' : 'secondary'}
+                    variant={holdMaster ? 'default' : 'secondary'}
                     onMouseDown={() => setHoldMaster(true)}
                     onMouseUp={() => setHoldMaster(false)}
                     onMouseLeave={() => setHoldMaster(false)}
                   >
                     <Eye className="h-3.5 w-3.5" />
                     {t.observed.celStripHoldMaster}
-                  </AppButton>
+                  </Button>
                 ) : null}
               </div>
 
@@ -180,8 +178,8 @@ export function ObservedCelStripPanel({
               {t.observed.celStripEmpty}
             </p>
           )}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
       <AssetDataTable
         workspaceSlug={workspaceSlug}

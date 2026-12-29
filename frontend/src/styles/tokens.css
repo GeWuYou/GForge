@@ -1,36 +1,12 @@
 /*
  * GForge Studio Extension Design Tokens
  * Base light/dark/accent/calibrated-surface/scrollbar/select/table tokens are inherited
- * from @gewuyou/gkit-ui/tokens.css and @gewuyou/gkit-ui/media/styles.css.
+ * from @gewuyou/gkit-ui/tokens.css, and calibrated D65 neutral media backdrop tokens are
+ * inherited from @gewuyou/gkit-ui/media/styles.css.
  */
 
 :root {
   /* Studio Layout Geometry Overrides */
   --app-header-h: 56px;
   --app-mobile-nav-h: 58px;
-
-  /* D65 Calibrated Preview Backdrop Extensions (mapped onto GKit media tokens) */
-  --app-backdrop-dark: #181818;
-  --app-backdrop-clay: #5a5a5a;
-  --app-backdrop-mid: #808080;
-  --app-backdrop-light: #e5e5e5;
-  --app-backdrop-white: #ffffff;
-  --app-backdrop-checker-a: #d4d4d4;
-  --app-backdrop-checker-b: #a3a3a3;
-}
-
-:root[data-surface='calibrated']:not([data-theme='dark'], .dark) {
-  /* Ensure >= 4.5:1 WCAG AA contrast on D65 neutral #e3e3e3/#e8e8e8 muted surfaces */
-  --app-fg-faint: #525c70;
-}
-
-:root[data-theme='dark'],
-:root.dark {
-  --app-backdrop-dark: #141414;
-  --app-backdrop-clay: #525252;
-  --app-backdrop-mid: #787878;
-  --app-backdrop-light: #e5e5e5;
-  --app-backdrop-white: #ffffff;
-  --app-backdrop-checker-a: #343434;
-  --app-backdrop-checker-b: #242424;
 }

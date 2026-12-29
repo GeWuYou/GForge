@@ -1,6 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppCheckbox, AppErrorFeedback, AppSelect, Input, Textarea } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  AppErrorFeedback,
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  Textarea,
+} from '@gewuyou/gkit-ui'
 import { CheckCircle2, MessageSquare, ShieldAlert } from 'lucide-react'
 import {
   ApiError,
@@ -13,9 +26,6 @@ import {
   type ReviewAnnotation,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 import { ReviewAnnotationsCard } from './ReviewAnnotationsCard'
 
@@ -221,26 +231,26 @@ export function AssetReviewPanel({
         setGateBlockedError(err.message || t.p1.reviewGateBlockConflict)
         return
       }
-      showToast('error', err.message)
+      showToast('error', formatApiError(err, t.app.unknownError))
     },
   })
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle as="h2">{title ?? t.palette.feedbackTitle}</AppCardTitle>
+            <CardTitle as="h2">{title ?? t.palette.feedbackTitle}</CardTitle>
           </div>
           {savedTick ? (
-            <AppBadge tone="success">
+            <Badge variant="success">
               <CheckCircle2 className="h-3 w-3" />
               {t.palette.feedbackSaved}
-            </AppBadge>
+            </Badge>
           ) : null}
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+        </CardHeader>
+        <CardContent className="space-y-3">
           <AppSelect
             layout="field"
             value={fbStatus}
@@ -310,7 +320,7 @@ export function AssetReviewPanel({
                 title={t.p1.reviewGateBlockConflict}
                 message={gateBlockedError}
               />
-              <AppButton
+              <Button
                 size="sm"
                 variant="danger"
                 data-action-layout="block"
@@ -320,11 +330,11 @@ export function AssetReviewPanel({
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
                 {t.p1.reviewForceApprove}
-              </AppButton>
+              </Button>
             </div>
           ) : null}
 
-          <AppButton
+          <Button
             variant="soft"
             data-action-layout="block"
             className="w-full"
@@ -332,9 +342,9 @@ export function AssetReviewPanel({
             onClick={() => saveMutation.mutate({})}
           >
             {saveMutation.isPending ? t.palette.feedbackSaving : t.palette.feedbackSave}
-          </AppButton>
-        </AppCardContent>
-      </AppCard>
+          </Button>
+        </CardContent>
+      </Card>
 
       <ReviewAnnotationsCard
         workspaceSlug={workspaceSlug}

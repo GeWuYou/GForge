@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppCheckbox } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import { CheckCircle2, Download, ExternalLink, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import {
   auditUiChrome,
@@ -11,9 +20,6 @@ import {
   type UiChromeExportTarget,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
@@ -54,7 +60,7 @@ export function ChromeAuditExportPanel({
       setLiveAudit(report)
       void queryClient.invalidateQueries({ queryKey: ['ui-chromes', workspaceSlug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const exportMutation = useMutation({
@@ -68,7 +74,7 @@ export function ChromeAuditExportPanel({
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
       showToast('success', `${t.uiChrome.exportArtifactsTitle}: ${res.artifacts.length}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const toggleTarget = (target: UiChromeExportTarget) => {
@@ -83,19 +89,19 @@ export function ChromeAuditExportPanel({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.uiChrome.gatesTitle}</AppCardTitle>
+            <CardTitle>{t.uiChrome.gatesTitle}</CardTitle>
           </div>
           <div className="flex items-center gap-1.5">
-            <AppBadge tone={liveAudit.passed ? 'success' : 'danger'}>
+            <Badge variant={liveAudit.passed ? 'success' : 'danger'}>
               {liveAudit.passed
                 ? t.uiChrome.gatesAllPassed
                 : `${liveAudit.failCount} ${t.uiChrome.gatesFailures}`}
-            </AppBadge>
-            <AppButton
+            </Badge>
+            <Button
               size="sm"
               variant="ghost"
               disabled={reAuditMutation.isPending}
@@ -103,10 +109,10 @@ export function ChromeAuditExportPanel({
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {reAuditMutation.isPending ? t.uiChrome.auditing : t.uiChrome.reAudit}
-            </AppButton>
+            </Button>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+        </CardHeader>
+        <CardContent className="space-y-3">
           {plateResults.map((pr, idx) => {
             const deltas = pr.metrics.edgeDeltas ?? {}
             const cov = pr.metrics.edgeOpaqueCoverage ?? {}
@@ -122,9 +128,9 @@ export function ChromeAuditExportPanel({
                     {pr.plateId ?? pr.path}
                     {pr.state ? ` · ${pr.state}` : ''}
                   </span>
-                  <AppBadge tone={pr.passed ? 'success' : 'danger'}>
+                  <Badge variant={pr.passed ? 'success' : 'danger'}>
                     {pr.passed ? 'PASS' : 'FAIL'}
-                  </AppBadge>
+                  </Badge>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 text-[11px] text-[var(--app-fg-muted)]">
                   <div>
@@ -177,14 +183,14 @@ export function ChromeAuditExportPanel({
                   className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <AppBadge tone={finding.passed ? 'success' : 'danger'} className="font-mono">
+                    <Badge variant={finding.passed ? 'success' : 'danger'} className="font-mono">
                       {finding.passed ? (
                         <CheckCircle2 className="h-3 w-3" />
                       ) : (
                         <XCircle className="h-3 w-3" />
                       )}
                       <span>{finding.gate}</span>
-                    </AppBadge>
+                    </Badge>
                     <span className="font-mono text-[11px] text-[var(--app-fg-muted)]">
                       {finding.metric.toFixed(2)} / {finding.threshold.toFixed(2)}
                     </span>
@@ -194,17 +200,17 @@ export function ChromeAuditExportPanel({
               ))}
             </div>
           ) : null}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Download className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.uiChrome.exportTitle}</AppCardTitle>
+            <CardTitle>{t.uiChrome.exportTitle}</CardTitle>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+        </CardHeader>
+        <CardContent className="space-y-3">
           <div className="space-y-1.5">
             {EXPORT_TARGETS.map((target) => (
               <label
@@ -230,8 +236,8 @@ export function ChromeAuditExportPanel({
             <span>{t.uiChrome.exportCreateDelivery}</span>
           </label>
 
-          <AppButton
-            variant="primary"
+          <Button
+            variant="default"
             data-action-layout="block"
             className="w-full"
             disabled={selectedTargets.length === 0 || exportMutation.isPending}
@@ -239,7 +245,7 @@ export function ChromeAuditExportPanel({
           >
             <Download className="h-3.5 w-3.5" />
             {exportMutation.isPending ? t.uiChrome.exporting : t.uiChrome.exportRun}
-          </AppButton>
+          </Button>
 
           {exportResult ? (
             <div className="space-y-2 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5 text-xs">
@@ -277,8 +283,8 @@ export function ChromeAuditExportPanel({
               </div>
             </div>
           ) : null}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
       <SnapshotHistoryPanel
         workspaceSlug={workspaceSlug}

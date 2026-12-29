@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AppSlider } from '@gewuyou/gkit-ui'
+import { AppSlider, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
 import {
   AppBackdropSwitcher,
   getMediaBackdropStyle,
@@ -7,7 +7,6 @@ import {
 } from '@gewuyou/gkit-ui/media'
 import { Layers } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import type { AssetTableRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
@@ -42,15 +41,15 @@ export function ObservedNineSlicePanel({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.observed.nineSliceTitle}</AppCardTitle>
+            <CardTitle>{t.observed.nineSliceTitle}</CardTitle>
           </div>
           <AppBackdropSwitcher value={backdrop} onChange={setBackdrop} size="xs" />
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+        </CardHeader>
+        <CardContent className="space-y-3">
           {active?.previewUrl ? (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -131,8 +130,8 @@ export function ObservedNineSlicePanel({
               {t.observed.nineSliceEmpty}
             </p>
           )}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
       <AssetDataTable
         workspaceSlug={workspaceSlug}

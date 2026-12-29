@@ -1,5 +1,14 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
-import { AppHorizontalScroll, AppScrollArea } from '@gewuyou/gkit-ui'
+import {
+  AppHorizontalScroll,
+  AppScrollArea,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import {
   AppBackdropSwitcher,
   DEFAULT_MEDIA_BACKDROPS,
@@ -14,9 +23,6 @@ import type {
   UiChromePlateSpec,
   UiChromePlateState,
 } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 import { CHROME_BACKDROP_HEX } from './chromeDefaults'
 
@@ -266,34 +272,34 @@ export function ChromePreviewCanvas({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.uiChrome.previewTitle}</AppCardTitle>
+            <CardTitle>{t.uiChrome.previewTitle}</CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {ALL_STATES.filter((st) => states.includes(st)).map((st) => (
-              <AppButton
+              <Button
                 key={st}
                 size="sm"
-                variant={currentState === st ? 'primary' : 'secondary'}
+                variant={currentState === st ? 'default' : 'secondary'}
                 onClick={() => onActiveStateChange(st)}
               >
                 {t.uiChrome.states[st]}
-              </AppButton>
+              </Button>
             ))}
-            <AppButton
+            <Button
               size="sm"
               variant={showGuides ? 'soft' : 'secondary'}
               onClick={() => setShowGuides((prev) => !prev)}
             >
               <Grid3X3 className="h-3.5 w-3.5" />
               {t.uiChrome.showGuides}
-            </AppButton>
+            </Button>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-4">
+        </CardHeader>
+        <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--app-fg-muted)]">
@@ -318,18 +324,18 @@ export function ChromePreviewCanvas({
             {renderTile(1, t.uiChrome.nativeTile)}
             {renderTile(2, t.uiChrome.zoomedTile)}
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader>
-          <AppCardTitle>{t.uiChrome.stressTitle}</AppCardTitle>
-          <AppBadge tone="neutral" className="font-mono">
+      <Card>
+        <CardHeader>
+          <CardTitle>{t.uiChrome.stressTitle}</CardTitle>
+          <Badge variant="neutral" className="font-mono">
             L{plate.margins.left} T{plate.margins.top} R{plate.margins.right} B
             {plate.margins.bottom}
-          </AppBadge>
-        </AppCardHeader>
-        <AppCardContent>
+          </Badge>
+        </CardHeader>
+        <CardContent>
           <AppHorizontalScroll
             className="rounded-[var(--app-radius-control)] border border-[var(--app-border)]"
             trackClassName="flex flex-wrap items-start justify-around gap-5 p-5"
@@ -408,8 +414,8 @@ export function ChromePreviewCanvas({
               </span>
             )}
           </AppHorizontalScroll>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

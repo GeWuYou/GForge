@@ -1,7 +1,5 @@
-import { AppConflictBanner } from '@gewuyou/gkit-ui'
+import { AppConflictBanner, Badge, Button } from '@gewuyou/gkit-ui'
 import { History, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 
 export interface LabDraftToolbarProps {
@@ -60,11 +58,11 @@ export function LabDraftToolbar({
         />
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
-        <AppBadge tone={isDirty ? 'warning' : 'success'}>
+        <Badge variant={isDirty ? 'warning' : 'success'}>
           {isDirty ? unsavedLabel : savedLabel}
-        </AppBadge>
+        </Badge>
         <div className="flex items-center gap-1">
-          <AppButton
+          <Button
             size="iconSm"
             variant="ghost"
             disabled={!canUndo}
@@ -72,8 +70,8 @@ export function LabDraftToolbar({
             onClick={onUndo}
           >
             <Undo2 className="h-3.5 w-3.5" />
-          </AppButton>
-          <AppButton
+          </Button>
+          <Button
             size="iconSm"
             variant="ghost"
             disabled={!canRedo}
@@ -81,8 +79,8 @@ export function LabDraftToolbar({
             onClick={onRedo}
           >
             <Redo2 className="h-3.5 w-3.5" />
-          </AppButton>
-          <AppButton
+          </Button>
+          <Button
             size="iconSm"
             variant="ghost"
             disabled={historyCount === 0}
@@ -90,15 +88,15 @@ export function LabDraftToolbar({
             onClick={onOpenHistory}
           >
             <History className="h-3.5 w-3.5" />
-          </AppButton>
-          <AppButton size="sm" variant="ghost" disabled={!canReset} onClick={onReloadDisk}>
+          </Button>
+          <Button size="sm" variant="ghost" disabled={!canReset} onClick={onReloadDisk}>
             <RotateCcw className="h-3.5 w-3.5" />
             {resetLabel}
-          </AppButton>
-          <AppButton size="sm" variant="primary" disabled={saving} onClick={onSave}>
+          </Button>
+          <Button size="sm" variant="default" disabled={saving} onClick={onSave}>
             <Save className="h-3.5 w-3.5" />
             {saving ? savingLabel : saveLabel}
-          </AppButton>
+          </Button>
         </div>
       </div>
     </div>

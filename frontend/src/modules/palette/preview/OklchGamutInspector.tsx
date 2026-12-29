@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppSelect } from '@gewuyou/gkit-ui'
+import { AppSelect, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
 import { Crosshair, Sliders } from 'lucide-react'
 import type { AnchorRole, BiomeSpec, OklchAnchor } from '@/api/client'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 import {
   ANCHOR_ROLES,
@@ -154,11 +153,11 @@ export function OklchGamutInspector({ biome, onAnchorChange }: OklchGamutInspect
 
   return (
     <div className="grid gap-3 lg:grid-cols-2">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <Crosshair className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.p1.paletteGamutTitle}</AppCardTitle>
+            <CardTitle>{t.p1.paletteGamutTitle}</CardTitle>
           </div>
           <AppSelect
             layout="compact"
@@ -168,8 +167,8 @@ export function OklchGamutInspector({ biome, onAnchorChange }: OklchGamutInspect
             className="h-7 text-xs"
             options={ANCHOR_ROLES.map((r) => ({ value: r, label: t.palette.anchorNames[r] }))}
           />
-        </AppCardHeader>
-        <AppCardContent className="space-y-2">
+        </CardHeader>
+        <CardContent className="space-y-2">
           <canvas
             ref={gamutCanvasRef}
             width={280}
@@ -196,21 +195,21 @@ export function OklchGamutInspector({ biome, onAnchorChange }: OklchGamutInspect
               L {anchor.l.toFixed(2)} · C {anchor.c.toFixed(3)} · H {Math.round(anchor.h)}°
             </span>
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.p1.paletteLutPreviewTitle}</AppCardTitle>
+            <CardTitle>{t.p1.paletteLutPreviewTitle}</CardTitle>
           </div>
           <span className="font-mono text-[10px] text-[var(--app-fg-muted)]">
             {biome.lut.size}³ · C {biome.lut.contrast.toFixed(2)} · S{' '}
             {biome.lut.saturation.toFixed(2)}
           </span>
-        </AppCardHeader>
-        <AppCardContent className="space-y-2.5">
+        </CardHeader>
+        <CardContent className="space-y-2.5">
           <div className="space-y-1">
             <div className="text-[10px] text-[var(--app-fg-faint)]">
               {t.palette.compareBaseline}
@@ -247,8 +246,8 @@ export function OklchGamutInspector({ biome, onAnchorChange }: OklchGamutInspect
               ))}
             </div>
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

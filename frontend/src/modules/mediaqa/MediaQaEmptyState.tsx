@@ -1,6 +1,5 @@
-import { AppCodeBlock, EmptyState } from '@gewuyou/gkit-ui'
+import { AppCodeBlock, Button, EmptyState } from '@gewuyou/gkit-ui'
 import { Film, Sparkles, Table2 } from 'lucide-react'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 
 export interface MediaQaEmptyStateProps {
@@ -43,22 +42,22 @@ export function MediaQaEmptyState({
           title={t.mediaQa.noVfxManifests}
           description={t.mediaQa.noVfxManifestsDesc}
           action={
-            <AppButton
-              variant="primary"
+            <Button
+              variant="default"
               size="sm"
               disabled={!slug || creatingSample}
               onClick={onCreateSample}
             >
               <Sparkles className="h-3.5 w-3.5" />
               {creatingSample ? t.mediaQa.creatingSample : t.mediaQa.newSampleVfx}
-            </AppButton>
+            </Button>
           }
           secondaryAction={
             observedCount > 0 ? (
-              <AppButton variant="secondary" size="sm" onClick={onSwitchObserved}>
+              <Button variant="secondary" size="sm" onClick={onSwitchObserved}>
                 <Table2 className="h-3.5 w-3.5" />
                 {`${t.observed.switchToObserved} (${observedCount})`}
-              </AppButton>
+              </Button>
             ) : undefined
           }
           hint={hint}
@@ -73,12 +72,12 @@ export function MediaQaEmptyState({
           description={t.mediaQa.noTrailerManifestsDesc}
           action={
             observedCount > 0 ? (
-              <AppButton variant="primary" size="sm" onClick={onSwitchObserved}>
+              <Button variant="default" size="sm" onClick={onSwitchObserved}>
                 <Table2 className="h-3.5 w-3.5" />
                 {`${t.observed.switchToObserved} (${observedCount})`}
-              </AppButton>
+              </Button>
             ) : (
-              <AppButton
+              <Button
                 variant="soft"
                 size="sm"
                 disabled={!slug || creatingSample}
@@ -86,7 +85,7 @@ export function MediaQaEmptyState({
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 {t.mediaQa.newSampleVfx}
-              </AppButton>
+              </Button>
             )
           }
           hint={hint}

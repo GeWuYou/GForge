@@ -1,9 +1,14 @@
-import { EmptyState } from '@gewuyou/gkit-ui'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+} from '@gewuyou/gkit-ui'
 import { CheckCircle2, GitFork, Play, RefreshCw, ShieldCheck, Trash2, XCircle } from 'lucide-react'
 import type { AssetGraphReport, WorkspaceCiReport, WorkspaceGcResult } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 
 export interface WorkspaceHealthCardsProps {
@@ -33,25 +38,25 @@ export function WorkspaceHealthCards({
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle as="h2">{t.p1.ciTitle}</AppCardTitle>
+            <CardTitle as="h2">{t.p1.ciTitle}</CardTitle>
           </div>
           <div className="flex items-center gap-1.5">
             {ciReport ? (
-              <AppBadge tone={ciReport.passed ? 'success' : 'danger'}>
+              <Badge variant={ciReport.passed ? 'success' : 'danger'}>
                 {ciReport.passed ? t.p1.ciPassed : `${ciReport.errorCount} ERR`}
-              </AppBadge>
+              </Badge>
             ) : null}
-            <AppButton size="sm" variant="secondary" disabled={ciPending} onClick={onRunCi}>
+            <Button size="sm" variant="secondary" disabled={ciPending} onClick={onRunCi}>
               <Play className="h-3 w-3" />
               {ciPending ? t.p1.ciRunning : t.p1.ciRun}
-            </AppButton>
+            </Button>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-2 text-xs">
+        </CardHeader>
+        <CardContent className="space-y-2 text-xs">
           {!ciReport ? (
             <p className="text-[var(--app-fg-muted)]">{t.p1.ciNoFindings}</p>
           ) : ciReport.findings.length === 0 ? (
@@ -69,12 +74,12 @@ export function WorkspaceHealthCards({
                   className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <AppBadge
-                      tone={f.severity === 'error' ? 'danger' : 'warning'}
+                    <Badge
+                      variant={f.severity === 'error' ? 'danger' : 'warning'}
                       className="font-mono text-[10px]"
                     >
                       {f.ruleId}
-                    </AppBadge>
+                    </Badge>
                     <span className="truncate font-mono text-[10px] text-[var(--app-fg-faint)]">
                       {f.domain} {f.targetId ? `· ${f.targetId}` : ''}
                     </span>
@@ -84,32 +89,27 @@ export function WorkspaceHealthCards({
               ))}
             </div>
           )}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <GitFork className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle as="h2">{t.p1.graphTitle}</AppCardTitle>
+            <CardTitle as="h2">{t.p1.graphTitle}</CardTitle>
           </div>
           <div className="flex items-center gap-1.5">
-            <AppButton
-              size="sm"
-              variant="secondary"
-              onClick={onRefreshGraph}
-              disabled={graphFetching}
-            >
+            <Button size="sm" variant="secondary" onClick={onRefreshGraph} disabled={graphFetching}>
               <RefreshCw className="h-3 w-3" />
               {t.p1.graphRefresh}
-            </AppButton>
-            <AppButton size="sm" variant="ghost" disabled={gcPending} onClick={() => onRunGc(true)}>
+            </Button>
+            <Button size="sm" variant="ghost" disabled={gcPending} onClick={() => onRunGc(true)}>
               <Trash2 className="h-3 w-3" />
               {t.p1.gcDryRun}
-            </AppButton>
+            </Button>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3 text-xs">
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
           {graph ? (
             <>
               <div className="grid grid-cols-5 gap-1.5 text-center font-mono">
@@ -171,19 +171,19 @@ export function WorkspaceHealthCards({
                 {gcResult.orphanBlobs} blobs
               </span>
               {gcResult.dryRun && gcResult.orphanBlobs > 0 ? (
-                <AppButton
+                <Button
                   size="sm"
                   variant="danger"
                   disabled={gcPending}
                   onClick={() => onRunGc(false)}
                 >
                   {t.p1.gcPrune}
-                </AppButton>
+                </Button>
               ) : null}
             </div>
           ) : null}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

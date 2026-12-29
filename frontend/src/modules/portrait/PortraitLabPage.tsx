@@ -1,7 +1,15 @@
+import { formatApiError } from '@/api/formatError'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppResponsivePage, AppSelect, EmptyState } from '@gewuyou/gkit-ui'
+import {
+  AppErrorFeedback,
+  AppResponsivePage,
+  AppSelect,
+  Button,
+  cn,
+  EmptyState,
+} from '@gewuyou/gkit-ui'
 import { Plus, ScanFace, Sparkles, Table2, Trash2 } from 'lucide-react'
 import {
   getPortrait,
@@ -12,16 +20,13 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppButton } from '@/components/AppButton'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
-import { cn } from '@/components/cn'
 import { useSpecDraft } from '@/components/useSpecDraft'
 import { useI18n } from '@/locales'
 import { ObservedCelStripPanel } from './ObservedCelStripPanel'
@@ -127,7 +132,7 @@ export function PortraitLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/portraits/${encodeURIComponent(nextId)}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const saveMutation = useMutation({
@@ -140,7 +145,7 @@ export function PortraitLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['portraits', slug] })
       void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const updateActiveLayer = (patch: Partial<PortraitLayerSpec>) => {
@@ -199,9 +204,10 @@ export function PortraitLabPage() {
         />
 
         {observed.isError ? (
-          <QueryErrorBanner
-            error={observed.error}
+          <AppErrorFeedback
+            tone="error"
             title={t.errorBoundary.queryFailed}
+            message={formatApiError(observed.error, t.errorBoundary.queryFailed)}
             retryLabel={t.errorBoundary.queryRetry}
             onRetry={observed.refetch}
           />
@@ -222,9 +228,13 @@ export function PortraitLabPage() {
 
   const errorBanner =
     portraitsQuery.isError || detailQuery.isError ? (
-      <QueryErrorBanner
-        error={portraitsQuery.error ?? detailQuery.error}
+      <AppErrorFeedback
+        tone="error"
         title={t.errorBoundary.queryFailed}
+        message={formatApiError(
+          portraitsQuery.error ?? detailQuery.error,
+          t.errorBoundary.queryFailed,
+        )}
         retryLabel={t.errorBoundary.queryRetry}
         onRetry={() => {
           void portraitsQuery.refetch()
@@ -283,10 +293,10 @@ export function PortraitLabPage() {
             <span className="text-xs font-semibold text-[var(--app-fg)]">
               {t.portrait.layersTitle} ({draftSpec.layers.length})
             </span>
-            <AppButton size="sm" variant="secondary" onClick={addLayer}>
+            <Button size="sm" variant="secondary" onClick={addLayer}>
               <Plus className="h-3 w-3" />
               {t.portrait.addLayer}
-            </AppButton>
+            </Button>
           </div>
           <div className="space-y-1">
             {draftSpec.layers.map((layer, idx) => {
@@ -395,7 +405,7 @@ export function PortraitLabPage() {
                 onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/portraits`)}
               />
             ) : null}
-            <AppButton
+            <Button
               size="sm"
               variant="soft"
               disabled={!slug || createSampleMutation.isPending}
@@ -403,7 +413,7 @@ export function PortraitLabPage() {
             >
               <Sparkles className="h-3.5 w-3.5" />
               {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
-            </AppButton>
+            </Button>
           </div>
         }
         errorBanner={errorBanner}
@@ -420,22 +430,22 @@ export function PortraitLabPage() {
             title={t.portrait.noRigs}
             description={t.portrait.noRigsDesc}
             action={
-              <AppButton
+              <Button
                 size="sm"
-                variant="primary"
+                variant="default"
                 disabled={!slug || createSampleMutation.isPending}
                 onClick={() => createSampleMutation.mutate()}
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
-              </AppButton>
+              </Button>
             }
             secondaryAction={
               observed.observedCount > 0 ? (
-                <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
+                <Button size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
                   <Table2 className="h-3.5 w-3.5" />
                   {`${t.observed.switchToObserved} (${observed.observedCount})`}
-                </AppButton>
+                </Button>
               ) : undefined
             }
           />

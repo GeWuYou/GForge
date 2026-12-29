@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppSelect, AppSlider } from '@gewuyou/gkit-ui'
+import {
+  AppSelect,
+  AppSlider,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import { AppBackdropSwitcher, type MediaBackdropId } from '@gewuyou/gkit-ui/media'
 import {
   BoxSelect,
@@ -13,9 +22,6 @@ import {
   Play,
 } from 'lucide-react'
 import type { SpriteDetailResponse } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 import { renderSpriteCanvasFrame, type SpriteSandboxMode } from './spriteCanvasDraw'
 import { SpriteFilmstrip } from './SpriteFilmstrip'
@@ -283,32 +289,32 @@ export function SpriteSandboxCanvas({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <Film className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{detail.id}</AppCardTitle>
-            <AppBadge tone="neutral" className="font-mono">
+            <CardTitle>{detail.id}</CardTitle>
+            <Badge variant="neutral" className="font-mono">
               {detail.meta.cols}×{detail.meta.rows} · {detail.meta.cellWidth}×
               {detail.meta.cellHeight}px
-            </AppBadge>
+            </Badge>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {SANDBOX_MODES.map((mode) => (
-              <AppButton
+              <Button
                 key={mode}
                 size="sm"
-                variant={sandboxMode === mode ? 'primary' : 'secondary'}
+                variant={sandboxMode === mode ? 'default' : 'secondary'}
                 onClick={() => setSandboxMode(mode)}
               >
                 {mode.startsWith('wasd') ? <Gamepad2 className="h-3.5 w-3.5" /> : null}
                 {t.sprite.sandboxModes[mode]}
-              </AppButton>
+              </Button>
             ))}
           </div>
-        </AppCardHeader>
+        </CardHeader>
 
-        <AppCardContent className="space-y-3">
+        <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <AppSelect
               layout="compact"
@@ -319,7 +325,7 @@ export function SpriteSandboxCanvas({
             />
 
             <div className="flex items-center gap-1">
-              <AppButton
+              <Button
                 size="sm"
                 variant="secondary"
                 aria-label={t.sprite.prevFrame}
@@ -329,16 +335,16 @@ export function SpriteSandboxCanvas({
                 }}
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-              </AppButton>
-              <AppButton
+              </Button>
+              <Button
                 size="sm"
-                variant={playing ? 'soft' : 'primary'}
+                variant={playing ? 'soft' : 'default'}
                 onClick={() => setPlaying((p) => !p)}
               >
                 {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {playing ? t.sprite.pause : t.sprite.play}
-              </AppButton>
-              <AppButton
+              </Button>
+              <Button
                 size="sm"
                 variant="secondary"
                 aria-label={t.sprite.nextFrame}
@@ -348,7 +354,7 @@ export function SpriteSandboxCanvas({
                 }}
               >
                 <ChevronRight className="h-3.5 w-3.5" />
-              </AppButton>
+              </Button>
             </div>
 
             <div className="flex items-center gap-2">
@@ -376,32 +382,32 @@ export function SpriteSandboxCanvas({
               options={ZOOM_LEVELS.map((z) => ({ value: String(z), label: `${z}×` }))}
             />
 
-            <AppButton
+            <Button
               size="sm"
               variant={onionSkin ? 'soft' : 'secondary'}
               onClick={() => setOnionSkin((prev) => !prev)}
             >
               <Layers className="h-3.5 w-3.5" />
               {t.sprite.onionSkin}
-            </AppButton>
+            </Button>
 
-            <AppButton
+            <Button
               size="sm"
               variant={showCrosshair ? 'soft' : 'secondary'}
               onClick={() => setShowCrosshair((prev) => !prev)}
             >
               <Crosshair className="h-3.5 w-3.5" />
               {t.sprite.crosshair}
-            </AppButton>
+            </Button>
 
-            <AppButton
+            <Button
               size="sm"
               variant={showHitbox ? 'soft' : 'secondary'}
               onClick={() => setShowHitbox((prev) => !prev)}
             >
               <BoxSelect className="h-3.5 w-3.5" />
               {t.p1.spriteHitbox}
-            </AppButton>
+            </Button>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -459,8 +465,8 @@ export function SpriteSandboxCanvas({
           {sandboxMode === 'wasd_side' || sandboxMode === 'wasd_top' ? (
             <p className="text-xs text-[var(--app-fg-muted)]">{t.sprite.wasdHint}</p>
           ) : null}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
       <SpriteFilmstrip
         pngDataUrl={pngSrc}

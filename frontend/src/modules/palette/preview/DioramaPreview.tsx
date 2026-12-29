@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppSelect } from '@gewuyou/gkit-ui'
+import { AppSelect, Badge, Button } from '@gewuyou/gkit-ui'
 import { Camera, Eye, Grid2X2, Layers } from 'lucide-react'
 import type { BiomeSpec } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 import type { VisionFilterMode } from './colorMath'
 import { DioramaSvg } from './DioramaSvg'
@@ -141,34 +139,34 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
           />
           <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
             {VISION_MODES.map((mode) => (
-              <AppButton
+              <Button
                 key={mode}
                 size="sm"
-                variant={!splitCvd && vision === mode ? 'primary' : 'secondary'}
+                variant={!splitCvd && vision === mode ? 'default' : 'secondary'}
                 onClick={() => {
                   setSplitCvd(false)
                   setVision(mode)
                 }}
               >
                 {visionLabels[mode]}
-              </AppButton>
+              </Button>
             ))}
           </div>
-          <AppButton
+          <Button
             size="sm"
-            variant={splitCvd ? 'primary' : 'secondary'}
+            variant={splitCvd ? 'default' : 'secondary'}
             aria-pressed={splitCvd}
             onClick={() => setSplitCvd((prev) => !prev)}
           >
             <Grid2X2 className="h-3.5 w-3.5" />
             {t.p1.paletteCvdSplit}
-          </AppButton>
+          </Button>
         </div>
 
-        <AppBadge tone={showingBaseline ? 'warning' : viewMode === 'live' ? 'success' : 'primary'}>
+        <Badge variant={showingBaseline ? 'warning' : viewMode === 'live' ? 'success' : 'primary'}>
           <Layers className="h-3 w-3" />
           <span>{activeModeLabel}</span>
-        </AppBadge>
+        </Badge>
       </div>
 
       {/* Single or 2x2 Brettel CVD Split View */}
@@ -211,17 +209,17 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
       {/* A/B Snapshot & Baseline Diff Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <AppButton
+          <Button
             size="sm"
-            variant={viewMode === 'live' && !showingBaseline ? 'primary' : 'secondary'}
+            variant={viewMode === 'live' && !showingBaseline ? 'default' : 'secondary'}
             onClick={() => {
               setPinnedBaseline(false)
               setViewMode('live')
             }}
           >
             {t.palette.compareLive}
-          </AppButton>
-          <AppButton
+          </Button>
+          <Button
             size="sm"
             variant="secondary"
             onClick={() => {
@@ -231,16 +229,16 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
           >
             <Camera className="h-3.5 w-3.5" />
             {t.palette.saveSnap1}
-          </AppButton>
-          <AppButton
+          </Button>
+          <Button
             size="sm"
             variant={viewMode === 'snap1' ? 'soft' : 'ghost'}
             disabled={!snap1}
             onClick={() => setViewMode('snap1')}
           >
             {t.palette.compareSnap1}
-          </AppButton>
-          <AppButton
+          </Button>
+          <Button
             size="sm"
             variant="secondary"
             onClick={() => {
@@ -250,24 +248,24 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
           >
             <Camera className="h-3.5 w-3.5" />
             {t.palette.saveSnap2}
-          </AppButton>
-          <AppButton
+          </Button>
+          <Button
             size="sm"
             variant={viewMode === 'snap2' ? 'soft' : 'ghost'}
             disabled={!snap2}
             onClick={() => setViewMode('snap2')}
           >
             {t.palette.compareSnap2}
-          </AppButton>
+          </Button>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="hidden text-[11px] text-[var(--app-fg-muted)] xl:inline">
             {t.palette.toggleAbHint}
           </span>
-          <AppButton
+          <Button
             size="sm"
-            variant={showingBaseline ? 'primary' : 'secondary'}
+            variant={showingBaseline ? 'default' : 'secondary'}
             aria-pressed={pinnedBaseline}
             disabled={!baselineBiome}
             onPointerDown={() => {
@@ -288,7 +286,7 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
             }}
           >
             {pinnedBaseline ? t.palette.baselinePinned : t.palette.holdBaseline}
-          </AppButton>
+          </Button>
         </div>
       </div>
     </div>

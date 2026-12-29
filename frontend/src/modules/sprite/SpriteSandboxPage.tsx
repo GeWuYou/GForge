@@ -1,7 +1,15 @@
+import { formatApiError } from '@/api/formatError'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
+import {
+  AppErrorFeedback,
+  AppResponsivePage,
+  Badge,
+  Button,
+  cn,
+  EmptyState,
+} from '@gewuyou/gkit-ui'
 import { Film, Sparkles, Table2, Upload } from 'lucide-react'
 import {
   adjustSprite,
@@ -12,16 +20,12 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { SpriteAuditPanel } from './SpriteAuditPanel'
 import { SpriteImportModal } from './SpriteImportModal'
@@ -92,7 +96,7 @@ export function SpriteSandboxPage() {
       void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/sprites/${encodeURIComponent(created.id)}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const adjustMutation = useMutation({
@@ -111,7 +115,7 @@ export function SpriteSandboxPage() {
       showToast('success', t.sprite.adjustmentsSaved)
       void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const handleNudge = (row: number, col: number, dx: number, dy: number) => {
@@ -160,7 +164,7 @@ export function SpriteSandboxPage() {
           onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/sprites`)}
         />
       ) : null}
-      <AppButton
+      <Button
         size="sm"
         variant="soft"
         disabled={!slug || createSampleMutation.isPending}
@@ -168,11 +172,11 @@ export function SpriteSandboxPage() {
       >
         <Sparkles className="h-3.5 w-3.5" />
         {createSampleMutation.isPending ? t.sprite.creatingSample : t.sprite.newSample}
-      </AppButton>
-      <AppButton size="sm" variant="secondary" disabled={!slug} onClick={() => setImportOpen(true)}>
+      </Button>
+      <Button size="sm" variant="secondary" disabled={!slug} onClick={() => setImportOpen(true)}>
         <Upload className="h-3.5 w-3.5" />
         {t.sprite.importButton}
-      </AppButton>
+      </Button>
     </>
   )
 
@@ -217,9 +221,10 @@ export function SpriteSandboxPage() {
           />
 
           {observed.isError ? (
-            <QueryErrorBanner
-              error={observed.error}
+            <AppErrorFeedback
+              tone="error"
               title={t.errorBoundary.queryFailed}
+              message={formatApiError(observed.error, t.errorBoundary.queryFailed)}
               retryLabel={t.errorBoundary.queryRetry}
               onRetry={observed.refetch}
             />
@@ -268,9 +273,9 @@ export function SpriteSandboxPage() {
                   {sp.cols}×{sp.rows} · {sp.cellWidth}×{sp.cellHeight}
                 </div>
               </div>
-              <AppBadge tone={sp.layerAuditPassed ? 'success' : 'danger'}>
+              <Badge variant={sp.layerAuditPassed ? 'success' : 'danger'}>
                 {sp.layerAuditPassed ? 'OK' : 'FAIL'}
-              </AppBadge>
+              </Badge>
             </button>
           )
         })}
@@ -308,9 +313,13 @@ export function SpriteSandboxPage() {
 
   const errorBanner =
     spritesQuery.isError || detailQuery.isError ? (
-      <QueryErrorBanner
-        error={spritesQuery.error ?? detailQuery.error}
+      <AppErrorFeedback
+        tone="error"
         title={t.errorBoundary.queryFailed}
+        message={formatApiError(
+          spritesQuery.error ?? detailQuery.error,
+          t.errorBoundary.queryFailed,
+        )}
         retryLabel={t.errorBoundary.queryRetry}
         onRetry={() => {
           void spritesQuery.refetch()
@@ -340,16 +349,16 @@ export function SpriteSandboxPage() {
             description={t.sprite.noSpritesDesc}
             action={
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <AppButton
+                <Button
                   size="sm"
-                  variant="primary"
+                  variant="default"
                   disabled={!slug || createSampleMutation.isPending}
                   onClick={() => createSampleMutation.mutate()}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {createSampleMutation.isPending ? t.sprite.creatingSample : t.sprite.newSample}
-                </AppButton>
-                <AppButton
+                </Button>
+                <Button
                   size="sm"
                   variant="secondary"
                   disabled={!slug}
@@ -357,15 +366,15 @@ export function SpriteSandboxPage() {
                 >
                   <Upload className="h-3.5 w-3.5" />
                   {t.sprite.importButton}
-                </AppButton>
+                </Button>
               </div>
             }
             secondaryAction={
               observed.observedCount > 0 ? (
-                <AppButton size="sm" variant="ghost" onClick={() => setViewMode('observed')}>
+                <Button size="sm" variant="ghost" onClick={() => setViewMode('observed')}>
                   <Table2 className="h-3.5 w-3.5" />
                   {`${t.observed.switchToObserved} (${observed.observedCount})`}
-                </AppButton>
+                </Button>
               ) : undefined
             }
           />

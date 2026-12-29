@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Tooltip } from '@gewuyou/gkit-ui'
 import type { AnchorRole, BiomeSpec, OklchAnchor } from '@/api/client'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AppSelect } from '@gewuyou/gkit-ui'
-import { AppSlider } from '@gewuyou/gkit-ui'
-import { cn } from '@/components/cn'
+import { AppSlider, Card, CardContent, CardHeader, CardTitle, cn } from '@gewuyou/gkit-ui'
 import { useI18n } from '@/locales'
 import { ANCHOR_ROLES, synthesizeBiomeRamps } from './preview/colorMath'
 
@@ -36,11 +34,11 @@ export function AnchorControls({ biome, onAnchorChange }: AnchorControlsProps) {
   }
 
   return (
-    <AppCard>
-      <AppCardHeader>
-        <AppCardTitle>{t.palette.anchorsTitle}</AppCardTitle>
-      </AppCardHeader>
-      <AppCardContent className="space-y-4">
+    <Card>
+      <CardHeader>
+        <CardTitle>{t.palette.anchorsTitle}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
         {/* All 7 semantic anchors with live synthesized ramp strips */}
         <div className="space-y-1.5">
           {ANCHOR_ROLES.map((role) => {
@@ -167,7 +165,7 @@ export function AnchorControls({ biome, onAnchorChange }: AnchorControlsProps) {
             ))}
           </div>
         </div>
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   )
 }

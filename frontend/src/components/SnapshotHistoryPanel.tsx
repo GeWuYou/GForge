@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Input } from '@gewuyou/gkit-ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@gewuyou/gkit-ui'
 import { Camera, GitCompare, History, RotateCcw } from 'lucide-react'
 import {
   createSpecSnapshot,
@@ -10,9 +11,6 @@ import {
   type SnapshotDiffResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 
 export interface SnapshotHistoryPanelProps {
@@ -57,13 +55,13 @@ export function SnapshotHistoryPanel({
         queryKey: ['spec-snapshots', workspaceSlug, domain, targetId],
       })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const diffMutation = useMutation({
     mutationFn: (snapshotId: string) => diffSpecSnapshot(workspaceSlug, snapshotId),
     onSuccess: (res) => setActiveDiff(res),
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const rollbackMutation = useMutation({
@@ -78,23 +76,23 @@ export function SnapshotHistoryPanel({
         void queryClient.invalidateQueries({ queryKey: [...key] })
       }
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const snapshots = listQuery.data?.snapshots ?? []
 
   return (
-    <AppCard>
-      <AppCardHeader>
+    <Card>
+      <CardHeader>
         <div className="flex items-center gap-2">
           <History className="h-4 w-4 text-[var(--app-primary)]" />
-          <AppCardTitle>{t.p2.snapshotsTitle}</AppCardTitle>
+          <CardTitle>{t.p2.snapshotsTitle}</CardTitle>
         </div>
-        <AppBadge tone="neutral" className="font-mono">
+        <Badge variant="neutral" className="font-mono">
           {snapshots.length}
-        </AppBadge>
-      </AppCardHeader>
-      <AppCardContent className="space-y-3 text-xs">
+        </Badge>
+      </CardHeader>
+      <CardContent className="space-y-3 text-xs">
         <div className="flex items-center gap-1.5">
           <Input
             value={label}
@@ -103,7 +101,7 @@ export function SnapshotHistoryPanel({
             aria-label={t.p2.snapshotLabelPlaceholder}
             className="h-8 flex-1 text-xs"
           />
-          <AppButton
+          <Button
             size="sm"
             variant="secondary"
             disabled={createMutation.isPending}
@@ -111,7 +109,7 @@ export function SnapshotHistoryPanel({
           >
             <Camera className="h-3.5 w-3.5" />
             {t.p2.snapshotCreate}
-          </AppButton>
+          </Button>
         </div>
 
         {snapshots.length === 0 ? (
@@ -125,9 +123,9 @@ export function SnapshotHistoryPanel({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <AppBadge tone="info" className="font-mono text-[10px]">
+                    <Badge variant="info" className="font-mono text-[10px]">
                       v{snap.version}
-                    </AppBadge>
+                    </Badge>
                     <span className="truncate font-medium text-[var(--app-fg)]">
                       {snap.label || snap.contentSha256.slice(0, 10)}
                     </span>
@@ -137,7 +135,7 @@ export function SnapshotHistoryPanel({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <AppButton
+                  <Button
                     size="sm"
                     variant="ghost"
                     disabled={diffMutation.isPending}
@@ -145,8 +143,8 @@ export function SnapshotHistoryPanel({
                   >
                     <GitCompare className="h-3 w-3" />
                     {t.p2.snapshotDiff}
-                  </AppButton>
-                  <AppButton
+                  </Button>
+                  <Button
                     size="sm"
                     variant="secondary"
                     disabled={rollbackMutation.isPending}
@@ -154,7 +152,7 @@ export function SnapshotHistoryPanel({
                   >
                     <RotateCcw className="h-3 w-3" />
                     {t.p2.snapshotRollback}
-                  </AppButton>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -180,7 +178,7 @@ export function SnapshotHistoryPanel({
             ))}
           </div>
         ) : null}
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   )
 }

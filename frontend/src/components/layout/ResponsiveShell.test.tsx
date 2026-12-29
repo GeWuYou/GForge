@@ -38,6 +38,8 @@ const sampleWorkspaces: apiClient.WorkspaceSummary[] = [
   },
 ]
 
+const originalMatchMedia = window.matchMedia
+
 function mockViewport(width: number) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
@@ -70,6 +72,11 @@ describe('ResponsiveShell components', () => {
 
   afterEach(() => {
     cleanup()
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: originalMatchMedia,
+    })
     vi.restoreAllMocks()
     vi.clearAllMocks()
   })
@@ -157,6 +164,9 @@ describe('ResponsiveShell components', () => {
 
     expect(screen.getByTestId('lab-stage')).toBeInTheDocument()
     expect(screen.getByTestId('lab-inspector')).toBeInTheDocument()
+    // StudioLabShell uses mainElement="div" so nesting inside AppWorkbenchShell never creates nested <main>.
+    expect(document.querySelectorAll('main')).toHaveLength(0)
+    expect(document.querySelector('[data-slot="workbench-stage"]')?.tagName).toBe('DIV')
 
     const zenButton = screen.getByRole('button', { name: /Zen Mode/i })
     fireEvent.click(zenButton)

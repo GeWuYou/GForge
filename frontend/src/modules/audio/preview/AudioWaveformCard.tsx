@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { NumberScrubberInput } from '@gewuyou/gkit-ui'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  cn,
+  NumberScrubberInput,
+} from '@gewuyou/gkit-ui'
 import {
   CheckCircle2,
   Play,
@@ -12,10 +21,6 @@ import {
   Zap,
 } from 'lucide-react'
 import type { AudioAuditMetrics, AudioCueSpec, RenderedVariantPreview } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import {
   estimateLufsFromRms,
@@ -257,37 +262,37 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
   const metricByFile = new Map(auditMetrics.map((m) => [m.file, m]))
 
   return (
-    <AppCard>
-      <AppCardHeader className="flex-wrap">
+    <Card>
+      <CardHeader className="flex-wrap">
         <div className="flex items-center gap-2">
           <Volume2 className="h-4 w-4 text-[var(--app-primary)]" />
-          <AppCardTitle className="font-mono">{cue.id}</AppCardTitle>
-          <AppBadge tone="neutral">{t.audio.categories[cue.category]}</AppBadge>
-          {cue.loop ? <AppBadge tone="info">LOOP</AppBadge> : null}
+          <CardTitle className="font-mono">{cue.id}</CardTitle>
+          <Badge variant="neutral">{t.audio.categories[cue.category]}</Badge>
+          {cue.loop ? <Badge variant="info">LOOP</Badge> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <AppBadge tone={allPassed ? 'success' : 'danger'}>
+          <Badge variant={allPassed ? 'success' : 'danger'}>
             {allPassed ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
             <span>{allPassed ? t.audio.auditPassed : t.audio.auditFailed}</span>
-          </AppBadge>
-          <AppButton
+          </Badge>
+          <Button
             size="sm"
             variant={synthPlaying ? 'soft' : 'secondary'}
             onClick={handleSynthPreview}
           >
             <Radio className="h-3.5 w-3.5" />
             {t.p1.audioWebAudioPreview}
-          </AppButton>
-          <AppButton
+          </Button>
+          <Button
             size="sm"
-            variant="primary"
+            variant="default"
             disabled={variants.length === 0}
             onClick={handlePlayShuffle}
           >
             <Shuffle className="h-3.5 w-3.5" />
             {t.audio.playShuffle}
-          </AppButton>
-          <AppButton
+          </Button>
+          <Button
             size="sm"
             variant="secondary"
             disabled={variants.length === 0}
@@ -295,9 +300,9 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
           >
             <Zap className="h-3.5 w-3.5" />
             {t.audio.rapid4}
-          </AppButton>
+          </Button>
           {cue.loop ? (
-            <AppButton
+            <Button
               size="sm"
               variant={loopingSeam ? 'soft' : 'secondary'}
               disabled={variants.length === 0}
@@ -305,18 +310,18 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
             >
               <Repeat className="h-3.5 w-3.5" />
               {t.audio.loopSeam}
-            </AppButton>
+            </Button>
           ) : null}
           {playingFilename || synthPlaying ? (
-            <AppButton size="sm" variant="ghost" onClick={stopAll}>
+            <Button size="sm" variant="ghost" onClick={stopAll}>
               <Square className="h-3 w-3" />
               {t.audio.stopPlayback}
-            </AppButton>
+            </Button>
           ) : null}
         </div>
-      </AppCardHeader>
+      </CardHeader>
 
-      <AppCardContent className="space-y-3">
+      <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-2.5 py-1.5 text-[11px]">
           <span className="text-[var(--app-fg-muted)]">
             {t.p1.audioSpectrogram} · {t.p1.audioVfxBeatMs}
@@ -373,7 +378,7 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                         {Math.round(variant.durationMs)} ms · sha256: {variant.sha256.slice(0, 8)}
                       </div>
                     </div>
-                    <AppButton
+                    <Button
                       size="sm"
                       variant="secondary"
                       aria-label={`${t.audio.variantLabel} ${variant.filename}`}
@@ -381,7 +386,7 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                     >
                       <Play className="h-3 w-3" />
                       {t.audio.variantLabel} {variant.variantIndex}
-                    </AppButton>
+                    </Button>
                   </div>
 
                   <WaveformSpectrogramCanvas
@@ -456,7 +461,7 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
             })}
           </div>
         )}
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   )
 }

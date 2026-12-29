@@ -1,6 +1,7 @@
-import { memo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { memo, useRef, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Tooltip } from '@gewuyou/gkit-ui'
+import { AppCheckbox, AppSelect, Badge, Button, Tooltip, cn } from '@gewuyou/gkit-ui'
+import { getMediaBackdropStyle } from '@gewuyou/gkit-ui/media'
 import {
   CheckCircle2,
   ExternalLink,
@@ -13,25 +14,9 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCheckbox } from '@gewuyou/gkit-ui'
-import { AppSelect } from '@gewuyou/gkit-ui'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { InlineNoteInput } from './InlineNoteInput'
 import { isAudioRow, isImageRow, type AssetTableRow } from './tableUtils'
-
-const THUMB_CHECKER_STYLE: CSSProperties = {
-  backgroundColor: 'var(--app-backdrop-checker-a)',
-  backgroundImage:
-    'linear-gradient(45deg, var(--app-backdrop-checker-b) 25%, transparent 25%), ' +
-    'linear-gradient(-45deg, var(--app-backdrop-checker-b) 25%, transparent 25%), ' +
-    'linear-gradient(45deg, transparent 75%, var(--app-backdrop-checker-b) 75%), ' +
-    'linear-gradient(-45deg, transparent 75%, var(--app-backdrop-checker-b) 75%)',
-  backgroundSize: '8px 8px',
-  backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0px',
-}
 
 function isVideoRow(row: AssetTableRow): boolean {
   if (row.mimeType?.startsWith('video/')) return true
@@ -101,7 +86,7 @@ export const AssetPreviewCell = memo(function AssetPreviewCell({
           e.stopPropagation()
           onOpenCompare(row)
         }}
-        style={THUMB_CHECKER_STYLE}
+        style={getMediaBackdropStyle('checker')}
         className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded border border-[var(--app-border)] p-0.5"
       >
         <img
@@ -165,19 +150,19 @@ export const AssetNameCell = memo(function AssetNameCell({ row }: { row: AssetTa
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="font-semibold text-[var(--app-fg)]">{row.name}</span>
         {row.gitStatus && row.gitStatus !== 'clean' ? (
-          <AppBadge tone="warning">
+          <Badge variant="warning">
             {row.gitStatus === 'modified'
               ? t.table.gitModified
               : row.gitStatus === 'added'
                 ? t.table.gitAdded
                 : t.table.gitUntracked}
-          </AppBadge>
+          </Badge>
         ) : null}
-        {row.stale ? <AppBadge tone="danger">{t.table.staleBadge}</AppBadge> : null}
+        {row.stale ? <Badge variant="danger">{t.table.staleBadge}</Badge> : null}
         {asepriteSrc ? (
           <Tooltip content={asepriteSrc}>
             <span>
-              <AppBadge tone="info">{t.observed.asepriteLinked}</AppBadge>
+              <Badge variant="info">{t.observed.asepriteLinked}</Badge>
             </span>
           </Tooltip>
         ) : null}
@@ -199,7 +184,7 @@ export function localizeAssetKind(
 
 export const AssetDomainCell = memo(function AssetDomainCell({ row }: { row: AssetTableRow }) {
   const { t } = useI18n()
-  return <AppBadge tone="primary">{t.reviews.domains[row.domain]}</AppBadge>
+  return <Badge variant="primary">{t.reviews.domains[row.domain]}</Badge>
 })
 
 export const AssetKindCell = memo(function AssetKindCell({ row }: { row: AssetTableRow }) {
@@ -209,9 +194,9 @@ export const AssetKindCell = memo(function AssetKindCell({ row }: { row: AssetTa
     return <span className="text-xs text-[var(--app-fg-faint)]">—</span>
   }
   return (
-    <AppBadge tone="neutral" className="max-w-[130px] truncate">
+    <Badge variant="neutral" className="max-w-[130px] truncate">
       {label}
-    </AppBadge>
+    </Badge>
   )
 })
 
@@ -219,10 +204,10 @@ export const AssetGateCell = memo(function AssetGateCell({ row }: { row: AssetTa
   const { t } = useI18n()
   const passed = row.auditPassed && row.failCount === 0
   return (
-    <AppBadge tone={passed ? 'success' : 'danger'}>
+    <Badge variant={passed ? 'success' : 'danger'}>
       {passed ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
       <span>{passed ? t.reviews.auditPass : `${row.failCount} ${t.reviews.auditFail}`}</span>
-    </AppBadge>
+    </Badge>
   )
 })
 
@@ -280,19 +265,19 @@ export const AssetActionsCell = memo(function AssetActionsCell({
     >
       {row.previewUrl ? (
         <Tooltip content={t.table.compareBtn}>
-          <AppButton
+          <Button
             size="sm"
             variant="ghost"
             aria-label={`${t.table.compareBtn} ${row.name}`}
             onClick={() => onOpenCompare(row)}
           >
             <Eye className="h-3.5 w-3.5" />
-          </AppButton>
+          </Button>
         </Tooltip>
       ) : null}
       {onOpenRow && row.labHref ? (
         <Tooltip content={t.reviews.openInLab}>
-          <AppButton size="sm" variant="soft" asChild>
+          <Button size="sm" variant="soft" asChild>
             <Link
               to={row.labHref}
               aria-label={`${t.reviews.openInLab} ${row.name}`}
@@ -301,7 +286,7 @@ export const AssetActionsCell = memo(function AssetActionsCell({
               <ExternalLink className="h-3.5 w-3.5" />
               <span className="sr-only">{t.reviews.openInLab}</span>
             </Link>
-          </AppButton>
+          </Button>
         </Tooltip>
       ) : null}
     </div>

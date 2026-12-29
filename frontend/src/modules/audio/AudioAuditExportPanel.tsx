@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppCheckbox, AppSelect } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import { CheckCircle2, Download, ExternalLink, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import {
   auditAudioPack,
@@ -10,9 +20,6 @@ import {
   type ExportAudioPackResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
@@ -48,7 +55,7 @@ export function AudioAuditExportPanel({
       setLiveAudit(report)
       void queryClient.invalidateQueries({ queryKey: ['audio-packs', workspaceSlug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const exportMutation = useMutation({
@@ -59,24 +66,24 @@ export function AudioAuditExportPanel({
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
       showToast('success', `${t.audio.exportArtifactsTitle}: ${res.artifacts.length}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.audio.gatesTitle}</AppCardTitle>
+            <CardTitle>{t.audio.gatesTitle}</CardTitle>
           </div>
           <div className="flex items-center gap-1.5">
-            <AppBadge tone={liveAudit.passed ? 'success' : 'danger'}>
+            <Badge variant={liveAudit.passed ? 'success' : 'danger'}>
               {liveAudit.passed
                 ? t.audio.gatesAllPassed
                 : `${liveAudit.failCount} ${t.audio.gatesFailures}`}
-            </AppBadge>
-            <AppButton
+            </Badge>
+            <Button
               size="sm"
               variant="ghost"
               disabled={reAuditMutation.isPending}
@@ -84,10 +91,10 @@ export function AudioAuditExportPanel({
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {reAuditMutation.isPending ? t.audio.auditing : t.audio.reAudit}
-            </AppButton>
+            </Button>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-2 text-xs">
+        </CardHeader>
+        <CardContent className="space-y-2 text-xs">
           {liveAudit.results.map((res) => (
             <div
               key={res.file}
@@ -97,14 +104,14 @@ export function AudioAuditExportPanel({
                 <span className="truncate font-mono font-medium text-[var(--app-fg)]">
                   {res.file}
                 </span>
-                <AppBadge tone={res.passed ? 'success' : 'danger'}>
+                <Badge variant={res.passed ? 'success' : 'danger'}>
                   {res.passed ? (
                     <CheckCircle2 className="h-3 w-3" />
                   ) : (
                     <XCircle className="h-3 w-3" />
                   )}
                   <span>{res.passed ? 'PASS' : 'FAIL'}</span>
-                </AppBadge>
+                </Badge>
               </div>
               <div className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] text-[var(--app-fg-muted)]">
                 <span>RMS {res.rmsDb.toFixed(1)} dB</span>
@@ -120,17 +127,17 @@ export function AudioAuditExportPanel({
               ) : null}
             </div>
           ))}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Download className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.audio.exportTitle}</AppCardTitle>
+            <CardTitle>{t.audio.exportTitle}</CardTitle>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3 text-xs">
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
           <div className="space-y-1">
             <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">
               {t.p2.exportEngineLabel}
@@ -157,8 +164,8 @@ export function AudioAuditExportPanel({
             <span>{t.audio.exportCreateDelivery}</span>
           </label>
 
-          <AppButton
-            variant="primary"
+          <Button
+            variant="default"
             data-action-layout="block"
             className="w-full"
             disabled={exportMutation.isPending}
@@ -166,7 +173,7 @@ export function AudioAuditExportPanel({
           >
             <Download className="h-3.5 w-3.5" />
             {exportMutation.isPending ? t.audio.exporting : t.audio.exportRun}
-          </AppButton>
+          </Button>
 
           {exportResult ? (
             <div className="space-y-2 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5 text-xs">
@@ -207,8 +214,8 @@ export function AudioAuditExportPanel({
               </div>
             </div>
           ) : null}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
       <AssetReviewPanel
         workspaceSlug={workspaceSlug}

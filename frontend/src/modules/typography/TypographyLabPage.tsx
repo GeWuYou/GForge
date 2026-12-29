@@ -1,7 +1,19 @@
+import { formatApiError } from '@/api/formatError'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppSelect, EmptyState, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import {
+  AppErrorFeedback,
+  AppSelect,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  NumberScrubberInput,
+} from '@gewuyou/gkit-ui'
 import { Plus, Type } from 'lucide-react'
 import {
   createSampleTypography,
@@ -11,10 +23,7 @@ import {
   type TypographySpec,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
@@ -85,7 +94,7 @@ export function TypographyLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['typography-list', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/typography/${encodeURIComponent(created.spec.id)}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const saveMutation = useMutation({
@@ -96,7 +105,7 @@ export function TypographyLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['typography-list', slug] })
       void queryClient.invalidateQueries({ queryKey: ['typography', slug, activeId] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const updateLocaleString = (locale: string, key: string, value: string) => {
@@ -139,11 +148,11 @@ export function TypographyLabPage() {
   ) : null
 
   const sidebar = draft ? (
-    <AppCard>
-      <AppCardHeader>
-        <AppCardTitle>{t.p2.typography.tabStrings}</AppCardTitle>
-      </AppCardHeader>
-      <AppCardContent className="space-y-3 text-xs">
+    <Card>
+      <CardHeader>
+        <CardTitle>{t.p2.typography.tabStrings}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-xs">
         <div className="space-y-1">
           <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">
             {t.p2.typography.localeSelect}
@@ -231,8 +240,8 @@ export function TypographyLabPage() {
             ))}
           </div>
         ) : null}
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   ) : null
 
   const auditPanel = detail ? (
@@ -263,9 +272,13 @@ export function TypographyLabPage() {
         isEmpty={!listQuery.isLoading && items.length === 0}
         errorBanner={
           listQuery.isError || detailQuery.isError ? (
-            <QueryErrorBanner
-              error={listQuery.error ?? detailQuery.error}
+            <AppErrorFeedback
+              tone="error"
               title={t.errorBoundary.queryFailed}
+              message={formatApiError(
+                listQuery.error ?? detailQuery.error,
+                t.errorBoundary.queryFailed,
+              )}
               retryLabel={t.errorBoundary.queryRetry}
               onRetry={() => {
                 void listQuery.refetch()
@@ -308,7 +321,7 @@ export function TypographyLabPage() {
                 onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/typography`)}
               />
             ) : null}
-            <AppButton
+            <Button
               size="sm"
               variant="secondary"
               disabled={sampleMutation.isPending}
@@ -318,7 +331,7 @@ export function TypographyLabPage() {
               {sampleMutation.isPending
                 ? t.p2.typography.creatingSample
                 : t.p2.typography.newSample}
-            </AppButton>
+            </Button>
           </div>
         }
         emptyState={
@@ -326,8 +339,8 @@ export function TypographyLabPage() {
             title={t.p2.typography.emptyTitle}
             description={t.p2.typography.emptyDesc}
             action={
-              <AppButton
-                variant="primary"
+              <Button
+                variant="default"
                 disabled={sampleMutation.isPending}
                 onClick={() => sampleMutation.mutate()}
               >
@@ -335,7 +348,7 @@ export function TypographyLabPage() {
                 {sampleMutation.isPending
                   ? t.p2.typography.creatingSample
                   : t.p2.typography.newSample}
-              </AppButton>
+              </Button>
             }
           />
         }

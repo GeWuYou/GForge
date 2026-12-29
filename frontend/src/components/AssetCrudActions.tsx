@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AppItemActionsMenu,
   AppTagInput,
+  Button,
   ConfirmDialog,
   Dialog,
   DialogBody,
@@ -23,7 +25,6 @@ import {
   type AssetActionDomain,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 
 export interface AssetCrudActionsProps {
@@ -93,7 +94,7 @@ export function AssetCrudActions({
       invalidateAll()
       onRenamed?.(res.newId)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const duplicateMutation = useMutation({
@@ -108,7 +109,7 @@ export function AssetCrudActions({
       invalidateAll()
       onDuplicated?.(res.newId)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const deleteMutation = useMutation({
@@ -119,7 +120,7 @@ export function AssetCrudActions({
       invalidateAll()
       onDeleted?.()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const tagsMutation = useMutation({
@@ -133,7 +134,7 @@ export function AssetCrudActions({
       showToast('success', t.p1.crudTagsSavedToast)
       invalidateAll()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   if (!workspaceSlug || !assetId) return null
@@ -223,12 +224,12 @@ export function AssetCrudActions({
             </div>
           </DialogBody>
           <DialogFooter>
-            <AppButton size="sm" variant="secondary" onClick={() => setModalMode(null)}>
+            <Button size="sm" variant="secondary" onClick={() => setModalMode(null)}>
               {t.app.cancel}
-            </AppButton>
-            <AppButton
+            </Button>
+            <Button
               size="sm"
-              variant="primary"
+              variant="default"
               disabled={!newId.trim() || renameMutation.isPending || duplicateMutation.isPending}
               onClick={() => {
                 if (modalMode === 'rename') renameMutation.mutate()
@@ -236,7 +237,7 @@ export function AssetCrudActions({
               }}
             >
               {t.app.save}
-            </AppButton>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -276,17 +277,17 @@ export function AssetCrudActions({
             </div>
           </DialogBody>
           <DialogFooter>
-            <AppButton size="sm" variant="secondary" onClick={() => setModalMode(null)}>
+            <Button size="sm" variant="secondary" onClick={() => setModalMode(null)}>
               {t.app.cancel}
-            </AppButton>
-            <AppButton
+            </Button>
+            <Button
               size="sm"
-              variant="primary"
+              variant="default"
               disabled={tagsMutation.isPending}
               onClick={() => tagsMutation.mutate()}
             >
               {t.app.save}
-            </AppButton>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

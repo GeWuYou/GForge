@@ -1,7 +1,15 @@
+import { formatApiError } from '@/api/formatError'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppConflictBanner, EmptyState } from '@gewuyou/gkit-ui'
+import {
+  AppConflictBanner,
+  AppErrorFeedback,
+  Button,
+  Card,
+  CardContent,
+  EmptyState,
+} from '@gewuyou/gkit-ui'
 import { Palette, Plus } from 'lucide-react'
 import {
   extractPalette,
@@ -12,10 +20,7 @@ import {
   type ExtractPaletteResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent } from '@/components/AppCard'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { ReviewVerdictBar } from '@/components/ReviewVerdictBar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
@@ -93,7 +98,7 @@ export function PaletteLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['palettes', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/palette/${encodeURIComponent(created.spec.id)}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const saveMutation = useMutation({
@@ -104,7 +109,7 @@ export function PaletteLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['palettes', slug] })
       void queryClient.invalidateQueries({ queryKey: ['palette', slug, saved.spec.id] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const extractMutation = useMutation({
@@ -124,7 +129,7 @@ export function PaletteLabPage() {
       })
     },
     onSuccess: (res) => setExtracted(res),
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const effectiveAudit = useMemo(
@@ -160,9 +165,13 @@ export function PaletteLabPage() {
 
   const errorBanner =
     palettesQuery.isError || detailQuery.isError ? (
-      <QueryErrorBanner
-        error={palettesQuery.error ?? detailQuery.error}
+      <AppErrorFeedback
+        tone="error"
         title={t.errorBoundary.queryFailed}
+        message={formatApiError(
+          palettesQuery.error ?? detailQuery.error,
+          t.errorBoundary.queryFailed,
+        )}
         retryLabel={t.errorBoundary.queryRetry}
         onRetry={() => {
           void palettesQuery.refetch()
@@ -266,7 +275,7 @@ export function PaletteLabPage() {
                 onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/palette`)}
               />
             ) : null}
-            <AppButton
+            <Button
               variant="soft"
               size="sm"
               disabled={createSampleMutation.isPending || !slug}
@@ -276,7 +285,7 @@ export function PaletteLabPage() {
               {createSampleMutation.isPending
                 ? t.palette.creatingSample
                 : t.palette.newSamplePalette}
-            </AppButton>
+            </Button>
           </div>
         }
         errorBanner={errorBanner}
@@ -291,8 +300,8 @@ export function PaletteLabPage() {
             title={t.palette.noPalettes}
             description={t.palette.noPalettesDesc}
             action={
-              <AppButton
-                variant="primary"
+              <Button
+                variant="default"
                 size="sm"
                 disabled={createSampleMutation.isPending || !slug}
                 onClick={() => createSampleMutation.mutate()}
@@ -301,7 +310,7 @@ export function PaletteLabPage() {
                 {createSampleMutation.isPending
                   ? t.palette.creatingSample
                   : t.palette.newSamplePalette}
-              </AppButton>
+              </Button>
             }
           />
         }
@@ -338,11 +347,11 @@ export function PaletteLabPage() {
                   value: 'biomes',
                   label: t.palette.tabBiomesExtract,
                   content: (
-                    <AppCard>
-                      <AppCardContent className="p-4">
+                    <Card>
+                      <CardContent className="p-4">
                         <PaletteSidebarContent {...sidebarProps} hidePaletteHeader />
-                      </AppCardContent>
-                    </AppCard>
+                      </CardContent>
+                    </Card>
                   ),
                 },
                 {

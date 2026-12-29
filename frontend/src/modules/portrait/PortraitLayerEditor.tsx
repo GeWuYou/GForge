@@ -1,7 +1,16 @@
-import { AppCheckbox, AppSelect, AppTagInput, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  AppSelect,
+  AppTagInput,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  NumberScrubberInput,
+} from '@gewuyou/gkit-ui'
 import { Sliders } from 'lucide-react'
 import type { PortraitLayerSpec, PortraitSwayMode } from '@/api/client'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 
 const KINDS = ['background', 'part', 'blink'] as const
@@ -84,14 +93,14 @@ export function PortraitLayerEditor({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.portrait.layerPropsTitle}</AppCardTitle>
+            <CardTitle>{t.portrait.layerPropsTitle}</CardTitle>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3 text-xs">
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
           <div className="space-y-1">
             <span className="text-[11px] text-[var(--app-fg-muted)]">{t.portrait.layerId}</span>
             <Input
@@ -285,8 +294,8 @@ export function PortraitLayerEditor({
               />
             </div>
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

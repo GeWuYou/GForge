@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import {
+  Badge,
+  Button,
   Tooltip,
   useCommandBindings,
-  useCommandPaletteShortcut,
-  useToastQueue,
   type CommandDefinition,
   type ShellNavGroup,
   type ShortcutBinding,
@@ -26,13 +26,11 @@ import {
   Type,
   Volume2,
 } from 'lucide-react'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import { AppearanceMenu } from '@/components/layout/AppearanceMenu'
 import { LocaleMenu } from '@/components/layout/LocaleMenu'
 import { RealtimeStatusBadge } from '@/components/layout/RealtimeStatusBadge'
 import { useI18n, type LocaleMessages } from '@/locales'
-import { subscribeAppToasts, useAppStore } from './store'
+import { useAppStore } from './store'
 import type { WorkbenchTabDomain } from './tabStore'
 
 export function safeDecodeURIComponent(value: string): string {
@@ -43,16 +41,6 @@ export function safeDecodeURIComponent(value: string): string {
   }
 }
 
-export function StoreToastBridge() {
-  const queue = useToastQueue()
-  useEffect(() => {
-    return subscribeAppToasts((entry) => {
-      queue.toast(entry.kind, entry.text)
-    })
-  }, [queue])
-  return null
-}
-
 const GLOBAL_SHORTCUT_SCOPE = { id: 'studio-global', kind: 'global' as const }
 
 export function GlobalStudioShortcuts() {
@@ -61,8 +49,6 @@ export function GlobalStudioShortcuts() {
   const toggleZenMode = useAppStore((s) => s.toggleZenMode)
   const setJobsDrawerOpen = useAppStore((s) => s.setJobsDrawerOpen)
   const setShortcutDialogOpen = useAppStore((s) => s.setShortcutDialogOpen)
-
-  useCommandPaletteShortcut(() => setCommandOpen(true))
 
   const commands = useMemo<readonly CommandDefinition[]>(
     () => [
@@ -96,7 +82,12 @@ export function GlobalStudioShortcuts() {
 
   const bindings = useMemo<readonly ShortcutBinding[]>(
     () => [
-      { command: 'studio.command-palette', keys: ['Mod+K'], category: 'navigation' },
+      {
+        command: 'studio.command-palette',
+        keys: ['Mod+K'],
+        category: 'navigation',
+        allowInput: true,
+      },
       { command: 'studio.zen-mode', keys: ['\\'], category: 'action' },
       { command: 'studio.jobs-drawer', keys: ['Mod+Shift+J'], category: 'navigation' },
       { command: 'studio.shortcuts', keys: ['?'], category: 'essential' },
@@ -239,42 +230,42 @@ export function AppShellHeaderTrailing({
       {effectiveSlug ? (
         <div className="hidden items-center gap-1 lg:inline-flex">
           <Tooltip content={t.p1.contextStyleBible} side="bottom">
-            <AppButton
+            <Button
               size="iconSm"
               variant="ghost"
               aria-label={t.p1.contextStyleBible}
               onClick={() => setContextDrawer('styleBible')}
             >
               <BookOpen className="h-3.5 w-3.5" />
-            </AppButton>
+            </Button>
           </Tooltip>
           <Tooltip content={t.p1.contextProvenance} side="bottom">
-            <AppButton
+            <Button
               size="iconSm"
               variant="ghost"
               aria-label={t.p1.contextProvenance}
               onClick={() => setContextDrawer('provenance')}
             >
               <FileCheck2 className="h-3.5 w-3.5" />
-            </AppButton>
+            </Button>
           </Tooltip>
           {warningCount > 0 ? (
             <Tooltip content={`${t.p1.contextWarnings} (${warningCount})`} side="bottom">
-              <AppButton
+              <Button
                 size="iconSm"
                 variant="ghost"
                 aria-label={t.p1.contextWarnings}
                 onClick={() => setContextDrawer('warnings')}
               >
                 <AlertTriangle className="h-3.5 w-3.5 text-[var(--app-warning)]" />
-              </AppButton>
+              </Button>
             </Tooltip>
           ) : null}
         </div>
       ) : null}
 
       <Tooltip content={t.p1.jobsTitle} side="bottom">
-        <AppButton
+        <Button
           size="sm"
           variant={activeJobsCount > 0 ? 'soft' : 'ghost'}
           aria-label={t.p1.jobsTitle}
@@ -284,15 +275,15 @@ export function AppShellHeaderTrailing({
           <ListChecks className="h-3.5 w-3.5" />
           <span className="hidden text-xs md:inline">{t.p1.jobsButton}</span>
           {activeJobsCount > 0 ? (
-            <AppBadge tone="primary" className="font-mono text-[10px]">
+            <Badge variant="primary" className="font-mono text-[10px]">
               {activeJobsCount}
-            </AppBadge>
+            </Badge>
           ) : null}
-        </AppButton>
+        </Button>
       </Tooltip>
 
       <Tooltip content={`${t.p1.shortcutsTitle} (?)`} side="bottom">
-        <AppButton
+        <Button
           size="iconSm"
           variant="ghost"
           className="hidden sm:inline-flex"
@@ -300,7 +291,7 @@ export function AppShellHeaderTrailing({
           onClick={() => setShortcutDialogOpen(true)}
         >
           <Keyboard className="h-3.5 w-3.5" />
-        </AppButton>
+        </Button>
       </Tooltip>
 
       <AppearanceMenu triggerClassName="hidden sm:inline-flex" />

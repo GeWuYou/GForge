@@ -3,16 +3,16 @@ import {
   AppAdaptiveFilterToolbar,
   AppSelect,
   AppTableColumnSettings,
+  Button,
   Tooltip,
-  ViewModeToggle,
   type AdaptiveFilterField,
   type AdaptiveQuickFilterOption,
   type TableColumnSettingsController,
   type ViewMode,
+  ViewModeToggle,
 } from '@gewuyou/gkit-ui'
 import { Copy, Repeat } from 'lucide-react'
 import type { AssetDomain } from '@/api/client'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 import type { AssetTableQueryState, AssetTableRow, TablePreset, TableSortKey } from './tableUtils'
 
@@ -144,7 +144,7 @@ export function AssetTableToolbar({
           />
           {showAudioLoopToggle ? (
             <Tooltip content={t.table.loopAudio}>
-              <AppButton
+              <Button
                 size="icon"
                 variant={loopAudio ? 'soft' : 'outline'}
                 className="h-9 w-9 shrink-0"
@@ -153,11 +153,11 @@ export function AssetTableToolbar({
                 aria-label={t.table.loopAudio}
               >
                 <Repeat className="h-4 w-4" aria-hidden="true" />
-              </AppButton>
+              </Button>
             </Tooltip>
           ) : null}
           <Tooltip content={copyTooltip}>
-            <AppButton
+            <Button
               size="icon"
               variant="outline"
               className="h-9 w-9 shrink-0"
@@ -165,7 +165,7 @@ export function AssetTableToolbar({
               aria-label={t.table.copyAiCommand}
             >
               <Copy className="h-4 w-4" aria-hidden="true" />
-            </AppButton>
+            </Button>
           </Tooltip>
           {viewMode === 'table' ? (
             <AppTableColumnSettings controller={columnSettings} hideBelow="lg" />

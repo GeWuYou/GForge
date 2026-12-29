@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import {
   keepPreviousData,
   skipToken,
@@ -130,7 +131,7 @@ export function useObservedDomainTable(
       showToast('success', t.reviews.statusUpdatedToast)
       invalidate()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const batchMutation = useMutation({
@@ -149,7 +150,7 @@ export function useObservedDomainTable(
       showToast('success', t.table.batchUpdatedToast)
       invalidate()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const handleQueryChange = useCallback((patch: Partial<AssetTableQueryState>) => {

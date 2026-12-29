@@ -1,8 +1,6 @@
-import { AppSelect } from '@gewuyou/gkit-ui'
+import { AppSelect, Button, cn } from '@gewuyou/gkit-ui'
 import { Copy, Plus, Trash2 } from 'lucide-react'
 import type { UiChromePlateSpec, UiChromeSpec, UiChromeSummary } from '@/api/client'
-import { AppButton } from '@/components/AppButton'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
 export interface UiChromeSidebarProps {
@@ -58,11 +56,11 @@ export function UiChromeSidebar({
               {t.uiChrome.platesTitle} ({draftSpec.plates.length})
             </span>
             <div className="flex items-center gap-1">
-              <AppButton size="sm" variant="secondary" onClick={onAddPlate}>
+              <Button size="sm" variant="secondary" onClick={onAddPlate}>
                 <Plus className="h-3 w-3" />
                 {t.uiChrome.addPlate}
-              </AppButton>
-              <AppButton
+              </Button>
+              <Button
                 size="sm"
                 variant="ghost"
                 disabled={!activePlate}
@@ -70,7 +68,7 @@ export function UiChromeSidebar({
                 aria-label={t.uiChrome.duplicatePlate}
               >
                 <Copy className="h-3 w-3" />
-              </AppButton>
+              </Button>
             </div>
           </div>
 

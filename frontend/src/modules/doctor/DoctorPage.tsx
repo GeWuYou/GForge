@@ -1,9 +1,17 @@
+import { formatApiError } from '@/api/formatError'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AppErrorFeedback,
   AppResponsivePage,
   AppStatCard,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   ConfirmDialog,
   EmptyState,
   PageHeader,
@@ -32,10 +40,6 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useTabStore } from '@/app/tabStore'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { useI18n } from '@/locales'
 import { DoctorToolsSection } from './DoctorToolsSection'
 import { RegisterWorkspaceModal } from './RegisterWorkspaceModal'
@@ -108,7 +112,7 @@ export function DoctorPage() {
       void queryClient.invalidateQueries({ queryKey: ['daemon'] })
       showToast('info', t.doctor.workspaceRemovedToast)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const handleCopyLink = async (id: string, url: string) => {
@@ -144,25 +148,29 @@ export function DoctorPage() {
         header={<PageHeader title={t.doctor.title} description={t.doctor.subtitle} />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <AppButton
+            <Button
               variant="secondary"
               disabled={reprobing}
               onClick={() => void handleReprobeAll()}
             >
               <RefreshCw className={`h-4 w-4 ${reprobing ? 'animate-spin' : ''}`} />
               {reprobing ? t.p1.doctorReprobing : t.p1.doctorReprobeAll}
-            </AppButton>
-            <AppButton variant="primary" onClick={() => setRegisterOpen(true)}>
+            </Button>
+            <Button variant="default" onClick={() => setRegisterOpen(true)}>
               <Plus className="h-4 w-4" />
               {t.doctor.registerWorkspace}
-            </AppButton>
+            </Button>
           </div>
         }
       >
         {workspacesQuery.isError || doctorQuery.isError ? (
-          <QueryErrorBanner
-            error={workspacesQuery.error ?? doctorQuery.error}
+          <AppErrorFeedback
+            tone="error"
             title={t.errorBoundary.queryFailed}
+            message={formatApiError(
+              workspacesQuery.error ?? doctorQuery.error,
+              t.errorBoundary.queryFailed,
+            )}
             retryLabel={t.errorBoundary.queryRetry}
             onRetry={() => {
               void workspacesQuery.refetch()
@@ -172,24 +180,24 @@ export function DoctorPage() {
         ) : null}
 
         {/* Daemon Status */}
-        <AppCard>
-          <AppCardHeader>
+        <Card>
+          <CardHeader>
             <div className="flex items-center gap-2">
               <Server className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle as="h2">{t.doctor.daemonTitle}</AppCardTitle>
+              <CardTitle as="h2">{t.doctor.daemonTitle}</CardTitle>
               {daemon?.managedBy ? (
-                <AppBadge tone={daemon.managedBy === 'systemd' ? 'primary' : 'neutral'}>
+                <Badge variant={daemon.managedBy === 'systemd' ? 'primary' : 'neutral'}>
                   {daemon.managedBy === 'systemd'
                     ? t.doctor.daemonManagedSystemd
                     : t.doctor.daemonManagedLocal}
-                </AppBadge>
+                </Badge>
               ) : null}
             </div>
-            <AppBadge tone={daemon?.running ? 'success' : 'warning'}>
+            <Badge variant={daemon?.running ? 'success' : 'warning'}>
               {daemon?.running ? t.doctor.daemonRunning : t.doctor.daemonStopped}
-            </AppBadge>
-          </AppCardHeader>
-          <AppCardContent>
+            </Badge>
+          </CardHeader>
+          <CardContent>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <AppStatCard label={t.doctor.daemonPid} value={daemon?.pid ?? '—'} mono />
               <AppStatCard label={t.doctor.daemonUrl} value={daemon?.url ?? '—'} mono />
@@ -211,30 +219,30 @@ export function DoctorPage() {
               <AppStatCard label={t.doctor.daemonDataDir} value={daemon?.dataDir ?? '—'} mono />
               <AppStatCard label={t.doctor.daemonStateDir} value={daemon?.stateDir ?? '—'} mono />
             </div>
-          </AppCardContent>
-        </AppCard>
+          </CardContent>
+        </Card>
 
         {/* Workspaces & Deliveries */}
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          <AppCard>
-            <AppCardHeader>
+          <Card>
+            <CardHeader>
               <div className="flex items-center gap-2">
                 <FolderGit2 className="h-4 w-4 text-[var(--app-primary)]" />
-                <AppCardTitle as="h2">{t.doctor.workspacesTitle}</AppCardTitle>
+                <CardTitle as="h2">{t.doctor.workspacesTitle}</CardTitle>
               </div>
-              <AppBadge tone="neutral">{workspaces.length}</AppBadge>
-            </AppCardHeader>
-            <AppCardContent className="space-y-2.5">
+              <Badge variant="neutral">{workspaces.length}</Badge>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
               {workspaces.length === 0 ? (
                 <EmptyState
                   size="sm"
                   icon={FolderGit2}
                   title={t.doctor.workspacesEmpty}
                   action={
-                    <AppButton size="sm" variant="soft" onClick={() => setRegisterOpen(true)}>
+                    <Button size="sm" variant="soft" onClick={() => setRegisterOpen(true)}>
                       <Plus className="h-3.5 w-3.5" />
                       {t.doctor.registerWorkspace}
-                    </AppButton>
+                    </Button>
                   }
                 />
               ) : (
@@ -248,17 +256,17 @@ export function DoctorPage() {
                         <span className="max-w-full truncate text-sm font-semibold text-[var(--app-fg)]">
                           {ws.name}
                         </span>
-                        <AppBadge tone="info">{ws.engine}</AppBadge>
-                        <AppBadge tone="neutral">
+                        <Badge variant="info">{ws.engine}</Badge>
+                        <Badge variant="neutral">
                           {ws.paletteCount} {t.doctor.workspacePalettes}
-                        </AppBadge>
+                        </Badge>
                       </div>
                       <div className="truncate font-mono text-xs text-[var(--app-fg-muted)]">
                         {ws.path}
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <AppButton
+                      <Button
                         size="sm"
                         variant="soft"
                         asChild
@@ -268,9 +276,9 @@ export function DoctorPage() {
                           <Palette className="h-3.5 w-3.5" />
                           {t.doctor.openPaletteLab}
                         </Link>
-                      </AppButton>
+                      </Button>
                       <Tooltip content={`${t.doctor.unregister} ${ws.name}`} side="top">
-                        <AppButton
+                        <Button
                           size="icon"
                           variant="ghost"
                           aria-label={`${t.doctor.unregister} ${ws.name}`}
@@ -278,24 +286,24 @@ export function DoctorPage() {
                           disabled={deleteMutation.isPending}
                         >
                           <Trash2 className="h-3.5 w-3.5 text-[var(--app-danger)]" />
-                        </AppButton>
+                        </Button>
                       </Tooltip>
                     </div>
                   </div>
                 ))
               )}
-            </AppCardContent>
-          </AppCard>
+            </CardContent>
+          </Card>
 
-          <AppCard>
-            <AppCardHeader>
+          <Card>
+            <CardHeader>
               <div className="flex items-center gap-2">
                 <ExternalLink className="h-4 w-4 text-[var(--app-primary)]" />
-                <AppCardTitle as="h2">{t.doctor.deliveriesTitle}</AppCardTitle>
+                <CardTitle as="h2">{t.doctor.deliveriesTitle}</CardTitle>
               </div>
-              <AppBadge tone="neutral">{deliveries.length}</AppBadge>
-            </AppCardHeader>
-            <AppCardContent className="space-y-2.5">
+              <Badge variant="neutral">{deliveries.length}</Badge>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
               {deliveries.length === 0 ? (
                 <EmptyState size="sm" icon={ExternalLink} title={t.doctor.deliveriesEmpty} />
               ) : (
@@ -309,12 +317,12 @@ export function DoctorPage() {
                         <span className="text-sm font-medium break-words text-[var(--app-fg)]">
                           {item.title}
                         </span>
-                        <AppBadge tone="primary">{item.domain}</AppBadge>
-                        <AppBadge tone="neutral">{item.targetId}</AppBadge>
+                        <Badge variant="primary">{item.domain}</Badge>
+                        <Badge variant="neutral">{item.targetId}</Badge>
                         {item.artifactPaths && item.artifactPaths.length > 0 ? (
-                          <AppBadge tone="info">
+                          <Badge variant="info">
                             {item.artifactPaths.length} {t.doctor.deliveryArtifacts}
-                          </AppBadge>
+                          </Badge>
                         ) : null}
                       </div>
                       {item.summary ? (
@@ -324,7 +332,7 @@ export function DoctorPage() {
                       ) : null}
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--app-border)] pt-2">
-                      <AppButton
+                      <Button
                         size="sm"
                         variant="secondary"
                         onClick={() => void handleCopyLink(item.id, item.studioUrl)}
@@ -335,8 +343,8 @@ export function DoctorPage() {
                           <Copy className="h-3.5 w-3.5" />
                         )}
                         {copiedKey === item.id ? t.app.copied : t.doctor.deliveryCopy}
-                      </AppButton>
-                      <AppButton
+                      </Button>
+                      <Button
                         size="sm"
                         variant="soft"
                         onClick={() => {
@@ -351,13 +359,13 @@ export function DoctorPage() {
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         {t.doctor.deliveryOpen}
-                      </AppButton>
+                      </Button>
                     </div>
                   </div>
                 ))
               )}
-            </AppCardContent>
-          </AppCard>
+            </CardContent>
+          </Card>
         </div>
 
         <DoctorToolsSection tools={tools} plugins={plugins} />

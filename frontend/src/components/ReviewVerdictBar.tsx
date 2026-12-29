@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Input } from '@gewuyou/gkit-ui'
+import { Button, cn, Input } from '@gewuyou/gkit-ui'
 import { Check, MessageSquare, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { ApiError, saveAssetFeedback, type AssetDomain, type FeedbackStatus } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useI18n } from '@/locales'
-import { AppButton } from './AppButton'
-import { cn } from './cn'
 
 export interface ReviewVerdictBarProps {
   workspaceSlug: string
@@ -60,7 +59,7 @@ export function ReviewVerdictBar({
         setBlockedConflict(true)
         return
       }
-      showToast('error', err.message)
+      showToast('error', formatApiError(err, t.app.unknownError))
     },
   })
 
@@ -117,14 +116,14 @@ export function ReviewVerdictBar({
       {blockedConflict ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-soft)] px-2 py-1.5 text-[11px] text-[var(--app-warning)]">
           <span>{t.p1.reviewGateBlockConflict}</span>
-          <AppButton
+          <Button
             size="sm"
             variant="danger"
             onClick={() => saveMutation.mutate({ status: 'approved', notes, force: true })}
           >
             <ShieldAlert className="h-3 w-3" />
             {t.p1.reviewForceApprove}
-          </AppButton>
+          </Button>
         </div>
       ) : null}
 
@@ -143,14 +142,14 @@ export function ReviewVerdictBar({
           aria-label={t.verdictBar.notePlaceholder}
           className="h-7 min-w-0 flex-1 text-xs"
         />
-        <AppButton
+        <Button
           size="sm"
           variant="soft"
           disabled={saveMutation.isPending}
           onClick={() => saveMutation.mutate({ status, notes })}
         >
           {t.verdictBar.save}
-        </AppButton>
+        </Button>
       </div>
     </div>
   )

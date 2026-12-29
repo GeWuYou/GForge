@@ -1,6 +1,6 @@
+import { Badge } from '@gewuyou/gkit-ui'
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react'
 import type { PaletteGateFinding } from '@/api/client'
-import { AppBadge } from './AppBadge'
 
 export interface GateBadgeProps {
   finding: PaletteGateFinding
@@ -10,7 +10,7 @@ export function GateBadge({ finding }: GateBadgeProps) {
   const tone = finding.passed ? 'success' : finding.severity === 'error' ? 'danger' : 'warning'
 
   return (
-    <AppBadge tone={tone} className="font-mono">
+    <Badge variant={tone} className="font-mono">
       {finding.passed ? (
         <CheckCircle2 className="h-3 w-3" />
       ) : finding.severity === 'error' ? (
@@ -19,6 +19,6 @@ export function GateBadge({ finding }: GateBadgeProps) {
         <AlertTriangle className="h-3 w-3" />
       )}
       <span>{finding.code}</span>
-    </AppBadge>
+    </Badge>
   )
 }

@@ -1,10 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react'
-import { AppSelect, Input, Tooltip } from '@gewuyou/gkit-ui'
+import { AppSelect, Badge, Button, cn, Input, Tooltip } from '@gewuyou/gkit-ui'
 import { Copy, ImagePlus, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
 export interface PaletteSidebarContentProps {
@@ -74,9 +71,9 @@ export function PaletteSidebarContent({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h1 className="text-sm font-semibold text-[var(--app-fg)]">{t.palette.title}</h1>
-            <AppBadge tone={isDirty ? 'warning' : 'success'}>
+            <Badge variant={isDirty ? 'warning' : 'success'}>
               {isDirty ? t.palette.unsavedChanges : t.palette.savedToDisk}
-            </AppBadge>
+            </Badge>
           </div>
 
           {palettes.length > 0 ? (
@@ -95,7 +92,7 @@ export function PaletteSidebarContent({
             <p className="text-xs text-[var(--app-fg-muted)]">{t.palette.noPalettes}</p>
           )}
 
-          <AppButton
+          <Button
             variant="soft"
             size="sm"
             data-action-layout="block"
@@ -105,7 +102,7 @@ export function PaletteSidebarContent({
           >
             <Plus className="h-3.5 w-3.5" />
             {creatingSample ? t.palette.creatingSample : t.palette.newSamplePalette}
-          </AppButton>
+          </Button>
         </div>
       ) : null}
 
@@ -122,7 +119,7 @@ export function PaletteSidebarContent({
               {t.palette.biomesTitle} ({draftSpec.biomes.length})
             </span>
             <div className="flex items-center gap-1">
-              <AppButton
+              <Button
                 size="sm"
                 variant="secondary"
                 className="h-7 px-2 text-[11px]"
@@ -130,9 +127,9 @@ export function PaletteSidebarContent({
               >
                 <Plus className="h-3 w-3" />
                 {t.palette.addBiome}
-              </AppButton>
+              </Button>
               <Tooltip content={t.palette.duplicateBiome}>
-                <AppButton
+                <Button
                   size="icon"
                   variant="ghost"
                   className="h-7 w-7 sm:h-7 sm:w-7"
@@ -141,7 +138,7 @@ export function PaletteSidebarContent({
                   onClick={onDuplicateBiome}
                 >
                   <Copy className="h-3.5 w-3.5" />
-                </AppButton>
+                </Button>
               </Tooltip>
             </div>
           </div>
@@ -233,7 +230,7 @@ export function PaletteSidebarContent({
             className="hidden"
             onChange={(e) => handleFiles(e.target.files)}
           />
-          <AppButton
+          <Button
             size="sm"
             variant="secondary"
             className="mt-2.5"
@@ -241,7 +238,7 @@ export function PaletteSidebarContent({
             onClick={() => fileInputRef.current?.click()}
           >
             {extracting ? t.palette.extracting : t.palette.referenceBrowse}
-          </AppButton>
+          </Button>
         </div>
 
         {extractedClusters.length > 0 ? (
@@ -265,9 +262,9 @@ export function PaletteSidebarContent({
                 </Tooltip>
               ))}
             </div>
-            <AppButton
+            <Button
               size="sm"
-              variant="primary"
+              variant="default"
               data-action-layout="block"
               className="w-full"
               disabled={!activeBiome}
@@ -275,7 +272,7 @@ export function PaletteSidebarContent({
             >
               <Sparkles className="h-3.5 w-3.5" />
               {t.palette.applySuggestedBiome}
-            </AppButton>
+            </Button>
           </div>
         ) : null}
       </div>

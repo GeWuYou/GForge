@@ -1,13 +1,19 @@
 import { useMemo } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ActivityQueueDrawer,
   AppCodeBlock,
   AppDrawer,
   AppHistoryList,
+  AppShortcutDialog,
+  Badge,
+  Button,
   EmptyState,
   type ActivityJobItem,
 } from '@gewuyou/gkit-ui'
+
+export { AppShortcutDialog as StudioShortcutDialog }
 import { formatTimeOnly } from '@gewuyou/gkit-ui/format'
 import { AlertTriangle, BookOpen, FileCheck2, History, RotateCcw } from 'lucide-react'
 import {
@@ -18,8 +24,6 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore, type ContextDrawerKind } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import type { DraftHistoryEntry } from '@/components/useStudioDraft'
 import { useI18n } from '@/locales'
 
@@ -47,7 +51,7 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
       showToast('info', t.p1.jobsCancelledToast)
       void queryClient.invalidateQueries({ queryKey: ['jobs'] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const retryMutation = useMutation({
@@ -59,7 +63,7 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
       showToast('success', t.p1.jobsRetriedToast)
       void queryClient.invalidateQueries({ queryKey: ['jobs'] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const rawJobs = useMemo(() => jobsQuery.data?.jobs ?? [], [jobsQuery.data?.jobs])
@@ -134,9 +138,9 @@ export function WorkspaceContextDrawer({ kind, onClose, context }: WorkspaceCont
       {kind === 'styleBible' ? (
         context?.styleBible ? (
           <div className="space-y-3 text-xs">
-            <AppBadge tone="primary" className="font-mono">
+            <Badge variant="primary" className="font-mono">
               {context.styleBible}
-            </AppBadge>
+            </Badge>
             <AppCodeBlock
               code={context.styleBible}
               copyLabel={t.app.copy}
@@ -149,9 +153,9 @@ export function WorkspaceContextDrawer({ kind, onClose, context }: WorkspaceCont
       ) : kind === 'provenance' ? (
         context?.provenance ? (
           <div className="space-y-3 text-xs">
-            <AppBadge tone="info" className="font-mono">
+            <Badge variant="info" className="font-mono">
               {context.provenance}
-            </AppBadge>
+            </Badge>
             <AppCodeBlock
               code={context.provenance}
               copyLabel={t.app.copy}
@@ -222,7 +226,7 @@ export function DraftHistoryDrawer<T>({
           </div>
         )}
         renderActions={(item) => (
-          <AppButton
+          <Button
             size="sm"
             variant="ghost"
             onClick={() => {
@@ -232,7 +236,7 @@ export function DraftHistoryDrawer<T>({
           >
             <RotateCcw className="h-3 w-3" />
             {t.p1.historyRestore}
-          </AppButton>
+          </Button>
         )}
       />
     </AppDrawer>

@@ -1,20 +1,61 @@
+import { Suspense, lazy, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listWorkspaces } from '@/api/client'
 import { useI18n } from '@/locales'
-import { AudioLabPage } from '@/modules/audio/AudioLabPage'
-import { DoctorPage } from '@/modules/doctor/DoctorPage'
-import { MediaQaPage } from '@/modules/mediaqa/MediaQaPage'
-import { WorkspaceOverviewPage } from '@/modules/overview/WorkspaceOverviewPage'
-import { PaletteLabPage } from '@/modules/palette/PaletteLabPage'
-import { PortraitLabPage } from '@/modules/portrait/PortraitLabPage'
-import { ReviewInboxPage } from '@/modules/reviews/ReviewInboxPage'
-import { SpriteSandboxPage } from '@/modules/sprite/SpriteSandboxPage'
-import { TilesetLabPage } from '@/modules/tileset/TilesetLabPage'
-import { TypographyLabPage } from '@/modules/typography/TypographyLabPage'
-import { UiChromeLabPage } from '@/modules/uichrome/UiChromeLabPage'
 import { AppShell } from './AppShell'
 import { useAppStore } from './store'
+
+const DoctorPage = lazy(() =>
+  import('@/modules/doctor/DoctorPage').then((m) => ({ default: m.DoctorPage })),
+)
+const WorkspaceOverviewPage = lazy(() =>
+  import('@/modules/overview/WorkspaceOverviewPage').then((m) => ({
+    default: m.WorkspaceOverviewPage,
+  })),
+)
+const PaletteLabPage = lazy(() =>
+  import('@/modules/palette/PaletteLabPage').then((m) => ({ default: m.PaletteLabPage })),
+)
+const UiChromeLabPage = lazy(() =>
+  import('@/modules/uichrome/UiChromeLabPage').then((m) => ({ default: m.UiChromeLabPage })),
+)
+const SpriteSandboxPage = lazy(() =>
+  import('@/modules/sprite/SpriteSandboxPage').then((m) => ({ default: m.SpriteSandboxPage })),
+)
+const AudioLabPage = lazy(() =>
+  import('@/modules/audio/AudioLabPage').then((m) => ({ default: m.AudioLabPage })),
+)
+const PortraitLabPage = lazy(() =>
+  import('@/modules/portrait/PortraitLabPage').then((m) => ({ default: m.PortraitLabPage })),
+)
+const MediaQaPage = lazy(() =>
+  import('@/modules/mediaqa/MediaQaPage').then((m) => ({ default: m.MediaQaPage })),
+)
+const TilesetLabPage = lazy(() =>
+  import('@/modules/tileset/TilesetLabPage').then((m) => ({ default: m.TilesetLabPage })),
+)
+const TypographyLabPage = lazy(() =>
+  import('@/modules/typography/TypographyLabPage').then((m) => ({ default: m.TypographyLabPage })),
+)
+const ReviewInboxPage = lazy(() =>
+  import('@/modules/reviews/ReviewInboxPage').then((m) => ({ default: m.ReviewInboxPage })),
+)
+
+function RouteSuspense({ children }: { children: ReactNode }) {
+  const { t } = useI18n()
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-full items-center justify-center text-sm text-[var(--app-fg-muted)]">
+          {t.app.loading}
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  )
+}
 
 function HomeRedirect() {
   const { t } = useI18n()
@@ -48,26 +89,166 @@ export function AppRouter() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<HomeRedirect />} />
-        <Route path="/doctor" element={<DoctorPage />} />
-        <Route path="/w/:slug/overview" element={<WorkspaceOverviewPage />} />
-        <Route path="/w/:slug/palette" element={<PaletteLabPage />} />
-        <Route path="/w/:slug/palette/:paletteId" element={<PaletteLabPage />} />
-        <Route path="/w/:slug/ui-chrome" element={<UiChromeLabPage />} />
-        <Route path="/w/:slug/ui-chrome/:chromeId" element={<UiChromeLabPage />} />
-        <Route path="/w/:slug/sprites" element={<SpriteSandboxPage />} />
-        <Route path="/w/:slug/sprites/:spriteId" element={<SpriteSandboxPage />} />
-        <Route path="/w/:slug/audio" element={<AudioLabPage />} />
-        <Route path="/w/:slug/audio/:audioId" element={<AudioLabPage />} />
-        <Route path="/w/:slug/portraits" element={<PortraitLabPage />} />
-        <Route path="/w/:slug/portraits/:portraitId" element={<PortraitLabPage />} />
-        <Route path="/w/:slug/media-qa" element={<MediaQaPage />} />
-        <Route path="/w/:slug/media-qa/:id" element={<MediaQaPage />} />
-        <Route path="/w/:slug/media-qa/:kind/:id" element={<MediaQaPage />} />
-        <Route path="/w/:slug/tilesets" element={<TilesetLabPage />} />
-        <Route path="/w/:slug/tilesets/:tilesetId" element={<TilesetLabPage />} />
-        <Route path="/w/:slug/typography" element={<TypographyLabPage />} />
-        <Route path="/w/:slug/typography/:typographyId" element={<TypographyLabPage />} />
-        <Route path="/w/:slug/reviews" element={<ReviewInboxPage />} />
+        <Route
+          path="/doctor"
+          element={
+            <RouteSuspense>
+              <DoctorPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/overview"
+          element={
+            <RouteSuspense>
+              <WorkspaceOverviewPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/palette"
+          element={
+            <RouteSuspense>
+              <PaletteLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/palette/:paletteId"
+          element={
+            <RouteSuspense>
+              <PaletteLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/ui-chrome"
+          element={
+            <RouteSuspense>
+              <UiChromeLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/ui-chrome/:chromeId"
+          element={
+            <RouteSuspense>
+              <UiChromeLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/sprites"
+          element={
+            <RouteSuspense>
+              <SpriteSandboxPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/sprites/:spriteId"
+          element={
+            <RouteSuspense>
+              <SpriteSandboxPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/audio"
+          element={
+            <RouteSuspense>
+              <AudioLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/audio/:audioId"
+          element={
+            <RouteSuspense>
+              <AudioLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/portraits"
+          element={
+            <RouteSuspense>
+              <PortraitLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/portraits/:portraitId"
+          element={
+            <RouteSuspense>
+              <PortraitLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/media-qa"
+          element={
+            <RouteSuspense>
+              <MediaQaPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/media-qa/:id"
+          element={
+            <RouteSuspense>
+              <MediaQaPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/media-qa/:kind/:id"
+          element={
+            <RouteSuspense>
+              <MediaQaPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/tilesets"
+          element={
+            <RouteSuspense>
+              <TilesetLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/tilesets/:tilesetId"
+          element={
+            <RouteSuspense>
+              <TilesetLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/typography"
+          element={
+            <RouteSuspense>
+              <TypographyLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/typography/:typographyId"
+          element={
+            <RouteSuspense>
+              <TypographyLabPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/reviews"
+          element={
+            <RouteSuspense>
+              <ReviewInboxPage />
+            </RouteSuspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -1,5 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
-import { AppSelect, AppSlider } from '@gewuyou/gkit-ui'
+import {
+  AppSelect,
+  AppSlider,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import {
   CheckCircle2,
   ChevronLeft,
@@ -12,9 +21,6 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { TrailerAuditReport, TrailerManifest } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 
 export interface TrailerAuditPanelProps {
@@ -105,11 +111,11 @@ export function TrailerAuditPanel({
     <div className="space-y-4">
       {/* Inline HTML5 Trailer Player + Frame Stepping + Filmstrip Scrubber + Loudness Meter */}
       {activeSpec ? (
-        <AppCard>
-          <AppCardHeader className="flex-wrap">
+        <Card>
+          <CardHeader className="flex-wrap">
             <div className="flex items-center gap-2">
               <Film className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.p1.mediaVideoPlayer}</AppCardTitle>
+              <CardTitle>{t.p1.mediaVideoPlayer}</CardTitle>
             </div>
             {deliverableEntries.length > 1 ? (
               <AppSelect
@@ -121,9 +127,9 @@ export function TrailerAuditPanel({
                 options={deliverableEntries.map(([k]) => ({ value: k, label: k }))}
               />
             ) : null}
-          </AppCardHeader>
-          <AppCardContent className="space-y-3 text-xs">
-            <div className="overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-backdrop-dark)]">
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <div className="overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--gkit-media-backdrop-dark)]">
               <video
                 ref={videoRef}
                 controls
@@ -140,14 +146,14 @@ export function TrailerAuditPanel({
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <AppButton size="sm" variant="secondary" onClick={() => stepFrames(-1)}>
+                <Button size="sm" variant="secondary" onClick={() => stepFrames(-1)}>
                   <ChevronLeft className="h-3.5 w-3.5" />
                   {t.p1.mediaStepBack}
-                </AppButton>
-                <AppButton size="sm" variant="secondary" onClick={() => stepFrames(1)}>
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => stepFrames(1)}>
                   {t.p1.mediaStepForward}
                   <ChevronRight className="h-3.5 w-3.5" />
-                </AppButton>
+                </Button>
               </div>
               <span className="font-mono text-[11px] text-[var(--app-fg-muted)]">
                 {currentTimeSec.toFixed(2)}s / {effectiveDuration.toFixed(2)}s ·{' '}
@@ -214,28 +220,28 @@ export function TrailerAuditPanel({
                 </div>
               </div>
             ) : null}
-          </AppCardContent>
-        </AppCard>
+          </CardContent>
+        </Card>
       ) : null}
 
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <Clapperboard className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{manifest.name}</AppCardTitle>
+            <CardTitle>{manifest.name}</CardTitle>
             {audit ? (
-              <AppBadge tone={audit.passed ? 'success' : 'danger'}>
+              <Badge variant={audit.passed ? 'success' : 'danger'}>
                 {audit.passed ? 'PASS' : `${audit.failureCount} FAIL`}
-              </AppBadge>
+              </Badge>
             ) : null}
           </div>
-          <AppButton size="sm" variant="primary" disabled={auditing} onClick={onRunAudit}>
+          <Button size="sm" variant="default" disabled={auditing} onClick={onRunAudit}>
             <PlayCircle className="h-3.5 w-3.5" />
             {auditing ? t.mediaQa.runningTrailerAudit : t.mediaQa.runTrailerAudit}
-          </AppButton>
-        </AppCardHeader>
+          </Button>
+        </CardHeader>
 
-        <AppCardContent className="space-y-3 text-xs">
+        <CardContent className="space-y-3 text-xs">
           <div className="text-[11px] font-semibold text-[var(--app-fg-muted)]">
             {t.mediaQa.deliverablesTitle} ({deliverableEntries.length})
           </div>
@@ -252,10 +258,10 @@ export function TrailerAuditPanel({
                     <span className="font-mono text-xs font-semibold text-[var(--app-fg)]">
                       {variantKey}
                     </span>
-                    <AppBadge tone={probed ? 'info' : 'neutral'}>
+                    <Badge variant={probed ? 'info' : 'neutral'}>
                       <Film className="h-3 w-3" />
                       <span>{spec.path}</span>
-                    </AppBadge>
+                    </Badge>
                   </div>
 
                   <div className="space-y-1">
@@ -324,22 +330,22 @@ export function TrailerAuditPanel({
               )
             })}
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.mediaQa.findingsTitle}</AppCardTitle>
+            <CardTitle>{t.mediaQa.findingsTitle}</CardTitle>
           </div>
           {audit ? (
-            <AppBadge tone={trl005Failed ? 'danger' : 'success'}>
+            <Badge variant={trl005Failed ? 'danger' : 'success'}>
               TRL005: {audit.rawShotsChecked} {t.mediaQa.rawShotsChecked}
-            </AppBadge>
+            </Badge>
           ) : null}
-        </AppCardHeader>
-        <AppCardContent className="space-y-2 text-xs">
+        </CardHeader>
+        <CardContent className="space-y-2 text-xs">
           {!audit ? (
             <div className="py-4 text-center text-xs text-[var(--app-fg-muted)]">
               {t.mediaQa.noTrailerAuditYet}
@@ -359,14 +365,14 @@ export function TrailerAuditPanel({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <AppBadge tone={ok ? 'success' : 'danger'} className="font-mono">
+                      <Badge variant={ok ? 'success' : 'danger'} className="font-mono">
                         {ok ? (
                           <CheckCircle2 className="h-3 w-3" />
                         ) : (
                           <XCircle className="h-3 w-3" />
                         )}
                         <span>{finding.gate}</span>
-                      </AppBadge>
+                      </Badge>
                       <span className="font-mono text-[11px] font-medium text-[var(--app-fg)]">
                         {finding.target}
                       </span>
@@ -380,8 +386,8 @@ export function TrailerAuditPanel({
               )
             })
           )}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

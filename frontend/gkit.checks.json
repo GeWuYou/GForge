@@ -3,14 +3,15 @@
   "includeGKitBaseTokens": true,
   "requireLocalSkeletonFile": false,
   "exemptColorDirs": [
-    "src/modules/palette/preview/",
-    "src/modules/uichrome/preview/",
-    "src/modules/sprite/preview/",
-    "src/modules/audio/preview/",
-    "src/modules/portrait/preview/",
-    "src/modules/mediaqa/preview/",
-    "src/modules/tileset/preview/",
-    "src/modules/typography/preview/"
+    "src/modules/audio/preview/AudioWaveformCard.tsx",
+    "src/modules/palette/preview/DioramaSvg.tsx",
+    "src/modules/palette/preview/OklchGamutInspector.tsx",
+    "src/modules/palette/preview/colorMath.ts",
+    "src/modules/portrait/preview/portraitCanvasDraw.ts",
+    "src/modules/sprite/preview/spriteCanvasDraw.ts",
+    "src/modules/tileset/preview/TilesetPreviewCanvas.tsx",
+    "src/modules/uichrome/preview/ChromePreviewCanvas.tsx",
+    "src/modules/uichrome/preview/chromeDefaults.ts"
   ],
   "ui": {
     "uiStorePath": "src/locales/index.ts",
@@ -23,15 +24,16 @@
     "tooltipProviderRootFiles": ["src/app/AppShell.tsx"]
   },
   "designTokens": {
-    "exemptPatterns": [
-      "src/modules/palette/preview/",
-      "src/modules/uichrome/preview/",
-      "src/modules/sprite/preview/",
-      "src/modules/audio/preview/",
-      "src/modules/portrait/preview/",
-      "src/modules/mediaqa/preview/",
-      "src/modules/tileset/preview/",
-      "src/modules/typography/preview/"
+    "exemptFiles": [
+      "src/modules/audio/preview/AudioWaveformCard.tsx",
+      "src/modules/palette/preview/DioramaSvg.tsx",
+      "src/modules/palette/preview/OklchGamutInspector.tsx",
+      "src/modules/palette/preview/colorMath.ts",
+      "src/modules/portrait/preview/portraitCanvasDraw.ts",
+      "src/modules/sprite/preview/spriteCanvasDraw.ts",
+      "src/modules/tileset/preview/TilesetPreviewCanvas.tsx",
+      "src/modules/uichrome/preview/ChromePreviewCanvas.tsx",
+      "src/modules/uichrome/preview/chromeDefaults.ts"
     ]
   },
   "boundaries": {
@@ -51,5 +53,11 @@
     "defaultMaxLines": 500,
     "includeTests": false,
     "exemptPrefixes": ["src/api/generated/"]
+  },
+  "performanceBudget": {
+    "requireDist": true
+  },
+  "mockExclusion": {
+    "scanDist": true
   }
 }

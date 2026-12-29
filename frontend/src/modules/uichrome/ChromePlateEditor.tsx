@@ -2,6 +2,10 @@ import {
   AppCheckbox,
   AppSelect,
   AppSlider,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   Input,
   NumberScrubberInput,
   Tooltip,
@@ -16,7 +20,6 @@ import type {
   UiChromePlateState,
   UiChromeSpec,
 } from '@/api/client'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 
 const PLATE_KINDS: readonly UiChromePlateKind[] = [
@@ -102,14 +105,14 @@ export function ChromePlateEditor({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Link2 className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.uiChrome.paletteLinkTitle}</AppCardTitle>
+            <CardTitle>{t.uiChrome.paletteLinkTitle}</CardTitle>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+        </CardHeader>
+        <CardContent className="space-y-3">
           <AppSelect
             layout="field"
             value={currentPaletteId}
@@ -176,17 +179,17 @@ export function ChromePlateEditor({
               />
             </div>
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.uiChrome.platePropsTitle}</AppCardTitle>
+            <CardTitle>{t.uiChrome.platePropsTitle}</CardTitle>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+        </CardHeader>
+        <CardContent className="space-y-3">
           <div className="space-y-1">
             <label
               htmlFor="chrome-plate-name"
@@ -352,8 +355,8 @@ export function ChromePlateEditor({
               ))}
             </div>
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

@@ -1,7 +1,11 @@
 import type { ComponentType, ReactNode } from 'react'
-import { AppItemActionsMenu, type ItemActionMenuItem } from '@gewuyou/gkit-ui'
-import { AppButton } from '@/components/AppButton'
-import { cn } from '@/components/cn'
+import {
+  AppItemActionsMenu,
+  Button,
+  cn,
+  type ButtonProps,
+  type ItemActionMenuItem,
+} from '@gewuyou/gkit-ui'
 
 export interface StudioLabHeaderAction {
   key: string
@@ -9,7 +13,7 @@ export interface StudioLabHeaderAction {
   icon?: ReactNode
   onClick: () => void
   disabled?: boolean
-  variant?: 'primary' | 'secondary' | 'soft' | 'ghost' | 'outline' | 'danger'
+  variant?: NonNullable<ButtonProps['variant']>
 }
 
 export interface StudioLabHeaderProps {
@@ -70,7 +74,7 @@ export function StudioLabHeader({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {inlineControls}
           {primaryAction ? (
-            <AppButton
+            <Button
               size="sm"
               variant={primaryAction.variant ?? 'soft'}
               disabled={primaryAction.disabled}
@@ -78,11 +82,11 @@ export function StudioLabHeader({
             >
               {primaryAction.icon}
               {primaryAction.label}
-            </AppButton>
+            </Button>
           ) : null}
 
           {secondaryActions.length === 1 ? (
-            <AppButton
+            <Button
               size="sm"
               variant={secondaryActions[0].variant ?? 'secondary'}
               disabled={secondaryActions[0].disabled}
@@ -90,14 +94,14 @@ export function StudioLabHeader({
             >
               {secondaryActions[0].icon}
               {secondaryActions[0].label}
-            </AppButton>
+            </Button>
           ) : null}
 
           {collapseSecondaryOnMobile ? (
             <>
               <div className="hidden items-center gap-2 sm:inline-flex">
                 {secondaryActions.map((act) => (
-                  <AppButton
+                  <Button
                     key={act.key}
                     size="sm"
                     variant={act.variant ?? 'secondary'}
@@ -106,7 +110,7 @@ export function StudioLabHeader({
                   >
                     {act.icon}
                     {act.label}
-                  </AppButton>
+                  </Button>
                 ))}
               </div>
               <div className="sm:hidden">

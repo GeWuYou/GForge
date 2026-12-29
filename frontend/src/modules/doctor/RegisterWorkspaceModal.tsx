@@ -4,6 +4,7 @@ import {
   AppCheckbox,
   AppFormValidationFeedback,
   AppSelect,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -19,7 +20,6 @@ import {
   type WorkspaceSummary,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 
 export interface RegisterWorkspaceModalProps {
@@ -152,16 +152,12 @@ export function RegisterWorkspaceModal({
           </div>
 
           <DialogFooter>
-            <AppButton variant="secondary" onClick={() => onOpenChange(false)}>
+            <Button variant="secondary" onClick={() => onOpenChange(false)}>
               {t.app.cancel}
-            </AppButton>
-            <AppButton
-              type="submit"
-              variant="primary"
-              disabled={!path.trim() || mutation.isPending}
-            >
+            </Button>
+            <Button type="submit" variant="default" disabled={!path.trim() || mutation.isPending}>
               {t.doctor.registerWorkspace}
-            </AppButton>
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

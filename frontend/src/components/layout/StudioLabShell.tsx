@@ -3,13 +3,18 @@ import {
   AppScrollArea,
   AppSkeletonSection,
   AppSplitWorkbenchShell,
+  Button,
+  Card,
+  CardContent,
   Skeleton,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   Tooltip,
+  cn,
   useMediaQuery,
+  type SplitWorkbenchHeaderControls,
 } from '@gewuyou/gkit-ui'
 import {
   ChevronDown,
@@ -21,9 +26,6 @@ import {
   PanelRight,
 } from 'lucide-react'
 import { useAppStore } from '@/app/store'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent } from '@/components/AppCard'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
 export interface StudioLabTab {
@@ -62,7 +64,8 @@ export interface StudioLabShellProps {
 /**
  * StudioLabShell v2 built on GKit `AppSplitWorkbenchShell` + `ResizableSplitPane`.
  * Defaults to a spacious `>= 70%` center canvas stage with collapsible/resizable rails,
- * `\` Zen mode toggle, and centered empty/loading states.
+ * `\` Zen mode toggle, `mainElement="div"` (avoiding nested `<main>` landmarks), and centered
+ * empty/loading states.
  */
 export function StudioLabShell({
   title,
@@ -107,20 +110,20 @@ export function StudioLabShell({
     }
   }, [is2xl])
 
-  const topBar = (
+  const renderTopBar = (controls?: SplitWorkbenchHeaderControls) => (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2.5 sm:px-5">
       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-        {!isEmpty && isLg ? (
+        {controls ? (
           <Tooltip content={t.p1.toggleLeftRail} side="bottom">
-            <AppButton
+            <Button
               size="iconSm"
-              variant={leftOpen ? 'secondary' : 'ghost'}
-              onClick={() => setLeftOpen((prev) => !prev)}
-              aria-pressed={leftOpen}
+              variant={controls.leftOpen ? 'secondary' : 'ghost'}
+              onClick={controls.toggleLeft}
+              aria-pressed={controls.leftOpen}
               aria-label={t.p1.toggleLeftRail}
             >
               <PanelLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            </AppButton>
+            </Button>
           </Tooltip>
         ) : null}
         <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
@@ -133,34 +136,34 @@ export function StudioLabShell({
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {headerActions}
-        {!isEmpty && isLg ? (
+        {controls ? (
           <>
             <Tooltip content={t.p1.zenModeHint} side="bottom">
-              <AppButton
+              <Button
                 size="sm"
-                variant={zenMode ? 'primary' : 'ghost'}
-                onClick={() => setZenMode(!zenMode)}
-                aria-pressed={zenMode}
+                variant={controls.zen ? 'default' : 'ghost'}
+                onClick={controls.toggleZen}
+                aria-pressed={controls.zen}
                 aria-label={t.p1.zenMode}
               >
-                {zenMode ? (
+                {controls.zen ? (
                   <Minimize2 className="h-3.5 w-3.5" />
                 ) : (
                   <Maximize2 className="h-3.5 w-3.5" />
                 )}
                 <span className="hidden xl:inline">{t.p1.zenMode}</span>
-              </AppButton>
+              </Button>
             </Tooltip>
             <Tooltip content={t.p1.toggleRightRail} side="bottom">
-              <AppButton
+              <Button
                 size="iconSm"
-                variant={rightOpen ? 'secondary' : 'ghost'}
-                onClick={() => setRightOpen((prev) => !prev)}
-                aria-pressed={rightOpen}
+                variant={controls.rightOpen ? 'secondary' : 'ghost'}
+                onClick={controls.toggleRight}
+                aria-pressed={controls.rightOpen}
                 aria-label={t.p1.toggleRightRail}
               >
                 <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </AppButton>
+              </Button>
             </Tooltip>
           </>
         ) : null}
@@ -171,7 +174,7 @@ export function StudioLabShell({
   if (isLoading && isEmpty) {
     return (
       <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
-        {topBar}
+        {renderTopBar()}
         <AppScrollArea className="min-h-0 flex-1">
           <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-8">
             {errorBanner}
@@ -192,7 +195,7 @@ export function StudioLabShell({
   if (isEmpty) {
     return (
       <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
-        {topBar}
+        {renderTopBar()}
         <AppScrollArea className="min-h-0 flex-1">
           <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-8">
             {errorBanner}
@@ -210,12 +213,12 @@ export function StudioLabShell({
   if (!isLg) {
     return (
       <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
-        {topBar}
+        {renderTopBar()}
         <AppScrollArea className="min-h-0 flex-1">
           <div className="min-w-0 space-y-4 p-3 sm:p-4">
             {errorBanner}
             {compactHeaderStrip ?? (
-              <AppCard>
+              <Card>
                 <button
                   type="button"
                   data-action-layout="block"
@@ -243,11 +246,11 @@ export function StudioLabShell({
                   )}
                 </button>
                 {mobileSidebarOpen ? (
-                  <AppCardContent className="border-t border-[var(--app-border)] p-3">
+                  <CardContent className="border-t border-[var(--app-border)] p-3">
                     {sidebar}
-                  </AppCardContent>
+                  </CardContent>
                 ) : null}
-              </AppCard>
+              </Card>
             )}
             {toolbar}
             {stage}
@@ -312,7 +315,8 @@ export function StudioLabShell({
 
   return (
     <AppSplitWorkbenchShell
-      header={topBar}
+      mainElement="div"
+      renderHeader={renderTopBar}
       zenMode={zenMode}
       onZenModeChange={setZenMode}
       storageKey={storageKey}

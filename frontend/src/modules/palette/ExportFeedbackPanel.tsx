@@ -1,5 +1,15 @@
 import { useState } from 'react'
-import { AppCheckbox, AppIdentifier } from '@gewuyou/gkit-ui'
+import { formatApiError } from '@/api/formatError'
+import {
+  AppCheckbox,
+  AppIdentifier,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, ExternalLink, ShieldCheck } from 'lucide-react'
 import {
@@ -10,9 +20,6 @@ import {
   type PaletteFeedback,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { GateBadge } from '@/components/GateBadge'
 import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
@@ -73,7 +80,7 @@ export function ExportFeedbackPanel({
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
       showToast('success', `${t.palette.exportArtifactsTitle}: ${res.artifacts.length}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const toggleTarget = (target: ExportTarget) => {
@@ -92,22 +99,22 @@ export function ExportFeedbackPanel({
   return (
     <div className="space-y-4">
       {showGatesAndExport ? (
-        <AppCard>
-          <AppCardHeader>
+        <Card>
+          <CardHeader>
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.palette.gatesTitle}</AppCardTitle>
+              <CardTitle>{t.palette.gatesTitle}</CardTitle>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {isLivePreview ? <AppBadge tone="info">{t.palette.liveAuditBadge}</AppBadge> : null}
-              <AppBadge tone={audit.passed ? 'success' : 'danger'}>
+              {isLivePreview ? <Badge variant="info">{t.palette.liveAuditBadge}</Badge> : null}
+              <Badge variant={audit.passed ? 'success' : 'danger'}>
                 {audit.passed
                   ? t.palette.gatesAllPassed
                   : `${audit.failCount} ${t.palette.gatesFailures}`}
-              </AppBadge>
+              </Badge>
             </div>
-          </AppCardHeader>
-          <AppCardContent className="space-y-2">
+          </CardHeader>
+          <CardContent className="space-y-2">
             {visibleFindings.map((finding, idx) => (
               <div
                 key={`${finding.code}-${finding.biomeId}-${finding.pair ?? idx}`}
@@ -135,19 +142,19 @@ export function ExportFeedbackPanel({
                 ) : null}
               </div>
             ))}
-          </AppCardContent>
-        </AppCard>
+          </CardContent>
+        </Card>
       ) : null}
 
       {showGatesAndExport ? (
-        <AppCard>
-          <AppCardHeader>
+        <Card>
+          <CardHeader>
             <div className="flex items-center gap-2">
               <Download className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.palette.exportTitle}</AppCardTitle>
+              <CardTitle>{t.palette.exportTitle}</CardTitle>
             </div>
-          </AppCardHeader>
-          <AppCardContent className="space-y-3">
+          </CardHeader>
+          <CardContent className="space-y-3">
             <div className="space-y-1.5">
               {ALL_EXPORT_TARGETS.map((target) => (
                 <label
@@ -173,8 +180,8 @@ export function ExportFeedbackPanel({
               <span>{t.palette.exportCreateDelivery}</span>
             </label>
 
-            <AppButton
-              variant="primary"
+            <Button
+              variant="default"
               data-action-layout="block"
               className="w-full"
               disabled={selectedTargets.length === 0 || exportMutation.isPending}
@@ -182,7 +189,7 @@ export function ExportFeedbackPanel({
             >
               <Download className="h-3.5 w-3.5" />
               {exportMutation.isPending ? t.palette.exporting : t.palette.exportRun}
-            </AppButton>
+            </Button>
 
             {exportMutation.error instanceof Error ? (
               <div className="rounded-[var(--app-radius-control)] border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2 text-xs text-[var(--app-danger)]">
@@ -232,8 +239,8 @@ export function ExportFeedbackPanel({
                 </div>
               </div>
             ) : null}
-          </AppCardContent>
-        </AppCard>
+          </CardContent>
+        </Card>
       ) : null}
 
       {showFeedback ? (
