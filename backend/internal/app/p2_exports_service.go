@@ -93,11 +93,11 @@ func (a *App) ExportSprite(ctx context.Context, slugOrPath, id string, in Export
 		ProvenancePath: provPath,
 		Artifacts:      written,
 	}
+	paths := make([]string, 0, len(written))
+	for _, w := range written {
+		paths = append(paths, w.Path)
+	}
 	if in.CreateDelivery {
-		paths := make([]string, 0, len(written))
-		for _, w := range written {
-			paths = append(paths, w.Path)
-		}
 		if deliv, dErr := a.CreateDelivery(ctx, CreateDeliveryInput{
 			WorkspaceSlug: ws.Slug,
 			Domain:        DomainSprite,
@@ -109,6 +109,7 @@ func (a *App) ExportSprite(ctx context.Context, slugOrPath, id string, in Export
 			res.Delivery = &deliv
 		}
 	}
+	a.notifyBridge(ctx, ws.Path, ws.Slug, "export:sprite", paths)
 	a.PublishTopics(ctx, realtime.TopicSprite, realtime.TopicDelivery)
 	return res, nil
 }
@@ -144,11 +145,11 @@ func (a *App) ExportPortrait(ctx context.Context, slugOrPath, id string, in Expo
 		ProvenancePath: provPath,
 		Artifacts:      written,
 	}
+	paths := make([]string, 0, len(written))
+	for _, w := range written {
+		paths = append(paths, w.Path)
+	}
 	if in.CreateDelivery {
-		paths := make([]string, 0, len(written))
-		for _, w := range written {
-			paths = append(paths, w.Path)
-		}
 		if deliv, dErr := a.CreateDelivery(ctx, CreateDeliveryInput{
 			WorkspaceSlug: ws.Slug,
 			Domain:        DomainPortrait,
@@ -160,6 +161,7 @@ func (a *App) ExportPortrait(ctx context.Context, slugOrPath, id string, in Expo
 			res.Delivery = &deliv
 		}
 	}
+	a.notifyBridge(ctx, ws.Path, ws.Slug, "export:portrait", paths)
 	a.PublishTopics(ctx, realtime.TopicPortrait, realtime.TopicDelivery)
 	return res, nil
 }

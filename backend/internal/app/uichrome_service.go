@@ -212,11 +212,11 @@ func (a *App) ExportUIChrome(ctx context.Context, slugOrPath, id string, in Expo
 		ProvenancePath: provPath,
 		Artifacts:      written,
 	}
+	paths := make([]string, 0, len(written))
+	for _, w := range written {
+		paths = append(paths, w.Path)
+	}
 	if in.CreateDelivery {
-		paths := make([]string, 0, len(written))
-		for _, w := range written {
-			paths = append(paths, w.Path)
-		}
 		deliv, dErr := a.CreateDelivery(ctx, CreateDeliveryInput{
 			WorkspaceSlug: ws.Slug,
 			Domain:        DomainUIChrome,
@@ -229,6 +229,7 @@ func (a *App) ExportUIChrome(ctx context.Context, slugOrPath, id string, in Expo
 			res.Delivery = &deliv
 		}
 	}
+	a.notifyBridge(ctx, ws.Path, ws.Slug, "export:uichrome", paths)
 	a.PublishTopics(ctx, realtime.TopicUIChrome, realtime.TopicDelivery)
 	return res, nil
 }

@@ -35,6 +35,18 @@
     "tiles": {
       "type": "array",
       "items": { "$ref": "#/$defs/tileSlot" }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "licenseSpdx": { "type": "string", "maxLength": 128 },
+        "origin": { "type": "string", "enum": ["human", "ai_assisted", "ai_generated", "third_party", "procedural"] },
+        "author": { "type": "string", "maxLength": 160 },
+        "model": { "type": "string", "maxLength": 160 },
+        "sourceUrls": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "notes": { "type": "string", "maxLength": 2000 }
+      }
     }
   },
   "$defs": {

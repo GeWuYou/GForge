@@ -222,7 +222,7 @@ func (a *App) AuditVfxManifest(ctx context.Context, slugOrPath, id string) (medi
 	if err != nil {
 		return mediaqa.VfxAuditReport{}, err
 	}
-	report, err := mediaqa.AuditVfxManifest(manifest, images)
+	report, err := auditVfxManifestInWorkspace(ws.Path, manifest, images)
 	if err != nil {
 		return mediaqa.VfxAuditReport{}, err
 	}
@@ -369,7 +369,7 @@ func (a *App) buildVfxManifestDetail(
 	images map[string][]byte,
 	filePath string,
 ) (VfxManifestDetail, error) {
-	report, err := mediaqa.AuditVfxManifest(manifest, images)
+	report, err := auditVfxManifestInWorkspace(ws.Path, manifest, images)
 	if err != nil {
 		return VfxManifestDetail{}, err
 	}

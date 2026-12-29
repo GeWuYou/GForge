@@ -84,11 +84,14 @@ type ImportSpriteInput struct {
 	CreateDelivery bool
 }
 
-// AdjustSpriteInput configures frame nudging, frame exclusion, and alpha bleed.
+// AdjustSpriteInput configures frame nudging, frame exclusion, alpha bleed, and optional collision boxes.
 type AdjustSpriteInput struct {
-	Offsets  map[string][2]int
-	Excluded []string
-	BleedPx  *int
+	Offsets   map[string][2]int
+	Excluded  []string
+	BleedPx   *int
+	Hitboxes  []sprite.BoxRegion
+	Hurtboxes []sprite.BoxRegion
+	Colliders []sprite.BoxRegion
 }
 
 // MirrorSpriteRowInput configures mirroring a sprite-sheet row around its horizontal anchor.
@@ -280,6 +283,15 @@ func (a *App) AdjustSprite(ctx context.Context, slugOrPath, id string, in Adjust
 	adjusted, newMeta, err := sprite.ApplyFrameAdjustments(img, meta, in.Offsets, in.Excluded, resolveBleedPx(in.BleedPx))
 	if err != nil {
 		return SpriteDetail{}, domain.InvalidInputError(err.Error(), nil)
+	}
+	if in.Hitboxes != nil {
+		newMeta.Hitboxes = in.Hitboxes
+	}
+	if in.Hurtboxes != nil {
+		newMeta.Hurtboxes = in.Hurtboxes
+	}
+	if in.Colliders != nil {
+		newMeta.Colliders = in.Colliders
 	}
 	return a.saveAndRefreshSprite(ctx, ws, id, adjusted, newMeta)
 }

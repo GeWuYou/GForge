@@ -3,6 +3,7 @@ import { domainZhCN } from './domains.zh-CN'
 import { mediaZhCN } from './media.zh-CN'
 import { p1ZhCN } from './p1.zh-CN'
 import { p2ZhCN } from './p2.zh-CN'
+import { wave3ZhCN } from './wave3.zh-CN'
 import type { LocaleMessages } from './en'
 
 export const zhCN: LocaleMessages = {
@@ -320,4 +321,5 @@ export const zhCN: LocaleMessages = {
   ...dailiesZhCN,
   ...p1ZhCN,
   ...p2ZhCN,
+  ...wave3ZhCN,
 }

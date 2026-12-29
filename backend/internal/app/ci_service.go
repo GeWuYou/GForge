@@ -97,6 +97,9 @@ func (a *App) RunWorkspaceCI(ctx context.Context, slugOrPath string, opts CIOpti
 		}
 	}
 
+	findings = append(findings, ciCheckLicensePolicy(ws.Path, wantDomain)...)
+	findings = append(findings, a.ciCheckBudgets(ctx, ws.Slug, ws.Path, wantDomain)...)
+
 	errCount, warnCount := 0, 0
 	for _, f := range findings {
 		if f.Severity == "error" {

@@ -47,6 +47,7 @@ func (s *Server) GetPalette(ctx context.Context, req generated.GetPaletteRequest
 		}
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.GetPalette200JSONResponse(mapPaletteDetail(detail)), nil
 }
 
@@ -55,8 +56,21 @@ func (s *Server) SavePalette(ctx context.Context, req generated.SavePaletteReque
 	if req.Body == nil {
 		return generated.SavePalette400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("palette spec body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	if err := checkSpecPrecondition(ctx, req.Params.IfMatch, func() (any, error) {
+		cur, loadErr := s.app.GetPalette(reqCtx, req.Slug, req.ID)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		return cur.Spec, nil
+	}); err != nil {
+		if errors.Is(err, domain.ErrPreconditionFailed) {
+			return generated.SavePalette412JSONResponse{PreconditionFailedJSONResponse: preconditionFailedResp(err)}, nil
+		}
+		return nil, err
+	}
 	spec := unmapBiomeThemeSpec(*req.Body)
-	detail, err := s.app.SavePalette(requestContext(ctx), req.Slug, req.ID, spec)
+	detail, err := s.app.SavePalette(reqCtx, req.Slug, req.ID, spec)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.SavePalette404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -66,6 +80,7 @@ func (s *Server) SavePalette(ctx context.Context, req generated.SavePaletteReque
 		}
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.SavePalette200JSONResponse(mapPaletteDetail(detail)), nil
 }
 

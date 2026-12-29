@@ -14,7 +14,7 @@ import { Check, Copy, Inbox, RotateCcw, X } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
 import { useI18n } from '@/locales'
-import { AssetGalleryGridView } from './AssetGalleryCard'
+import { AssetGalleryGridView, GALLERY_VIRTUALIZE_THRESHOLD } from './AssetGalleryCard'
 import { AssetMobileCard } from './AssetTableRowItem'
 import { AssetTableToolbar } from './AssetTableToolbar'
 import {
@@ -126,6 +126,10 @@ export function AssetDataTable({
     const start = (safePage - 1) * query.pageSize
     return filteredClientRows.slice(start, start + query.pageSize)
   }, [serverMode, filteredClientRows, safePage, query.pageSize])
+  const isClientWindowedGallery =
+    viewMode === 'grid' && !serverMode && filteredClientRows.length > GALLERY_VIRTUALIZE_THRESHOLD
+  const galleryRows = isClientWindowedGallery ? filteredClientRows : pageRows
+  const selectionSourceRows = isClientWindowedGallery ? galleryRows : pageRows
   const presetCounts = useMemo(
     () => serverMode?.presetCounts ?? computePresetCounts(enrichedRows, query.domainFilter),
     [serverMode?.presetCounts, enrichedRows, query.domainFilter],
@@ -200,7 +204,7 @@ export function AssetDataTable({
             Math.max(lastClickedIdxRef.current, idx),
           ]
           for (let i = start; i <= end; i++) {
-            const item = pageRows[i]
+            const item = selectionSourceRows[i]
             if (item) next.add(item.rowKey)
           }
         } else if (next.has(rowKey)) next.delete(rowKey)
@@ -209,7 +213,7 @@ export function AssetDataTable({
       })
       lastClickedIdxRef.current = idx
     },
-    [pageRows],
+    [selectionSourceRows],
   )
 
   const handleActivate = useCallback(
@@ -360,7 +364,7 @@ export function AssetDataTable({
       >
         {viewMode === 'grid' ? (
           <AssetGalleryGridView
-            rows={pageRows}
+            rows={galleryRows}
             loading={deferredLoading}
             tileWidth={tileWidth}
             hasFilters={hasFilters}
@@ -368,6 +372,7 @@ export function AssetDataTable({
             page={safePage}
             pageSize={query.pageSize}
             total={totalCount}
+            hidePagination={isClientWindowedGallery}
             disabled={Boolean(serverMode?.fetching)}
             onPageChange={handlePageChange}
             onPageSizeChange={handlePageSizeChange}

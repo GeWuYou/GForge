@@ -28,6 +28,8 @@ interface RequestOptions {
   method?: HttpMethod
   body?: unknown
   signal?: AbortSignal
+  ifMatch?: string
+  headers?: Record<string, string>
 }
 
 const MUTATION_METHODS = new Set<HttpMethod>(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -47,6 +49,11 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
   const method: HttpMethod = options.method ?? 'GET'
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    ...options.headers,
+  }
+
+  if (options.ifMatch) {
+    headers['If-Match'] = options.ifMatch
   }
 
   if (MUTATION_METHODS.has(method)) {

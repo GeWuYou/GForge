@@ -499,6 +499,41 @@
     "exportTypography": {
       "cli": "typography export",
       "mcp": "gf_typography_export"
+    },
+    "getWorkspaceBuildPlan": {
+      "cli": "build",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Workspace build pipeline DAG planning is a CLI/Studio build orchestration workflow."
+      }
+    },
+    "runWorkspaceBuild": {
+      "cli": "build",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Content-addressed asset build pipeline execution writes local cache entries and exported artifacts via CLI/Studio."
+      }
+    },
+    "packSpriteAtlas": {
+      "cli": "sprite pack",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Sprite atlas MaxRects bin-packing writes binary PNG atlases and engine manifests locally via CLI/Studio."
+      }
+    },
+    "getWorkspaceSbom": {
+      "cli": "sbom export",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Asset SBOM and AI-provenance manifest export is a CLI/Studio compliance workflow; blocking LIC001-LIC003 failures surface via gf_audit."
+      }
+    },
+    "getWorkspaceBudgets": {
+      "cli": "budgets",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Workspace VRAM and audio-bank runtime resource budget breakdown is a CLI/Studio diagnostic workflow; blocking BUD001-BUD004 failures surface via gf_audit."
+      }
     }
   },
   "exemptions": {

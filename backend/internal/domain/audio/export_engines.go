@@ -120,7 +120,7 @@ func BuildLoudnessReport(pack AudioRecipePack, variants []RenderedVariant, targe
 			sr = max(DefaultSampleRate, pack.SampleRate)
 			ch = 1
 		}
-		lufs, peakDBTP := estimateLUFSAndTruePeak(samples)
+		lufs, peakDBTP := MeasureLoudnessBS1770(samples, sr)
 		delta := roundTo(lufs-targetLUFS, 2)
 		within := math.Abs(delta) <= 6.5 && peakDBTP <= -0.9
 		if !within {
@@ -231,35 +231,6 @@ func CompileEngineArtifacts(pack AudioRecipePack, manifest AudioManifest, varian
 	}
 
 	return out, loudness, nil
-}
-
-func estimateLUFSAndTruePeak(samples []float64) (float64, float64) {
-	if len(samples) == 0 {
-		return -70.0, -96.0
-	}
-	sumSq := 0.0
-	peak := 0.0
-	// Simple 1st-order high-shelf pre-emphasis approximation for perceptual K-weighting.
-	prev := 0.0
-	for _, s := range samples {
-		a := math.Abs(s)
-		if a > peak {
-			peak = a
-		}
-		kw := s - 0.15*prev
-		prev = s
-		sumSq += kw * kw
-	}
-	meanSq := sumSq / float64(len(samples))
-	lufs := -70.0
-	if meanSq > 1e-12 {
-		lufs = -0.691 + 10.0*math.Log10(meanSq)
-	}
-	peakDB := -96.0
-	if peak > 1e-9 {
-		peakDB = 20.0 * math.Log10(peak)
-	}
-	return lufs, peakDB
 }
 
 func isLoopingCue(pack AudioRecipePack, cueID string) bool {

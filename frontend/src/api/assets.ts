@@ -23,6 +23,7 @@ export type ExportUiChromeRequest = components['schemas']['ExportUiChromeRequest
 export type UiChromeExportedArtifact = components['schemas']['UiChromeExportedArtifact']
 export type ExportUiChromeResponse = components['schemas']['ExportUiChromeResponse']
 
+export type SpriteBoxRegion = components['schemas']['SpriteBoxRegion']
 export type SpriteSheetMeta = components['schemas']['SpriteSheetMeta']
 export type SpriteStraightCut = components['schemas']['SpriteStraightCut']
 export type SpriteLayerAuditReport = components['schemas']['SpriteLayerAuditReport']

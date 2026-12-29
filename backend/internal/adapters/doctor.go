@@ -85,6 +85,13 @@ var defaultToolSpecs = []toolSpec{
 		notes:       "Optional SVG rasterizer for vector UI icons.",
 	},
 	{
+		name:        "msdf-atlas-gen",
+		candidates:  []string{"msdf-atlas-gen"},
+		versionArgs: []string{"-version"},
+		license:     "MIT",
+		notes:       "Optional multi-channel signed distance field font atlas generator for typography exports.",
+	},
+	{
 		name:        "python3",
 		candidates:  []string{"python3"},
 		versionArgs: []string{"--version"},

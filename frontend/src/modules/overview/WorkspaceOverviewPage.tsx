@@ -50,6 +50,7 @@ import { ReviewPackModal } from '@/components/review/ReviewPackModal'
 import { buildLabHrefForRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
 import { WorkspaceHealthCards } from './WorkspaceHealthCards'
+import { WorkspaceWave3Cards } from './WorkspaceWave3Cards'
 
 export function WorkspaceOverviewPage() {
   const { t } = useI18n()
@@ -307,6 +308,8 @@ export function WorkspaceOverviewPage() {
         gcPending={gcMutation.isPending}
         onRunGc={(dryRun) => gcMutation.mutate(dryRun)}
       />
+
+      <WorkspaceWave3Cards workspaceSlug={slug} />
 
       {/* Contact-Sheet Asset Gallery */}
       <Card>

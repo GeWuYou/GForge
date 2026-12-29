@@ -16,7 +16,9 @@ import {
   auditAudioPack,
   exportAudioPack,
   type AssetFeedback,
+  type AudioLoudnessReport,
   type AudioPackAuditReport,
+  type ExportAudioPackRequest,
   type ExportAudioPackResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
@@ -28,13 +30,86 @@ export interface AudioAuditExportPanelProps {
   workspaceSlug: string
   packId: string
   audit: AudioPackAuditReport
+  loudness?: AudioLoudnessReport
   feedback: AssetFeedback
+}
+
+type AudioExportFormat = NonNullable<ExportAudioPackRequest['format']>
+type AudioOggCodec = NonNullable<ExportAudioPackRequest['oggCodec']>
+
+function LoudnessReportSection({ report }: { report: AudioLoudnessReport }) {
+  const { t } = useI18n()
+  return (
+    <div className="space-y-2 text-xs" data-testid="audio-loudness-report">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="font-semibold text-[var(--app-fg)]">{t.p2.audioLoudnessTitle}</span>
+        <div className="flex items-center gap-1">
+          <Badge variant="info" className="font-mono text-[10px]">
+            {report.targetEngine} · {report.defaultTargetLufs.toFixed(1)} LUFS
+          </Badge>
+          <Badge variant={report.passed ? 'success' : 'danger'} className="font-mono text-[10px]">
+            {report.passed ? t.p2.audioLoudnessWithinTarget : t.p2.audioLoudnessOutOfRange}
+          </Badge>
+        </div>
+      </div>
+
+      {report.loudness.map((entry) => (
+        <div
+          key={`${entry.cueId}-${entry.filename}`}
+          className="rounded-xs border border-[var(--app-border)] bg-[var(--app-surface)] px-2 py-1.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-mono text-[11px] font-medium text-[var(--app-fg)]">
+              {entry.filename}
+            </span>
+            <Badge
+              variant={entry.withinTarget ? 'success' : 'warning'}
+              className="font-mono text-[10px]"
+            >
+              {entry.integratedLufs.toFixed(1)} LUFS
+            </Badge>
+          </div>
+          <div className="mt-0.5 flex flex-wrap gap-2 font-mono text-[10px] text-[var(--app-fg-muted)]">
+            <span>
+              {t.p2.audioLoudnessTarget}: {entry.targetLufs.toFixed(1)} LUFS (Δ
+              {entry.deltaLufs >= 0 ? '+' : ''}
+              {entry.deltaLufs.toFixed(1)})
+            </span>
+            <span>
+              {t.p2.audioLoudnessTruePeak}: {entry.truePeakDbtp.toFixed(1)} dBTP
+            </span>
+          </div>
+        </div>
+      ))}
+
+      {report.containers.length > 0 ? (
+        <div className="space-y-1">
+          <div className="text-[10px] font-medium text-[var(--app-fg-faint)]">
+            {t.p2.audioLoudnessContainer}
+          </div>
+          {report.containers.map((c) => (
+            <div
+              key={`${c.cueId}-${c.filename}-container`}
+              className="flex flex-wrap items-center justify-between gap-1 rounded-xs border border-[var(--app-border)] bg-[var(--app-surface)] px-2 py-1 font-mono text-[10px]"
+            >
+              <span className="truncate text-[var(--app-fg)]">{c.filename}</span>
+              <span className="text-[var(--app-fg-muted)]">
+                {c.recommendedDistributionFormat.toUpperCase()} · {c.sampleRate}Hz ·{' '}
+                {c.channelLayout} · {c.bitDepth}b
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 export function AudioAuditExportPanel({
   workspaceSlug,
   packId,
   audit,
+  loudness,
   feedback,
 }: AudioAuditExportPanelProps) {
   const { t } = useI18n()
@@ -42,7 +117,9 @@ export function AudioAuditExportPanel({
   const showToast = useAppStore((s) => s.showToast)
 
   const [liveAudit, setLiveAudit] = useState<AudioPackAuditReport>(audit)
-  const [targetEngine, setTargetEngine] = useState<'godot' | 'unity' | 'unreal'>('godot')
+  const [targetEngine, setTargetEngine] = useState<'godot' | 'unity' | 'unreal' | 'ogg'>('godot')
+  const [exportFormat, setExportFormat] = useState<AudioExportFormat>('wav')
+  const [oggCodec, setOggCodec] = useState<AudioOggCodec>('vorbis')
   const [createDelivery, setCreateDelivery] = useState(true)
   const [exportResult, setExportResult] = useState<ExportAudioPackResponse | null>(null)
 
@@ -61,7 +138,12 @@ export function AudioAuditExportPanel({
 
   const exportMutation = useMutation({
     mutationFn: () =>
-      exportAudioPack(workspaceSlug, packId, { target: targetEngine, createDelivery }),
+      exportAudioPack(workspaceSlug, packId, {
+        target: targetEngine,
+        format: targetEngine === 'ogg' ? 'ogg' : exportFormat,
+        ...(targetEngine === 'ogg' || exportFormat !== 'wav' ? { oggCodec } : {}),
+        createDelivery,
+      }),
     onSuccess: (res) => {
       setExportResult(res)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
@@ -69,6 +151,9 @@ export function AudioAuditExportPanel({
     },
     onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
+
+  const activeLoudness = exportResult?.loudness ?? loudness
+  const showOggCodec = targetEngine === 'ogg' || exportFormat !== 'wav'
 
   return (
     <div className="space-y-4">
@@ -115,6 +200,16 @@ export function AudioAuditExportPanel({
                 </Badge>
               </div>
               <div className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] text-[var(--app-fg-muted)]">
+                {typeof res.integratedLufs === 'number' ? (
+                  <span className="font-semibold text-[var(--app-fg)]">
+                    {res.integratedLufs.toFixed(1)} LUFS
+                  </span>
+                ) : null}
+                {typeof res.truePeakDbtp === 'number' ? (
+                  <span className="font-semibold text-[var(--app-fg)]">
+                    {res.truePeakDbtp.toFixed(1)} dBTP
+                  </span>
+                ) : null}
                 <span>RMS {res.rmsDb.toFixed(1)} dB</span>
                 <span>Peak {res.peakDb.toFixed(1)} dB</span>
                 <span>DC {res.dcOffset.toFixed(4)}</span>
@@ -128,6 +223,12 @@ export function AudioAuditExportPanel({
               ) : null}
             </div>
           ))}
+
+          {activeLoudness ? (
+            <div className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
+              <LoudnessReportSection report={activeLoudness} />
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -146,15 +247,53 @@ export function AudioAuditExportPanel({
             <AppSelect
               layout="field"
               value={targetEngine}
-              onValueChange={(v) => setTargetEngine(v as 'godot' | 'unity' | 'unreal')}
+              onValueChange={(v) => setTargetEngine(v as 'godot' | 'unity' | 'unreal' | 'ogg')}
               ariaLabel={t.p2.exportEngineLabel}
               options={[
                 { value: 'godot', label: t.p2.exportEngineGodot },
                 { value: 'unity', label: t.p2.exportEngineUnity },
                 { value: 'unreal', label: t.p2.exportEngineUnreal },
+                { value: 'ogg', label: t.wave3.audioExportFormatOgg },
               ]}
             />
           </div>
+
+          {targetEngine !== 'ogg' ? (
+            <div className="space-y-1">
+              <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">
+                {t.wave3.audioExportFormatLabel}
+              </span>
+              <AppSelect
+                layout="field"
+                value={exportFormat}
+                onValueChange={(v) => setExportFormat(v as AudioExportFormat)}
+                ariaLabel={t.wave3.audioExportFormatLabel}
+                options={[
+                  { value: 'wav', label: t.wave3.audioExportFormatWav },
+                  { value: 'ogg', label: t.wave3.audioExportFormatOgg },
+                  { value: 'both', label: t.wave3.audioExportFormatBoth },
+                ]}
+              />
+            </div>
+          ) : null}
+
+          {showOggCodec ? (
+            <div className="space-y-1">
+              <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">
+                {t.wave3.audioOggCodecLabel}
+              </span>
+              <AppSelect
+                layout="field"
+                value={oggCodec}
+                onValueChange={(v) => setOggCodec(v as AudioOggCodec)}
+                ariaLabel={t.wave3.audioOggCodecLabel}
+                options={[
+                  { value: 'vorbis', label: t.wave3.audioOggVorbis },
+                  { value: 'opus', label: t.wave3.audioOggOpus },
+                ]}
+              />
+            </div>
+          ) : null}
 
           <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--app-fg-muted)]">
             <AppCheckbox
@@ -213,76 +352,6 @@ export function AudioAuditExportPanel({
                   </div>
                 ))}
               </div>
-              {exportResult.loudness ? (
-                <div className="space-y-2 border-t border-[var(--app-border)] pt-2">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-semibold text-[var(--app-fg)]">
-                      {t.p2.audioLoudnessTitle}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <Badge variant="info" className="font-mono text-[10px]">
-                        {exportResult.loudness.targetEngine} ·{' '}
-                        {exportResult.loudness.defaultTargetLufs.toFixed(1)} LUFS
-                      </Badge>
-                      <Badge
-                        variant={exportResult.loudness.passed ? 'success' : 'danger'}
-                        className="font-mono text-[10px]"
-                      >
-                        {exportResult.loudness.passed
-                          ? t.p2.audioLoudnessWithinTarget
-                          : t.p2.audioLoudnessOutOfRange}
-                      </Badge>
-                    </div>
-                  </div>
-                  {exportResult.loudness.loudness.map((entry) => (
-                    <div
-                      key={`${entry.cueId}-${entry.filename}`}
-                      className="rounded-xs border border-[var(--app-border)] bg-[var(--app-surface)] px-2 py-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-mono text-[11px] font-medium text-[var(--app-fg)]">
-                          {entry.filename}
-                        </span>
-                        <Badge
-                          variant={entry.withinTarget ? 'success' : 'warning'}
-                          className="font-mono text-[10px]"
-                        >
-                          {entry.integratedLufs.toFixed(1)} LUFS
-                        </Badge>
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap gap-2 font-mono text-[10px] text-[var(--app-fg-muted)]">
-                        <span>
-                          {t.p2.audioLoudnessTarget}: {entry.targetLufs.toFixed(1)} LUFS (Δ
-                          {entry.deltaLufs >= 0 ? '+' : ''}
-                          {entry.deltaLufs.toFixed(1)})
-                        </span>
-                        <span>
-                          {t.p2.audioLoudnessTruePeak}: {entry.truePeakDbtp.toFixed(1)} dBTP
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                  {exportResult.loudness.containers.length > 0 ? (
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-medium text-[var(--app-fg-faint)]">
-                        {t.p2.audioLoudnessContainer}
-                      </div>
-                      {exportResult.loudness.containers.map((c) => (
-                        <div
-                          key={`${c.cueId}-${c.filename}-container`}
-                          className="flex flex-wrap items-center justify-between gap-1 rounded-xs border border-[var(--app-border)] bg-[var(--app-surface)] px-2 py-1 font-mono text-[10px]"
-                        >
-                          <span className="truncate text-[var(--app-fg)]">{c.filename}</span>
-                          <span className="text-[var(--app-fg-muted)]">
-                            {c.recommendedDistributionFormat.toUpperCase()} · {c.sampleRate}Hz ·{' '}
-                            {c.channelLayout} · {c.bitDepth}b
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
           ) : null}
         </CardContent>

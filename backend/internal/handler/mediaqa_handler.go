@@ -161,6 +161,9 @@ func mapVfxManifestDetail(slug string, d app.VfxManifestDetail) generated.VfxMan
 			Category:     generated.VfxSpecimenSpecCategory(sp.Category),
 			Path:         sp.Path,
 			GoldenSha256: ptrString(sp.GoldenSHA256),
+			GoldenPath:   ptrString(sp.GoldenPath),
+			MinSsim:      sp.MinSSIM,
+			MaxDeltaE:    sp.MaxDeltaE,
 		})
 	}
 	previews := make([]generated.VfxSpecimenPreview, 0, len(d.Specimens))
@@ -212,14 +215,30 @@ func mapVfxAuditReport(r mediaqa.VfxAuditReport) generated.VfxAuditReport {
 			adv := mapVfxFindings(sp.Advisories)
 			advisories = &adv
 		}
+		var pDiff *generated.PerceptualDiffReport
+		if sp.PerceptualDiff != nil {
+			pDiff = &generated.PerceptualDiffReport{
+				Width:          sp.PerceptualDiff.Width,
+				Height:         sp.PerceptualDiff.Height,
+				DimensionMatch: sp.PerceptualDiff.DimensionMatch,
+				Ssim:           sp.PerceptualDiff.SSIM,
+				MeanDeltaE:     sp.PerceptualDiff.MeanDeltaE,
+				MaxDeltaE:      sp.PerceptualDiff.MaxDeltaE,
+				DiffPixelRatio: sp.PerceptualDiff.DiffPixelRatio,
+				ExactMatch:     sp.PerceptualDiff.ExactMatch,
+				Passed:         sp.PerceptualDiff.Passed,
+				Reason:         ptrString(sp.PerceptualDiff.Reason),
+			}
+		}
 		specimens = append(specimens, generated.VfxSpecimenReport{
-			Key:         sp.Key,
-			Name:        sp.Name,
-			Category:    sp.Category,
-			Path:        sp.Path,
-			Passed:      sp.Passed,
-			Sha256:      ptrString(sp.SHA256),
-			GoldenMatch: sp.GoldenMatch,
+			Key:            sp.Key,
+			Name:           sp.Name,
+			Category:       sp.Category,
+			Path:           sp.Path,
+			Passed:         sp.Passed,
+			Sha256:         ptrString(sp.SHA256),
+			GoldenMatch:    sp.GoldenMatch,
+			PerceptualDiff: pDiff,
 			Metrics: generated.VfxSpecimenMetrics{
 				Width:            sp.Metrics.Width,
 				Height:           sp.Metrics.Height,

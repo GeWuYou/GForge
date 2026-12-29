@@ -66,7 +66,7 @@ _gforge_completions() {
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
 
-  local top_cmds="init register context observe stage staged schema doctor plugins workspace delivery palette ui sprite audio portrait vfx trailer review job ci graph gc tag daemon studio mcp update upgrade self-update completion version help"
+  local top_cmds="init register context observe stage staged schema doctor plugins workspace delivery palette ui sprite audio portrait tileset typography vfx trailer snapshot pack review job ci build sbom budgets engine-kit graph gc tag daemon studio mcp update upgrade self-update completion version help"
   local global_flags="--data-dir --state-dir --server --token --review-store --preview-store --trust-workspace-plugins --json --version -v --help -h"
 
   if [[ ${COMP_CWORD} -eq 1 ]]; then
@@ -98,7 +98,7 @@ _gforge_completions() {
       COMPREPLY=( $(compgen -W "list show sample save audit export delete rename duplicate tag" -- "${cur}") )
       ;;
     sprite)
-      COMPREPLY=( $(compgen -W "list show sample import adjust mirror-row audit delete rename duplicate tag process spritesheet double-bg-matte splice-row audit-layers audit-walk run-recipe" -- "${cur}") )
+      COMPREPLY=( $(compgen -W "list show sample import adjust mirror-row audit export pack delete rename duplicate tag process spritesheet double-bg-matte splice-row audit-layers audit-walk run-recipe" -- "${cur}") )
       ;;
     audio)
       COMPREPLY=( $(compgen -W "list show sample save audit export render delete rename duplicate tag" -- "${cur}") )
@@ -120,6 +120,18 @@ _gforge_completions() {
       ;;
     ci)
       COMPREPLY=( $(compgen -W "--workspace --format --out --domains --fail-on-warnings --no-provenance --no-cross-domain --no-fail --json" -- "${cur}") )
+      ;;
+    build)
+      COMPREPLY=( $(compgen -W "--workspace --dry-run --no-cache --target --plan --json" -- "${cur}") )
+      ;;
+    sbom)
+      COMPREPLY=( $(compgen -W "export" -- "${cur}") )
+      ;;
+    budgets)
+      COMPREPLY=( $(compgen -W "--workspace --no-fail --json" -- "${cur}") )
+      ;;
+    engine-kit)
+      COMPREPLY=( $(compgen -W "list export" -- "${cur}") )
       ;;
     graph)
       COMPREPLY=( $(compgen -W "--workspace --format --json" -- "${cur}") )

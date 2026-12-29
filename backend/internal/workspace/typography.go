@@ -180,6 +180,11 @@ func DeleteTypography(root, id string) error {
 	return nil
 }
 
+// ResolveTypographyDir returns the jailed absolute directory storing typography specs.
+func ResolveTypographyDir(root string) (string, error) {
+	return resolveTypographyDir(root)
+}
+
 func resolveTypographyDir(root string) (string, error) {
 	rel := DefaultTypographyDir
 	cfg, err := LoadConfig(root)

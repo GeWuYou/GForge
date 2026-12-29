@@ -67,6 +67,7 @@ func (s *Server) GetTileset(ctx context.Context, req generated.GetTilesetRequest
 	if err != nil {
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.GetTileset200JSONResponse(mapped), nil
 }
 
@@ -75,11 +76,24 @@ func (s *Server) SaveTileset(ctx context.Context, req generated.SaveTilesetReque
 	if req.Body == nil {
 		return generated.SaveTileset400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("tileset spec body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	if err := checkSpecPrecondition(ctx, req.Params.IfMatch, func() (any, error) {
+		cur, loadErr := s.app.GetTileset(reqCtx, req.Slug, req.ID)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		return cur.Spec, nil
+	}); err != nil {
+		if errors.Is(err, domain.ErrPreconditionFailed) {
+			return generated.SaveTileset412JSONResponse{PreconditionFailedJSONResponse: preconditionFailedResp(err)}, nil
+		}
+		return nil, err
+	}
 	spec, err := convertViaJSON[tileset.TilesetSpec](*req.Body)
 	if err != nil {
 		return generated.SaveTileset400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
 	}
-	detail, err := s.app.SaveTileset(requestContext(ctx), req.Slug, req.ID, spec)
+	detail, err := s.app.SaveTileset(reqCtx, req.Slug, req.ID, spec)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.SaveTileset404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -93,6 +107,7 @@ func (s *Server) SaveTileset(ctx context.Context, req generated.SaveTilesetReque
 	if err != nil {
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.SaveTileset200JSONResponse(mapped), nil
 }
 
@@ -221,6 +236,7 @@ func (s *Server) GetTypography(ctx context.Context, req generated.GetTypographyR
 	if err != nil {
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.GetTypography200JSONResponse(mapped), nil
 }
 
@@ -229,11 +245,24 @@ func (s *Server) SaveTypography(ctx context.Context, req generated.SaveTypograph
 	if req.Body == nil {
 		return generated.SaveTypography400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("typography spec body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	if err := checkSpecPrecondition(ctx, req.Params.IfMatch, func() (any, error) {
+		cur, loadErr := s.app.GetTypography(reqCtx, req.Slug, req.ID)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		return cur.Spec, nil
+	}); err != nil {
+		if errors.Is(err, domain.ErrPreconditionFailed) {
+			return generated.SaveTypography412JSONResponse{PreconditionFailedJSONResponse: preconditionFailedResp(err)}, nil
+		}
+		return nil, err
+	}
 	spec, err := convertViaJSON[typography.TypographySpec](*req.Body)
 	if err != nil {
 		return generated.SaveTypography400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
 	}
-	detail, err := s.app.SaveTypography(requestContext(ctx), req.Slug, req.ID, spec)
+	detail, err := s.app.SaveTypography(reqCtx, req.Slug, req.ID, spec)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.SaveTypography404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -247,6 +276,7 @@ func (s *Server) SaveTypography(ctx context.Context, req generated.SaveTypograph
 	if err != nil {
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.SaveTypography200JSONResponse(mapped), nil
 }
 

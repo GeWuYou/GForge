@@ -272,7 +272,9 @@ func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	outFlag := fs.String("out", "", "optional relative export output directory")
 	sourcesFlag := fs.String("sources-dir", "", "optional sample sources directory")
-	targetFlag := fs.String("target", "godot", "engine target: godot|unity|unreal")
+	targetFlag := fs.String("target", "godot", "engine target: godot|unity|unreal|ogg")
+	formatFlag := fs.String("format", "wav", "audio container format: wav|ogg|both")
+	oggCodecFlag := fs.String("ogg-codec", "vorbis", "compressed OGG codec: vorbis|opus")
 	lufsFlag := fs.Float64("target-lufs", 0, "optional LUFS loudness target override (e.g. -16)")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link after export")
 	pos, err := requirePositionals(fs, args, 1, "audio export requires <id>")
@@ -286,6 +288,8 @@ func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
 			"outDir":         *outFlag,
 			"sourcesDir":     *sourcesFlag,
 			"target":         *targetFlag,
+			"format":         *formatFlag,
+			"oggCodec":       *oggCodecFlag,
 			"targetLufs":     *lufsFlag,
 			"createDelivery": *deliverFlag,
 		}, &res)
@@ -294,6 +298,8 @@ func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
 			OutDir:         *outFlag,
 			SourcesDir:     *sourcesFlag,
 			Target:         *targetFlag,
+			Format:         *formatFlag,
+			OggCodec:       *oggCodecFlag,
 			TargetLUFS:     *lufsFlag,
 			CreateDelivery: *deliverFlag,
 		})

@@ -364,6 +364,7 @@ export function AudioLabPage() {
         workspaceSlug={slug}
         packId={draftSpec.id}
         audit={detailQuery.data.audit}
+        loudness={detailQuery.data.loudness}
         feedback={detailQuery.data.feedback}
       />
     ) : null

@@ -8,6 +8,8 @@ package portrait
 import (
 	"encoding/json"
 	"math"
+
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
 // Supported sway deformation modes matching portrait-rig.v1.schema.json.
@@ -62,14 +64,15 @@ func Float64Ptr(v float64) *float64 {
 
 // RigSpec is the canonical v1 layered live portrait rig specification.
 type RigSpec struct {
-	SchemaVersion int           `json:"schemaVersion,omitempty"`
-	ID            string        `json:"id,omitempty"`
-	Name          string        `json:"name,omitempty"`
-	CanvasWidth   int           `json:"canvasWidth"`
-	CanvasHeight  int           `json:"canvasHeight"`
-	Camera        *CameraConfig `json:"camera,omitempty"`
-	QA            *QAConfig     `json:"qa,omitempty"`
-	Layers        []LayerSpec   `json:"layers"`
+	SchemaVersion int                    `json:"schemaVersion,omitempty"`
+	ID            string                 `json:"id,omitempty"`
+	Name          string                 `json:"name,omitempty"`
+	CanvasWidth   int                    `json:"canvasWidth"`
+	CanvasHeight  int                    `json:"canvasHeight"`
+	Camera        *CameraConfig          `json:"camera,omitempty"`
+	QA            *QAConfig              `json:"qa,omitempty"`
+	Layers        []LayerSpec            `json:"layers"`
+	Provenance    *domain.ProvenanceMeta `json:"provenance,omitempty"`
 }
 
 // CameraConfig configures optional global camera sway (advised off by Gate G).

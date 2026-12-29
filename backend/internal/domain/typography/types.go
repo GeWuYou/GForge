@@ -6,6 +6,8 @@
 // RTL flags), missing-key & placeholder parity checks, and BMFont/SDF font metrics export.
 package typography
 
+import "github.com/GeWuYou/GForge/internal/domain"
+
 // Supported typography export targets.
 const (
 	TargetGodot  = "godot"
@@ -44,20 +46,22 @@ type LocaleStrings struct {
 //
 //nolint:revive // Preserve canonical TypographySpec name matching OpenAPI schema.
 type TypographySpec struct {
-	SchemaVersion    int             `json:"schemaVersion"`
-	ID               string          `json:"id"`
-	Name             string          `json:"name"`
-	FontFamily       string          `json:"fontFamily"`
-	BaseSizePx       int             `json:"baseSizePx"`
-	LineHeight       float64         `json:"lineHeight"`
-	LetterSpacingPx  float64         `json:"letterSpacingPx,omitempty"`
-	SDFSpreadPx      int             `json:"sdfSpreadPx,omitempty"`
-	BoxBudgetWidthPx int             `json:"boxBudgetWidthPx"`
-	BoxBudgetLines   int             `json:"boxBudgetLines"`
-	TargetCharsets   []string        `json:"targetCharsets"`
-	CustomGlyphs     string          `json:"customGlyphs,omitempty"`
-	AvailableGlyphs  string          `json:"availableGlyphs,omitempty"`
-	Locales          []LocaleStrings `json:"locales"`
+	SchemaVersion    int                    `json:"schemaVersion"`
+	ID               string                 `json:"id"`
+	Name             string                 `json:"name"`
+	FontFamily       string                 `json:"fontFamily"`
+	FontPath         string                 `json:"fontPath,omitempty"`
+	BaseSizePx       int                    `json:"baseSizePx"`
+	LineHeight       float64                `json:"lineHeight"`
+	LetterSpacingPx  float64                `json:"letterSpacingPx,omitempty"`
+	SDFSpreadPx      int                    `json:"sdfSpreadPx,omitempty"`
+	BoxBudgetWidthPx int                    `json:"boxBudgetWidthPx"`
+	BoxBudgetLines   int                    `json:"boxBudgetLines"`
+	TargetCharsets   []string               `json:"targetCharsets"`
+	CustomGlyphs     string                 `json:"customGlyphs,omitempty"`
+	AvailableGlyphs  string                 `json:"availableGlyphs,omitempty"`
+	Provenance       *domain.ProvenanceMeta `json:"provenance,omitempty"`
+	Locales          []LocaleStrings        `json:"locales"`
 }
 
 // OverflowSimulation reports box-fit simulation for one (locale, key) string.

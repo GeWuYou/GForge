@@ -50,12 +50,13 @@ type RenderedVariantPreview struct {
 	Waveform     []float64 `json:"waveform"`
 }
 
-// AudioPackDetail bundles an audio recipe pack, rendered previews, manifest, audit report, and feedback.
+// AudioPackDetail bundles an audio recipe pack, rendered previews, manifest, audit report, loudness report, and feedback.
 type AudioPackDetail struct {
 	Spec      audio.AudioRecipePack    `json:"spec"`
 	Variants  []RenderedVariantPreview `json:"variants"`
 	Manifest  audio.AudioManifest      `json:"manifest"`
 	Audit     audio.PackAuditReport    `json:"audit"`
+	Loudness  *audio.LoudnessReport    `json:"loudness,omitempty"`
 	Feedback  AssetFeedback            `json:"feedback"`
 	FilePath  string                   `json:"filePath"`
 	StudioURL string                   `json:"studioUrl"`
@@ -65,7 +66,9 @@ type AudioPackDetail struct {
 type ExportAudioPackInput struct {
 	OutDir         string
 	SourcesDir     string
-	Target         string // godot | unity | unreal
+	Target         string // godot | unity | unreal | ogg
+	Format         string // wav | ogg | both
+	OggCodec       string // vorbis | opus
 	TargetLUFS     float64
 	CreateDelivery bool
 }
@@ -212,21 +215,18 @@ func (a *App) ExportAudioPack(ctx context.Context, slugOrPath, id string, in Exp
 		return ExportAudioPackResult{}, err
 	}
 
-	outDir := strings.TrimSpace(in.OutDir)
-	if outDir == "" {
-		if cfg, cfgErr := workspace.LoadConfig(ws.Path); cfgErr == nil && strings.TrimSpace(cfg.Paths.Exports) != "" {
-			outDir = filepath.Join(cfg.Paths.Exports, "audio", spec.ID)
-		} else {
-			outDir = filepath.Join("exports", "audio", spec.ID)
-		}
+	outDir := resolveAudioExportOutDir(ws.Path, spec.ID, in.OutDir)
+	target, format, fmtErr := resolveAudioExportFormat(in.Target, in.Format)
+	if fmtErr != nil {
+		return ExportAudioPackResult{}, fmtErr
 	}
 	written, manifestPath, provPath, err := workspace.WriteAudioExports(ws.Path, outDir, spec.ID, variants, manifest)
 	if err != nil {
 		return ExportAudioPackResult{}, err
 	}
-	target := strings.ToLower(strings.TrimSpace(in.Target))
-	if target == "" {
-		target = audio.TargetGodot
+	written, provPath, err = appendOptionalOGGExports(ctx, ws.Path, outDir, spec.ID, format, in.OggCodec, variants, written, provPath)
+	if err != nil {
+		return ExportAudioPackResult{}, err
 	}
 	engineArts, loudReport, engErr := audio.CompileEngineArtifacts(spec, manifest, variants, target, in.TargetLUFS)
 	if engErr != nil {
@@ -247,23 +247,20 @@ func (a *App) ExportAudioPack(ctx context.Context, slugOrPath, id string, in Exp
 		Loudness:       &loudReport,
 		Artifacts:      written,
 	}
+	paths := collectArtifactPaths(written)
 	if in.CreateDelivery {
-		paths := make([]string, 0, len(written))
-		for _, w := range written {
-			paths = append(paths, w.Path)
-		}
-		deliv, dErr := a.CreateDelivery(ctx, CreateDeliveryInput{
+		if deliv, dErr := a.CreateDelivery(ctx, CreateDeliveryInput{
 			WorkspaceSlug: ws.Slug,
 			Domain:        DomainAudio,
 			TargetID:      spec.ID,
 			Title:         fmt.Sprintf("Audio Pack Export: %s", spec.Name),
-			Summary:       fmt.Sprintf("Exported %d WAV(s) + manifest to %s", len(variants), outDir),
+			Summary:       fmt.Sprintf("Exported %d audio variant(s) (%s) + manifest to %s", len(variants), format, outDir),
 			ArtifactPaths: paths,
-		})
-		if dErr == nil {
+		}); dErr == nil {
 			res.Delivery = &deliv
 		}
 	}
+	a.notifyBridge(ctx, ws.Path, ws.Slug, "export:audio", paths)
 	a.PublishTopics(ctx, realtime.TopicAudio, realtime.TopicDelivery)
 	return res, nil
 }
@@ -289,12 +286,14 @@ func (a *App) buildAudioPackDetail(ctx context.Context, ws store.WorkspaceRecord
 		})
 	}
 	audit := audio.AuditRenderedPack(spec, variants, nil)
+	loudness := audio.BuildLoudnessReport(spec, variants, audio.TargetGodot, 0)
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainAudio, spec.ID)
 	return AudioPackDetail{
 		Spec:      spec,
 		Variants:  previews,
 		Manifest:  manifest,
 		Audit:     audit,
+		Loudness:  &loudness,
 		Feedback:  fb,
 		FilePath:  filePath,
 		StudioURL: audioStudioURL(a.StudioBaseURL(ctx), ws.Slug, spec.ID, ""),

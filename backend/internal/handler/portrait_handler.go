@@ -53,6 +53,7 @@ func (s *Server) GetPortrait(ctx context.Context, req generated.GetPortraitReque
 	if err != nil {
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.GetPortrait200JSONResponse(mapped), nil
 }
 
@@ -61,11 +62,24 @@ func (s *Server) SavePortrait(ctx context.Context, req generated.SavePortraitReq
 	if req.Body == nil {
 		return generated.SavePortrait400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("portrait rig body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	if err := checkSpecPrecondition(ctx, req.Params.IfMatch, func() (any, error) {
+		cur, loadErr := s.app.GetPortrait(reqCtx, req.Slug, req.ID)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		return cur.Spec, nil
+	}); err != nil {
+		if errors.Is(err, domain.ErrPreconditionFailed) {
+			return generated.SavePortrait412JSONResponse{PreconditionFailedJSONResponse: preconditionFailedResp(err)}, nil
+		}
+		return nil, err
+	}
 	spec, err := convertViaJSON[portrait.RigSpec](*req.Body)
 	if err != nil {
 		return generated.SavePortrait400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
 	}
-	detail, err := s.app.SavePortrait(requestContext(ctx), req.Slug, req.ID, spec)
+	detail, err := s.app.SavePortrait(reqCtx, req.Slug, req.ID, spec)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.SavePortrait404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -79,6 +93,7 @@ func (s *Server) SavePortrait(ctx context.Context, req generated.SavePortraitReq
 	if err != nil {
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.SavePortrait200JSONResponse(mapped), nil
 }
 

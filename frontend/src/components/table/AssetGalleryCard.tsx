@@ -1,9 +1,25 @@
-import { useRef, type MouseEvent } from 'react'
-import { AppCheckbox, AppPagination, Badge, Button, CardGalleryGrid, cn } from '@gewuyou/gkit-ui'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import {
+  AppCheckbox,
+  AppPagination,
+  AppScrollArea,
+  AppSlider,
+  Badge,
+  Button,
+  CardGalleryGrid,
+  cn,
+} from '@gewuyou/gkit-ui'
 import { getMediaBackdropStyle } from '@gewuyou/gkit-ui/media'
 import { Eye, Film, Inbox, Volume2 } from 'lucide-react'
 import { useI18n } from '@/locales'
 import { isAudioRow, isVideoRow, TABLE_PAGE_SIZES, type AssetTableRow } from './tableUtils'
+
+export const GALLERY_VIRTUALIZE_THRESHOLD = 60
+const WINDOWED_ROW_HEIGHT_PX = 264
+const WINDOWED_GAP_PX = 12
+const WINDOWED_OVERSCAN_ROWS = 2
+const DEFAULT_VIEWPORT_WIDTH = 960
+const DEFAULT_VIEWPORT_HEIGHT = 560
 
 export interface AssetGalleryCardProps {
   row: AssetTableRow
@@ -31,6 +47,7 @@ export function AssetGalleryCard({
 
   return (
     <div
+      data-testid="asset-gallery-card"
       className={cn(
         'relative flex flex-col overflow-hidden rounded-xl border bg-[var(--app-surface-muted)] transition-colors',
         isSelected
@@ -136,6 +153,7 @@ export interface AssetGalleryGridViewProps {
   page: number
   pageSize: number
   total: number
+  hidePagination?: boolean
   disabled?: boolean
   onPageChange: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
@@ -147,6 +165,159 @@ export interface AssetGalleryGridViewProps {
   onOpenRow?: (row: AssetTableRow) => void
 }
 
+function WindowedAssetGallery({
+  rows,
+  tileWidth,
+  selectedKeys,
+  onToggleCheck,
+  onTileWidthChange,
+  onActivate,
+  onOpenCompare,
+  onOpenRow,
+}: Pick<
+  AssetGalleryGridViewProps,
+  | 'rows'
+  | 'tileWidth'
+  | 'selectedKeys'
+  | 'onToggleCheck'
+  | 'onTileWidthChange'
+  | 'onActivate'
+  | 'onOpenCompare'
+  | 'onOpenRow'
+>) {
+  const { t } = useI18n()
+  const viewportRef = useRef<HTMLDivElement | null>(null)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportSize, setViewportSize] = useState({
+    width: DEFAULT_VIEWPORT_WIDTH,
+    height: DEFAULT_VIEWPORT_HEIGHT,
+  })
+
+  useEffect(() => {
+    const el = viewportRef.current
+    if (!el) return
+
+    const syncMetrics = () => {
+      const nextW = el.clientWidth > 0 ? el.clientWidth : DEFAULT_VIEWPORT_WIDTH
+      const nextH = el.clientHeight > 0 ? el.clientHeight : DEFAULT_VIEWPORT_HEIGHT
+      setViewportSize((prev) =>
+        prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH },
+      )
+    }
+
+    const handleScroll = () => {
+      setScrollTop(el.scrollTop)
+    }
+
+    syncMetrics()
+    el.addEventListener('scroll', handleScroll, { passive: true })
+
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(syncMetrics)
+      observer.observe(el)
+    }
+
+    return () => {
+      el.removeEventListener('scroll', handleScroll)
+      observer?.disconnect()
+    }
+  }, [])
+
+  const { columns, startIndex, visibleRows, topSpacerPx, bottomSpacerPx } = useMemo(() => {
+    const safeTile = Math.max(140, tileWidth)
+    const cols = Math.max(
+      1,
+      Math.floor((viewportSize.width + WINDOWED_GAP_PX) / (safeTile + WINDOWED_GAP_PX)),
+    )
+    const totalRows = Math.ceil(rows.length / cols)
+    const firstVisibleRow = Math.max(
+      0,
+      Math.floor(scrollTop / WINDOWED_ROW_HEIGHT_PX) - WINDOWED_OVERSCAN_ROWS,
+    )
+    const lastVisibleRow = Math.min(
+      totalRows,
+      Math.ceil((scrollTop + viewportSize.height) / WINDOWED_ROW_HEIGHT_PX) +
+        WINDOWED_OVERSCAN_ROWS,
+    )
+    const sliceStart = firstVisibleRow * cols
+    const sliceEnd = Math.min(rows.length, lastVisibleRow * cols)
+    return {
+      columns: cols,
+      startIndex: sliceStart,
+      visibleRows: rows.slice(sliceStart, sliceEnd),
+      topSpacerPx: firstVisibleRow * WINDOWED_ROW_HEIGHT_PX,
+      bottomSpacerPx: Math.max(0, (totalRows - lastVisibleRow) * WINDOWED_ROW_HEIGHT_PX),
+    }
+  }, [rows, scrollTop, tileWidth, viewportSize.height, viewportSize.width])
+
+  return (
+    <div className="space-y-3" data-testid="windowed-gallery-grid" data-virtualized="true">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Badge variant="info" className="font-mono text-[10px]">
+          {t.wave3.galleryWindowedCount
+            .replace('{shown}', String(visibleRows.length))
+            .replace('{total}', String(rows.length))}
+        </Badge>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[10px] text-[var(--app-fg-muted)]">{tileWidth}px</span>
+          <div className="w-28">
+            <AppSlider
+              min={150}
+              max={340}
+              step={10}
+              value={tileWidth}
+              onValueChange={onTileWidthChange}
+              ariaLabel={t.p1.viewGrid}
+            />
+          </div>
+        </div>
+      </div>
+
+      <AppScrollArea
+        viewportRef={viewportRef}
+        className="h-[560px] rounded-xl border border-[var(--app-border)]"
+        viewportClassName="p-2"
+      >
+        {topSpacerPx > 0 ? (
+          <div
+            data-testid="gallery-top-spacer"
+            style={{ height: `${topSpacerPx}px` }}
+            aria-hidden="true"
+          />
+        ) : null}
+        <div
+          className="grid gap-3"
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        >
+          {visibleRows.map((row, localIdx) => {
+            const absoluteIndex = startIndex + localIdx
+            return (
+              <AssetGalleryCard
+                key={row.rowKey}
+                row={row}
+                index={absoluteIndex}
+                isSelected={selectedKeys.has(row.rowKey)}
+                onToggleCheck={onToggleCheck}
+                onActivate={onActivate}
+                onOpenCompare={onOpenCompare}
+                onOpenRow={onOpenRow}
+              />
+            )
+          })}
+        </div>
+        {bottomSpacerPx > 0 ? (
+          <div
+            data-testid="gallery-bottom-spacer"
+            style={{ height: `${bottomSpacerPx}px` }}
+            aria-hidden="true"
+          />
+        ) : null}
+      </AppScrollArea>
+    </div>
+  )
+}
+
 export function AssetGalleryGridView({
   rows,
   loading,
@@ -156,6 +327,7 @@ export function AssetGalleryGridView({
   page,
   pageSize,
   total,
+  hidePagination = false,
   disabled,
   onPageChange,
   onPageSizeChange,
@@ -167,40 +339,54 @@ export function AssetGalleryGridView({
   onOpenRow,
 }: AssetGalleryGridViewProps) {
   const { t } = useI18n()
+  const useWindowed = !loading && rows.length > GALLERY_VIRTUALIZE_THRESHOLD
 
   return (
     <>
       <div className="p-3">
-        <CardGalleryGrid
-          items={rows}
-          getItemKey={(row) => row.rowKey}
-          loading={loading}
-          tileWidth={tileWidth}
-          onTileWidthChange={onTileWidthChange}
-          showSizeSlider
-          emptyIcon={Inbox}
-          emptyTitle={t.table.emptyFiltered}
-          emptyAction={
-            hasFilters ? (
-              <Button size="sm" variant="secondary" onClick={onResetFilters}>
-                {t.table.resetFilters}
-              </Button>
-            ) : undefined
-          }
-          renderItem={(row, idx) => (
-            <AssetGalleryCard
-              row={row}
-              index={idx}
-              isSelected={selectedKeys.has(row.rowKey)}
-              onToggleCheck={onToggleCheck}
-              onActivate={onActivate}
-              onOpenCompare={onOpenCompare}
-              onOpenRow={onOpenRow}
-            />
-          )}
-        />
+        {useWindowed ? (
+          <WindowedAssetGallery
+            rows={rows}
+            tileWidth={tileWidth}
+            selectedKeys={selectedKeys}
+            onToggleCheck={onToggleCheck}
+            onTileWidthChange={onTileWidthChange}
+            onActivate={onActivate}
+            onOpenCompare={onOpenCompare}
+            onOpenRow={onOpenRow}
+          />
+        ) : (
+          <CardGalleryGrid
+            items={rows}
+            getItemKey={(row) => row.rowKey}
+            loading={loading}
+            tileWidth={tileWidth}
+            onTileWidthChange={onTileWidthChange}
+            showSizeSlider
+            emptyIcon={Inbox}
+            emptyTitle={t.table.emptyFiltered}
+            emptyAction={
+              hasFilters ? (
+                <Button size="sm" variant="secondary" onClick={onResetFilters}>
+                  {t.table.resetFilters}
+                </Button>
+              ) : undefined
+            }
+            renderItem={(row, idx) => (
+              <AssetGalleryCard
+                row={row}
+                index={idx}
+                isSelected={selectedKeys.has(row.rowKey)}
+                onToggleCheck={onToggleCheck}
+                onActivate={onActivate}
+                onOpenCompare={onOpenCompare}
+                onOpenRow={onOpenRow}
+              />
+            )}
+          />
+        )}
       </div>
-      {total > 0 ? (
+      {!hidePagination && total > 0 ? (
         <AppPagination
           page={page}
           pageSize={pageSize}

@@ -122,6 +122,33 @@ func (e AssetFeedbackStatus) Valid() bool {
 	}
 }
 
+// Defines values for AssetProvenanceMetaOrigin.
+const (
+	AiAssisted  AssetProvenanceMetaOrigin = "ai_assisted"
+	AiGenerated AssetProvenanceMetaOrigin = "ai_generated"
+	Human       AssetProvenanceMetaOrigin = "human"
+	Procedural  AssetProvenanceMetaOrigin = "procedural"
+	ThirdParty  AssetProvenanceMetaOrigin = "third_party"
+)
+
+// Valid indicates whether the value is a known member of the AssetProvenanceMetaOrigin enum.
+func (e AssetProvenanceMetaOrigin) Valid() bool {
+	switch e {
+	case AiAssisted:
+		return true
+	case AiGenerated:
+		return true
+	case Human:
+		return true
+	case Procedural:
+		return true
+	case ThirdParty:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AudioCueSpecCategory.
 const (
 	Ambient   AudioCueSpecCategory = "ambient"
@@ -521,9 +548,49 @@ func (e DaemonStatusResponseManagedBy) Valid() bool {
 	}
 }
 
+// Defines values for ExportAudioPackRequestFormat.
+const (
+	ExportAudioPackRequestFormatBoth ExportAudioPackRequestFormat = "both"
+	ExportAudioPackRequestFormatOgg  ExportAudioPackRequestFormat = "ogg"
+	ExportAudioPackRequestFormatWav  ExportAudioPackRequestFormat = "wav"
+)
+
+// Valid indicates whether the value is a known member of the ExportAudioPackRequestFormat enum.
+func (e ExportAudioPackRequestFormat) Valid() bool {
+	switch e {
+	case ExportAudioPackRequestFormatBoth:
+		return true
+	case ExportAudioPackRequestFormatOgg:
+		return true
+	case ExportAudioPackRequestFormatWav:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportAudioPackRequestOggCodec.
+const (
+	Opus   ExportAudioPackRequestOggCodec = "opus"
+	Vorbis ExportAudioPackRequestOggCodec = "vorbis"
+)
+
+// Valid indicates whether the value is a known member of the ExportAudioPackRequestOggCodec enum.
+func (e ExportAudioPackRequestOggCodec) Valid() bool {
+	switch e {
+	case Opus:
+		return true
+	case Vorbis:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportAudioPackRequestTarget.
 const (
 	ExportAudioPackRequestTargetGodot  ExportAudioPackRequestTarget = "godot"
+	ExportAudioPackRequestTargetOgg    ExportAudioPackRequestTarget = "ogg"
 	ExportAudioPackRequestTargetUnity  ExportAudioPackRequestTarget = "unity"
 	ExportAudioPackRequestTargetUnreal ExportAudioPackRequestTarget = "unreal"
 )
@@ -532,6 +599,8 @@ const (
 func (e ExportAudioPackRequestTarget) Valid() bool {
 	switch e {
 	case ExportAudioPackRequestTargetGodot:
+		return true
+	case ExportAudioPackRequestTargetOgg:
 		return true
 	case ExportAudioPackRequestTargetUnity:
 		return true
@@ -974,6 +1043,30 @@ func (e OklchAnchorRampStops) Valid() bool {
 	}
 }
 
+// Defines values for PackSpriteAtlasRequestTargets.
+const (
+	PackSpriteAtlasRequestTargetsAll   PackSpriteAtlasRequestTargets = "all"
+	PackSpriteAtlasRequestTargetsGodot PackSpriteAtlasRequestTargets = "godot"
+	PackSpriteAtlasRequestTargetsJSON  PackSpriteAtlasRequestTargets = "json"
+	PackSpriteAtlasRequestTargetsUnity PackSpriteAtlasRequestTargets = "unity"
+)
+
+// Valid indicates whether the value is a known member of the PackSpriteAtlasRequestTargets enum.
+func (e PackSpriteAtlasRequestTargets) Valid() bool {
+	switch e {
+	case PackSpriteAtlasRequestTargetsAll:
+		return true
+	case PackSpriteAtlasRequestTargetsGodot:
+		return true
+	case PackSpriteAtlasRequestTargetsJSON:
+		return true
+	case PackSpriteAtlasRequestTargetsUnity:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PaletteFeedbackStatus.
 const (
 	PaletteFeedbackStatusApproved PaletteFeedbackStatus = "approved"
@@ -1277,6 +1370,27 @@ func (e SnapshotDiffEntryOp) Valid() bool {
 	}
 }
 
+// Defines values for SpriteBoxRegionKind.
+const (
+	Collider SpriteBoxRegionKind = "collider"
+	Hitbox   SpriteBoxRegionKind = "hitbox"
+	Hurtbox  SpriteBoxRegionKind = "hurtbox"
+)
+
+// Valid indicates whether the value is a known member of the SpriteBoxRegionKind enum.
+func (e SpriteBoxRegionKind) Valid() bool {
+	switch e {
+	case Collider:
+		return true
+	case Hitbox:
+		return true
+	case Hurtbox:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SpriteSheetMetaAnchorMode.
 const (
 	SpriteSheetMetaAnchorModeCenter SpriteSheetMetaAnchorMode = "center"
@@ -1496,6 +1610,27 @@ func (e VfxSpecimenSpecCategory) Valid() bool {
 	case VfxSpecimenSpecCategoryUnit:
 		return true
 	case VfxSpecimenSpecCategoryVfx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceSbomResponseFormat.
+const (
+	WorkspaceSbomResponseFormatCyclonedx WorkspaceSbomResponseFormat = "cyclonedx"
+	WorkspaceSbomResponseFormatJSON      WorkspaceSbomResponseFormat = "json"
+	WorkspaceSbomResponseFormatSpdx      WorkspaceSbomResponseFormat = "spdx"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceSbomResponseFormat enum.
+func (e WorkspaceSbomResponseFormat) Valid() bool {
+	switch e {
+	case WorkspaceSbomResponseFormatCyclonedx:
+		return true
+	case WorkspaceSbomResponseFormatJSON:
+		return true
+	case WorkspaceSbomResponseFormatSpdx:
 		return true
 	default:
 		return false
@@ -2168,6 +2303,27 @@ func (e ReplyReviewAnnotationParamsDomain) Valid() bool {
 	}
 }
 
+// Defines values for GetWorkspaceSbomParamsFormat.
+const (
+	GetWorkspaceSbomParamsFormatCyclonedx GetWorkspaceSbomParamsFormat = "cyclonedx"
+	GetWorkspaceSbomParamsFormatJSON      GetWorkspaceSbomParamsFormat = "json"
+	GetWorkspaceSbomParamsFormatSpdx      GetWorkspaceSbomParamsFormat = "spdx"
+)
+
+// Valid indicates whether the value is a known member of the GetWorkspaceSbomParamsFormat enum.
+func (e GetWorkspaceSbomParamsFormat) Valid() bool {
+	switch e {
+	case GetWorkspaceSbomParamsFormatCyclonedx:
+		return true
+	case GetWorkspaceSbomParamsFormatJSON:
+		return true
+	case GetWorkspaceSbomParamsFormatSpdx:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListStagedBatchesParamsDomain.
 const (
 	ListStagedBatchesParamsDomainAudio      ListStagedBatchesParamsDomain = "audio"
@@ -2262,9 +2418,12 @@ type AddReviewAnnotationRequestKind string
 
 // AdjustSpriteRequest defines model for AdjustSpriteRequest.
 type AdjustSpriteRequest struct {
-	BleedPx  *int              `json:"bleedPx,omitempty"`
-	Excluded *[]string         `json:"excluded,omitempty"`
-	Offsets  *map[string][]int `json:"offsets,omitempty"`
+	BleedPx   *int               `json:"bleedPx,omitempty"`
+	Colliders *[]SpriteBoxRegion `json:"colliders,omitempty"`
+	Excluded  *[]string          `json:"excluded,omitempty"`
+	Hitboxes  *[]SpriteBoxRegion `json:"hitboxes,omitempty"`
+	Hurtboxes *[]SpriteBoxRegion `json:"hurtboxes,omitempty"`
+	Offsets   *map[string][]int  `json:"offsets,omitempty"`
 }
 
 // AnnotationCoords defines model for AnnotationCoords.
@@ -2375,6 +2534,19 @@ type AssetMutationResponse struct {
 	StudioURL string  `json:"studioUrl"`
 }
 
+// AssetProvenanceMeta defines model for AssetProvenanceMeta.
+type AssetProvenanceMeta struct {
+	Author      *string                    `json:"author,omitempty"`
+	LicenseSpdx *string                    `json:"licenseSpdx,omitempty"`
+	Model       *string                    `json:"model,omitempty"`
+	Notes       *string                    `json:"notes,omitempty"`
+	Origin      *AssetProvenanceMetaOrigin `json:"origin,omitempty"`
+	SourceUrls  *[]string                  `json:"sourceUrls,omitempty"`
+}
+
+// AssetProvenanceMetaOrigin defines model for AssetProvenanceMeta.Origin.
+type AssetProvenanceMetaOrigin string
+
 // AssetTagListResponse defines model for AssetTagListResponse.
 type AssetTagListResponse struct {
 	Items []AssetTagsItem `json:"items"`
@@ -2392,22 +2564,24 @@ type AssetTagsItem struct {
 
 // AudioAuditMetrics defines model for AudioAuditMetrics.
 type AudioAuditMetrics struct {
-	BeatDeltaMs   *float64 `json:"beatDeltaMs,omitempty"`
-	Category      string   `json:"category"`
-	Channels      int      `json:"channels"`
-	CueID         string   `json:"cueId"`
-	DcOffset      float64  `json:"dcOffset"`
-	DurationMs    float64  `json:"durationMs"`
-	EndEdge       float64  `json:"endEdge"`
-	File          string   `json:"file"`
-	Issues        []string `json:"issues"`
-	LoopSeamDelta *float64 `json:"loopSeamDelta,omitempty"`
-	Passed        bool     `json:"passed"`
-	PeakDB        float64  `json:"peakDb"`
-	PeakTimeMs    float64  `json:"peakTimeMs"`
-	RmsDB         float64  `json:"rmsDb"`
-	SampleRate    int      `json:"sampleRate"`
-	StartEdge     float64  `json:"startEdge"`
+	BeatDeltaMs    *float64 `json:"beatDeltaMs,omitempty"`
+	Category       string   `json:"category"`
+	Channels       int      `json:"channels"`
+	CueID          string   `json:"cueId"`
+	DcOffset       float64  `json:"dcOffset"`
+	DurationMs     float64  `json:"durationMs"`
+	EndEdge        float64  `json:"endEdge"`
+	File           string   `json:"file"`
+	IntegratedLufs *float64 `json:"integratedLufs,omitempty"`
+	Issues         []string `json:"issues"`
+	LoopSeamDelta  *float64 `json:"loopSeamDelta,omitempty"`
+	Passed         bool     `json:"passed"`
+	PeakDB         float64  `json:"peakDb"`
+	PeakTimeMs     float64  `json:"peakTimeMs"`
+	RmsDB          float64  `json:"rmsDb"`
+	SampleRate     int      `json:"sampleRate"`
+	StartEdge      float64  `json:"startEdge"`
+	TruePeakDbtp   *float64 `json:"truePeakDbtp,omitempty"`
 }
 
 // AudioContainerMetadata defines model for AudioContainerMetadata.
@@ -2588,6 +2762,7 @@ type AudioPackDetailResponse struct {
 	Audit     AudioPackAuditReport     `json:"audit"`
 	Feedback  AssetFeedback            `json:"feedback"`
 	FilePath  string                   `json:"filePath"`
+	Loudness  *AudioLoudnessReport     `json:"loudness,omitempty"`
 	Manifest  AudioManifest            `json:"manifest"`
 	Spec      AudioRecipePack          `json:"spec"`
 	StudioURL string                   `json:"studioUrl"`
@@ -2614,15 +2789,16 @@ type AudioPackSummary struct {
 
 // AudioRecipePack defines model for AudioRecipePack.
 type AudioRecipePack struct {
-	Cues          []AudioCueSpec `json:"cues"`
-	HighpassHz    *float64       `json:"highpassHz,omitempty"`
-	ID            string         `json:"id"`
-	LowpassHz     *float64       `json:"lowpassHz,omitempty"`
-	Name          string         `json:"name"`
-	PeakCeilingDB *float64       `json:"peakCeilingDb,omitempty"`
-	ResPrefix     *string        `json:"resPrefix,omitempty"`
-	SampleRate    *int           `json:"sampleRate,omitempty"`
-	SchemaVersion int            `json:"schemaVersion"`
+	Cues          []AudioCueSpec       `json:"cues"`
+	HighpassHz    *float64             `json:"highpassHz,omitempty"`
+	ID            string               `json:"id"`
+	LowpassHz     *float64             `json:"lowpassHz,omitempty"`
+	Name          string               `json:"name"`
+	PeakCeilingDB *float64             `json:"peakCeilingDb,omitempty"`
+	Provenance    *AssetProvenanceMeta `json:"provenance,omitempty"`
+	ResPrefix     *string              `json:"resPrefix,omitempty"`
+	SampleRate    *int                 `json:"sampleRate,omitempty"`
+	SchemaVersion int                  `json:"schemaVersion"`
 }
 
 // AudioStreamInfo defines model for AudioStreamInfo.
@@ -2764,12 +2940,99 @@ type BiomeThemeSpec struct {
 	Budget        PaletteBudget              `json:"budget"`
 	ID            string                     `json:"id"`
 	Name          string                     `json:"name"`
+	Provenance    *AssetProvenanceMeta       `json:"provenance,omitempty"`
 	SchemaVersion int                        `json:"schemaVersion"`
 	StyleProfile  BiomeThemeSpecStyleProfile `json:"styleProfile"`
 }
 
 // BiomeThemeSpecStyleProfile defines model for BiomeThemeSpec.StyleProfile.
 type BiomeThemeSpecStyleProfile string
+
+// BudgetAssetEstimate defines model for BudgetAssetEstimate.
+type BudgetAssetEstimate struct {
+	Domain         string  `json:"domain"`
+	EstimatedBytes int64   `json:"estimatedBytes"`
+	EstimatedMb    float64 `json:"estimatedMb"`
+	Height         *int    `json:"height,omitempty"`
+	ID             string  `json:"id"`
+	IsPot          bool    `json:"isPot"`
+	Kind           string  `json:"kind"`
+	Path           string  `json:"path"`
+	Width          *int    `json:"width,omitempty"`
+}
+
+// BudgetGateFinding defines model for BudgetGateFinding.
+type BudgetGateFinding struct {
+	Domain    string  `json:"domain"`
+	Gate      string  `json:"gate"`
+	Message   string  `json:"message"`
+	Metric    float64 `json:"metric"`
+	Passed    bool    `json:"passed"`
+	Path      *string `json:"path,omitempty"`
+	Severity  string  `json:"severity"`
+	TargetID  *string `json:"targetId,omitempty"`
+	Threshold float64 `json:"threshold"`
+}
+
+// BuildPlanResponse defines model for BuildPlanResponse.
+type BuildPlanResponse struct {
+	Steps            []BuildPlanStep `json:"steps"`
+	Target           *string         `json:"target,omitempty"`
+	TopologicalOrder []string        `json:"topologicalOrder"`
+	WorkspaceSlug    string          `json:"workspaceSlug"`
+}
+
+// BuildPlanStep defines model for BuildPlanStep.
+type BuildPlanStep struct {
+	CacheKey   string        `json:"cacheKey"`
+	Cached     bool          `json:"cached"`
+	InputCount int           `json:"inputCount"`
+	Order      int           `json:"order"`
+	Step       BuildStepSpec `json:"step"`
+}
+
+// BuildRunResponse defines model for BuildRunResponse.
+type BuildRunResponse struct {
+	Artifacts      []string          `json:"artifacts"`
+	BridgeNotified *bool             `json:"bridgeNotified,omitempty"`
+	CacheHits      int               `json:"cacheHits"`
+	DryRun         bool              `json:"dryRun"`
+	DurationMs     int64             `json:"durationMs"`
+	Executed       int               `json:"executed"`
+	NoCache        bool              `json:"noCache"`
+	Passed         bool              `json:"passed"`
+	Skipped        int               `json:"skipped"`
+	Steps          []BuildStepResult `json:"steps"`
+	StepsTotal     int               `json:"stepsTotal"`
+	WorkspaceSlug  string            `json:"workspaceSlug"`
+}
+
+// BuildStepResult defines model for BuildStepResult.
+type BuildStepResult struct {
+	Action     string    `json:"action"`
+	Artifacts  *[]string `json:"artifacts,omitempty"`
+	CacheKey   string    `json:"cacheKey"`
+	Cached     bool      `json:"cached"`
+	Domain     string    `json:"domain"`
+	DurationMs int64     `json:"durationMs"`
+	Error      *string   `json:"error,omitempty"`
+	Status     string    `json:"status"`
+	StepID     string    `json:"stepId"`
+}
+
+// BuildStepSpec defines model for BuildStepSpec.
+type BuildStepSpec struct {
+	Action      string             `json:"action"`
+	DependsOn   *[]string          `json:"dependsOn,omitempty"`
+	Domain      string             `json:"domain"`
+	ID          string             `json:"id"`
+	Inputs      *[]string          `json:"inputs,omitempty"`
+	Outputs     *[]string          `json:"outputs,omitempty"`
+	Params      *map[string]string `json:"params,omitempty"`
+	TargetID    *string            `json:"targetId,omitempty"`
+	Targets     *[]string          `json:"targets,omitempty"`
+	ToolVersion *string            `json:"toolVersion,omitempty"`
+}
 
 // CiFinding defines model for CiFinding.
 type CiFinding struct {
@@ -2938,12 +3201,20 @@ type ErrorResponse struct {
 
 // ExportAudioPackRequest defines model for ExportAudioPackRequest.
 type ExportAudioPackRequest struct {
-	CreateDelivery *bool                         `json:"createDelivery,omitempty"`
-	OutDir         *string                       `json:"outDir,omitempty"`
-	SourcesDir     *string                       `json:"sourcesDir,omitempty"`
-	Target         *ExportAudioPackRequestTarget `json:"target,omitempty"`
-	TargetLufs     *float64                      `json:"targetLufs,omitempty"`
+	CreateDelivery *bool                           `json:"createDelivery,omitempty"`
+	Format         *ExportAudioPackRequestFormat   `json:"format,omitempty"`
+	OggCodec       *ExportAudioPackRequestOggCodec `json:"oggCodec,omitempty"`
+	OutDir         *string                         `json:"outDir,omitempty"`
+	SourcesDir     *string                         `json:"sourcesDir,omitempty"`
+	Target         *ExportAudioPackRequestTarget   `json:"target,omitempty"`
+	TargetLufs     *float64                        `json:"targetLufs,omitempty"`
 }
+
+// ExportAudioPackRequestFormat defines model for ExportAudioPackRequest.Format.
+type ExportAudioPackRequestFormat string
+
+// ExportAudioPackRequestOggCodec defines model for ExportAudioPackRequest.OggCodec.
+type ExportAudioPackRequestOggCodec string
 
 // ExportAudioPackRequestTarget defines model for ExportAudioPackRequest.Target.
 type ExportAudioPackRequestTarget string
@@ -3330,6 +3601,57 @@ type P2GateFinding struct {
 	Threshold float64 `json:"threshold"`
 }
 
+// PackSpriteAtlasRequest defines model for PackSpriteAtlasRequest.
+type PackSpriteAtlasRequest struct {
+	AtlasID        string                           `json:"atlasId"`
+	CreateDelivery *bool                            `json:"createDelivery,omitempty"`
+	ExtrudePx      *int                             `json:"extrudePx,omitempty"`
+	GodotResPrefix *string                          `json:"godotResPrefix,omitempty"`
+	InputPaths     *[]string                        `json:"inputPaths,omitempty"`
+	MaxHeight      *int                             `json:"maxHeight,omitempty"`
+	MaxWidth       *int                             `json:"maxWidth,omitempty"`
+	OutDir         *string                          `json:"outDir,omitempty"`
+	PaddingPx      *int                             `json:"paddingPx,omitempty"`
+	PowerOfTwo     *bool                            `json:"powerOfTwo,omitempty"`
+	SpriteIds      *[]string                        `json:"spriteIds,omitempty"`
+	Targets        *[]PackSpriteAtlasRequestTargets `json:"targets,omitempty"`
+	TrimAlpha      *bool                            `json:"trimAlpha,omitempty"`
+}
+
+// PackSpriteAtlasRequestTargets defines model for PackSpriteAtlasRequest.Targets.
+type PackSpriteAtlasRequestTargets string
+
+// PackSpriteAtlasResponse defines model for PackSpriteAtlasResponse.
+type PackSpriteAtlasResponse struct {
+	Artifacts      []GenericExportArtifact `json:"artifacts"`
+	AtlasID        string                  `json:"atlasId"`
+	Delivery       *DeliveryItem           `json:"delivery,omitempty"`
+	Efficiency     float64                 `json:"efficiency"`
+	ExtrudePx      int                     `json:"extrudePx"`
+	Frames         []PackedSpriteFrame     `json:"frames"`
+	Height         int                     `json:"height"`
+	PaddingPx      int                     `json:"paddingPx"`
+	PowerOfTwo     bool                    `json:"powerOfTwo"`
+	PreviewURL     *string                 `json:"previewUrl,omitempty"`
+	ProvenancePath *string                 `json:"provenancePath,omitempty"`
+	Sha256         string                  `json:"sha256"`
+	Width          int                     `json:"width"`
+}
+
+// PackedSpriteFrame defines model for PackedSpriteFrame.
+type PackedSpriteFrame struct {
+	H       int    `json:"h"`
+	Name    string `json:"name"`
+	SourceH int    `json:"sourceH"`
+	SourceW int    `json:"sourceW"`
+	SourceX int    `json:"sourceX"`
+	SourceY int    `json:"sourceY"`
+	Trimmed bool   `json:"trimmed"`
+	W       int    `json:"w"`
+	X       int    `json:"x"`
+	Y       int    `json:"y"`
+}
+
 // PaletteAuditReport defines model for PaletteAuditReport.
 type PaletteAuditReport struct {
 	FailCount int                  `json:"failCount"`
@@ -3416,6 +3738,20 @@ type PaletteSummary struct {
 	Name           string  `json:"name"`
 	StudioURL      string  `json:"studioUrl"`
 	StyleProfile   string  `json:"styleProfile"`
+}
+
+// PerceptualDiffReport defines model for PerceptualDiffReport.
+type PerceptualDiffReport struct {
+	DiffPixelRatio float64 `json:"diffPixelRatio"`
+	DimensionMatch bool    `json:"dimensionMatch"`
+	ExactMatch     bool    `json:"exactMatch"`
+	Height         int     `json:"height"`
+	MaxDeltaE      float64 `json:"maxDeltaE"`
+	MeanDeltaE     float64 `json:"meanDeltaE"`
+	Passed         bool    `json:"passed"`
+	Reason         *string `json:"reason,omitempty"`
+	Ssim           float64 `json:"ssim"`
+	Width          int     `json:"width"`
 }
 
 // PluginCommand defines model for PluginCommand.
@@ -3611,6 +3947,7 @@ type PortraitRigSpec struct {
 	ID            *string               `json:"id,omitempty"`
 	Layers        []PortraitLayerSpec   `json:"layers"`
 	Name          *string               `json:"name,omitempty"`
+	Provenance    *AssetProvenanceMeta  `json:"provenance,omitempty"`
 	Qa            *PortraitQAConfig     `json:"qa,omitempty"`
 	SchemaVersion *int                  `json:"schemaVersion,omitempty"`
 }
@@ -3834,6 +4171,13 @@ type RollbackSpecSnapshotResponse struct {
 	WorkspaceSlug  string            `json:"workspaceSlug"`
 }
 
+// RunBuildRequest defines model for RunBuildRequest.
+type RunBuildRequest struct {
+	DryRun  *bool   `json:"dryRun,omitempty"`
+	NoCache *bool   `json:"noCache,omitempty"`
+	Target  *string `json:"target,omitempty"`
+}
+
 // RunWorkspaceCiRequest defines model for RunWorkspaceCiRequest.
 type RunWorkspaceCiRequest struct {
 	CheckCrossDomain *bool                           `json:"checkCrossDomain,omitempty"`
@@ -3866,6 +4210,21 @@ type SaveAssetFeedbackRequest struct {
 
 // SaveAssetFeedbackRequestStatus defines model for SaveAssetFeedbackRequest.Status.
 type SaveAssetFeedbackRequestStatus string
+
+// SbomAssetEntry defines model for SbomAssetEntry.
+type SbomAssetEntry struct {
+	Author      *string   `json:"author,omitempty"`
+	Domain      string    `json:"domain"`
+	ID          string    `json:"id"`
+	LicenseSpdx *string   `json:"licenseSpdx,omitempty"`
+	Model       *string   `json:"model,omitempty"`
+	Name        string    `json:"name"`
+	Notes       *string   `json:"notes,omitempty"`
+	Origin      *string   `json:"origin,omitempty"`
+	Path        string    `json:"path"`
+	Sha256      *string   `json:"sha256,omitempty"`
+	SourceUrls  *[]string `json:"sourceUrls,omitempty"`
+}
 
 // SetAssetTagsRequest defines model for SetAssetTagsRequest.
 type SetAssetTagsRequest struct {
@@ -3921,6 +4280,20 @@ type SpriteAuditResponse struct {
 	WalkAudit  *SpriteWalkGaitReport  `json:"walkAudit,omitempty"`
 }
 
+// SpriteBoxRegion defines model for SpriteBoxRegion.
+type SpriteBoxRegion struct {
+	Frame *string             `json:"frame,omitempty"`
+	H     int                 `json:"h"`
+	Kind  SpriteBoxRegionKind `json:"kind"`
+	Name  string              `json:"name"`
+	W     int                 `json:"w"`
+	X     int                 `json:"x"`
+	Y     int                 `json:"y"`
+}
+
+// SpriteBoxRegionKind defines model for SpriteBoxRegion.Kind.
+type SpriteBoxRegionKind string
+
 // SpriteDetailResponse defines model for SpriteDetailResponse.
 type SpriteDetailResponse struct {
 	ByteSize   *int64                 `json:"byteSize,omitempty"`
@@ -3969,10 +4342,14 @@ type SpriteSheetMeta struct {
 	BottomPadRatio      float32                    `json:"bottomPadRatio"`
 	CellHeight          int                        `json:"cellHeight"`
 	CellWidth           int                        `json:"cellWidth"`
+	Colliders           *[]SpriteBoxRegion         `json:"colliders,omitempty"`
 	Cols                int                        `json:"cols"`
 	ExcludedFrames      *[]string                  `json:"excludedFrames,omitempty"`
 	Fps                 *float32                   `json:"fps,omitempty"`
+	Hitboxes            *[]SpriteBoxRegion         `json:"hitboxes,omitempty"`
+	Hurtboxes           *[]SpriteBoxRegion         `json:"hurtboxes,omitempty"`
 	Offsets             *map[string][]int          `json:"offsets,omitempty"`
+	Provenance          *AssetProvenanceMeta       `json:"provenance,omitempty"`
 	RowFrames           *[]int                     `json:"rowFrames,omitempty"`
 	Rows                int                        `json:"rows"`
 	StandingHeightRatio *float32                   `json:"standingHeightRatio,omitempty"`
@@ -4125,6 +4502,7 @@ type TilesetSpec struct {
 	ID             string                  `json:"id"`
 	MarginPx       *int                    `json:"marginPx,omitempty"`
 	Name           string                  `json:"name"`
+	Provenance     *AssetProvenanceMeta    `json:"provenance,omitempty"`
 	SchemaVersion  int                     `json:"schemaVersion"`
 	SpacingPx      *int                    `json:"spacingPx,omitempty"`
 	TexturePath    *string                 `json:"texturePath,omitempty"`
@@ -4201,6 +4579,7 @@ type TrailerManifest struct {
 	Deliverables      map[string]TrailerDeliverableSpec `json:"deliverables"`
 	ID                string                            `json:"id"`
 	Name              string                            `json:"name"`
+	Provenance        *AssetProvenanceMeta              `json:"provenance,omitempty"`
 	RawDir            *string                           `json:"rawDir,omitempty"`
 	SchemaVersion     int                               `json:"schemaVersion"`
 	TargetDurationSec *float64                          `json:"targetDurationSec,omitempty"`
@@ -4309,11 +4688,13 @@ type TypographySpec struct {
 	BoxBudgetWidthPx int                       `json:"boxBudgetWidthPx"`
 	CustomGlyphs     *string                   `json:"customGlyphs,omitempty"`
 	FontFamily       string                    `json:"fontFamily"`
+	FontPath         *string                   `json:"fontPath,omitempty"`
 	ID               string                    `json:"id"`
 	LetterSpacingPx  *float64                  `json:"letterSpacingPx,omitempty"`
 	LineHeight       float64                   `json:"lineHeight"`
 	Locales          []TypographyLocaleStrings `json:"locales"`
 	Name             string                    `json:"name"`
+	Provenance       *AssetProvenanceMeta      `json:"provenance,omitempty"`
 	SchemaVersion    int                       `json:"schemaVersion"`
 	SdfSpreadPx      *int                      `json:"sdfSpreadPx,omitempty"`
 	TargetCharsets   []string                  `json:"targetCharsets"`
@@ -4446,14 +4827,15 @@ type UIChromePngMetrics struct {
 
 // UIChromeSpec defines model for UiChromeSpec.
 type UIChromeSpec struct {
-	BackdropHex   string              `json:"backdropHex"`
-	ID            string              `json:"id"`
-	Name          string              `json:"name"`
-	PaletteRef    *UIChromePaletteRef `json:"paletteRef,omitempty"`
-	Plates        []UIChromePlateSpec `json:"plates"`
-	RampHex       []string            `json:"rampHex"`
-	SchemaVersion int                 `json:"schemaVersion"`
-	Seed          int64               `json:"seed"`
+	BackdropHex   string               `json:"backdropHex"`
+	ID            string               `json:"id"`
+	Name          string               `json:"name"`
+	PaletteRef    *UIChromePaletteRef  `json:"paletteRef,omitempty"`
+	Plates        []UIChromePlateSpec  `json:"plates"`
+	Provenance    *AssetProvenanceMeta `json:"provenance,omitempty"`
+	RampHex       []string             `json:"rampHex"`
+	SchemaVersion int                  `json:"schemaVersion"`
+	Seed          int64                `json:"seed"`
 }
 
 // UIChromeSummary defines model for UiChromeSummary.
@@ -4544,11 +4926,12 @@ type VfxManifestSummary struct {
 
 // VfxPreviewManifest defines model for VfxPreviewManifest.
 type VfxPreviewManifest struct {
-	BackgroundRgb []int             `json:"backgroundRgb"`
-	ID            string            `json:"id"`
-	Name          string            `json:"name"`
-	SchemaVersion int               `json:"schemaVersion"`
-	Specimens     []VfxSpecimenSpec `json:"specimens"`
+	BackgroundRgb []int                `json:"backgroundRgb"`
+	ID            string               `json:"id"`
+	Name          string               `json:"name"`
+	Provenance    *AssetProvenanceMeta `json:"provenance,omitempty"`
+	SchemaVersion int                  `json:"schemaVersion"`
+	Specimens     []VfxSpecimenSpec    `json:"specimens"`
 }
 
 // VfxSpecimenMetrics defines model for VfxSpecimenMetrics.
@@ -4586,24 +4969,28 @@ type VfxSpecimenPreview struct {
 
 // VfxSpecimenReport defines model for VfxSpecimenReport.
 type VfxSpecimenReport struct {
-	Advisories  *[]VfxGateFinding  `json:"advisories,omitempty"`
-	Category    string             `json:"category"`
-	Failures    []VfxGateFinding   `json:"failures"`
-	Findings    []VfxGateFinding   `json:"findings"`
-	GoldenMatch *bool              `json:"goldenMatch,omitempty"`
-	Key         string             `json:"key"`
-	Metrics     VfxSpecimenMetrics `json:"metrics"`
-	Name        string             `json:"name"`
-	Passed      bool               `json:"passed"`
-	Path        string             `json:"path"`
-	Sha256      *string            `json:"sha256,omitempty"`
+	Advisories     *[]VfxGateFinding     `json:"advisories,omitempty"`
+	Category       string                `json:"category"`
+	Failures       []VfxGateFinding      `json:"failures"`
+	Findings       []VfxGateFinding      `json:"findings"`
+	GoldenMatch    *bool                 `json:"goldenMatch,omitempty"`
+	Key            string                `json:"key"`
+	Metrics        VfxSpecimenMetrics    `json:"metrics"`
+	Name           string                `json:"name"`
+	Passed         bool                  `json:"passed"`
+	Path           string                `json:"path"`
+	PerceptualDiff *PerceptualDiffReport `json:"perceptualDiff,omitempty"`
+	Sha256         *string               `json:"sha256,omitempty"`
 }
 
 // VfxSpecimenSpec defines model for VfxSpecimenSpec.
 type VfxSpecimenSpec struct {
 	Category     VfxSpecimenSpecCategory `json:"category"`
+	GoldenPath   *string                 `json:"goldenPath,omitempty"`
 	GoldenSha256 *string                 `json:"goldenSha256,omitempty"`
 	Key          string                  `json:"key"`
+	MaxDeltaE    *float64                `json:"maxDeltaE,omitempty"`
+	MinSsim      *float64                `json:"minSsim,omitempty"`
 	Name         string                  `json:"name"`
 	Path         string                  `json:"path"`
 }
@@ -4618,6 +5005,27 @@ type VideoStreamInfo struct {
 	Height int     `json:"height"`
 	PixFmt string  `json:"pixFmt"`
 	Width  int     `json:"width"`
+}
+
+// WorkspaceBudgetsResponse defines model for WorkspaceBudgetsResponse.
+type WorkspaceBudgetsResponse struct {
+	Assets              []BudgetAssetEstimate `json:"assets"`
+	AudioCount          int                   `json:"audioCount"`
+	AudioUtilizationPct float64               `json:"audioUtilizationPct"`
+	FailCount           int                   `json:"failCount"`
+	Findings            []BudgetGateFinding   `json:"findings"`
+	MaxAudioBankMb      float64               `json:"maxAudioBankMb"`
+	MaxTotalVramMb      float64               `json:"maxTotalVramMb"`
+	PassCount           int                   `json:"passCount"`
+	Passed              bool                  `json:"passed"`
+	TextureCount        int                   `json:"textureCount"`
+	TotalAudioBytes     int64                 `json:"totalAudioBytes"`
+	TotalAudioMb        float64               `json:"totalAudioMb"`
+	TotalVramBytes      int64                 `json:"totalVramBytes"`
+	TotalVramMb         float64               `json:"totalVramMb"`
+	VramFormat          string                `json:"vramFormat"`
+	VramUtilizationPct  float64               `json:"vramUtilizationPct"`
+	WorkspaceSlug       string                `json:"workspaceSlug"`
 }
 
 // WorkspaceCiReport defines model for WorkspaceCiReport.
@@ -4675,6 +5083,25 @@ type WorkspaceListResponse struct {
 	Workspaces []WorkspaceSummary `json:"workspaces"`
 }
 
+// WorkspaceSbomResponse defines model for WorkspaceSbomResponse.
+type WorkspaceSbomResponse struct {
+	AiDisclosedCount         int                         `json:"aiDisclosedCount"`
+	AssetCount               int                         `json:"assetCount"`
+	Document                 map[string]any              `json:"document"`
+	Entries                  []SbomAssetEntry            `json:"entries"`
+	Format                   WorkspaceSbomResponseFormat `json:"format"`
+	GeneratedAt              time.Time                   `json:"generatedAt"`
+	LicenseBreakdown         map[string]int              `json:"licenseBreakdown"`
+	LicensedCount            int                         `json:"licensedCount"`
+	MissingAiDisclosureCount int                         `json:"missingAiDisclosureCount"`
+	OriginBreakdown          map[string]int              `json:"originBreakdown"`
+	UnlicensedCount          int                         `json:"unlicensedCount"`
+	WorkspaceSlug            string                      `json:"workspaceSlug"`
+}
+
+// WorkspaceSbomResponseFormat defines model for WorkspaceSbomResponse.Format.
+type WorkspaceSbomResponseFormat string
+
 // WorkspaceSummary defines model for WorkspaceSummary.
 type WorkspaceSummary struct {
 	AudioCount    *int                   `json:"audioCount,omitempty"`
@@ -4701,6 +5128,9 @@ type AssetActionDomain string
 // AssetID defines model for AssetId.
 type AssetID = string
 
+// IfMatchHeader defines model for IfMatchHeader.
+type IfMatchHeader = string
+
 // PaletteID defines model for PaletteId.
 type PaletteID = string
 
@@ -4718,6 +5148,9 @@ type Conflict = ErrorResponse
 
 // NotFound defines model for NotFound.
 type NotFound = ErrorResponse
+
+// PreconditionFailed defines model for PreconditionFailed.
+type PreconditionFailed = ErrorResponse
 
 // ListDeliveriesParams defines parameters for ListDeliveries.
 type ListDeliveriesParams struct {
@@ -4763,6 +5196,17 @@ type RenameAssetParamsDomain string
 // SetAssetTagsParamsDomain defines parameters for SetAssetTags.
 type SetAssetTagsParamsDomain string
 
+// SaveAudioPackParams defines parameters for SaveAudioPack.
+type SaveAudioPackParams struct {
+	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
+	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
+}
+
+// GetWorkspaceBuildPlanParams defines parameters for GetWorkspaceBuildPlan.
+type GetWorkspaceBuildPlanParams struct {
+	Target *string `form:"target,omitempty" json:"target,omitempty"`
+}
+
 // GetWorkspaceContextParams defines parameters for GetWorkspaceContext.
 type GetWorkspaceContextParams struct {
 	ReviewStore  *string `form:"reviewStore,omitempty" json:"reviewStore,omitempty"`
@@ -4794,6 +5238,18 @@ type ListObservedAssetsParamsSort string
 
 // ListObservedAssetsParamsOrder defines parameters for ListObservedAssets.
 type ListObservedAssetsParamsOrder string
+
+// SavePaletteParams defines parameters for SavePalette.
+type SavePaletteParams struct {
+	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
+	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
+}
+
+// SavePortraitParams defines parameters for SavePortrait.
+type SavePortraitParams struct {
+	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
+	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
+}
 
 // ListWorkspaceReviewsParams defines parameters for ListWorkspaceReviews.
 type ListWorkspaceReviewsParams struct {
@@ -4844,6 +5300,14 @@ type ResolveReviewAnnotationParamsDomain string
 // ReplyReviewAnnotationParamsDomain defines parameters for ReplyReviewAnnotation.
 type ReplyReviewAnnotationParamsDomain string
 
+// GetWorkspaceSbomParams defines parameters for GetWorkspaceSbom.
+type GetWorkspaceSbomParams struct {
+	Format *GetWorkspaceSbomParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// GetWorkspaceSbomParamsFormat defines parameters for GetWorkspaceSbom.
+type GetWorkspaceSbomParamsFormat string
+
 // ListSpecSnapshotsParams defines parameters for ListSpecSnapshots.
 type ListSpecSnapshotsParams struct {
 	Domain   *string `form:"domain,omitempty" json:"domain,omitempty"`
@@ -4875,6 +5339,24 @@ type ListAssetTagsParams struct {
 // ListAssetTagsParamsDomain defines parameters for ListAssetTags.
 type ListAssetTagsParamsDomain string
 
+// SaveTilesetParams defines parameters for SaveTileset.
+type SaveTilesetParams struct {
+	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
+	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
+}
+
+// SaveTypographyParams defines parameters for SaveTypography.
+type SaveTypographyParams struct {
+	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
+	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
+}
+
+// SaveUIChromeParams defines parameters for SaveUIChrome.
+type SaveUIChromeParams struct {
+	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
+	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
+}
+
 // CreateDeliveryJSONRequestBody defines body for CreateDelivery for application/json ContentType.
 type CreateDeliveryJSONRequestBody = CreateDeliveryRequest
 
@@ -4904,6 +5386,9 @@ type AuditAudioPackJSONRequestBody = AuditAudioPackRequest
 
 // ExportAudioPackJSONRequestBody defines body for ExportAudioPack for application/json ContentType.
 type ExportAudioPackJSONRequestBody = ExportAudioPackRequest
+
+// RunWorkspaceBuildJSONRequestBody defines body for RunWorkspaceBuild for application/json ContentType.
+type RunWorkspaceBuildJSONRequestBody = RunBuildRequest
 
 // ActivateWorkspaceCheckoutJSONRequestBody defines body for ActivateWorkspaceCheckout for application/json ContentType.
 type ActivateWorkspaceCheckoutJSONRequestBody = ActivateCheckoutRequest
@@ -4976,6 +5461,9 @@ type RollbackSpecSnapshotJSONRequestBody = RollbackSpecSnapshotRequest
 
 // ImportSpriteJSONRequestBody defines body for ImportSprite for application/json ContentType.
 type ImportSpriteJSONRequestBody = ImportSpriteRequest
+
+// PackSpriteAtlasJSONRequestBody defines body for PackSpriteAtlas for application/json ContentType.
+type PackSpriteAtlasJSONRequestBody = PackSpriteAtlasRequest
 
 // AdjustSpriteJSONRequestBody defines body for AdjustSprite for application/json ContentType.
 type AdjustSpriteJSONRequestBody = AdjustSpriteRequest
@@ -5089,13 +5577,22 @@ type ServerInterface interface {
 	GetAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// SaveAudioPack Validate and atomically save an audio recipe pack to disk
 	// (PUT /api/v1/workspaces/{slug}/audio/{id})
-	SaveAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	SaveAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID, params SaveAudioPackParams)
 	// AuditAudioPack Render and run acoustic QA gates on an audio recipe pack
 	// (POST /api/v1/workspaces/{slug}/audio/{id}/audit)
 	AuditAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// ExportAudioPack Deterministically synthesize WAV variants, write audio_manifest.json, and update SOURCE.md provenance
 	// (POST /api/v1/workspaces/{slug}/audio/{id}/export)
 	ExportAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// GetWorkspaceBudgets Evaluate workspace runtime VRAM and audio-bank resource budgets (BUD001-BUD004)
+	// (GET /api/v1/workspaces/{slug}/budgets)
+	GetWorkspaceBudgets(c *gin.Context, slug WorkspaceSlug)
+	// RunWorkspaceBuild Execute deterministic content-addressed workspace asset build pipeline
+	// (POST /api/v1/workspaces/{slug}/build)
+	RunWorkspaceBuild(c *gin.Context, slug WorkspaceSlug)
+	// GetWorkspaceBuildPlan Resolve deterministic topological build pipeline DAG and cache status for a workspace
+	// (GET /api/v1/workspaces/{slug}/build/plan)
+	GetWorkspaceBuildPlan(c *gin.Context, slug WorkspaceSlug, params GetWorkspaceBuildPlanParams)
 	// ListWorkspaceCheckouts List physical checkouts and git worktrees bound to a logical project
 	// (GET /api/v1/workspaces/{slug}/checkouts)
 	ListWorkspaceCheckouts(c *gin.Context, slug WorkspaceSlug)
@@ -5167,7 +5664,7 @@ type ServerInterface interface {
 	GetPalette(c *gin.Context, slug WorkspaceSlug, id PaletteID)
 	// SavePalette Validate and atomically save a biome theme spec to disk
 	// (PUT /api/v1/workspaces/{slug}/palettes/{id})
-	SavePalette(c *gin.Context, slug WorkspaceSlug, id PaletteID)
+	SavePalette(c *gin.Context, slug WorkspaceSlug, id PaletteID, params SavePaletteParams)
 	// AuditPalette Run PAL001-PAL004 quantitative color and accessibility gates on a biome theme
 	// (POST /api/v1/workspaces/{slug}/palettes/{id}/audit)
 	AuditPalette(c *gin.Context, slug WorkspaceSlug, id PaletteID)
@@ -5191,7 +5688,7 @@ type ServerInterface interface {
 	GetPortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// SavePortrait Validate and atomically save a portrait rig specification to disk
 	// (PUT /api/v1/workspaces/{slug}/portraits/{id})
-	SavePortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	SavePortrait(c *gin.Context, slug WorkspaceSlug, id AssetID, params SavePortraitParams)
 	// AuditPortrait Evaluate portrait QA Gates A, B, C, F, U, S6, and advisory Gate G on a portrait rig
 	// (POST /api/v1/workspaces/{slug}/portraits/{id}/audit)
 	AuditPortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -5219,6 +5716,9 @@ type ServerInterface interface {
 	// ReplyReviewAnnotation Append a threaded reply to a review annotation
 	// (POST /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}/replies)
 	ReplyReviewAnnotation(c *gin.Context, slug WorkspaceSlug, domain ReplyReviewAnnotationParamsDomain, id AssetID, annotationID string)
+	// GetWorkspaceSbom Export workspace asset SBOM (CycloneDX 1.5, SPDX 2.3, or GForge JSON) and AI-provenance summary
+	// (GET /api/v1/workspaces/{slug}/sbom)
+	GetWorkspaceSbom(c *gin.Context, slug WorkspaceSlug, params GetWorkspaceSbomParams)
 	// ListSpecSnapshots List versioned spec snapshots for a workspace
 	// (GET /api/v1/workspaces/{slug}/snapshots)
 	ListSpecSnapshots(c *gin.Context, slug WorkspaceSlug, params ListSpecSnapshotsParams)
@@ -5237,6 +5737,9 @@ type ServerInterface interface {
 	// ImportSprite Import, generate sample, chroma-key, slice, or double-background-matte a sprite into a workspace
 	// (POST /api/v1/workspaces/{slug}/sprites/import)
 	ImportSprite(c *gin.Context, slug WorkspaceSlug)
+	// PackSpriteAtlas Pack sprite frames into an extruded MaxRects-BSSF texture atlas with engine manifests
+	// (POST /api/v1/workspaces/{slug}/sprites/pack)
+	PackSpriteAtlas(c *gin.Context, slug WorkspaceSlug)
 	// DeleteSprite Delete a managed sprite PNG and companion metadata from disk
 	// (DELETE /api/v1/workspaces/{slug}/sprites/{id})
 	DeleteSprite(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -5278,7 +5781,7 @@ type ServerInterface interface {
 	GetTileset(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// SaveTileset Save a tileset spec and run live TIL001-TIL004 audit
 	// (PUT /api/v1/workspaces/{slug}/tilesets/{id})
-	SaveTileset(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	SaveTileset(c *gin.Context, slug WorkspaceSlug, id AssetID, params SaveTilesetParams)
 	// AuditTileset Run TIL001-TIL004 autotile and atlas QA checks
 	// (POST /api/v1/workspaces/{slug}/tilesets/{id}/audit)
 	AuditTileset(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -5299,7 +5802,7 @@ type ServerInterface interface {
 	GetTypography(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// SaveTypography Save a typography spec and run live TYP001-TYP004 audit
 	// (PUT /api/v1/workspaces/{slug}/typography/{id})
-	SaveTypography(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	SaveTypography(c *gin.Context, slug WorkspaceSlug, id AssetID, params SaveTypographyParams)
 	// AuditTypography Run TYP001-TYP004 glyph coverage, overflow, missing-key, and placeholder parity checks
 	// (POST /api/v1/workspaces/{slug}/typography/{id}/audit)
 	AuditTypography(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -5317,7 +5820,7 @@ type ServerInterface interface {
 	GetUIChrome(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// SaveUIChrome Validate and atomically save a UI chrome 9-slice specification to disk
 	// (PUT /api/v1/workspaces/{slug}/ui-chrome/{id})
-	SaveUIChrome(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	SaveUIChrome(c *gin.Context, slug WorkspaceSlug, id AssetID, params SaveUIChromeParams)
 	// AuditUIChrome Run UIB001-UIB005 border, symmetry, closure, and margin gates on a UI chrome spec
 	// (POST /api/v1/workspaces/{slug}/ui-chrome/{id}/audit)
 	AuditUIChrome(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -5952,6 +6455,30 @@ func (siw *ServerInterfaceWrapper) SaveAudioPack(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SaveAudioPackParams
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -5959,7 +6486,7 @@ func (siw *ServerInterfaceWrapper) SaveAudioPack(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.SaveAudioPack(c, slug, id)
+	siw.Handler.SaveAudioPack(c, slug, id, params)
 }
 
 // AuditAudioPack operation middleware
@@ -6028,6 +6555,92 @@ func (siw *ServerInterfaceWrapper) ExportAudioPack(c *gin.Context) {
 	}
 
 	siw.Handler.ExportAudioPack(c, slug, id)
+}
+
+// GetWorkspaceBudgets operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkspaceBudgets(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetWorkspaceBudgets(c, slug)
+}
+
+// RunWorkspaceBuild operation middleware
+func (siw *ServerInterfaceWrapper) RunWorkspaceBuild(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RunWorkspaceBuild(c, slug)
+}
+
+// GetWorkspaceBuildPlan operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkspaceBuildPlan(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorkspaceBuildPlanParams
+
+	// ------------- Optional query parameter "target" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "target", c.Request.URL.Query(), &params.Target, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter target: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetWorkspaceBuildPlan(c, slug, params)
 }
 
 // ListWorkspaceCheckouts operation middleware
@@ -6803,6 +7416,30 @@ func (siw *ServerInterfaceWrapper) SavePalette(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SavePaletteParams
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -6810,7 +7447,7 @@ func (siw *ServerInterfaceWrapper) SavePalette(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.SavePalette(c, slug, id)
+	siw.Handler.SavePalette(c, slug, id, params)
 }
 
 // AuditPalette operation middleware
@@ -7066,6 +7703,30 @@ func (siw *ServerInterfaceWrapper) SavePortrait(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SavePortraitParams
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -7073,7 +7734,7 @@ func (siw *ServerInterfaceWrapper) SavePortrait(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.SavePortrait(c, slug, id)
+	siw.Handler.SavePortrait(c, slug, id, params)
 }
 
 // AuditPortrait operation middleware
@@ -7527,6 +8188,42 @@ func (siw *ServerInterfaceWrapper) ReplyReviewAnnotation(c *gin.Context) {
 	siw.Handler.ReplyReviewAnnotation(c, slug, domain, id, annotationID)
 }
 
+// GetWorkspaceSbom operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkspaceSbom(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorkspaceSbomParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetWorkspaceSbom(c, slug, params)
+}
+
 // ListSpecSnapshots operation middleware
 func (siw *ServerInterfaceWrapper) ListSpecSnapshots(c *gin.Context) {
 
@@ -7731,6 +8428,31 @@ func (siw *ServerInterfaceWrapper) ImportSprite(c *gin.Context) {
 	}
 
 	siw.Handler.ImportSprite(c, slug)
+}
+
+// PackSpriteAtlas operation middleware
+func (siw *ServerInterfaceWrapper) PackSpriteAtlas(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PackSpriteAtlas(c, slug)
 }
 
 // DeleteSprite operation middleware
@@ -8200,6 +8922,30 @@ func (siw *ServerInterfaceWrapper) SaveTileset(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SaveTilesetParams
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -8207,7 +8953,7 @@ func (siw *ServerInterfaceWrapper) SaveTileset(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.SaveTileset(c, slug, id)
+	siw.Handler.SaveTileset(c, slug, id, params)
 }
 
 // AuditTileset operation middleware
@@ -8420,6 +9166,30 @@ func (siw *ServerInterfaceWrapper) SaveTypography(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SaveTypographyParams
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -8427,7 +9197,7 @@ func (siw *ServerInterfaceWrapper) SaveTypography(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.SaveTypography(c, slug, id)
+	siw.Handler.SaveTypography(c, slug, id, params)
 }
 
 // AuditTypography operation middleware
@@ -8615,6 +9385,30 @@ func (siw *ServerInterfaceWrapper) SaveUIChrome(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SaveUIChromeParams
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -8622,7 +9416,7 @@ func (siw *ServerInterfaceWrapper) SaveUIChrome(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.SaveUIChrome(c, slug, id)
+	siw.Handler.SaveUIChrome(c, slug, id, params)
 }
 
 // AuditUIChrome operation middleware
@@ -8822,6 +9616,11 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/typography/:id", wrapper.SaveTypography)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/typography/:id/audit", wrapper.AuditTypography)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/typography/:id/export", wrapper.ExportTypography)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/build/plan", wrapper.GetWorkspaceBuildPlan)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/build", wrapper.RunWorkspaceBuild)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/pack", wrapper.PackSpriteAtlas)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/sbom", wrapper.GetWorkspaceSbom)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/budgets", wrapper.GetWorkspaceBudgets)
 }
 
 type BadRequestJSONResponse ErrorResponse
@@ -8829,6 +9628,8 @@ type BadRequestJSONResponse ErrorResponse
 type ConflictJSONResponse ErrorResponse
 
 type NotFoundJSONResponse ErrorResponse
+
+type PreconditionFailedJSONResponse ErrorResponse
 
 type GetDaemonStatusRequestObject struct {
 }
@@ -9625,9 +10426,10 @@ func (response GetAudioPack404JSONResponse) VisitGetAudioPackResponse(w http.Res
 }
 
 type SaveAudioPackRequestObject struct {
-	Slug WorkspaceSlug `json:"slug"`
-	ID   AssetID       `json:"id"`
-	Body *SaveAudioPackJSONRequestBody
+	Slug   WorkspaceSlug `json:"slug"`
+	ID     AssetID       `json:"id"`
+	Params SaveAudioPackParams
+	Body   *SaveAudioPackJSONRequestBody
 }
 
 type SaveAudioPackResponseObject interface {
@@ -9672,6 +10474,20 @@ func (response SaveAudioPack404JSONResponse) VisitSaveAudioPackResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAudioPack412JSONResponse struct{ PreconditionFailedJSONResponse }
+
+func (response SaveAudioPack412JSONResponse) VisitSaveAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -9769,6 +10585,144 @@ func (response ExportAudioPack400JSONResponse) VisitExportAudioPackResponse(w ht
 type ExportAudioPack404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ExportAudioPack404JSONResponse) VisitExportAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceBudgetsRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+}
+
+type GetWorkspaceBudgetsResponseObject interface {
+	VisitGetWorkspaceBudgetsResponse(w http.ResponseWriter) error
+}
+
+type GetWorkspaceBudgets200JSONResponse WorkspaceBudgetsResponse
+
+func (response GetWorkspaceBudgets200JSONResponse) VisitGetWorkspaceBudgetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceBudgets404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetWorkspaceBudgets404JSONResponse) VisitGetWorkspaceBudgetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunWorkspaceBuildRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *RunWorkspaceBuildJSONRequestBody
+}
+
+type RunWorkspaceBuildResponseObject interface {
+	VisitRunWorkspaceBuildResponse(w http.ResponseWriter) error
+}
+
+type RunWorkspaceBuild200JSONResponse BuildRunResponse
+
+func (response RunWorkspaceBuild200JSONResponse) VisitRunWorkspaceBuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunWorkspaceBuild400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RunWorkspaceBuild400JSONResponse) VisitRunWorkspaceBuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunWorkspaceBuild404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RunWorkspaceBuild404JSONResponse) VisitRunWorkspaceBuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceBuildPlanRequestObject struct {
+	Slug   WorkspaceSlug `json:"slug"`
+	Params GetWorkspaceBuildPlanParams
+}
+
+type GetWorkspaceBuildPlanResponseObject interface {
+	VisitGetWorkspaceBuildPlanResponse(w http.ResponseWriter) error
+}
+
+type GetWorkspaceBuildPlan200JSONResponse BuildPlanResponse
+
+func (response GetWorkspaceBuildPlan200JSONResponse) VisitGetWorkspaceBuildPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceBuildPlan400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetWorkspaceBuildPlan400JSONResponse) VisitGetWorkspaceBuildPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceBuildPlan404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetWorkspaceBuildPlan404JSONResponse) VisitGetWorkspaceBuildPlanResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -10797,9 +11751,10 @@ func (response GetPalette404JSONResponse) VisitGetPaletteResponse(w http.Respons
 }
 
 type SavePaletteRequestObject struct {
-	Slug WorkspaceSlug `json:"slug"`
-	ID   PaletteID     `json:"id"`
-	Body *SavePaletteJSONRequestBody
+	Slug   WorkspaceSlug `json:"slug"`
+	ID     PaletteID     `json:"id"`
+	Params SavePaletteParams
+	Body   *SavePaletteJSONRequestBody
 }
 
 type SavePaletteResponseObject interface {
@@ -10844,6 +11799,20 @@ func (response SavePalette404JSONResponse) VisitSavePaletteResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePalette412JSONResponse struct{ PreconditionFailedJSONResponse }
+
+func (response SavePalette412JSONResponse) VisitSavePaletteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11137,9 +12106,10 @@ func (response GetPortrait404JSONResponse) VisitGetPortraitResponse(w http.Respo
 }
 
 type SavePortraitRequestObject struct {
-	Slug WorkspaceSlug `json:"slug"`
-	ID   AssetID       `json:"id"`
-	Body *SavePortraitJSONRequestBody
+	Slug   WorkspaceSlug `json:"slug"`
+	ID     AssetID       `json:"id"`
+	Params SavePortraitParams
+	Body   *SavePortraitJSONRequestBody
 }
 
 type SavePortraitResponseObject interface {
@@ -11184,6 +12154,20 @@ func (response SavePortrait404JSONResponse) VisitSavePortraitResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePortrait412JSONResponse struct{ PreconditionFailedJSONResponse }
+
+func (response SavePortrait412JSONResponse) VisitSavePortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11659,6 +12643,57 @@ func (response ReplyReviewAnnotation404JSONResponse) VisitReplyReviewAnnotationR
 	return err
 }
 
+type GetWorkspaceSbomRequestObject struct {
+	Slug   WorkspaceSlug `json:"slug"`
+	Params GetWorkspaceSbomParams
+}
+
+type GetWorkspaceSbomResponseObject interface {
+	VisitGetWorkspaceSbomResponse(w http.ResponseWriter) error
+}
+
+type GetWorkspaceSbom200JSONResponse WorkspaceSbomResponse
+
+func (response GetWorkspaceSbom200JSONResponse) VisitGetWorkspaceSbomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceSbom400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetWorkspaceSbom400JSONResponse) VisitGetWorkspaceSbomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceSbom404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetWorkspaceSbom404JSONResponse) VisitGetWorkspaceSbomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSpecSnapshotsRequestObject struct {
 	Slug   WorkspaceSlug `json:"slug"`
 	Params ListSpecSnapshotsParams
@@ -11913,6 +12948,57 @@ func (response ImportSprite400JSONResponse) VisitImportSpriteResponse(w http.Res
 type ImportSprite404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ImportSprite404JSONResponse) VisitImportSpriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PackSpriteAtlasRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *PackSpriteAtlasJSONRequestBody
+}
+
+type PackSpriteAtlasResponseObject interface {
+	VisitPackSpriteAtlasResponse(w http.ResponseWriter) error
+}
+
+type PackSpriteAtlas200JSONResponse PackSpriteAtlasResponse
+
+func (response PackSpriteAtlas200JSONResponse) VisitPackSpriteAtlasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PackSpriteAtlas400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PackSpriteAtlas400JSONResponse) VisitPackSpriteAtlasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PackSpriteAtlas404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PackSpriteAtlas404JSONResponse) VisitPackSpriteAtlasResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -12507,9 +13593,10 @@ func (response GetTileset404JSONResponse) VisitGetTilesetResponse(w http.Respons
 }
 
 type SaveTilesetRequestObject struct {
-	Slug WorkspaceSlug `json:"slug"`
-	ID   AssetID       `json:"id"`
-	Body *SaveTilesetJSONRequestBody
+	Slug   WorkspaceSlug `json:"slug"`
+	ID     AssetID       `json:"id"`
+	Params SaveTilesetParams
+	Body   *SaveTilesetJSONRequestBody
 }
 
 type SaveTilesetResponseObject interface {
@@ -12554,6 +13641,20 @@ func (response SaveTileset404JSONResponse) VisitSaveTilesetResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveTileset412JSONResponse struct{ PreconditionFailedJSONResponse }
+
+func (response SaveTileset412JSONResponse) VisitSaveTilesetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12809,9 +13910,10 @@ func (response GetTypography404JSONResponse) VisitGetTypographyResponse(w http.R
 }
 
 type SaveTypographyRequestObject struct {
-	Slug WorkspaceSlug `json:"slug"`
-	ID   AssetID       `json:"id"`
-	Body *SaveTypographyJSONRequestBody
+	Slug   WorkspaceSlug `json:"slug"`
+	ID     AssetID       `json:"id"`
+	Params SaveTypographyParams
+	Body   *SaveTypographyJSONRequestBody
 }
 
 type SaveTypographyResponseObject interface {
@@ -12856,6 +13958,20 @@ func (response SaveTypography404JSONResponse) VisitSaveTypographyResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveTypography412JSONResponse struct{ PreconditionFailedJSONResponse }
+
+func (response SaveTypography412JSONResponse) VisitSaveTypographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -13060,9 +14176,10 @@ func (response GetUIChrome404JSONResponse) VisitGetUIChromeResponse(w http.Respo
 }
 
 type SaveUIChromeRequestObject struct {
-	Slug WorkspaceSlug `json:"slug"`
-	ID   AssetID       `json:"id"`
-	Body *SaveUIChromeJSONRequestBody
+	Slug   WorkspaceSlug `json:"slug"`
+	ID     AssetID       `json:"id"`
+	Params SaveUIChromeParams
+	Body   *SaveUIChromeJSONRequestBody
 }
 
 type SaveUIChromeResponseObject interface {
@@ -13107,6 +14224,20 @@ func (response SaveUIChrome404JSONResponse) VisitSaveUIChromeResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveUIChrome412JSONResponse struct{ PreconditionFailedJSONResponse }
+
+func (response SaveUIChrome412JSONResponse) VisitSaveUIChromeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -13280,6 +14411,15 @@ type StrictServerInterface interface {
 	// ExportAudioPack Deterministically synthesize WAV variants, write audio_manifest.json, and update SOURCE.md provenance
 	// (POST /api/v1/workspaces/{slug}/audio/{id}/export)
 	ExportAudioPack(ctx context.Context, request ExportAudioPackRequestObject) (ExportAudioPackResponseObject, error)
+	// GetWorkspaceBudgets Evaluate workspace runtime VRAM and audio-bank resource budgets (BUD001-BUD004)
+	// (GET /api/v1/workspaces/{slug}/budgets)
+	GetWorkspaceBudgets(ctx context.Context, request GetWorkspaceBudgetsRequestObject) (GetWorkspaceBudgetsResponseObject, error)
+	// RunWorkspaceBuild Execute deterministic content-addressed workspace asset build pipeline
+	// (POST /api/v1/workspaces/{slug}/build)
+	RunWorkspaceBuild(ctx context.Context, request RunWorkspaceBuildRequestObject) (RunWorkspaceBuildResponseObject, error)
+	// GetWorkspaceBuildPlan Resolve deterministic topological build pipeline DAG and cache status for a workspace
+	// (GET /api/v1/workspaces/{slug}/build/plan)
+	GetWorkspaceBuildPlan(ctx context.Context, request GetWorkspaceBuildPlanRequestObject) (GetWorkspaceBuildPlanResponseObject, error)
 	// ListWorkspaceCheckouts List physical checkouts and git worktrees bound to a logical project
 	// (GET /api/v1/workspaces/{slug}/checkouts)
 	ListWorkspaceCheckouts(ctx context.Context, request ListWorkspaceCheckoutsRequestObject) (ListWorkspaceCheckoutsResponseObject, error)
@@ -13403,6 +14543,9 @@ type StrictServerInterface interface {
 	// ReplyReviewAnnotation Append a threaded reply to a review annotation
 	// (POST /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}/replies)
 	ReplyReviewAnnotation(ctx context.Context, request ReplyReviewAnnotationRequestObject) (ReplyReviewAnnotationResponseObject, error)
+	// GetWorkspaceSbom Export workspace asset SBOM (CycloneDX 1.5, SPDX 2.3, or GForge JSON) and AI-provenance summary
+	// (GET /api/v1/workspaces/{slug}/sbom)
+	GetWorkspaceSbom(ctx context.Context, request GetWorkspaceSbomRequestObject) (GetWorkspaceSbomResponseObject, error)
 	// ListSpecSnapshots List versioned spec snapshots for a workspace
 	// (GET /api/v1/workspaces/{slug}/snapshots)
 	ListSpecSnapshots(ctx context.Context, request ListSpecSnapshotsRequestObject) (ListSpecSnapshotsResponseObject, error)
@@ -13421,6 +14564,9 @@ type StrictServerInterface interface {
 	// ImportSprite Import, generate sample, chroma-key, slice, or double-background-matte a sprite into a workspace
 	// (POST /api/v1/workspaces/{slug}/sprites/import)
 	ImportSprite(ctx context.Context, request ImportSpriteRequestObject) (ImportSpriteResponseObject, error)
+	// PackSpriteAtlas Pack sprite frames into an extruded MaxRects-BSSF texture atlas with engine manifests
+	// (POST /api/v1/workspaces/{slug}/sprites/pack)
+	PackSpriteAtlas(ctx context.Context, request PackSpriteAtlasRequestObject) (PackSpriteAtlasResponseObject, error)
 	// DeleteSprite Delete a managed sprite PNG and companion metadata from disk
 	// (DELETE /api/v1/workspaces/{slug}/sprites/{id})
 	DeleteSprite(ctx context.Context, request DeleteSpriteRequestObject) (DeleteSpriteResponseObject, error)
@@ -14293,11 +15439,12 @@ func (sh *strictHandler) GetAudioPack(ctx *gin.Context, slug WorkspaceSlug, id A
 }
 
 // SaveAudioPack operation middleware
-func (sh *strictHandler) SaveAudioPack(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+func (sh *strictHandler) SaveAudioPack(ctx *gin.Context, slug WorkspaceSlug, id AssetID, params SaveAudioPackParams) {
 	var request SaveAudioPackRequestObject
 
 	request.Slug = slug
 	request.ID = id
+	request.Params = params
 
 	var body SaveAudioPackJSONRequestBody
 	var err error
@@ -14426,6 +15573,106 @@ func (sh *strictHandler) ExportAudioPack(ctx *gin.Context, slug WorkspaceSlug, i
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ExportAudioPackResponseObject); ok {
 		if err := validResponse.VisitExportAudioPackResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkspaceBudgets operation middleware
+func (sh *strictHandler) GetWorkspaceBudgets(ctx *gin.Context, slug WorkspaceSlug) {
+	var request GetWorkspaceBudgetsRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetWorkspaceBudgets(ctx, request.(GetWorkspaceBudgetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkspaceBudgets")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetWorkspaceBudgetsResponseObject); ok {
+		if err := validResponse.VisitGetWorkspaceBudgetsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunWorkspaceBuild operation middleware
+func (sh *strictHandler) RunWorkspaceBuild(ctx *gin.Context, slug WorkspaceSlug) {
+	var request RunWorkspaceBuildRequestObject
+
+	request.Slug = slug
+
+	var body RunWorkspaceBuildJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.RunWorkspaceBuild(ctx, request.(RunWorkspaceBuildRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunWorkspaceBuild")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RunWorkspaceBuildResponseObject); ok {
+		if err := validResponse.VisitRunWorkspaceBuildResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkspaceBuildPlan operation middleware
+func (sh *strictHandler) GetWorkspaceBuildPlan(ctx *gin.Context, slug WorkspaceSlug, params GetWorkspaceBuildPlanParams) {
+	var request GetWorkspaceBuildPlanRequestObject
+
+	request.Slug = slug
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetWorkspaceBuildPlan(ctx, request.(GetWorkspaceBuildPlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkspaceBuildPlan")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetWorkspaceBuildPlanResponseObject); ok {
+		if err := validResponse.VisitGetWorkspaceBuildPlanResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -15237,11 +16484,12 @@ func (sh *strictHandler) GetPalette(ctx *gin.Context, slug WorkspaceSlug, id Pal
 }
 
 // SavePalette operation middleware
-func (sh *strictHandler) SavePalette(ctx *gin.Context, slug WorkspaceSlug, id PaletteID) {
+func (sh *strictHandler) SavePalette(ctx *gin.Context, slug WorkspaceSlug, id PaletteID, params SavePaletteParams) {
 	var request SavePaletteRequestObject
 
 	request.Slug = slug
 	request.ID = id
+	request.Params = params
 
 	var body SavePaletteJSONRequestBody
 	var err error
@@ -15506,11 +16754,12 @@ func (sh *strictHandler) GetPortrait(ctx *gin.Context, slug WorkspaceSlug, id As
 }
 
 // SavePortrait operation middleware
-func (sh *strictHandler) SavePortrait(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+func (sh *strictHandler) SavePortrait(ctx *gin.Context, slug WorkspaceSlug, id AssetID, params SavePortraitParams) {
 	var request SavePortraitRequestObject
 
 	request.Slug = slug
 	request.ID = id
+	request.Params = params
 
 	var body SavePortraitJSONRequestBody
 	var err error
@@ -15927,6 +17176,33 @@ func (sh *strictHandler) ReplyReviewAnnotation(ctx *gin.Context, slug WorkspaceS
 	}
 }
 
+// GetWorkspaceSbom operation middleware
+func (sh *strictHandler) GetWorkspaceSbom(ctx *gin.Context, slug WorkspaceSlug, params GetWorkspaceSbomParams) {
+	var request GetWorkspaceSbomRequestObject
+
+	request.Slug = slug
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetWorkspaceSbom(ctx, request.(GetWorkspaceSbomRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkspaceSbom")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetWorkspaceSbomResponseObject); ok {
+		if err := validResponse.VisitGetWorkspaceSbomResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListSpecSnapshots operation middleware
 func (sh *strictHandler) ListSpecSnapshots(ctx *gin.Context, slug WorkspaceSlug, params ListSpecSnapshotsParams) {
 	var request ListSpecSnapshotsRequestObject
@@ -16137,6 +17413,50 @@ func (sh *strictHandler) ImportSprite(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ImportSpriteResponseObject); ok {
 		if err := validResponse.VisitImportSpriteResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PackSpriteAtlas operation middleware
+func (sh *strictHandler) PackSpriteAtlas(ctx *gin.Context, slug WorkspaceSlug) {
+	var request PackSpriteAtlasRequestObject
+
+	request.Slug = slug
+
+	var body PackSpriteAtlasJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PackSpriteAtlas(ctx, request.(PackSpriteAtlasRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PackSpriteAtlas")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PackSpriteAtlasResponseObject); ok {
+		if err := validResponse.VisitPackSpriteAtlasResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -16607,11 +17927,12 @@ func (sh *strictHandler) GetTileset(ctx *gin.Context, slug WorkspaceSlug, id Ass
 }
 
 // SaveTileset operation middleware
-func (sh *strictHandler) SaveTileset(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+func (sh *strictHandler) SaveTileset(ctx *gin.Context, slug WorkspaceSlug, id AssetID, params SaveTilesetParams) {
 	var request SaveTilesetRequestObject
 
 	request.Slug = slug
 	request.ID = id
+	request.Params = params
 
 	var body SaveTilesetJSONRequestBody
 	var err error
@@ -16851,11 +18172,12 @@ func (sh *strictHandler) GetTypography(ctx *gin.Context, slug WorkspaceSlug, id 
 }
 
 // SaveTypography operation middleware
-func (sh *strictHandler) SaveTypography(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+func (sh *strictHandler) SaveTypography(ctx *gin.Context, slug WorkspaceSlug, id AssetID, params SaveTypographyParams) {
 	var request SaveTypographyRequestObject
 
 	request.Slug = slug
 	request.ID = id
+	request.Params = params
 
 	var body SaveTypographyJSONRequestBody
 	var err error
@@ -17048,11 +18370,12 @@ func (sh *strictHandler) GetUIChrome(ctx *gin.Context, slug WorkspaceSlug, id As
 }
 
 // SaveUIChrome operation middleware
-func (sh *strictHandler) SaveUIChrome(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+func (sh *strictHandler) SaveUIChrome(ctx *gin.Context, slug WorkspaceSlug, id AssetID, params SaveUIChromeParams) {
 	var request SaveUIChromeRequestObject
 
 	request.Slug = slug
 	request.ID = id
+	request.Params = params
 
 	var body SaveUIChromeJSONRequestBody
 	var err error

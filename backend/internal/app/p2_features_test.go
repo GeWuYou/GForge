@@ -117,7 +117,7 @@ func TestP2SnapshotsPacksExportersAndNewLabs(t *testing.T) {
 	tyExp, err := application.ExportTypography(ctx, ws.Slug, "hud-type", ExportTypographyInput{
 		Targets: []string{typography.TargetBMFont, typography.TargetGodot, typography.TargetUnity, typography.TargetCSS},
 	})
-	if err != nil || len(tyExp.Artifacts) != 4 {
+	if err != nil || len(tyExp.Artifacts) != 5 {
 		t.Fatalf("ExportTypography: res=%+v err=%v", tyExp, err)
 	}
 

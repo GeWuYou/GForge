@@ -18,6 +18,8 @@ var (
 	ErrInvalidInput = errors.New("invalid input")
 	// ErrConflict indicates a state or uniqueness conflict.
 	ErrConflict = errors.New("conflict")
+	// ErrPreconditionFailed indicates an optimistic concurrency ETag/If-Match mismatch (HTTP 412).
+	ErrPreconditionFailed = errors.New("precondition failed")
 	// ErrPathEscape indicates a path attempts to escape its workspace root jail.
 	ErrPathEscape = errors.New("path escapes workspace root")
 	// ErrSchemaValidation indicates a document failed canonical JSON Schema validation.
@@ -90,6 +92,11 @@ func InvalidInputError(message string, params map[string]string) *AppError {
 // ConflictError constructs a structured conflict AppError.
 func ConflictError(message string, params map[string]string) *AppError {
 	return NewAppError("conflict", message, "", params, ErrConflict)
+}
+
+// PreconditionFailedError constructs a structured HTTP 412 optimistic concurrency AppError.
+func PreconditionFailedError(message string, params map[string]string) *AppError {
+	return NewAppError("precondition_failed", message, "", params, ErrPreconditionFailed)
 }
 
 // PathEscapeError constructs a structured workspace path-escape AppError.

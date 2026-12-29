@@ -127,6 +127,14 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runJob(ctx, rest)
 	case "ci":
 		return rt.runCI(ctx, rest)
+	case "build":
+		return rt.runBuild(ctx, rest)
+	case "sbom":
+		return rt.runSbom(ctx, rest)
+	case "budgets":
+		return rt.runBudgets(ctx, rest)
+	case "engine-kit":
+		return rt.runEngineKit(ctx, rest)
 	case "graph":
 		return rt.runGraph(ctx, rest)
 	case "gc":
@@ -303,7 +311,7 @@ Commands:
   delivery     Manage clickable Studio delivery links (list|create)
   palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|delete|rename|duplicate|tag|feedback-get|feedback-set)
   ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
-  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|export|delete|rename|duplicate|tag|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
+  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|export|pack|delete|rename|duplicate|tag|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
   audio        Procedural & sample audio pipeline (list|show|sample|save|audit|export|render|delete|rename|duplicate|tag)
   portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
   tileset      Tileset & autotile QA pipeline (list|get|sample|save|audit|export|delete|rename|duplicate|tag)
@@ -315,6 +323,10 @@ Commands:
   review       Unified cross-domain asset review queue (inbox|list|summary|set|batch|annotate|reply|resolve|sync|export)
   job          Persistent async background jobs (list|get|run|cancel|watch)
   ci           Unified workspace asset CI runner (json|sarif|junit|github, exit 2 on failure)
+  build        Deterministic content-addressed asset build pipeline (--dry-run|--no-cache|--target|--plan)
+  sbom         Export asset SBOM & AI-provenance manifest (export --format cyclonedx|spdx|json)
+  budgets      Evaluate workspace runtime VRAM & audio-bank resource budgets (BUD001-BUD004)
+  engine-kit   Export companion Godot 4 / Unity / Unreal importer & hot-reload bridge kits (list|export)
   graph        Cross-domain asset dependency graph and broken/stale/orphan diagnostics
   gc           Prune unreferenced CAS preview blobs (--dry-run default, --execute to prune)
   tag          Manage cross-domain asset tags and collections (list|set)

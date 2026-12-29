@@ -52,6 +52,7 @@ func (s *Server) GetAudioPack(ctx context.Context, req generated.GetAudioPackReq
 	if err != nil {
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.GetAudioPack200JSONResponse(mapped), nil
 }
 
@@ -60,11 +61,24 @@ func (s *Server) SaveAudioPack(ctx context.Context, req generated.SaveAudioPackR
 	if req.Body == nil {
 		return generated.SaveAudioPack400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("audio recipe pack body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	if err := checkSpecPrecondition(ctx, req.Params.IfMatch, func() (any, error) {
+		cur, loadErr := s.app.GetAudioPack(reqCtx, req.Slug, req.ID)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		return cur.Spec, nil
+	}); err != nil {
+		if errors.Is(err, domain.ErrPreconditionFailed) {
+			return generated.SaveAudioPack412JSONResponse{PreconditionFailedJSONResponse: preconditionFailedResp(err)}, nil
+		}
+		return nil, err
+	}
 	spec, err := convertViaJSON[audio.AudioRecipePack](*req.Body)
 	if err != nil {
 		return generated.SaveAudioPack400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
 	}
-	detail, err := s.app.SaveAudioPack(requestContext(ctx), req.Slug, req.ID, spec)
+	detail, err := s.app.SaveAudioPack(reqCtx, req.Slug, req.ID, spec)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.SaveAudioPack404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -78,6 +92,7 @@ func (s *Server) SaveAudioPack(ctx context.Context, req generated.SaveAudioPackR
 	if err != nil {
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.SaveAudioPack200JSONResponse(mapped), nil
 }
 
@@ -109,6 +124,12 @@ func (s *Server) ExportAudioPack(ctx context.Context, req generated.ExportAudioP
 		in.SourcesDir = derefString(req.Body.SourcesDir)
 		if req.Body.Target != nil {
 			in.Target = string(*req.Body.Target)
+		}
+		if req.Body.Format != nil {
+			in.Format = string(*req.Body.Format)
+		}
+		if req.Body.OggCodec != nil {
+			in.OggCodec = string(*req.Body.OggCodec)
 		}
 		if req.Body.TargetLufs != nil {
 			in.TargetLUFS = *req.Body.TargetLufs
@@ -209,7 +230,7 @@ func mapAudioPackDetail(d app.AudioPackDetail) (generated.AudioPackDetailRespons
 			Bus:                  c.Bus,
 		})
 	}
-	return generated.AudioPackDetailResponse{
+	resp := generated.AudioPackDetailResponse{
 		Spec:     spec,
 		Variants: variants,
 		Manifest: generated.AudioManifest{
@@ -221,7 +242,13 @@ func mapAudioPackDetail(d app.AudioPackDetail) (generated.AudioPackDetailRespons
 		Feedback:  mapAssetFeedback(d.Feedback),
 		FilePath:  d.FilePath,
 		StudioURL: d.StudioURL,
-	}, nil
+	}
+	if d.Loudness != nil {
+		if mapped, mErr := convertViaJSON[generated.AudioLoudnessReport](*d.Loudness); mErr == nil {
+			resp.Loudness = &mapped
+		}
+	}
+	return resp, nil
 }
 
 func mapAudioPackAuditReport(r audio.PackAuditReport) generated.AudioPackAuditReport {
@@ -231,23 +258,27 @@ func mapAudioPackAuditReport(r audio.PackAuditReport) generated.AudioPackAuditRe
 		if issues == nil {
 			issues = []string{}
 		}
+		lufs := m.IntegratedLUFS
+		tp := m.TruePeakDBTP
 		results = append(results, generated.AudioAuditMetrics{
-			File:          m.File,
-			CueID:         m.CueID,
-			Category:      m.Category,
-			SampleRate:    m.SampleRate,
-			Channels:      m.Channels,
-			DurationMs:    m.DurationMs,
-			DcOffset:      m.DCOffset,
-			PeakDB:        m.PeakDB,
-			RmsDB:         m.RMSDB,
-			StartEdge:     m.StartEdge,
-			EndEdge:       m.EndEdge,
-			LoopSeamDelta: m.LoopSeamDelta,
-			PeakTimeMs:    m.PeakTimeMs,
-			BeatDeltaMs:   m.BeatDeltaMs,
-			Passed:        m.Passed,
-			Issues:        issues,
+			File:           m.File,
+			CueID:          m.CueID,
+			Category:       m.Category,
+			SampleRate:     m.SampleRate,
+			Channels:       m.Channels,
+			DurationMs:     m.DurationMs,
+			DcOffset:       m.DCOffset,
+			PeakDB:         m.PeakDB,
+			RmsDB:          m.RMSDB,
+			IntegratedLufs: &lufs,
+			TruePeakDbtp:   &tp,
+			StartEdge:      m.StartEdge,
+			EndEdge:        m.EndEdge,
+			LoopSeamDelta:  m.LoopSeamDelta,
+			PeakTimeMs:     m.PeakTimeMs,
+			BeatDeltaMs:    m.BeatDeltaMs,
+			Passed:         m.Passed,
+			Issues:         issues,
 		})
 	}
 	return generated.AudioPackAuditReport{

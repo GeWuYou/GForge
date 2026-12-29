@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   Badge,
   Button,
@@ -22,12 +22,8 @@ import {
 } from 'lucide-react'
 import type { AudioAuditMetrics, AudioCueSpec, RenderedVariantPreview } from '@/api/client'
 import { useI18n } from '@/locales'
-import {
-  estimateLufsFromRms,
-  playCueWithWebAudio,
-  registerExclusiveAudition,
-  stopExclusiveAudition,
-} from './audioEngine'
+import { estimateLufsFromRms } from './audioEngine'
+import { useAudioAudition } from './useAudioAudition'
 
 export interface AudioWaveformCardProps {
   cue: AudioCueSpec
@@ -40,17 +36,28 @@ function WaveformSpectrogramCanvas({
   durationMs,
   vfxBeatMs,
   peakTimeMs,
+  playheadMs,
+  loop,
+  loopingSeam,
   active,
   passed,
+  scrubAriaLabel,
+  onScrub,
 }: {
   waveform: readonly number[]
   durationMs: number
   vfxBeatMs: number
   peakTimeMs?: number
+  playheadMs: number
+  loop: boolean
+  loopingSeam: boolean
   active: boolean
   passed: boolean
+  scrubAriaLabel: string
+  onScrub: (targetMs: number) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const draggingRef = useRef(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -67,6 +74,22 @@ function WaveformSpectrogramCanvas({
     ctx.clearRect(0, 0, width, height)
     ctx.fillStyle = '#181818'
     ctx.fillRect(0, 0, width, height)
+
+    // Loop region shading & markers when loop is enabled
+    if (loop && durationMs > 0) {
+      const loopStartMs = loopingSeam ? Math.max(0, durationMs - 1500) : 0
+      const lx = Math.max(0, Math.min(width, (loopStartMs / durationMs) * width))
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.14)'
+      ctx.fillRect(lx, 0, width - lx, waveH)
+      ctx.strokeStyle = '#10b981'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(lx + 1, 0)
+      ctx.lineTo(lx + 1, waveH)
+      ctx.moveTo(width - 1, 0)
+      ctx.lineTo(width - 1, waveH)
+      ctx.stroke()
+    }
 
     // Center zero line for waveform
     ctx.strokeStyle = 'rgba(200, 200, 200, 0.2)'
@@ -88,7 +111,6 @@ function WaveformSpectrogramCanvas({
       const y = (waveH - barH) / 2
       ctx.fillRect(x, y, barW, barH)
 
-      // Pseudo-spectrogram bands derived from local envelope & transient gradient
       const prevAmp = Math.abs(bins[Math.max(0, i - 1)] ?? 0)
       const transient = Math.min(1, Math.abs(amp - prevAmp) * 3.5)
       for (let band = 0; band < 4; band++) {
@@ -128,144 +150,99 @@ function WaveformSpectrogramCanvas({
       ctx.lineTo(bx, height)
       ctx.stroke()
     }
-  }, [waveform, durationMs, vfxBeatMs, peakTimeMs, active, passed])
+
+    // Playhead progress tint & vertical scrubber needle
+    if (durationMs > 0 && (playheadMs > 0 || active)) {
+      const ratio = Math.max(0, Math.min(1, playheadMs / durationMs))
+      const hx = Math.round(ratio * width)
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)'
+      ctx.fillRect(0, 0, hx, height)
+      ctx.strokeStyle = '#f8fafc'
+      ctx.lineWidth = 1.75
+      ctx.beginPath()
+      ctx.moveTo(hx, 0)
+      ctx.lineTo(hx, height)
+      ctx.stroke()
+      ctx.fillStyle = '#38bdf8'
+      ctx.fillRect(Math.max(0, hx - 3), 0, 6, 5)
+    }
+  }, [waveform, durationMs, vfxBeatMs, peakTimeMs, playheadMs, loop, loopingSeam, active, passed])
+
+  const computeMsFromPointer = (e: PointerEvent<HTMLCanvasElement>): number => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const width = rect.width > 0 ? rect.width : 320
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / width))
+    return Math.round(ratio * Math.max(1, durationMs))
+  }
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLCanvasElement>) => {
+    const step = Math.max(10, Math.round(durationMs * 0.05))
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      onScrub(Math.min(durationMs, playheadMs + step))
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      onScrub(Math.max(0, playheadMs - step))
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      onScrub(0)
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      onScrub(durationMs)
+    }
+  }
 
   return (
     <canvas
       ref={canvasRef}
       width={320}
       height={96}
-      className="h-24 w-full rounded-md border border-[var(--app-border)]"
+      role="slider"
+      tabIndex={0}
+      aria-label={scrubAriaLabel}
+      aria-valuemin={0}
+      aria-valuemax={Math.max(1, Math.round(durationMs))}
+      aria-valuenow={Math.round(playheadMs)}
+      data-testid="audio-waveform-scrubber"
+      onPointerDown={(e) => {
+        draggingRef.current = true
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        onScrub(computeMsFromPointer(e))
+      }}
+      onPointerMove={(e) => {
+        if (!draggingRef.current) return
+        onScrub(computeMsFromPointer(e))
+      }}
+      onPointerUp={(e) => {
+        draggingRef.current = false
+        e.currentTarget.releasePointerCapture?.(e.pointerId)
+      }}
+      onPointerCancel={(e) => {
+        draggingRef.current = false
+        e.currentTarget.releasePointerCapture?.(e.pointerId)
+      }}
+      onKeyDown={handleKeyDown}
+      className="h-24 w-full cursor-pointer rounded-md border border-[var(--app-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-ring)]"
     />
   )
 }
 
 export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveformCardProps) {
   const { t } = useI18n()
-  const [playingFilename, setPlayingFilename] = useState<string | null>(null)
-  const [synthPlaying, setSynthPlaying] = useState(false)
-  const [loopingSeam, setLoopingSeam] = useState(false)
   const [vfxBeatMs, setVfxBeatMs] = useState(() => Math.round(cue.durationMs * 0.25))
-  const lastShuffleIdxRef = useRef<number>(-1)
-  const activeAudiosRef = useRef<Set<HTMLAudioElement>>(new Set())
-  const rapidTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
-  const listenerAbortRef = useRef<AbortController | null>(null)
-
-  const stopLocal = useCallback(() => {
-    listenerAbortRef.current?.abort()
-    listenerAbortRef.current = null
-    for (const timer of rapidTimersRef.current) clearTimeout(timer)
-    rapidTimersRef.current = []
-    for (const audio of activeAudiosRef.current) {
-      audio.pause()
-      audio.currentTime = 0
-      audio.loop = false
-    }
-    activeAudiosRef.current.clear()
-    setPlayingFilename(null)
-    setSynthPlaying(false)
-    setLoopingSeam(false)
-  }, [])
-
-  const stopAll = useCallback(() => {
-    stopLocal()
-    stopExclusiveAudition()
-  }, [stopLocal])
-
-  useEffect(() => {
-    return () => stopAll()
-  }, [cue.id, stopAll])
-
-  const playVariant = useCallback(
-    (variant: RenderedVariantPreview, opts?: { stopExisting?: boolean; loopSeam?: boolean }) => {
-      if (opts?.stopExisting !== false) {
-        stopLocal()
-        registerExclusiveAudition(stopLocal)
-      }
-      const src = variant.previewUrl || variant.dataUrl
-      if (typeof Audio === 'undefined' || !src) return
-
-      if (!listenerAbortRef.current || listenerAbortRef.current.signal.aborted) {
-        listenerAbortRef.current = new AbortController()
-      }
-      const { signal } = listenerAbortRef.current
-
-      const el = new Audio(src)
-      activeAudiosRef.current.add(el)
-      setPlayingFilename(variant.filename)
-
-      if (opts?.loopSeam) {
-        el.loop = true
-        setLoopingSeam(true)
-        const startLoop = () => {
-          if (signal.aborted) return
-          const durSec =
-            Number.isFinite(el.duration) && el.duration > 0
-              ? el.duration
-              : variant.durationMs / 1000
-          el.currentTime = Math.max(0, durSec - 1.5)
-          void el.play().catch(() => {})
-        }
-        if (el.readyState >= 1) startLoop()
-        else {
-          el.addEventListener('loadedmetadata', startLoop, { once: true, signal })
-          void el.play().catch(() => {})
-        }
-      } else {
-        el.addEventListener(
-          'ended',
-          () => {
-            activeAudiosRef.current.delete(el)
-            if (activeAudiosRef.current.size === 0) setPlayingFilename(null)
-          },
-          { once: true, signal },
-        )
-        void el.play().catch(() => {})
-      }
-    },
-    [stopLocal],
-  )
-
-  const handleSynthPreview = () => {
-    stopLocal()
-    const handle = playCueWithWebAudio(cue, () => setSynthPlaying(false))
-    if (handle) setSynthPlaying(true)
-  }
-
-  const handlePlayShuffle = () => {
-    if (variants.length === 0) return
-    let idx = 0
-    if (variants.length > 1) {
-      const candidates = variants.map((_, i) => i).filter((i) => i !== lastShuffleIdxRef.current)
-      idx = candidates[Math.floor(Math.random() * candidates.length)] ?? 0
-    }
-    lastShuffleIdxRef.current = idx
-    const picked = variants[idx]
-    if (picked) playVariant(picked, { stopExisting: true })
-  }
-
-  const handleRapidFour = () => {
-    if (variants.length === 0) return
-    stopLocal()
-    registerExclusiveAudition(stopLocal)
-    for (let hit = 0; hit < 4; hit++) {
-      const timer = setTimeout(() => {
-        const picked = variants[hit % variants.length]
-        if (picked) playVariant(picked, { stopExisting: false })
-      }, hit * 120)
-      rapidTimersRef.current.push(timer)
-    }
-  }
-
-  const handleLoopSeam = () => {
-    const first = variants[0]
-    if (!first) return
-    if (loopingSeam) {
-      stopAll()
-      return
-    }
-    playVariant(first, { stopExisting: true, loopSeam: true })
-  }
+  const {
+    playingFilename,
+    synthPlaying,
+    loopingSeam,
+    playheadByFile,
+    playVariant,
+    seekVariant,
+    stopAll,
+    handleSynthPreview,
+    handlePlayShuffle,
+    handleRapidFour,
+    handleLoopSeam,
+  } = useAudioAudition(cue, variants)
 
   const allPassed = auditMetrics.length === 0 || auditMetrics.every((m) => m.passed)
   const metricByFile = new Map(auditMetrics.map((m) => [m.file, m]))
@@ -332,9 +309,16 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
 
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-2.5 py-1.5 text-[11px]">
-          <span className="text-[var(--app-fg-muted)]">
-            {t.p1.audioSpectrogram} · {t.p1.audioVfxBeatMs}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[var(--app-fg-muted)]">
+              {t.p1.audioSpectrogram} · {t.p1.audioVfxBeatMs}
+            </span>
+            {cue.loop ? (
+              <Badge variant="success" className="font-mono text-[10px]">
+                {t.wave3.audioLoopRegion}
+              </Badge>
+            ) : null}
+          </div>
           <div className="w-32">
             <NumberScrubberInput
               label="Beat"
@@ -360,7 +344,11 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                 metricByFile.get(variant.filename) ?? auditMetrics[variant.variantIndex - 1]
               const passed = metrics ? metrics.passed : true
               const active = playingFilename === variant.filename
-              const lufs = estimateLufsFromRms(metrics?.rmsDb)
+              const playheadMs = playheadByFile[variant.filename] ?? 0
+              const lufs =
+                typeof metrics?.integratedLufs === 'number'
+                  ? metrics.integratedLufs
+                  : estimateLufsFromRms(metrics?.rmsDb)
               const lufsPct = Math.max(0, Math.min(100, ((lufs + 48) / 48) * 100))
               const edgeVal =
                 metrics?.loopSeamDelta !== undefined
@@ -384,14 +372,17 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                         {variant.filename}
                       </div>
                       <div className="font-mono text-[10px] text-[var(--app-fg-muted)]">
-                        {Math.round(variant.durationMs)} ms · sha256: {variant.sha256.slice(0, 8)}
+                        {playheadMs} / {Math.round(variant.durationMs)} ms · sha256:{' '}
+                        {variant.sha256.slice(0, 8)}
                       </div>
                     </div>
                     <Button
                       size="sm"
                       variant="secondary"
                       aria-label={`${t.audio.variantLabel} ${variant.filename}`}
-                      onClick={() => playVariant(variant, { stopExisting: true })}
+                      onClick={() =>
+                        playVariant(variant, { stopExisting: true, startAtMs: playheadMs })
+                      }
                     >
                       <Play className="h-3 w-3" />
                       {t.audio.variantLabel} {variant.variantIndex}
@@ -403,15 +394,25 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                     durationMs={variant.durationMs}
                     vfxBeatMs={vfxBeatMs}
                     peakTimeMs={metrics?.peakTimeMs}
+                    playheadMs={playheadMs}
+                    loop={Boolean(cue.loop)}
+                    loopingSeam={loopingSeam && active}
                     active={active}
                     passed={passed}
+                    scrubAriaLabel={t.wave3.audioScrubAria.replace('{file}', variant.filename)}
+                    onScrub={(ms) => seekVariant(variant, ms)}
                   />
 
-                  {/* LUFS Loudness Meter */}
+                  {/* LUFS & True Peak Loudness Meter */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between font-mono text-[10px]">
                       <span className="text-[var(--app-fg-faint)]">{t.p1.audioLufsMeter}</span>
-                      <span className="text-[var(--app-fg)]">{lufs.toFixed(1)} LUFS</span>
+                      <span className="text-[var(--app-fg)]">
+                        {lufs.toFixed(1)} LUFS
+                        {typeof metrics?.truePeakDbtp === 'number'
+                          ? ` · ${metrics.truePeakDbtp.toFixed(1)} dBTP`
+                          : ''}
+                      </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-surface)]">
                       <div

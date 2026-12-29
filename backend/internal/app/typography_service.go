@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/domain/typography"
@@ -172,7 +174,8 @@ func (a *App) ExportTypography(ctx context.Context, slugOrPath, id string, in Ex
 	if len(targets) == 0 {
 		targets = []string{typography.TargetBMFont, typography.TargetGodot}
 	}
-	arts, err := typography.CompileExports(spec, targets)
+	fontBytes := loadTypographyFontBytes(ws.Path, spec)
+	arts, err := typography.CompileExportsWithFont(spec, targets, fontBytes)
 	if err != nil {
 		return ExportTypographyResult{}, err
 	}
@@ -186,11 +189,11 @@ func (a *App) ExportTypography(ctx context.Context, slugOrPath, id string, in Ex
 		ProvenancePath: provPath,
 		Artifacts:      written,
 	}
+	paths := make([]string, 0, len(written))
+	for _, w := range written {
+		paths = append(paths, w.Path)
+	}
 	if in.CreateDelivery {
-		paths := make([]string, 0, len(written))
-		for _, w := range written {
-			paths = append(paths, w.Path)
-		}
 		if deliv, dErr := a.CreateDelivery(ctx, CreateDeliveryInput{
 			WorkspaceSlug: ws.Slug,
 			Domain:        DomainTypography,
@@ -202,8 +205,36 @@ func (a *App) ExportTypography(ctx context.Context, slugOrPath, id string, in Ex
 			res.Delivery = &deliv
 		}
 	}
+	a.notifyBridge(ctx, ws.Path, ws.Slug, "export:typography", paths)
 	a.PublishTopics(ctx, realtime.TopicTypography, realtime.TopicDelivery)
 	return res, nil
+}
+
+func loadTypographyFontBytes(wsRoot string, spec typography.TypographySpec) []byte {
+	rawPath := strings.TrimSpace(spec.FontPath)
+	if rawPath == "" {
+		return nil
+	}
+	const maxFontBytes = 32 << 20
+	candidates := []string{rawPath}
+	if typoDir, err := workspace.ResolveTypographyDir(wsRoot); err == nil {
+		candidates = append(candidates, filepath.Join(typoDir, rawPath), filepath.Join(typoDir, spec.ID, rawPath))
+	}
+	for _, cand := range candidates {
+		safe, err := workspace.ResolveSafePath(wsRoot, cand)
+		if err != nil {
+			continue
+		}
+		info, sErr := os.Stat(safe)
+		if sErr != nil || info.IsDir() || info.Size() <= 0 || info.Size() > maxFontBytes {
+			continue
+		}
+		// #nosec G304 -- safe is strictly jailed inside wsRoot.
+		if data, rErr := os.ReadFile(safe); rErr == nil && len(data) > 0 {
+			return data
+		}
+	}
+	return nil
 }
 
 func (a *App) buildTypographyDetail(ctx context.Context, ws store.WorkspaceRecord, spec typography.TypographySpec, filePath string) TypographyDetail {

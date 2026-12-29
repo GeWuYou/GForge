@@ -42,21 +42,36 @@ const (
 	ScaleRefBody = "body"
 )
 
+// BoxRegion defines a named gameplay collision or combat rectangle on a sprite sheet or frame.
+type BoxRegion struct {
+	Name  string `json:"name"`
+	Kind  string `json:"kind"` // hitbox | hurtbox | collider
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+	W     int    `json:"w"`
+	H     int    `json:"h"`
+	Frame string `json:"frame,omitempty"` // e.g. "0:0" (row:col)
+}
+
 // SheetMeta is the canonical v1 metadata sidecar (*.sheet.json) for an aligned sprite sheet.
 type SheetMeta struct {
-	Cols                int               `json:"cols"`
-	Rows                int               `json:"rows"`
-	CellWidth           int               `json:"cell_width"`
-	CellHeight          int               `json:"cell_height"`
-	StandingHeightRatio float64           `json:"standing_height_ratio,omitempty"`
-	BottomPadRatio      float64           `json:"bottom_pad_ratio"`
-	AnchorXRatio        float64           `json:"anchor_x_ratio,omitempty"`
-	AnchorMode          string            `json:"anchor_mode,omitempty"`
-	Animations          map[string]int    `json:"animations,omitempty"`
-	RowFrames           []int             `json:"row_frames,omitempty"`
-	FPS                 float64           `json:"fps,omitempty"`
-	Offsets             map[string][2]int `json:"offsets,omitempty"`
-	ExcludedFrames      []string          `json:"excluded_frames,omitempty"`
+	Cols                int                    `json:"cols"`
+	Rows                int                    `json:"rows"`
+	CellWidth           int                    `json:"cell_width"`
+	CellHeight          int                    `json:"cell_height"`
+	StandingHeightRatio float64                `json:"standing_height_ratio,omitempty"`
+	BottomPadRatio      float64                `json:"bottom_pad_ratio"`
+	AnchorXRatio        float64                `json:"anchor_x_ratio,omitempty"`
+	AnchorMode          string                 `json:"anchor_mode,omitempty"`
+	Animations          map[string]int         `json:"animations,omitempty"`
+	RowFrames           []int                  `json:"row_frames,omitempty"`
+	FPS                 float64                `json:"fps,omitempty"`
+	Offsets             map[string][2]int      `json:"offsets,omitempty"`
+	ExcludedFrames      []string               `json:"excluded_frames,omitempty"`
+	Hitboxes            []BoxRegion            `json:"hitboxes,omitempty"`
+	Hurtboxes           []BoxRegion            `json:"hurtboxes,omitempty"`
+	Colliders           []BoxRegion            `json:"colliders,omitempty"`
+	Provenance          *domain.ProvenanceMeta `json:"provenance,omitempty"`
 }
 
 // ProcessSpriteOptions configures single static sprite chroma-keying, cropping, and resizing.
