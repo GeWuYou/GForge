@@ -37,28 +37,36 @@ type SpriteFileInfo struct {
 // ListSprites scans the workspace sprites directory for *.sheet.json + companion *.png pairs
 // as well as standalone *.png files (synthesizing a 1x1 SheetMeta from PNG dimensions).
 func ListSprites(root string) ([]SpriteFileInfo, error) {
+	items, _, err := ListSpritesWithWarnings(root)
+	return items, err
+}
+
+// ListSpritesWithWarnings scans the workspace sprites directory and returns parse/validation warnings for skipped files.
+func ListSpritesWithWarnings(root string) ([]SpriteFileInfo, []string, error) {
 	dir, err := resolveSpritesDir(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return []SpriteFileInfo{}, nil
+			return []SpriteFileInfo{}, nil, nil
 		}
-		return nil, fmt.Errorf("read sprites dir: %w", err)
+		return nil, nil, fmt.Errorf("read sprites dir: %w", err)
 	}
 
 	validator, err := NewValidator()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	pngFiles, metaFiles := collectSpriteDirEntries(entries)
 	out := make([]SpriteFileInfo, 0, len(pngFiles))
+	var warnings []string
 	for id, pngName := range pngFiles {
 		info, buildErr := buildSpriteFileInfo(root, dir, id, pngName, metaFiles[id], validator)
 		if buildErr != nil {
+			warnings = append(warnings, fmt.Sprintf("sprite %s: %v", pngName, buildErr))
 			continue
 		}
 		out = append(out, info)
@@ -66,7 +74,8 @@ func ListSprites(root string) ([]SpriteFileInfo, error) {
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ID < out[j].ID
 	})
-	return out, nil
+	sort.Strings(warnings)
+	return out, warnings, nil
 }
 
 func collectSpriteDirEntries(entries []os.DirEntry) (map[string]string, map[string]string) {

@@ -26,9 +26,9 @@ func (rt *Runtime) runSpriteStandaloneProcess(args []string) error {
 	keyLowFlag := fs.Float64("key-low", 28.0, "chroma key low threshold")
 	keyHighFlag := fs.Float64("key-high", 95.0, "chroma key high threshold")
 	bleedFlag := fs.Int("bleed", 2, "alpha bleed iterations")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) < 2 {
-		return errors.New("sprite process requires <input.png> <output.png>")
+	pos, err := requirePositionals(fs, args, 2, "sprite process requires <input.png> <output.png>")
+	if err != nil {
+		return err
 	}
 	img, err := readStandaloneImage(pos[0])
 	if err != nil {
@@ -70,9 +70,9 @@ func (rt *Runtime) runSpriteStandaloneSheet(args []string) error {
 	keyLowFlag := fs.Float64("key-low", 34.0, "chroma key low threshold")
 	keyHighFlag := fs.Float64("key-high", 96.0, "chroma key high threshold")
 	bleedFlag := fs.Int("bleed", 2, "alpha bleed iterations")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) < 2 {
-		return errors.New("sprite spritesheet requires <input.png> <output.png>")
+	pos, err := requirePositionals(fs, args, 2, "sprite spritesheet requires <input.png> <output.png>")
+	if err != nil {
+		return err
 	}
 	img, err := readStandaloneImage(pos[0])
 	if err != nil {
@@ -227,9 +227,10 @@ func (rt *Runtime) runSpriteStandaloneAuditLayers(args []string) error {
 	maxOrphanFlag := fs.Int("max-orphan-px", 40, "max S2 orphan speck pixels")
 	minCutFlag := fs.Int("min-straight-cut", 28, "min S3 interior straight cut run length")
 	haloFlag := fs.Bool("check-dark-halo", false, "fail on S5 dark transparent halo pixels")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("sprite audit-layers requires <input.png>")
+	noFailFlag := fs.Bool("no-fail", false, "exit 0 even when audit gates fail")
+	pos, err := requirePositionals(fs, args, 1, "sprite audit-layers requires <input.png>")
+	if err != nil {
+		return err
 	}
 	img, err := readStandaloneImage(pos[0])
 	if err != nil {
@@ -252,20 +253,26 @@ func (rt *Runtime) runSpriteStandaloneAuditLayers(args []string) error {
 		return err
 	}
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "Layer Audit %s: passed=%v (S1=%d, S2=%d, S3=%d, S5=%d)\n",
+			pos[0], report.Passed, report.S1BlackCorePx, report.S2OrphanPx, report.S3StraightCutCount, report.S5DarkHaloPx); err != nil {
+			return err
+		}
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Layer Audit %s: passed=%v (S1=%d, S2=%d, S3=%d, S5=%d)\n",
-		pos[0], report.Passed, report.S1BlackCorePx, report.S2OrphanPx, report.S3StraightCutCount, report.S5DarkHaloPx)
-	return err
+	return auditExitError(report.Passed, *noFailFlag, "sprite layer")
 }
 
 func (rt *Runtime) runSpriteStandaloneAuditWalk(args []string) error {
 	fs, jsonFlag := newFlagSet("sprite audit-walk", rt.JSONOut)
 	metaFlag := fs.String("meta", "", "companion .sheet.json path")
 	rowIdxFlag := fs.Int("row-index", 1, "walk row index")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("sprite audit-walk requires <sheet.png>")
+	noFailFlag := fs.Bool("no-fail", false, "exit 0 even when audit gates fail")
+	pos, err := requirePositionals(fs, args, 1, "sprite audit-walk requires <sheet.png>")
+	if err != nil {
+		return err
 	}
 	img, err := readStandaloneImage(pos[0])
 	if err != nil {
@@ -283,20 +290,25 @@ func (rt *Runtime) runSpriteStandaloneAuditWalk(args []string) error {
 	opts.RowIndex = *rowIdxFlag
 	report := sprite.AuditWalkGait(img, meta, opts)
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "Walk Audit %s (row=%d): passed=%v jitter=%.2fpx spanRange=%dpx\n",
+			pos[0], report.RowIndex, report.Passed, report.TorsoJitterPx, report.LegSpanRangePx); err != nil {
+			return err
+		}
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Walk Audit %s (row=%d): passed=%v jitter=%.2fpx spanRange=%dpx\n",
-		pos[0], report.RowIndex, report.Passed, report.TorsoJitterPx, report.LegSpanRangePx)
-	return err
+	return auditExitError(report.Passed, *noFailFlag, "sprite walk")
 }
 
 func (rt *Runtime) runSpriteStandaloneRecipe(args []string) error {
 	fs, jsonFlag := newFlagSet("sprite run-recipe", rt.JSONOut)
 	inputFlag := fs.String("input", "", "optional input image path override")
 	outDirFlag := fs.String("output-dir", "", "optional output directory override")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("sprite run-recipe requires <recipe.json>")
+	pos, err := requirePositionals(fs, args, 1, "sprite run-recipe requires <recipe.json>")
+	if err != nil {
+		return err
 	}
 	res, err := sprite.RunRecipe(pos[0], *inputFlag, *outDirFlag)
 	if err != nil {

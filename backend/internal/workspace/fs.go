@@ -125,7 +125,8 @@ func UpdateProvenance(root, section string, artifacts []palette.ExportArtifact) 
 	return UpdateProvenanceEntries(root, section, "Biome", entries)
 }
 
-// UpdateProvenanceEntries deterministically updates a marked SHA-256 provenance table in <root>/SOURCE.md.
+// UpdateProvenanceEntries deterministically updates a marked SHA-256 provenance table in the
+// configured project.provenance file (defaulting to <root>/SOURCE.md).
 func UpdateProvenanceEntries(root, section, scopeCol string, entries []ProvenanceEntry) (string, error) {
 	if strings.TrimSpace(section) == "" {
 		section = "exports"
@@ -133,7 +134,11 @@ func UpdateProvenanceEntries(root, section, scopeCol string, entries []Provenanc
 	if strings.TrimSpace(scopeCol) == "" {
 		scopeCol = "Scope"
 	}
-	sourcePath, err := ResolveSafePath(root, "SOURCE.md")
+	provRel := "SOURCE.md"
+	if cfg, cfgErr := LoadConfig(root); cfgErr == nil && strings.TrimSpace(cfg.Project.Provenance) != "" {
+		provRel = strings.TrimSpace(cfg.Project.Provenance)
+	}
+	sourcePath, err := ResolveSafePath(root, provRel)
 	if err != nil {
 		return "", err
 	}

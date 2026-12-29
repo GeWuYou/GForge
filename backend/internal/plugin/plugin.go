@@ -62,6 +62,15 @@ type Manifest struct {
 type Info struct {
 	Manifest
 	Executable string `json:"executable"`
+	Status     string `json:"status,omitempty"`
+	SHA256     string `json:"sha256,omitempty"`
+}
+
+// DiscoverOptions controls plugin discovery directories and workspace plugin trust policy.
+type DiscoverOptions struct {
+	ExtraDirs             []string
+	TrustRegistryPath     string
+	TrustWorkspacePlugins bool
 }
 
 var (
@@ -113,34 +122,29 @@ func ValidateManifestJSON(raw []byte) (Manifest, error) {
 	return m, nil
 }
 
-// Discover scans extraDirs (highest priority, e.g. workspace plugins), the user's
+// Discover scans extraDirs (workspace plugins, subject to trust verification), the user's
 // ~/.config/gforge/plugins directory, and $PATH (lowest priority) for gforge-<name>
-// executables, probing each with --gforge-manifest and validating against the embedded
-// v1 JSON Schema. Duplicate plugin names are resolved in favor of higher-priority dirs.
+// executables. Untrusted binaries in extraDirs are reported with Status="untrusted" without executing them.
 func Discover(ctx context.Context, extraDirs []string) []Info {
-	dirs := collectSearchDirs(extraDirs)
+	return DiscoverWithOptions(ctx, DiscoverOptions{ExtraDirs: extraDirs})
+}
+
+// DiscoverWithOptions discovers plugins while enforcing workspace plugin trust registry checks.
+func DiscoverWithOptions(ctx context.Context, opts DiscoverOptions) []Info {
+	dirs, extraDirSet := collectSearchDirs(opts.ExtraDirs)
+	reg, _ := LoadTrustRegistry(opts.TrustRegistryPath)
 	seen := make(map[string]Info)
 	seenPaths := make(map[string]struct{})
 
 	for _, dir := range dirs {
-		candidates := scanPluginDir(dir)
-		for _, exe := range candidates {
-			cleaned := filepath.Clean(exe)
-			if _, dupPath := seenPaths[cleaned]; dupPath {
+		_, isWorkspaceDir := extraDirSet[dir]
+		for _, exe := range scanPluginDir(dir) {
+			info, ok := inspectPluginCandidate(ctx, exe, isWorkspaceDir, opts.TrustWorkspacePlugins, reg, seenPaths)
+			if !ok {
 				continue
 			}
-			seenPaths[cleaned] = struct{}{}
-
-			manifest, err := probePluginManifest(ctx, cleaned)
-			if err != nil {
-				continue
-			}
-			if _, exists := seen[manifest.Name]; exists {
-				continue
-			}
-			seen[manifest.Name] = Info{
-				Manifest:   manifest,
-				Executable: cleaned,
+			if _, exists := seen[info.Name]; !exists {
+				seen[info.Name] = info
 			}
 		}
 	}
@@ -155,15 +159,50 @@ func Discover(ctx context.Context, extraDirs []string) []Info {
 	return out
 }
 
-func collectSearchDirs(extraDirs []string) []string {
+func inspectPluginCandidate(
+	ctx context.Context,
+	exe string,
+	isWorkspaceDir bool,
+	trustWorkspace bool,
+	reg TrustRegistry,
+	seenPaths map[string]struct{},
+) (Info, bool) {
+	cleaned := filepath.Clean(exe)
+	if _, dupPath := seenPaths[cleaned]; dupPath {
+		return Info{}, false
+	}
+	seenPaths[cleaned] = struct{}{}
+
+	if isWorkspaceDir && !trustWorkspace {
+		if trusted, digest := reg.IsTrusted(cleaned); !trusted {
+			return untrustedPluginInfo(cleaned, digest), true
+		}
+	}
+
+	manifest, err := probePluginManifest(ctx, cleaned)
+	if err != nil {
+		return Info{}, false
+	}
+	return Info{
+		Manifest:   manifest,
+		Executable: cleaned,
+		Status:     TrustStatusTrusted,
+	}, true
+}
+
+func collectSearchDirs(extraDirs []string) ([]string, map[string]struct{}) {
 	var dirs []string
 	seen := make(map[string]struct{})
-	appendUnique := func(raw string) {
+	extraSet := make(map[string]struct{})
+	appendUnique := func(raw string, isExtra bool) {
 		p := strings.TrimSpace(raw)
 		if p == "" {
 			return
 		}
 		cleaned := filepath.Clean(p)
+		if isExtra {
+			extraSet[cleaned] = struct{}{}
+		}
 		if _, exists := seen[cleaned]; exists {
 			return
 		}
@@ -173,17 +212,17 @@ func collectSearchDirs(extraDirs []string) []string {
 
 	// Highest priority: caller-provided extra directories (e.g. <workspace>/.gforge/plugins).
 	for _, d := range extraDirs {
-		appendUnique(d)
+		appendUnique(d, true)
 	}
 	// Middle priority: user config plugin directory.
 	if userDir := userConfigPluginDir(); userDir != "" {
-		appendUnique(userDir)
+		appendUnique(userDir, false)
 	}
 	// Lowest priority: system PATH directories.
 	for _, p := range filepath.SplitList(os.Getenv("PATH")) {
-		appendUnique(p)
+		appendUnique(p, false)
 	}
-	return dirs
+	return dirs, extraSet
 }
 
 func userConfigPluginDir() string {
@@ -237,17 +276,26 @@ func probePluginManifest(ctx context.Context, exe string) (Manifest, error) {
 	defer cancel()
 
 	cmd := exec.CommandContext(probeCtx, exe, "--gforge-manifest")
+	cmd.Env = ScrubEnv(os.Environ())
+	cleanupPre := isolateSubprocess(cmd)
+	defer cleanupPre()
 	stdout := &limitedBuffer{limit: maxManifestBytes}
 	cmd.Stdout = stdout
 	cmd.Stderr = io.Discard
-	if err := cmd.Run(); err != nil {
+	if err := cmd.Start(); err != nil {
+		return Manifest{}, err
+	}
+	cleanupPost := attachSubprocessPostStart(cmd)
+	defer cleanupPost()
+	if err := cmd.Wait(); err != nil {
 		return Manifest{}, err
 	}
 	return ValidateManifestJSON(stdout.Bytes())
 }
 
 // Execute invokes a discovered plugin executable with args, optional --workspace flag,
-// and optional JSON stdin payload under a bounded execution timeout.
+// and optional JSON stdin payload under a bounded execution timeout, scrubbed environment,
+// and isolated process group.
 func Execute(
 	ctx context.Context,
 	info Info,
@@ -255,6 +303,9 @@ func Execute(
 	workspacePath string,
 	stdinJSON []byte,
 ) (stdout []byte, stderr string, exitCode int, err error) {
+	if info.Status == TrustStatusUntrusted {
+		return nil, "", -1, fmt.Errorf("plugin %q is untrusted; trust it explicitly before execution", info.Name)
+	}
 	exe := strings.TrimSpace(info.Executable)
 	if exe == "" {
 		return nil, "", -1, errors.New("plugin executable path is empty")
@@ -274,6 +325,9 @@ func Execute(
 	}
 
 	cmd := exec.CommandContext(execCtx, exe, cmdArgs...)
+	cmd.Env = ScrubEnv(os.Environ())
+	cleanupPre := isolateSubprocess(cmd)
+	defer cleanupPre()
 	if len(stdinJSON) > 0 {
 		cmd.Stdin = bytes.NewReader(stdinJSON)
 	}
@@ -282,7 +336,13 @@ func Execute(
 	cmd.Stdout = outBuf
 	cmd.Stderr = errBuf
 
-	runErr := cmd.Run()
+	if startErr := cmd.Start(); startErr != nil {
+		return outBuf.Bytes(), errBuf.String(), -1, startErr
+	}
+	cleanupPost := attachSubprocessPostStart(cmd)
+	defer cleanupPost()
+
+	runErr := cmd.Wait()
 	if runErr != nil {
 		var exitErr *exec.ExitError
 		if errors.As(runErr, &exitErr) {

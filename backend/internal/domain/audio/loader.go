@@ -84,12 +84,20 @@ func readSourceSpecBytes(cleanRoot, sourceSpec string) ([]byte, error) {
 		return nil, err
 	}
 	// #nosec G304 -- filePath is verified to stay within cleanRoot via safeJoinUnder.
-	data, err := os.ReadFile(filePath)
+	f, err := os.Open(filePath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, domain.InvalidInputError(fmt.Sprintf("sample file %q not found", sourceSpec), nil)
 		}
 		return nil, domain.InvalidInputError(fmt.Sprintf("read sample %q: %v", sourceSpec, err), nil)
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxSampleBytes+1))
+	if err != nil {
+		return nil, domain.InvalidInputError(fmt.Sprintf("read sample %q: %v", sourceSpec, err), nil)
+	}
+	if len(data) > maxSampleBytes {
+		return nil, domain.InvalidInputError(fmt.Sprintf("sample file %q exceeds %d byte limit", sourceSpec, maxSampleBytes), nil)
 	}
 	return data, nil
 }
@@ -132,12 +140,50 @@ func safeJoinUnder(root, rel string) (string, error) {
 	if filepath.IsAbs(rel) {
 		return "", domain.InvalidInputError(fmt.Sprintf("sample path %q must be relative", rel), nil)
 	}
-	joined := filepath.Clean(filepath.Join(root, rel))
-	relCheck, err := filepath.Rel(root, joined)
-	if err != nil || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(os.PathSeparator)) {
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
 		return "", domain.PathEscapeError(rel)
 	}
+	joined := filepath.Clean(filepath.Join(absRoot, rel))
+	if !isWithinRoot(absRoot, joined) {
+		return "", domain.PathEscapeError(rel)
+	}
+	realRoot := absRoot
+	if evalRoot, rErr := filepath.EvalSymlinks(absRoot); rErr == nil {
+		realRoot = evalRoot
+	}
+	if realJoined, jErr := filepath.EvalSymlinks(joined); jErr == nil {
+		if !isWithinRoot(realRoot, realJoined) {
+			return "", domain.PathEscapeError(rel)
+		}
+		return realJoined, nil
+	} else if !errors.Is(jErr, os.ErrNotExist) {
+		return "", domain.PathEscapeError(rel)
+	}
+	// Target does not exist yet: still ensure nearest existing ancestor stays inside realRoot.
+	probe := filepath.Dir(joined)
+	for {
+		if realAnc, aErr := filepath.EvalSymlinks(probe); aErr == nil {
+			if !isWithinRoot(realRoot, realAnc) {
+				return "", domain.PathEscapeError(rel)
+			}
+			break
+		}
+		parent := filepath.Dir(probe)
+		if parent == probe {
+			break
+		}
+		probe = parent
+	}
 	return joined, nil
+}
+
+func isWithinRoot(root, candidate string) bool {
+	relCheck, err := filepath.Rel(root, candidate)
+	if err != nil {
+		return false
+	}
+	return relCheck != ".." && !strings.HasPrefix(relCheck, ".."+string(os.PathSeparator)) && !filepath.IsAbs(relCheck)
 }
 
 func linearResample(mono []float64, srcSR, dstSR int) []float64 {

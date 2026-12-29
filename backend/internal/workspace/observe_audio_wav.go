@@ -103,20 +103,24 @@ func normalizeLooseCueKey(s string) string {
 	return lower
 }
 
-// analyzeWAVMetrics parses standard PCM 16-bit WAV headers and computes duration, peak/RMS dBFS,
-// clipping flag, and a compact 48-bin waveform envelope in pure Go.
+// analyzeWAVMetrics parses standard PCM (16/24/32-bit int) and IEEE float (32/64-bit) WAV headers
+// and computes duration, peak/RMS dBFS across all channels, clipping flag, and a 48-bin waveform.
 func analyzeWAVMetrics(raw []byte) (map[string]any, bool) {
-	sampleRate, channels, pcmData, ok := parseWAVPCM16(raw)
+	hdr, pcmData, ok := parseWAVData(raw)
 	if !ok {
 		return nil, false
 	}
-	bytesPerFrame := channels * 2
+	bytesPerSample := hdr.bitsPerSample / 8
+	bytesPerFrame := hdr.channels * bytesPerSample
+	if bytesPerFrame <= 0 {
+		return nil, false
+	}
 	frameCount := len(pcmData) / bytesPerFrame
 	if frameCount == 0 {
 		return nil, false
 	}
-	durationMs := float64(frameCount) * 1000.0 / float64(sampleRate)
-	peak, rms, waveform := measurePCM16Envelope(pcmData, bytesPerFrame, frameCount, 48)
+	durationMs := float64(frameCount) * 1000.0 / float64(hdr.sampleRate)
+	peak, rms, waveform := measureWAVEnvelope(pcmData, hdr, bytesPerSample, bytesPerFrame, frameCount, 48)
 	peakDB := -96.0
 	if peak > 1e-6 {
 		peakDB = math.Round(20*math.Log10(peak)*10) / 10
@@ -126,21 +130,30 @@ func analyzeWAVMetrics(raw []byte) (map[string]any, bool) {
 		rmsDB = math.Round(20*math.Log10(rms)*10) / 10
 	}
 	return map[string]any{
-		"sampleRate": sampleRate,
-		"channels":   channels,
-		"durationMs": math.Round(durationMs*10) / 10,
-		"peakDb":     peakDB,
-		"rmsDb":      rmsDB,
-		"clipped":    peak >= 0.999,
-		"waveform":   waveform,
+		"sampleRate":    hdr.sampleRate,
+		"channels":      hdr.channels,
+		"bitsPerSample": hdr.bitsPerSample,
+		"audioFormat":   hdr.audioFormat,
+		"durationMs":    math.Round(durationMs*10) / 10,
+		"peakDb":        peakDB,
+		"rmsDb":         rmsDB,
+		"clipped":       peak >= 0.999,
+		"waveform":      waveform,
 	}, true
 }
 
-func parseWAVPCM16(raw []byte) (int, int, []byte, bool) {
+type wavFormatHeader struct {
+	audioFormat   int
+	channels      int
+	sampleRate    int
+	bitsPerSample int
+}
+
+func parseWAVData(raw []byte) (wavFormatHeader, []byte, bool) {
 	if len(raw) < 44 || string(raw[0:4]) != "RIFF" || string(raw[8:12]) != "WAVE" {
-		return 0, 0, nil, false
+		return wavFormatHeader{}, nil, false
 	}
-	var sampleRate, channels, bitsPerSample int
+	var hdr wavFormatHeader
 	var pcmData []byte
 	pos := 12
 	for pos+8 <= len(raw) {
@@ -151,39 +164,96 @@ func parseWAVPCM16(raw []byte) (int, int, []byte, bool) {
 			break
 		}
 		if chunkID == "fmt " && chunkSize >= 16 {
-			channels = int(binary.LittleEndian.Uint16(raw[pos+2 : pos+4]))
-			sampleRate = int(binary.LittleEndian.Uint32(raw[pos+4 : pos+8]))
-			bitsPerSample = int(binary.LittleEndian.Uint16(raw[pos+14 : pos+16]))
+			hdr.audioFormat = int(binary.LittleEndian.Uint16(raw[pos : pos+2]))
+			hdr.channels = int(binary.LittleEndian.Uint16(raw[pos+2 : pos+4]))
+			hdr.sampleRate = int(binary.LittleEndian.Uint32(raw[pos+4 : pos+8]))
+			hdr.bitsPerSample = int(binary.LittleEndian.Uint16(raw[pos+14 : pos+16]))
 		} else if chunkID == "data" {
 			pcmData = raw[pos : pos+chunkSize]
 		}
 		pos += chunkSize + chunkSize%2
 	}
-	if sampleRate <= 0 || channels <= 0 || bitsPerSample != 16 || len(pcmData) < 2 {
-		return 0, 0, nil, false
+	if hdr.sampleRate <= 0 || hdr.channels <= 0 || len(pcmData) == 0 {
+		return wavFormatHeader{}, nil, false
 	}
-	return sampleRate, channels, pcmData, true
+	switch hdr.audioFormat {
+	case 1:
+		if hdr.bitsPerSample != 16 && hdr.bitsPerSample != 24 && hdr.bitsPerSample != 32 {
+			return wavFormatHeader{}, nil, false
+		}
+	case 3:
+		if hdr.bitsPerSample != 32 && hdr.bitsPerSample != 64 {
+			return wavFormatHeader{}, nil, false
+		}
+	default:
+		return wavFormatHeader{}, nil, false
+	}
+	return hdr, pcmData, true
 }
 
-func measurePCM16Envelope(pcmData []byte, bytesPerFrame, frameCount, bins int) (float64, float64, []float64) {
+func measureWAVEnvelope(pcmData []byte, hdr wavFormatHeader, bytesPerSample, bytesPerFrame, frameCount, bins int) (float64, float64, []float64) {
 	waveform := make([]float64, bins)
 	peak := 0.0
 	sumSq := 0.0
+	totalSamples := frameCount * hdr.channels
 	for i := 0; i < frameCount; i++ {
-		off := i * bytesPerFrame
-		u := int(binary.LittleEndian.Uint16(pcmData[off : off+2]))
-		if u >= 32768 {
-			u -= 65536
+		frameBase := i * bytesPerFrame
+		framePeak := 0.0
+		for ch := 0; ch < hdr.channels; ch++ {
+			off := frameBase + ch*bytesPerSample
+			s := decodeWAVSample(pcmData[off:off+bytesPerSample], hdr.audioFormat, hdr.bitsPerSample)
+			absS := math.Abs(s)
+			if absS > peak {
+				peak = absS
+			}
+			if absS > framePeak {
+				framePeak = absS
+			}
+			sumSq += s * s
 		}
-		s := math.Abs(float64(u) / 32768.0)
-		if s > peak {
-			peak = s
-		}
-		sumSq += s * s
 		binIdx := min(bins-1, (i*bins)/frameCount)
-		if s > waveform[binIdx] {
-			waveform[binIdx] = math.Round(s*1000) / 1000
+		if framePeak > waveform[binIdx] {
+			waveform[binIdx] = math.Round(framePeak*1000) / 1000
 		}
 	}
-	return peak, math.Sqrt(sumSq / float64(frameCount)), waveform
+	return peak, math.Sqrt(sumSq / float64(max(1, totalSamples))), waveform
+}
+
+func decodeWAVSample(b []byte, audioFormat, bitsPerSample int) float64 {
+	if audioFormat == 3 {
+		if bitsPerSample == 32 {
+			v := float64(math.Float32frombits(binary.LittleEndian.Uint32(b)))
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return 0
+			}
+			return v
+		}
+		v := math.Float64frombits(binary.LittleEndian.Uint64(b))
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return 0
+		}
+		return v
+	}
+	switch bitsPerSample {
+	case 16:
+		v := int(b[0]) | int(b[1])<<8
+		if v >= 0x8000 {
+			v -= 0x10000
+		}
+		return float64(v) / 32768.0
+	case 24:
+		v := int32(b[0]) | int32(b[1])<<8 | int32(b[2])<<16
+		if v&0x800000 != 0 {
+			v |= ^0xffffff
+		}
+		return float64(v) / 8388608.0
+	case 32:
+		v := int64(b[0]) | int64(b[1])<<8 | int64(b[2])<<16 | int64(b[3])<<24
+		if v >= 0x80000000 {
+			v -= 0x100000000
+		}
+		return float64(v) / 2147483648.0
+	default:
+		return 0
+	}
 }

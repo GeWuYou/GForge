@@ -31,6 +31,11 @@ func main() {
 		if errors.Is(err, errRestartRequested) {
 			os.Exit(daemon.ServiceRestartExitCode)
 		}
+		var exitErr *cli.ExitCodeError
+		if errors.As(err, &exitErr) {
+			fmt.Fprintf(os.Stderr, "gforge: %v\n", exitErr)
+			os.Exit(exitErr.Code)
+		}
 		fmt.Fprintf(os.Stderr, "gforge: %v\n", err)
 		os.Exit(1)
 	}
@@ -88,7 +93,7 @@ func runMain(rawArgs []string) error {
 		})
 	}
 
-	application, cleanup, err := assembleCLIApp(ctx, build, paths)
+	application, cleanup, err := assembleCLIApp(ctx, build, paths, globalOpts.TrustWorkspacePlugins)
 	if err != nil {
 		return err
 	}

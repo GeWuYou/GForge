@@ -875,6 +875,7 @@ export interface components {
             license: string;
             description: string;
             executable: string;
+            status?: string;
             commands: components["schemas"]["PluginCommand"][];
             mcpTools?: components["schemas"]["PluginMcpTool"][];
         };

@@ -129,7 +129,7 @@ export const dailiesEn = {
     celStripFps: 'FPS',
     celStripPlay: 'Play',
     celStripPause: 'Pause',
-    celStripHoldMaster: 'Hold C: Master Ref',
+    celStripHoldMaster: 'Hold M: Master Ref',
     celStripEmpty:
       'Select an observed portrait asset to preview frames and compare with master ref.',
     stagedEmpty:

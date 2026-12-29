@@ -44,23 +44,30 @@ type WrittenArtifact struct {
 
 // ListPalettes scans the workspace palettes directory for valid biome theme JSON files.
 func ListPalettes(root string) ([]PaletteFileInfo, error) {
+	items, _, err := ListPalettesWithWarnings(root)
+	return items, err
+}
+
+// ListPalettesWithWarnings scans the workspace palettes directory and returns parse/validation warnings for skipped files.
+func ListPalettesWithWarnings(root string) ([]PaletteFileInfo, []string, error) {
 	palettesDir, err := resolvePalettesDir(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries, err := os.ReadDir(palettesDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return []PaletteFileInfo{}, nil
+			return []PaletteFileInfo{}, nil, nil
 		}
-		return nil, fmt.Errorf("read palettes dir: %w", err)
+		return nil, nil, fmt.Errorf("read palettes dir: %w", err)
 	}
 
 	validator, err := NewValidator()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]PaletteFileInfo, 0, len(entries))
+	var warnings []string
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -71,10 +78,12 @@ func ListPalettes(root string) ([]PaletteFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(palettesDir, name))
 		if err != nil {
-			return nil, err
+			warnings = append(warnings, fmt.Sprintf("palette %s: %v", name, err))
+			continue
 		}
 		spec, err := readAndValidatePalette(fullPath, validator)
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("palette %s: %v", name, err))
 			continue
 		}
 		out = append(out, PaletteFileInfo{
@@ -89,7 +98,7 @@ func ListPalettes(root string) ([]PaletteFileInfo, error) {
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ID < out[j].ID
 	})
-	return out, nil
+	return out, warnings, nil
 }
 
 // LoadPalette reads and schema-validates a single biome theme spec by ID.
@@ -252,7 +261,13 @@ func WriteExports(root, outDir string, artifacts []palette.ExportArtifact) ([]Wr
 			Bytes:   len(art.Data),
 		})
 	}
-	provPath, err := UpdateProvenance(root, "palette-exports", artifacts)
+	section := "palette-exports"
+	if len(artifacts) > 0 {
+		if packID, _, ok := strings.Cut(filepath.ToSlash(artifacts[0].RelPath), "/"); ok && strings.TrimSpace(packID) != "" {
+			section = "palette-exports:" + strings.TrimSpace(packID)
+		}
+	}
+	provPath, err := UpdateProvenance(root, section, artifacts)
 	if err != nil {
 		return nil, "", err
 	}

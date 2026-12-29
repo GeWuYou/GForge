@@ -13,9 +13,19 @@ import (
 	"github.com/GeWuYou/GForge/internal/domain"
 )
 
+// ExportOptions configures engine-relative resource paths for compiled UI chrome exports.
+type ExportOptions struct {
+	GodotResPrefix string
+}
+
 // CompileExports deterministically compiles requested export targets ("png", "godot", or "all")
 // for a ChromeSpec into memory-backed ExportArtifact records with SHA-256 digests.
 func CompileExports(spec ChromeSpec, ramp [7]string, targets []string) ([]ExportArtifact, error) {
+	return CompileExportsWithOptions(spec, ramp, targets, ExportOptions{})
+}
+
+// CompileExportsWithOptions compiles UI chrome export targets while honoring Godot res:// prefixes.
+func CompileExportsWithOptions(spec ChromeSpec, ramp [7]string, targets []string, opts ExportOptions) ([]ExportArtifact, error) {
 	if len(spec.Plates) == 0 {
 		return nil, domain.InvalidInputError("chrome spec has no plates", nil)
 	}
@@ -28,13 +38,13 @@ func CompileExports(spec ChromeSpec, ramp [7]string, targets []string) ([]Export
 	for _, target := range orderedTargets {
 		switch target {
 		case TargetPNG:
-			items, err := compilePNGArtifacts(spec, ramp)
+			items, err := compilePNGArtifacts(spec, ramp, opts)
 			if err != nil {
 				return nil, err
 			}
 			out = append(out, items...)
 		case TargetGodot:
-			out = append(out, compileGodotArtifacts(spec)...)
+			out = append(out, compileGodotArtifacts(spec, opts)...)
 		}
 	}
 	return out, nil
@@ -67,7 +77,7 @@ func normalizeExportTargets(targets []string) ([]string, error) {
 	return ordered, nil
 }
 
-func compilePNGArtifacts(spec ChromeSpec, ramp [7]string) ([]ExportArtifact, error) {
+func compilePNGArtifacts(spec ChromeSpec, ramp [7]string, opts ExportOptions) ([]ExportArtifact, error) {
 	baked, err := BakeAllPlates(spec, ramp)
 	if err != nil {
 		return nil, err
@@ -79,13 +89,13 @@ func compilePNGArtifacts(spec ChromeSpec, ramp [7]string) ([]ExportArtifact, err
 		out = append(out, newArtifact(TargetPNG, item.PlateID, item.State, pngRel, item.PNGBytes))
 
 		impRel := path.Join(spec.ID, pngName+".import")
-		impData := renderGodotPNGImport(pngRel)
+		impData := renderGodotPNGImport(godotResPath(opts.GodotResPrefix, pngRel))
 		out = append(out, newArtifact(TargetPNG, item.PlateID, item.State, impRel, impData))
 	}
 	return out, nil
 }
 
-func compileGodotArtifacts(spec ChromeSpec) []ExportArtifact {
+func compileGodotArtifacts(spec ChromeSpec, opts ExportOptions) []ExportArtifact {
 	totalStates := 0
 	for _, plate := range spec.Plates {
 		totalStates += len(plate.States)
@@ -94,17 +104,26 @@ func compileGodotArtifacts(spec ChromeSpec) []ExportArtifact {
 	for _, plate := range spec.Plates {
 		for _, state := range plate.States {
 			rel := path.Join(spec.ID, fmt.Sprintf("%s_%s.tres", plate.ID, state))
-			data := renderStyleBoxTextureTRES(plate, state)
+			data := renderStyleBoxTextureTRES(spec.ID, plate, state, opts.GodotResPrefix)
 			out = append(out, newArtifact(TargetGodot, plate.ID, state, rel, data))
 		}
 	}
 	themeRel := path.Join(spec.ID, fmt.Sprintf("%s_theme.tres", spec.ID))
-	themeData := renderGodotThemeTRES(spec)
+	themeData := renderGodotThemeTRES(spec, opts.GodotResPrefix)
 	out = append(out, newArtifact(TargetGodot, "all", "all", themeRel, themeData))
 	return out
 }
 
-func renderGodotPNGImport(pngRelPath string) []byte {
+func godotResPath(prefix, rel string) string {
+	cleanPrefix := strings.Trim(strings.TrimPrefix(strings.TrimSpace(prefix), "res://"), "/")
+	cleanRel := strings.TrimLeft(path.Clean(strings.ReplaceAll(rel, "\\", "/")), "/")
+	if cleanPrefix == "" || cleanPrefix == "." {
+		return "res://" + cleanRel
+	}
+	return "res://" + path.Join(cleanPrefix, cleanRel)
+}
+
+func renderGodotPNGImport(sourceResPath string) []byte {
 	var sb strings.Builder
 	sb.WriteString("[remap]\n\n")
 	sb.WriteString("importer=\"texture\"\n")
@@ -113,7 +132,7 @@ func renderGodotPNGImport(pngRelPath string) []byte {
 	sb.WriteString("\"vram_texture\": false\n")
 	sb.WriteString("}\n\n")
 	sb.WriteString("[deps]\n\n")
-	fmt.Fprintf(&sb, "source_file=\"res://%s\"\n\n", pngRelPath)
+	fmt.Fprintf(&sb, "source_file=\"%s\"\n\n", sourceResPath)
 	sb.WriteString("[params]\n\n")
 	sb.WriteString("compress/mode=0\n")
 	sb.WriteString("compress/high_quality=false\n")
@@ -135,11 +154,11 @@ func renderGodotPNGImport(pngRelPath string) []byte {
 	return []byte(sb.String())
 }
 
-func renderStyleBoxTextureTRES(plate PlateSpec, state string) []byte {
-	texFile := fmt.Sprintf("%s_%s.png", plate.ID, state)
+func renderStyleBoxTextureTRES(specID string, plate PlateSpec, state, resPrefix string) []byte {
+	texRel := path.Join(specID, fmt.Sprintf("%s_%s.png", plate.ID, state))
 	var sb strings.Builder
 	sb.WriteString("[gd_resource type=\"StyleBoxTexture\" load_steps=2 format=3]\n\n")
-	fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"./%s\" id=\"1_tex\"]\n\n", texFile)
+	fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"%s\" id=\"1_tex\"]\n\n", godotResPath(resPrefix, texRel))
 	sb.WriteString("[resource]\n")
 	fmt.Fprintf(&sb, "content_margin_left = %.1f\n", float64(plate.ContentMargins.Left))
 	fmt.Fprintf(&sb, "content_margin_top = %.1f\n", float64(plate.ContentMargins.Top))
@@ -161,7 +180,7 @@ type themeExtRef struct {
 	resID string
 }
 
-func renderGodotThemeTRES(spec ChromeSpec) []byte {
+func renderGodotThemeTRES(spec ChromeSpec, resPrefix string) []byte {
 	var refs []themeExtRef
 	idx := 1
 	for _, plate := range spec.Plates {
@@ -178,11 +197,11 @@ func renderGodotThemeTRES(spec ChromeSpec) []byte {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "[gd_resource type=\"Theme\" load_steps=%d format=3]\n\n", len(refs)+1)
 	for _, ref := range refs {
+		styleRel := path.Join(spec.ID, fmt.Sprintf("%s_%s.tres", ref.plate.ID, ref.state))
 		fmt.Fprintf(
 			&sb,
-			"[ext_resource type=\"StyleBox\" path=\"./%s_%s.tres\" id=\"%s\"]\n",
-			ref.plate.ID,
-			ref.state,
+			"[ext_resource type=\"StyleBox\" path=\"%s\" id=\"%s\"]\n",
+			godotResPath(resPrefix, styleRel),
 			ref.resID,
 		)
 	}

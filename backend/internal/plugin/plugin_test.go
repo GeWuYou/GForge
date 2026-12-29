@@ -134,9 +134,32 @@ func TestDiscoverPrecedenceAndExecuteRoundtrip(t *testing.T) {
 	t.Setenv("PATH", pathDir)
 	t.Setenv("XDG_CONFIG_HOME", xdgDir)
 
-	discovered := Discover(context.Background(), []string{wsDir})
+	// Without trust, the workspace plugin is reported as untrusted and never executed.
+	untrustedList := Discover(context.Background(), []string{wsDir})
+	foundUntrusted := false
+	for _, p := range untrustedList {
+		if p.Executable == wsExe && p.Status == TrustStatusUntrusted {
+			foundUntrusted = true
+			if _, _, _, execErr := Execute(context.Background(), p, []string{"echo"}, "", nil); execErr == nil {
+				t.Fatalf("expected Execute to refuse untrusted plugin")
+			}
+		}
+	}
+	if !foundUntrusted {
+		t.Fatalf("expected untrusted workspace plugin entry, got %+v", untrustedList)
+	}
+
+	// Trusting the workspace plugin via the TrustRegistry allows probing and overriding PATH.
+	regPath := filepath.Join(t.TempDir(), "trusted-plugins.json")
+	if _, err := TrustFile(regPath, wsExe); err != nil {
+		t.Fatalf("TrustFile failed: %v", err)
+	}
+	discovered := DiscoverWithOptions(context.Background(), DiscoverOptions{
+		ExtraDirs:         []string{wsDir},
+		TrustRegistryPath: regPath,
+	})
 	if len(discovered) != 1 {
-		t.Fatalf("Discover returned %d plugins (%+v), want 1 (malformed rejected, duplicate overridden)", len(discovered), discovered)
+		t.Fatalf("DiscoverWithOptions returned %d plugins (%+v), want 1 (malformed rejected, duplicate overridden)", len(discovered), discovered)
 	}
 	info := discovered[0]
 	if info.Name != "demo-tool" || info.Version != "9.9.9" || info.Executable != wsExe {

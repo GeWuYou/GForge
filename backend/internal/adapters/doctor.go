@@ -71,6 +71,13 @@ var defaultToolSpecs = []toolSpec{
 		notes:       "Optional media transcoding and capture tooling.",
 	},
 	{
+		name:        "ffprobe",
+		candidates:  []string{"ffprobe"},
+		versionArgs: []string{"-version"},
+		license:     "LGPL/GPL",
+		notes:       "Optional media stream inspector for trailer deliverable QA.",
+	},
+	{
 		name:        "resvg",
 		candidates:  []string{"resvg"},
 		versionArgs: []string{"--version"},
@@ -125,13 +132,18 @@ func probeOne(ctx context.Context, spec toolSpec) ToolProbe {
 		return probe
 	}
 
-	probe.Status = StatusAvailable
-	probe.Path = foundPath
-
 	probeCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 
-	out, _ := exec.CommandContext(probeCtx, foundPath, spec.versionArgs...).CombinedOutput()
+	out, err := exec.CommandContext(probeCtx, foundPath, spec.versionArgs...).CombinedOutput()
+	if err != nil {
+		probe.Status = StatusMissing
+		probe.Path = foundPath
+		probe.Version = ParseVersionLine(string(out))
+		return probe
+	}
+	probe.Status = StatusAvailable
+	probe.Path = foundPath
 	probe.Version = ParseVersionLine(string(out))
 	return probe
 }

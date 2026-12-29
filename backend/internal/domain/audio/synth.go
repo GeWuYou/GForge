@@ -281,7 +281,7 @@ func renderFMLayer(layer LayerSpec, sr, n int, durMs, durSec, gain, pitchScale f
 	if layer.CarrierEndHz != nil {
 		c1 = *layer.CarrierEndHz * pitchScale
 	}
-	mHz := c0 * 1.5 * pitchScale
+	mHz := c0 * 1.5
 	if layer.ModHz != nil {
 		mHz = *layer.ModHz * pitchScale
 	}

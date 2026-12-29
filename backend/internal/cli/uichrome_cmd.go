@@ -66,9 +66,9 @@ func (rt *Runtime) runUIList(ctx context.Context, args []string) error {
 func (rt *Runtime) runUIShow(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("ui show", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("ui show requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "ui show requires <id>")
+	if err != nil {
+		return err
 	}
 	detail, err := rt.App.GetUIChrome(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -108,9 +108,9 @@ func (rt *Runtime) runUISave(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("ui save", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	idFlag := fs.String("id", "", "optional UI chrome ID override")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("ui save requires <spec.json>")
+	pos, err := requirePositionals(fs, args, 1, "ui save requires <spec.json>")
+	if err != nil {
+		return err
 	}
 	raw, err := os.ReadFile(pos[0]) //nolint:gosec // G304: explicit CLI file path argument
 	if err != nil {
@@ -143,14 +143,15 @@ func (rt *Runtime) runUIAudit(ctx context.Context, args []string) error {
 	symTolFlag := fs.Float64("symmetry-tol", 8.0, "max horizontal edge symmetry diff")
 	minDeltaFlag := fs.Float64("min-edge-delta", 8.0, "min mean RGB delta from backdrop")
 	marginsFlag := fs.String("margins", "", "optional 9-slice margins L,T,R,B for UIB005 check")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("ui audit requires <id-or-png-path>")
+	noFailFlag := fs.Bool("no-fail", false, "exit 0 even when audit gates fail")
+	pos, err := requirePositionals(fs, args, 1, "ui audit requires <id-or-png-path>")
+	if err != nil {
+		return err
 	}
 
 	target := pos[0]
 	if info, statErr := os.Stat(target); statErr == nil {
-		return rt.runStandaloneUIAudit(target, info.IsDir(), *bgRGBFlag, *symTolFlag, *minDeltaFlag, *marginsFlag, *jsonFlag)
+		return rt.runStandaloneUIAudit(target, info.IsDir(), *bgRGBFlag, *symTolFlag, *minDeltaFlag, *marginsFlag, *jsonFlag, *noFailFlag)
 	}
 
 	report, err := rt.App.AuditUIChrome(ctx, defaultWorkspaceArg(*wsFlag), target)
@@ -158,14 +159,19 @@ func (rt *Runtime) runUIAudit(ctx context.Context, args []string) error {
 		return err
 	}
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "UI Audit %s: passed=%v (pass=%d, fail=%d)\n",
+			report.ChromeID, report.Passed, report.PassCount, report.FailCount); err != nil {
+			return err
+		}
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "UI Audit %s: passed=%v (pass=%d, fail=%d)\n",
-		report.ChromeID, report.Passed, report.PassCount, report.FailCount)
-	return err
+	return auditExitError(report.Passed, *noFailFlag, "ui")
 }
 
-func (rt *Runtime) runStandaloneUIAudit(target string, isDir bool, bgStr string, symTol, minDelta float64, marginsStr string, jsonOut bool) error {
+func (rt *Runtime) runStandaloneUIAudit(target string, isDir bool, bgStr string, symTol, minDelta float64, marginsStr string, jsonOut, noFail bool) error {
 	opts := uichrome.DefaultAuditOptions()
 	bg, err := parseRGBTriplet(bgStr)
 	if err != nil {
@@ -207,17 +213,20 @@ func (rt *Runtime) runStandaloneUIAudit(target string, isDir bool, bgStr string,
 	}
 
 	if jsonOut {
-		return writeJSON(rt.Stdout, map[string]any{
+		if err := writeJSON(rt.Stdout, map[string]any{
 			"passed":    passedAll,
 			"count":     len(results),
 			"failCount": failCount,
 			"results":   results,
-		})
+		}); err != nil {
+			return err
+		}
+	} else {
+		for _, r := range results {
+			_, _ = fmt.Fprintf(rt.Stdout, "  %-40s %dx%d passed=%v failures=%d\n", r.Path, r.Width, r.Height, r.Passed, len(r.Failures))
+		}
 	}
-	for _, r := range results {
-		_, _ = fmt.Fprintf(rt.Stdout, "  %-40s %dx%d passed=%v failures=%d\n", r.Path, r.Width, r.Height, r.Passed, len(r.Failures))
-	}
-	return nil
+	return auditExitError(passedAll, noFail, "ui")
 }
 
 func (rt *Runtime) runUIExport(ctx context.Context, args []string) error {
@@ -226,9 +235,9 @@ func (rt *Runtime) runUIExport(ctx context.Context, args []string) error {
 	targetsFlag := fs.String("targets", "all", "comma-separated export targets: png,godot,all")
 	outDirFlag := fs.String("out", "", "optional relative export output directory")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link after export")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("ui export requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "ui export requires <id>")
+	if err != nil {
+		return err
 	}
 	var targets []string
 	for _, t := range strings.Split(*targetsFlag, ",") {

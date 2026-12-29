@@ -69,8 +69,8 @@ func TestUIChromePersistenceAndExports(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read SOURCE.md: %v", err)
 	}
-	if !strings.Contains(string(provRaw), "gforge:provenance:uichrome-exports:start") {
-		t.Fatalf("SOURCE.md missing uichrome-exports provenance marker")
+	if !strings.Contains(string(provRaw), "gforge:provenance:uichrome-exports:"+spec.ID+":start") {
+		t.Fatalf("SOURCE.md missing per-pack uichrome-exports provenance marker: %s", string(provRaw))
 	}
 }
 

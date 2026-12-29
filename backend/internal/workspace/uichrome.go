@@ -31,23 +31,30 @@ type UIChromeFileInfo struct {
 
 // ListUIChromes scans the workspace UI chrome directory for valid ui-chrome.v1 JSON files.
 func ListUIChromes(root string) ([]UIChromeFileInfo, error) {
+	items, _, err := ListUIChromesWithWarnings(root)
+	return items, err
+}
+
+// ListUIChromesWithWarnings scans the UI chrome directory and returns warnings for skipped/invalid files.
+func ListUIChromesWithWarnings(root string) ([]UIChromeFileInfo, []string, error) {
 	dir, err := resolveUIChromeDir(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return []UIChromeFileInfo{}, nil
+			return []UIChromeFileInfo{}, nil, nil
 		}
-		return nil, fmt.Errorf("read ui-chrome dir: %w", err)
+		return nil, nil, fmt.Errorf("read ui-chrome dir: %w", err)
 	}
 
 	validator, err := NewValidator()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]UIChromeFileInfo, 0, len(entries))
+	var warnings []string
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -58,10 +65,12 @@ func ListUIChromes(root string) ([]UIChromeFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("ui-chrome %s: %v", name, err))
 			continue
 		}
 		spec, err := readAndValidateUIChrome(fullPath, validator)
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("ui-chrome %s: %v", name, err))
 			continue
 		}
 		out = append(out, UIChromeFileInfo{
@@ -76,7 +85,7 @@ func ListUIChromes(root string) ([]UIChromeFileInfo, error) {
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ID < out[j].ID
 	})
-	return out, nil
+	return out, warnings, nil
 }
 
 // LoadUIChrome reads and schema-validates a single UI chrome spec by ID.
@@ -180,7 +189,13 @@ func WriteUIChromeExports(root, outDir string, artifacts []uichrome.ExportArtifa
 			Bytes:   len(art.Data),
 		})
 	}
-	provPath, err := UpdateProvenanceEntries(root, "uichrome-exports", "Plate", entries)
+	section := "uichrome-exports"
+	if len(artifacts) > 0 {
+		if packID, _, ok := strings.Cut(filepath.ToSlash(artifacts[0].RelPath), "/"); ok && strings.TrimSpace(packID) != "" {
+			section = "uichrome-exports:" + strings.TrimSpace(packID)
+		}
+	}
+	provPath, err := UpdateProvenanceEntries(root, section, "Plate", entries)
 	if err != nil {
 		return nil, "", err
 	}

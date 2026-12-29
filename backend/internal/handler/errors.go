@@ -38,6 +38,14 @@ func WriteAPIError(c *gin.Context, err error) {
 		})
 		return
 	}
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		c.JSON(http.StatusRequestEntityTooLarge, generated.ErrorResponse{
+			Code:    "payload_too_large",
+			Message: "request body exceeds maximum allowed size",
+		})
+		return
+	}
 	if isBadRequest(err) {
 		c.JSON(http.StatusBadRequest, errorResponseFromErr(err))
 		return
@@ -78,6 +86,14 @@ func WriteAPIError(c *gin.Context, err error) {
 
 // WriteRequestBindError emits canonical JSON error envelopes for OpenAPI request/query/path binding errors.
 func WriteRequestBindError(c *gin.Context, err error, statusCode int) {
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		c.JSON(http.StatusRequestEntityTooLarge, generated.ErrorResponse{
+			Code:    "payload_too_large",
+			Message: "request body exceeds maximum allowed size",
+		})
+		return
+	}
 	if statusCode >= http.StatusInternalServerError {
 		WriteAPIError(c, err)
 		return
@@ -243,6 +259,7 @@ func (s *Server) jailOptionalWorkspacePaths(ctx context.Context, slug string, pt
 
 func setBlobSecurityHeaders(c *gin.Context, mimeType string) {
 	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Cross-Origin-Resource-Policy", "same-origin")
 	mt := strings.ToLower(strings.TrimSpace(mimeType))
 	if strings.Contains(mt, "svg") || strings.Contains(mt, "html") || strings.Contains(mt, "xml") {
 		c.Header("Content-Security-Policy", "sandbox")

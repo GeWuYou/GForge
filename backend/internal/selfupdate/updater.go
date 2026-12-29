@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // DefaultRepo and safety limits governing GitHub Release discovery and artifact verification.
@@ -164,10 +165,14 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 
 func trimReleaseNotes(body string) string {
 	trimmed := strings.TrimSpace(body)
-	if len(trimmed) > maxReleaseNotesBytes {
-		return trimmed[:maxReleaseNotesBytes]
+	if len(trimmed) <= maxReleaseNotesBytes {
+		return trimmed
 	}
-	return trimmed
+	cut := maxReleaseNotesBytes
+	for cut > 0 && !utf8.RuneStart(trimmed[cut]) {
+		cut--
+	}
+	return trimmed[:cut]
 }
 
 func applyCheckOrSkipOutcome(res *Result, opts Options, okCur bool, targetTag string) bool {

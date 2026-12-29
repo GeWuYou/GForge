@@ -148,9 +148,9 @@ func (s *SQLiteBridgeStore) Get(ctx context.Context, projectID, domainName, relA
 	return fromSQLiteRecord(rec, s.uri), true, nil
 }
 
-// List lists reviews from SQLite asset_feedback.
+// List lists all reviews from SQLite asset_feedback without artificial row truncation.
 func (s *SQLiteBridgeStore) List(ctx context.Context, filter ListFilter) ([]ReviewRecord, error) {
-	recs, err := s.st.ListAssetFeedback(ctx, filter.ProjectID, filter.Domain, 10000)
+	recs, err := s.st.ListAssetFeedback(ctx, filter.ProjectID, filter.Domain, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -198,8 +198,10 @@ func (s *SQLiteBridgeStore) BatchUpsert(ctx context.Context, recs []ReviewRecord
 	return out, nil
 }
 
-// Delete is a no-op stub for SQLite bridge (history retained via status=pending/dropped).
-func (s *SQLiteBridgeStore) Delete(_ context.Context, _, _, _ string) error { return nil }
+// Delete removes one review record from SQLite asset_feedback.
+func (s *SQLiteBridgeStore) Delete(ctx context.Context, projectID, domainName, relAssetID string) error {
+	return s.st.DeleteAssetFeedback(ctx, projectID, domainName, relAssetID)
+}
 
 // ExportAll exports all reviews for a project from SQLite.
 func (s *SQLiteBridgeStore) ExportAll(ctx context.Context, projectID string) ([]ReviewRecord, error) {

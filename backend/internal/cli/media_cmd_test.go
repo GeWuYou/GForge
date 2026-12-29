@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,9 +121,27 @@ func TestCLIAudioPortraitVfxTrailerAndMCPInstallConfig(t *testing.T) {
 	if !strings.Contains(trlShow, `"launch-trailer"`) {
 		t.Fatalf("trailer show missing launch-trailer: %s", trlShow)
 	}
-	trlAudit := run(true, "trailer", "audit", "--workspace", "phasec-cli", "launch-trailer", "--skip-volume")
-	if !strings.Contains(trlAudit, `"TRL001"`) {
-		t.Fatalf("trailer audit expected TRL001 for missing mp4s: %s", trlAudit)
+	var trlOut, trlErr bytes.Buffer
+	trlRT := &cli.Runtime{
+		App:     application,
+		Build:   application.Build(),
+		Paths:   application.Paths(),
+		Stdout:  &trlOut,
+		Stderr:  &trlErr,
+		JSONOut: true,
+	}
+	err = cli.DispatchCommand(ctx, trlRT, []string{"trailer", "audit", "--workspace", "phasec-cli", "launch-trailer", "--skip-volume"})
+	var exitErr *cli.ExitCodeError
+	if !errors.As(err, &exitErr) || exitErr.Code != 2 {
+		t.Fatalf("expected ExitCodeError(2) for failing trailer audit, got %v", err)
+	}
+	if !strings.Contains(trlOut.String(), `"TRL001"`) {
+		t.Fatalf("trailer audit expected TRL001 for missing mp4s: %s", trlOut.String())
+	}
+	// --no-fail allows exit 0 while still emitting the failing JSON report.
+	trlNoFail := run(true, "trailer", "audit", "--workspace", "phasec-cli", "launch-trailer", "--skip-volume", "--no-fail")
+	if !strings.Contains(trlNoFail, `"TRL001"`) {
+		t.Fatalf("trailer audit --no-fail expected TRL001: %s", trlNoFail)
 	}
 	rawDir := t.TempDir()
 	shotDir := filepath.Join(rawDir, "en", "shot_01")

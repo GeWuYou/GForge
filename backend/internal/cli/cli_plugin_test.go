@@ -67,12 +67,19 @@ printf '{"args":"%s","stdin":%s}\n' "$*" "${payload:-null}"
 	var stdout, stderr bytes.Buffer
 	rt := &cli.Runtime{
 		App:    application,
+		Paths:  application.Paths(),
 		Stdout: &stdout,
 		Stderr: &stderr,
 		Stdin:  bytes.NewBufferString(`{"action":"ping"}`),
 	}
 
-	err = cli.DispatchCommand(ctx, rt, []string{"wsdemo", "echo", "--workspace", "ws-demo", "--flag", "1"})
+	// Untrusted workspace plugin must be refused without executing.
+	if err := cli.DispatchCommand(ctx, rt, []string{"wsdemo", "echo", "--workspace", "ws-demo", "--flag", "1"}); err == nil {
+		t.Fatal("expected untrusted workspace plugin to be refused")
+	}
+
+	// Explicit --trust-workspace-plugins allows execution with workspace & stdin forwarding.
+	err = cli.DispatchCommand(ctx, rt, []string{"wsdemo", "echo", "--workspace", "ws-demo", "--trust-workspace-plugins", "--flag", "1"})
 	if err != nil {
 		t.Fatalf("DispatchCommand failed: %v (stderr=%q)", err, stderr.String())
 	}

@@ -39,15 +39,17 @@ type BuildInfo struct {
 
 // Config configures an App instance.
 type Config struct {
-	Build          BuildInfo
-	Paths          daemon.Paths
-	StudioBase     string // e.g. http://127.0.0.1:4173
-	Store          store.Store
-	Broker         *realtime.Broker
-	Watcher        *realtime.HybridWatcher
-	IPCClient      *daemon.Client
-	InDaemon       bool
-	RequestRestart func()
+	Build                 BuildInfo
+	Paths                 daemon.Paths
+	StudioBase            string // e.g. http://127.0.0.1:4173
+	Store                 store.Store
+	Broker                *realtime.Broker
+	Watcher               *realtime.HybridWatcher
+	IPCClient             *daemon.Client
+	InDaemon              bool
+	TrustWorkspacePlugins bool
+	AllowedWorkspaceRoots []string
+	RequestRestart        func()
 }
 
 type strictSlugLookupKey struct{}
@@ -65,16 +67,18 @@ func isStrictSlugLookup(ctx context.Context) bool {
 
 // App coordinates all GForge domain operations across CLI, MCP, and Studio HTTP surfaces.
 type App struct {
-	build          BuildInfo
-	paths          daemon.Paths
-	studioBase     string
-	store          store.Store
-	broker         *realtime.Broker
-	watcher        *realtime.HybridWatcher
-	observeCache   *observeCatalogCache
-	ipc            *daemon.Client
-	inDaemon       bool
-	requestRestart func()
+	build                 BuildInfo
+	paths                 daemon.Paths
+	studioBase            string
+	store                 store.Store
+	broker                *realtime.Broker
+	watcher               *realtime.HybridWatcher
+	observeCache          *observeCatalogCache
+	ipc                   *daemon.Client
+	inDaemon              bool
+	trustWorkspacePlugins bool
+	allowedRoots          []string
+	requestRestart        func()
 
 	updateFlightMu sync.Mutex
 	updateFlights  map[string]*updateFlight
@@ -100,17 +104,19 @@ func New(cfg Config) *App {
 		build.StartedAt = time.Now().UTC()
 	}
 	return &App{
-		build:          build,
-		paths:          cfg.Paths,
-		studioBase:     base,
-		store:          cfg.Store,
-		broker:         cfg.Broker,
-		watcher:        cfg.Watcher,
-		observeCache:   newObserveCatalogCache(defaultObserveCacheTTL, nil),
-		ipc:            ipc,
-		inDaemon:       cfg.InDaemon,
-		requestRestart: cfg.RequestRestart,
-		updateFlights:  make(map[string]*updateFlight),
+		build:                 build,
+		paths:                 cfg.Paths,
+		studioBase:            base,
+		store:                 cfg.Store,
+		broker:                cfg.Broker,
+		watcher:               cfg.Watcher,
+		observeCache:          newObserveCatalogCache(defaultObserveCacheTTL, nil),
+		ipc:                   ipc,
+		inDaemon:              cfg.InDaemon,
+		trustWorkspacePlugins: cfg.TrustWorkspacePlugins,
+		allowedRoots:          append([]string(nil), cfg.AllowedWorkspaceRoots...),
+		requestRestart:        cfg.RequestRestart,
+		updateFlights:         make(map[string]*updateFlight),
 	}
 }
 
@@ -264,21 +270,24 @@ type DoctorReport struct {
 
 // Doctor probes installed external tools and discovered gforge-* plugins.
 func (a *App) Doctor(ctx context.Context, workspaceSlugOrPath string) DoctorReport {
-	extraDirs := a.pluginDirsForWorkspace(ctx, workspaceSlugOrPath)
 	return DoctorReport{
 		Version:    a.build.Version,
 		GOOS:       runtime.GOOS,
 		GOARCH:     runtime.GOARCH,
 		CGOEnabled: false,
 		Tools:      adapters.ProbeTools(ctx),
-		Plugins:    plugin.Discover(ctx, extraDirs),
+		Plugins:    a.ListPlugins(ctx, workspaceSlugOrPath),
 		CheckedAt:  time.Now().UTC(),
 	}
 }
 
-// ListPlugins discovers external gforge-<name> plugins.
+// ListPlugins discovers external gforge-<name> plugins, enforcing workspace plugin trust policy.
 func (a *App) ListPlugins(ctx context.Context, workspaceSlugOrPath string) []plugin.Info {
-	return plugin.Discover(ctx, a.pluginDirsForWorkspace(ctx, workspaceSlugOrPath))
+	return plugin.DiscoverWithOptions(ctx, plugin.DiscoverOptions{
+		ExtraDirs:             a.pluginDirsForWorkspace(ctx, workspaceSlugOrPath),
+		TrustRegistryPath:     plugin.DefaultTrustRegistryPath(a.paths.StateDir),
+		TrustWorkspacePlugins: a.trustWorkspacePlugins || isTrustWorkspacePlugins(ctx),
+	})
 }
 
 func (a *App) pluginDirsForWorkspace(ctx context.Context, slugOrPath string) []string {
@@ -288,6 +297,9 @@ func (a *App) pluginDirsForWorkspace(ctx context.Context, slugOrPath string) []s
 	}
 	if ws, err := a.ResolveWorkspace(ctx, trimmed); err == nil {
 		return []string{filepath.Join(ws.Path, ".gforge", "plugins")}
+	}
+	if isStrictSlugLookup(ctx) {
+		return nil
 	}
 	if abs, err := filepath.Abs(trimmed); err == nil {
 		return []string{filepath.Join(abs, ".gforge", "plugins")}

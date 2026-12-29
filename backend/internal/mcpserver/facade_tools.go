@@ -24,85 +24,99 @@ var CoreFacadeToolNames = []string{
 }
 
 func coreFacadeTools(ro, rw *toolAnnotations) []toolDefinition {
+	objOut := map[string]any{"type": "object"}
+	s := func(d string) map[string]any { return strProp(d) }
 	return []toolDefinition{
 		{
 			Name:        "gf_context",
-			Description: "Compact workspace snapshot, active checkouts, review/preview store URIs, and counts.",
+			Description: "Workspace snapshot, checkouts, stores, counts.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":    strProp("Slug or path"),
-				"reviewStore":  strProp("Optional review store URI"),
-				"previewStore": strProp("Optional preview store URI"),
+				"workspace":    s("Slug/path"),
+				"reviewStore":  s("Review URI"),
+				"previewStore": s("Preview URI"),
 			}, []string{"workspace"}),
-			Annotations: ro,
+			OutputSchema: objOut,
+			Annotations:  ro,
 		},
 		{
 			Name:        "gf_inbox",
-			Description: "Query workspace review queue, summary counts, observed assets, or staged batches.",
+			Description: "Query reviews, summary, observed, or staged.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":   strProp("Slug or path"),
-				"mode":        strProp("reviews|summary|observed|staged"),
-				"domain":      strProp("Optional domain filter"),
-				"status":      strProp("pending|revise|approved|dropped"),
-				"changedOnly": boolProp("Changed vs git HEAD only"),
-				"failedOnly":  boolProp("Failing audit gates only"),
-				"limit":       intProp("Max items"),
-				"reviewStore": strProp("Optional review store URI"),
+				"workspace":   s("Slug/path"),
+				"mode":        s("reviews|summary|observed|staged"),
+				"domain":      s("Domain"),
+				"status":      s("pending|revise|approved|dropped"),
+				"q":           s("Search"),
+				"kind":        s("Kind"),
+				"preset":      s("all|changed|unreviewed|revise|failed|staged"),
+				"sort":        s("name|status|gate|updated|kind|domain"),
+				"order":       s("asc|desc"),
+				"refresh":     boolProp("Refresh"),
+				"changedOnly": boolProp("Changed"),
+				"failedOnly":  boolProp("Failed"),
+				"limit":       intProp("Limit"),
+				"reviewStore": s("Review URI"),
 			}, []string{"workspace"}),
-			Annotations: ro,
+			OutputSchema: objOut,
+			Annotations:  ro,
 		},
 		{
 			Name:        "gf_feedback",
-			Description: "Save single or batch human review verdicts to the active ReviewStore.",
+			Description: "Save single or batch review verdicts.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":     strProp("Slug or path"),
-				"domain":        strProp("Single item domain"),
-				"id":            strProp("Single item ID"),
-				"status":        strProp("pending|approved|revise|dropped"),
-				"notes":         strProp("Review notes"),
-				"contentSha256": strProp("Optional content hash"),
-				"reviewStore":   strProp("Optional review store URI"),
-				"items":         map[string]any{"type": "array", "items": map[string]any{"type": "object"}},
+				"workspace":     s("Slug/path"),
+				"domain":        s("Domain"),
+				"id":            s("ID"),
+				"status":        s("pending|approved|revise|dropped"),
+				"notes":         s("Notes"),
+				"contentSha256": s("SHA"),
+				"reviewStore":   s("Review URI"),
+				"items":         map[string]any{"type": "array", "items": objOut},
 			}, []string{"workspace"}),
-			Annotations: rw,
+			OutputSchema: objOut,
+			Annotations:  rw,
 		},
 		{
 			Name:        "gf_audit",
-			Description: "Run quantitative craft or acoustic gates for any asset domain.",
+			Description: "Run quantitative gates for a domain asset.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":     strProp("Slug or path"),
-				"domain":        strProp("palette|uichrome|sprite|audio|portrait|vfx|trailer"),
-				"id":            strProp("Target asset ID"),
-				"checkDarkHalo": boolProp("Sprite S5 dark halo check"),
-				"walkRow":       intProp("Sprite walk row index"),
+				"workspace":     s("Slug/path"),
+				"domain":        s("palette|uichrome|sprite|audio|portrait|vfx|trailer"),
+				"id":            s("ID"),
+				"checkDarkHalo": boolProp("S5"),
+				"walkRow":       intProp("Row"),
 			}, []string{"workspace", "domain", "id"}),
-			Annotations: ro,
+			OutputSchema: objOut,
+			Annotations:  ro,
 		},
 		{
 			Name:        "gf_deliver",
-			Description: "Stage candidate preview files into BlobStore or create a clickable Studio delivery link.",
+			Description: "Stage files or create Studio delivery link.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":    strProp("Slug or path"),
-				"action":       strProp("deliver|stage"),
-				"domain":       strProp("Asset domain"),
-				"targetId":     strProp("Target asset ID (deliver)"),
-				"title":        strProp("Title"),
-				"summary":      strProp("Summary"),
+				"workspace":    s("Slug/path"),
+				"action":       s("deliver|stage"),
+				"domain":       s("Domain"),
+				"targetId":     s("Target"),
+				"title":        s("Title"),
+				"summary":      s("Summary"),
 				"files":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-				"mode":         strProp("copy|ref (stage)"),
-				"origin":       strProp("Origin label (stage)"),
-				"previewStore": strProp("Optional preview store URI"),
+				"mode":         s("copy|ref"),
+				"origin":       s("Origin"),
+				"previewStore": s("Preview URI"),
 			}, []string{"workspace"}),
-			Annotations: rw,
+			OutputSchema: objOut,
+			Annotations:  rw,
 		},
 		{
 			Name:        "gf_schema",
-			Description: "Inspect GForge CLI commands, pluggable store URIs, JSON schemas, or external tool doctor.",
+			Description: "Inspect CLI, stores, schemas, or doctor.",
 			InputSchema: objSchema(map[string]any{
-				"topic":     strProp("cli|stores|schemas|doctor"),
-				"name":      strProp("Optional schema filename"),
-				"workspace": strProp("Optional workspace for doctor"),
+				"topic":     s("cli|stores|schemas|doctor"),
+				"name":      s("Schema"),
+				"workspace": s("Workspace"),
 			}, nil),
-			Annotations: ro,
+			OutputSchema: objOut,
+			Annotations:  ro,
 		},
 	}
 }
@@ -132,6 +146,12 @@ func (s *Server) toolFacadeInbox(ctx context.Context, rawArgs json.RawMessage) t
 		Mode        string `json:"mode"`
 		Domain      string `json:"domain"`
 		Status      string `json:"status"`
+		Q           string `json:"q"`
+		Kind        string `json:"kind"`
+		Preset      string `json:"preset"`
+		Sort        string `json:"sort"`
+		Order       string `json:"order"`
+		Refresh     bool   `json:"refresh"`
 		ChangedOnly bool   `json:"changedOnly"`
 		FailedOnly  bool   `json:"failedOnly"`
 		Limit       int    `json:"limit"`
@@ -144,29 +164,48 @@ func (s *Server) toolFacadeInbox(ctx context.Context, rawArgs json.RawMessage) t
 	if mode == "" {
 		mode = "reviews"
 	}
+	pageSize := a.Limit
+	if pageSize <= 0 {
+		pageSize = 50
+	}
+	if pageSize > 200 {
+		pageSize = 200
+	}
+	queryOpts := app.ListQueryOptions{
+		Query:    a.Q,
+		Kind:     a.Kind,
+		Preset:   a.Preset,
+		Sort:     a.Sort,
+		Order:    a.Order,
+		Page:     1,
+		PageSize: pageSize,
+		Refresh:  a.Refresh,
+	}
 	switch mode {
 	case "summary":
 		return resultOrErr(s.app.GetWorkspaceReviewSummary(ctx, a.Workspace, a.ReviewStore))
 	case "observed":
-		return resultOrErr(s.app.ListObservedAssets(ctx, a.Workspace, a.Domain, a.ReviewStore))
+		return resultOrErr(s.app.ListObservedAssetsPage(ctx, a.Workspace, app.ObservedListOptions{
+			Domain:           a.Domain,
+			ReviewStoreURI:   a.ReviewStore,
+			ListQueryOptions: queryOpts,
+		}))
 	case "staged":
-		res, err := s.app.ListStagedBatches(ctx, a.Workspace, a.Domain, a.Limit)
+		res, err := s.app.ListStagedBatches(ctx, a.Workspace, a.Domain, pageSize)
 		return wrapKeyOrErr("batches", res, err)
 	case "reviews":
-		res, err := s.app.ListWorkspaceReviewsWithOptions(ctx, a.Workspace, app.ReviewListOptions{
-			Domain:         a.Domain,
-			Status:         a.Status,
-			ChangedOnly:    a.ChangedOnly,
-			FailedOnly:     a.FailedOnly,
-			ReviewStoreURI: a.ReviewStore,
+		page, err := s.app.ListWorkspaceReviewsPage(ctx, a.Workspace, app.ReviewListOptions{
+			Domain:           a.Domain,
+			Status:           a.Status,
+			ChangedOnly:      a.ChangedOnly,
+			FailedOnly:       a.FailedOnly,
+			ReviewStoreURI:   a.ReviewStore,
+			ListQueryOptions: queryOpts,
 		})
 		if err != nil {
 			return errResult(err)
 		}
-		if a.Limit > 0 && len(res) > a.Limit {
-			res = res[:a.Limit]
-		}
-		return okResult(map[string]any{"reviews": res})
+		return okResult(page)
 	default:
 		return errResult(fmt.Errorf("unsupported gf_inbox mode %q (expected: reviews|summary|observed|staged)", a.Mode))
 	}

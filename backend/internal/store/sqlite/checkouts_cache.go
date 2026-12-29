@@ -38,14 +38,22 @@ func (s *Store) UpsertProjectCheckout(ctx context.Context, rec store.ProjectChec
 		}
 	}
 
+	// Clear any conflicting row that previously owned the same physical path under a different key.
+	if _, err := tx.ExecContext(
+		ctx,
+		`DELETE FROM project_checkouts WHERE path = ? AND NOT (project_id = ? AND checkout_id = ?);`,
+		rec.Path, rec.ProjectID, rec.CheckoutID,
+	); err != nil {
+		return store.ProjectCheckoutRecord{}, fmt.Errorf("clear conflicting checkout path: %w", err)
+	}
+
 	const query = `
 INSERT INTO project_checkouts
 	(project_id, checkout_id, label, path, branch, is_active, is_primary, review_store_uri, preview_store_uri, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(path) DO UPDATE SET
-	project_id = excluded.project_id,
-	checkout_id = excluded.checkout_id,
+ON CONFLICT(project_id, checkout_id) DO UPDATE SET
 	label = excluded.label,
+	path = excluded.path,
 	branch = excluded.branch,
 	is_active = excluded.is_active,
 	is_primary = excluded.is_primary,

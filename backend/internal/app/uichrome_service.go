@@ -178,18 +178,25 @@ func (a *App) ExportUIChrome(ctx context.Context, slugOrPath, id string, in Expo
 	if len(targets) == 0 {
 		targets = []string{uichrome.TargetAll}
 	}
-	ramp := resolveChromeRamp(ws.Path, spec)
-	compiled, err := uichrome.CompileExports(spec, ramp, targets)
-	if err != nil {
-		return ExportUIChromeResult{}, err
-	}
+	cfg, cfgErr := workspace.LoadConfig(ws.Path)
 	outDir := strings.TrimSpace(in.OutDir)
 	if outDir == "" {
-		if cfg, cfgErr := workspace.LoadConfig(ws.Path); cfgErr == nil && strings.TrimSpace(cfg.Paths.Exports) != "" {
+		if cfgErr == nil && strings.TrimSpace(cfg.Paths.Exports) != "" {
 			outDir = filepath.Join(cfg.Paths.Exports, "ui-chrome")
 		} else {
 			outDir = filepath.Join("exports", "ui-chrome")
 		}
+	}
+	godotResRoot := ""
+	if cfgErr == nil {
+		godotResRoot = cfg.Project.GodotResRoot
+	}
+	ramp := resolveChromeRamp(ws.Path, spec)
+	compiled, err := uichrome.CompileExportsWithOptions(spec, ramp, targets, uichrome.ExportOptions{
+		GodotResPrefix: computeGodotResPrefix(ws.Path, godotResRoot, outDir),
+	})
+	if err != nil {
+		return ExportUIChromeResult{}, err
 	}
 	written, provPath, err := workspace.WriteUIChromeExports(ws.Path, outDir, compiled)
 	if err != nil {
@@ -295,4 +302,27 @@ func ValidateUIChromeTarget(target string) error {
 	default:
 		return domain.InvalidInputError("unsupported ui-chrome export target: "+target, nil)
 	}
+}
+
+func computeGodotResPrefix(wsRoot, godotResRoot, outDir string) string {
+	relOut := strings.TrimSpace(outDir)
+	if filepath.IsAbs(relOut) {
+		if r, err := filepath.Rel(wsRoot, relOut); err == nil && !strings.HasPrefix(r, "..") {
+			relOut = r
+		}
+	}
+	relOut = strings.Trim(filepath.ToSlash(filepath.Clean(relOut)), "/")
+	if relOut == "." {
+		relOut = ""
+	}
+	resRoot := strings.Trim(filepath.ToSlash(strings.TrimSpace(godotResRoot)), "/")
+	if resRoot != "" && resRoot != "." {
+		if relOut == resRoot {
+			return ""
+		}
+		if strings.HasPrefix(relOut, resRoot+"/") {
+			return strings.TrimPrefix(relOut, resRoot+"/")
+		}
+	}
+	return relOut
 }

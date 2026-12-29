@@ -38,6 +38,11 @@ func Start(ctx context.Context, opts StartOptions) (State, error) {
 	opts = normalizeStartOptions(opts)
 	client := opts.Client
 
+	unlock, lockErr := AcquireLock(daemonStartLockPath(opts.Paths), false)
+	if lockErr == nil {
+		defer unlock()
+	}
+
 	if existing, ok := probeHealthyState(ctx, client, opts.Paths.StateFile); ok {
 		return existing, nil
 	}
@@ -188,9 +193,9 @@ func checkReadyOnce(ctx context.Context, client *Client, opts StartOptions, chil
 	}, true
 }
 
-// Stop gracefully terminates the daemon recorded in paths.StateFile, waits up to 5s for exit,
-// and removes daemon.json. Returns (true, nil) if a running daemon was stopped, or (false, nil)
-// if none was running.
+// Stop gracefully terminates the daemon recorded in paths.StateFile, verifying GForge identity
+// via /api/v1/health before signaling, preferring graceful POST /api/v1/daemon/shutdown (Windows-safe),
+// waiting up to 5s for exit, and cleaning up daemon.json only if its PID matches.
 func Stop(ctx context.Context, paths Paths) (bool, error) {
 	paths = ensurePaths(paths)
 	st, err := LoadState(paths.StateFile)
@@ -202,31 +207,67 @@ func Stop(ctx context.Context, paths Paths) (bool, error) {
 		return false, nil
 	}
 	if !IsProcessAlive(st.PID) {
-		_ = RemoveState(paths.StateFile)
+		_ = RemoveStateIfPID(paths.StateFile, st.PID)
 		return false, nil
 	}
+
+	client := NewClient()
+	health, healthErr := client.HealthDetails(ctx, st.URL)
+	if healthErr != nil || !strings.EqualFold(strings.TrimSpace(health.Status), "ok") {
+		return false, fmt.Errorf("refusing to signal pid %d: %s failed GForge health identity check (%w)", st.PID, st.URL, healthErr)
+	}
+
+	gracefulSent := client.Shutdown(ctx, st.URL) == nil
+	if gracefulSent {
+		if waitForPIDExit(ctx, st.PID, 2*time.Second) {
+			_ = RemoveStateIfPID(paths.StateFile, st.PID)
+			return true, nil
+		}
+	}
+
 	if err := TerminateProcess(st.PID); err != nil {
+		if !IsProcessAlive(st.PID) {
+			_ = RemoveStateIfPID(paths.StateFile, st.PID)
+			return true, nil
+		}
 		return false, fmt.Errorf("terminate daemon pid %d: %w", st.PID, err)
 	}
 
-	deadline := time.Now().Add(defaultStopTimeout)
-	ticker := time.NewTicker(lifecyclePollInterval)
-	defer ticker.Stop()
-
-	for IsProcessAlive(st.PID) {
-		if time.Now().After(deadline) {
-			return false, fmt.Errorf("daemon pid %d did not exit within %s", st.PID, defaultStopTimeout)
-		}
-		select {
-		case <-ctx.Done():
+	if !waitForPIDExit(ctx, st.PID, defaultStopTimeout) {
+		if ctx.Err() != nil {
 			return false, ctx.Err()
-		case <-ticker.C:
 		}
+		return false, fmt.Errorf("daemon pid %d did not exit within %s", st.PID, defaultStopTimeout)
 	}
-	if err := RemoveState(paths.StateFile); err != nil {
+	if err := RemoveStateIfPID(paths.StateFile, st.PID); err != nil {
 		return true, err
 	}
 	return true, nil
+}
+
+func waitForPIDExit(ctx context.Context, pid int, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	ticker := time.NewTicker(lifecyclePollInterval)
+	defer ticker.Stop()
+
+	for IsProcessAlive(pid) {
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+	return true
+}
+
+func daemonStartLockPath(paths Paths) string {
+	if strings.TrimSpace(paths.LockFile) != "" {
+		return paths.LockFile + ".start"
+	}
+	return filepath.Join(paths.StateDir, "daemon.start.lock")
 }
 
 // InspectStatus reads daemon.json, verifies process liveness and /api/v1/health,

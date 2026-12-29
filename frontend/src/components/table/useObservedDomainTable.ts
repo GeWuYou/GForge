@@ -10,9 +10,11 @@ import {
   batchSaveAssetFeedback,
   listObservedAssets,
   listStagedBatches,
+  listWorkspaceReviews,
   saveAssetFeedback,
   type AssetDomain,
   type FeedbackStatus,
+  type ReviewItem,
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
@@ -20,6 +22,7 @@ import { useI18n } from '@/locales'
 import type { AssetTableServerMode } from './AssetDataTable'
 import {
   createInitialTableQuery,
+  filterAndSortRows,
   mergeTableQuery,
   observedAssetsToRows,
   stagedBatchesToRows,
@@ -91,6 +94,14 @@ export function useObservedDomainTable(
     placeholderData: keepPreviousData,
   })
 
+  const stagedReviewsQuery = useQuery({
+    queryKey: ['reviews', slug, domain, 'staged'],
+    queryFn: ({ signal }) =>
+      listWorkspaceReviews(slug, { domain, preset: 'staged', pageSize: 500 }, signal),
+    enabled: Boolean(slug) && enabled && isStagedPreset,
+    placeholderData: keepPreviousData,
+  })
+
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['observed', slug] })
     void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
@@ -145,15 +156,53 @@ export function useObservedDomainTable(
     setQuery((prev) => mergeTableQuery(prev, patch))
   }, [])
 
+  const stagedFilteredRows = useMemo(() => {
+    if (!isStagedPreset) return []
+    const reviewMap = new Map<string, ReviewItem>()
+    for (const item of stagedReviewsQuery.data?.reviews ?? []) {
+      reviewMap.set(item.targetId, item)
+    }
+    const allStaged = stagedBatchesToRows(slug, stagedQuery.data?.batches ?? [], reviewMap)
+    return filterAndSortRows(allStaged, {
+      search: query.search,
+      preset: 'all',
+      domainFilter: domain,
+      kindFilter: query.kindFilter,
+      sortKey: query.sortKey,
+      sortOrder: query.sortOrder,
+    })
+  }, [
+    slug,
+    domain,
+    isStagedPreset,
+    stagedQuery.data?.batches,
+    stagedReviewsQuery.data?.reviews,
+    query.search,
+    query.kindFilter,
+    query.sortKey,
+    query.sortOrder,
+  ])
+
   const rows = useMemo(() => {
     if (isStagedPreset) {
-      return stagedBatchesToRows(slug, stagedQuery.data?.batches ?? [])
+      const pageSize = Math.max(1, query.pageSize)
+      const totalPages = Math.max(1, Math.ceil(stagedFilteredRows.length / pageSize))
+      const safePage = Math.min(Math.max(1, query.page), totalPages)
+      const start = (safePage - 1) * pageSize
+      return stagedFilteredRows.slice(start, start + pageSize)
     }
     return observedAssetsToRows(slug, observedQuery.data?.assets ?? [])
-  }, [slug, isStagedPreset, observedQuery.data?.assets, stagedQuery.data?.batches])
+  }, [
+    slug,
+    isStagedPreset,
+    stagedFilteredRows,
+    query.page,
+    query.pageSize,
+    observedQuery.data?.assets,
+  ])
 
   const total = isStagedPreset
-    ? rows.length
+    ? stagedFilteredRows.length
     : (observedQuery.data?.total ?? observedQuery.data?.assets.length ?? contextObservedCount)
 
   const observedCount =
@@ -166,7 +215,7 @@ export function useObservedDomainTable(
       query,
       total,
       presetCounts: observedQuery.data?.presetCounts,
-      fetching: observedQuery.isFetching || stagedQuery.isFetching,
+      fetching: observedQuery.isFetching || stagedQuery.isFetching || stagedReviewsQuery.isFetching,
       onQueryChange: handleQueryChange,
     }),
     [
@@ -175,6 +224,7 @@ export function useObservedDomainTable(
       observedQuery.data?.presetCounts,
       observedQuery.isFetching,
       stagedQuery.isFetching,
+      stagedReviewsQuery.isFetching,
       handleQueryChange,
     ],
   )
@@ -205,7 +255,10 @@ export function useObservedDomainTable(
     error: isStagedPreset ? stagedQuery.error : observedQuery.error,
     refetch: () => {
       void observedQuery.refetch()
-      if (isStagedPreset) void stagedQuery.refetch()
+      if (isStagedPreset) {
+        void stagedQuery.refetch()
+        void stagedReviewsQuery.refetch()
+      }
     },
     onUpdateRow,
     onBatchUpdate,

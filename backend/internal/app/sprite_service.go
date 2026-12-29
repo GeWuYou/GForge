@@ -184,6 +184,15 @@ func (a *App) ImportSprite(ctx context.Context, slugOrPath string, in ImportSpri
 	if id == "" {
 		return SpriteDetail{}, domain.InvalidInputError("valid sprite id is required", nil)
 	}
+	for _, p := range []*string{&in.Path, &in.BlackPath, &in.WhitePath} {
+		if strings.TrimSpace(*p) != "" {
+			safe, pErr := jailPathForContext(ctx, ws.Path, *p)
+			if pErr != nil {
+				return SpriteDetail{}, pErr
+			}
+			*p = safe
+		}
+	}
 
 	outImg, meta, err := executeSpriteImport(ws.Path, mode, in)
 	if err != nil {

@@ -58,9 +58,9 @@ func (rt *Runtime) runPortraitList(ctx context.Context, args []string) error {
 func (rt *Runtime) runPortraitShow(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("portrait show", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("portrait show requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "portrait show requires <id>")
+	if err != nil {
+		return err
 	}
 	detail, err := rt.App.GetPortrait(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -98,9 +98,9 @@ func (rt *Runtime) runPortraitSave(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("portrait save", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	idFlag := fs.String("id", "", "optional portrait ID override")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("portrait save requires <portrait_rig.json>")
+	pos, err := requirePositionals(fs, args, 1, "portrait save requires <portrait_rig.json>")
+	if err != nil {
+		return err
 	}
 	raw, err := os.ReadFile(pos[0]) //nolint:gosec // G304: explicit CLI file path argument
 	if err != nil {
@@ -131,27 +131,15 @@ func (rt *Runtime) runPortraitAudit(ctx context.Context, args []string) error {
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	phasesFlag := fs.Int("phases", portrait.DefaultPhases, "phase samples across [0,1)")
 	gridFlag := fs.Int("grid", portrait.DefaultGrid, "mesh subdivision grid resolution")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("portrait audit requires <id-or-portrait-rig.json>")
+	noFailFlag := fs.Bool("no-fail", false, "exit 0 even when audit gates fail")
+	pos, err := requirePositionals(fs, args, 1, "portrait audit requires <id-or-portrait-rig.json>")
+	if err != nil {
+		return err
 	}
 
 	target := pos[0]
 	if info, statErr := os.Stat(target); statErr == nil && !info.IsDir() {
-		raw, rErr := os.ReadFile(target) //nolint:gosec // G304: explicit standalone CLI file path
-		if rErr != nil {
-			return rErr
-		}
-		report, aErr := portrait.AuditRawJSON(raw, *phasesFlag, *gridFlag)
-		if aErr != nil {
-			return aErr
-		}
-		if *jsonFlag {
-			return writeJSON(rt.Stdout, report)
-		}
-		_, err = fmt.Fprintf(rt.Stdout, "Standalone Portrait Audit %s: passed=%v (layers=%d, phases=%d, grid=%d)\n",
-			target, report.Passed, report.LayerCount, report.Phases, report.Grid)
-		return err
+		return rt.runStandalonePortraitAudit(target, *phasesFlag, *gridFlag, *jsonFlag, *noFailFlag)
 	}
 
 	report, err := rt.App.AuditPortrait(ctx, defaultWorkspaceArg(*wsFlag), target, *phasesFlag, *gridFlag)
@@ -159,9 +147,36 @@ func (rt *Runtime) runPortraitAudit(ctx context.Context, args []string) error {
 		return err
 	}
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+		return auditExitError(report.Passed, *noFailFlag, "portrait")
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Portrait Audit %s: passed=%v (layers=%d, phases=%d, grid=%d)\n",
-		target, report.Passed, report.LayerCount, report.Phases, report.Grid)
-	return err
+	if _, err := fmt.Fprintf(rt.Stdout, "Portrait Audit %s: passed=%v (layers=%d, phases=%d, grid=%d)\n",
+		target, report.Passed, report.LayerCount, report.Phases, report.Grid); err != nil {
+		return err
+	}
+	return auditExitError(report.Passed, *noFailFlag, "portrait")
+}
+
+func (rt *Runtime) runStandalonePortraitAudit(target string, phases, grid int, jsonOut, noFail bool) error {
+	raw, err := os.ReadFile(target) //nolint:gosec // G304: explicit standalone CLI file path
+	if err != nil {
+		return err
+	}
+	report, err := portrait.AuditRawJSON(raw, phases, grid)
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+		return auditExitError(report.Passed, noFail, "portrait")
+	}
+	if _, err := fmt.Fprintf(rt.Stdout, "Standalone Portrait Audit %s: passed=%v (layers=%d, phases=%d, grid=%d)\n",
+		target, report.Passed, report.LayerCount, report.Phases, report.Grid); err != nil {
+		return err
+	}
+	return auditExitError(report.Passed, noFail, "portrait")
 }

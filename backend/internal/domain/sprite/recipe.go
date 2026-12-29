@@ -9,21 +9,35 @@ import (
 	"image"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 type recipeRunner struct {
+	jailRoot    string
 	baseDir     string
 	outDir      string
 	currentPNG  string
 	currentMeta string
 }
 
-// RunRecipe executes a declarative schema-1 JSON post-processing recipe sequentially.
+// RunRecipe executes a declarative schema-1 JSON post-processing recipe sequentially,
+// jailing all input and output paths inside the detected workspace root (or recipe directory).
 func RunRecipe(recipePath, inputOverride, outputDir string) (RecipeResult, error) {
 	absRecipe, err := filepath.Abs(recipePath)
 	if err != nil {
 		return RecipeResult{}, fmt.Errorf("resolve recipe path: %w", err)
+	}
+	return RunRecipeInRoot(findRecipeJailRoot(filepath.Dir(absRecipe)), absRecipe, inputOverride, outputDir)
+}
+
+// RunRecipeInRoot executes a recipe with all input and output paths strictly jailed inside jailRoot.
+func RunRecipeInRoot(jailRoot, recipePath, inputOverride, outputDir string) (RecipeResult, error) {
+	absRoot, err := filepath.Abs(jailRoot)
+	if err != nil {
+		return RecipeResult{}, fmt.Errorf("resolve jail root: %w", err)
+	}
+	absRecipe, err := resolveJailedRecipePath(absRoot, recipePath)
+	if err != nil {
+		return RecipeResult{}, fmt.Errorf("recipe path outside workspace root: %w", err)
 	}
 	raw, err := readFileClean(absRecipe)
 	if err != nil {
@@ -40,7 +54,11 @@ func RunRecipe(recipePath, inputOverride, outputDir string) (RecipeResult, error
 	baseDir := filepath.Dir(absRecipe)
 	outDir := baseDir
 	if outputDir != "" {
-		outDir, err = filepath.Abs(outputDir)
+		rawOut := outputDir
+		if !filepath.IsAbs(rawOut) {
+			rawOut = filepath.Join(baseDir, rawOut)
+		}
+		outDir, err = resolveJailedRecipePath(absRoot, rawOut)
 		if err != nil {
 			return RecipeResult{}, fmt.Errorf("resolve output dir: %w", err)
 		}
@@ -49,9 +67,13 @@ func RunRecipe(recipePath, inputOverride, outputDir string) (RecipeResult, error
 		return RecipeResult{}, fmt.Errorf("create output dir: %w", err)
 	}
 
-	runner := &recipeRunner{baseDir: baseDir, outDir: outDir}
+	runner := &recipeRunner{jailRoot: absRoot, baseDir: baseDir, outDir: outDir}
 	if inputOverride != "" {
-		absIn, err := filepath.Abs(inputOverride)
+		rawIn := inputOverride
+		if !filepath.IsAbs(rawIn) {
+			rawIn = filepath.Join(baseDir, rawIn)
+		}
+		absIn, err := resolveJailedRecipePath(absRoot, rawIn)
 		if err != nil {
 			return RecipeResult{}, fmt.Errorf("resolve input override: %w", err)
 		}
@@ -103,7 +125,10 @@ func (r *recipeRunner) stepChromaKey(idx int, step RecipeStep) (RecipeReceipt, e
 	if err != nil {
 		return RecipeReceipt{}, err
 	}
-	dst := r.resolveOut(step.Output, fmt.Sprintf("step_%d_keyed.png", idx))
+	dst, err := r.resolveOut(step.Output, fmt.Sprintf("step_%d_keyed.png", idx))
+	if err != nil {
+		return RecipeReceipt{}, err
+	}
 	img, err := readPNGFile(src)
 	if err != nil {
 		return RecipeReceipt{}, err
@@ -137,7 +162,10 @@ func (r *recipeRunner) stepDoubleBgMatte(idx int, step RecipeStep) (RecipeReceip
 	if err != nil {
 		return RecipeReceipt{}, err
 	}
-	dst := r.resolveOut(step.Output, fmt.Sprintf("step_%d_matted.png", idx))
+	dst, err := r.resolveOut(step.Output, fmt.Sprintf("step_%d_matted.png", idx))
+	if err != nil {
+		return RecipeReceipt{}, err
+	}
 	blackImg, err := readPNGFile(blackP)
 	if err != nil {
 		return RecipeReceipt{}, err
@@ -175,8 +203,14 @@ func (r *recipeRunner) stepSpritesheet(idx int, step RecipeStep) (RecipeReceipt,
 	if err != nil {
 		return RecipeReceipt{}, err
 	}
-	dst := r.resolveOut(step.Output, fmt.Sprintf("step_%d_sheet.png", idx))
-	dstMeta := r.resolveOut(step.Meta, withSheetSuffix(dst))
+	dst, err := r.resolveOut(step.Output, fmt.Sprintf("step_%d_sheet.png", idx))
+	if err != nil {
+		return RecipeReceipt{}, err
+	}
+	dstMeta, err := r.resolveOut(step.Meta, withSheetSuffix(dst))
+	if err != nil {
+		return RecipeReceipt{}, err
+	}
 	img, err := readPNGFile(src)
 	if err != nil {
 		return RecipeReceipt{}, err
@@ -228,8 +262,14 @@ func (r *recipeRunner) stepSpliceRow(idx int, step RecipeStep) (RecipeReceipt, e
 	if err != nil {
 		return RecipeReceipt{}, err
 	}
-	dst := r.resolveOut(step.Output, fmt.Sprintf("step_%d_spliced.png", idx))
-	dstMeta := r.resolveOut(step.Meta, withSheetSuffix(dst))
+	dst, err := r.resolveOut(step.Output, fmt.Sprintf("step_%d_spliced.png", idx))
+	if err != nil {
+		return RecipeReceipt{}, err
+	}
+	dstMeta, err := r.resolveOut(step.Meta, withSheetSuffix(dst))
+	if err != nil {
+		return RecipeReceipt{}, err
+	}
 
 	opts := DefaultSpliceRowOptions()
 	opts.RowIndex = derefInt(step.RowIndex, 1)
@@ -267,8 +307,14 @@ func (r *recipeRunner) stepMirrorRow(idx int, step RecipeStep) (RecipeReceipt, e
 	if err != nil {
 		return RecipeReceipt{}, err
 	}
-	dst := r.resolveOut(step.Output, fmt.Sprintf("step_%d_mirrored.png", idx))
-	dstMeta := r.resolveOut(step.OutMeta, withSheetSuffix(dst))
+	dst, err := r.resolveOut(step.Output, fmt.Sprintf("step_%d_mirrored.png", idx))
+	if err != nil {
+		return RecipeReceipt{}, err
+	}
+	dstMeta, err := r.resolveOut(step.OutMeta, withSheetSuffix(dst))
+	if err != nil {
+		return RecipeReceipt{}, err
+	}
 
 	opts := MirrorRowOptions{
 		SourceRow:  *step.SourceRow,
@@ -381,103 +427,27 @@ func (r *recipeRunner) stepAuditLayers(idx int, step RecipeStep) (RecipeReceipt,
 func (r *recipeRunner) resolveIn(rawP, fallback string) (string, error) {
 	if rawP != "" {
 		if filepath.IsAbs(rawP) {
-			return filepath.Clean(rawP), nil
+			return resolveJailedRecipePath(r.jailRoot, rawP)
 		}
 		candOut := filepath.Join(r.outDir, rawP)
 		if _, err := os.Stat(candOut); err == nil {
-			return candOut, nil
+			return resolveJailedRecipePath(r.jailRoot, candOut)
 		}
-		return filepath.Join(r.baseDir, rawP), nil
+		return resolveJailedRecipePath(r.jailRoot, filepath.Join(r.baseDir, rawP))
 	}
 	if fallback != "" {
-		return fallback, nil
+		return resolveJailedRecipePath(r.jailRoot, fallback)
 	}
 	return "", fmt.Errorf("missing input path for recipe step")
 }
 
-func (r *recipeRunner) resolveOut(rawP, defaultName string) string {
+func (r *recipeRunner) resolveOut(rawP, defaultName string) (string, error) {
 	target := rawP
 	if target == "" {
 		target = defaultName
 	}
-	if filepath.IsAbs(target) {
-		return filepath.Clean(target)
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(r.outDir, target)
 	}
-	return filepath.Join(r.outDir, target)
-}
-
-func withSheetSuffix(p string) string {
-	ext := filepath.Ext(p)
-	return strings.TrimSuffix(p, ext) + ".sheet.json"
-}
-
-func readFileClean(path string) ([]byte, error) {
-	return os.ReadFile(filepath.Clean(path)) //nolint:gosec // Recipe runner reads user-specified local asset paths.
-}
-
-func readPNGFile(path string) (*image.NRGBA, error) {
-	raw, err := readFileClean(path)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", path, err)
-	}
-	return DecodePNG(raw)
-}
-
-func writeFileSafe(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return fmt.Errorf("mkdir %s: %w", filepath.Dir(path), err)
-	}
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	return nil
-}
-
-func writePNGFile(path string, img image.Image) error {
-	data, err := EncodePNG(img)
-	if err != nil {
-		return err
-	}
-	return writeFileSafe(path, data)
-}
-
-func readMetaFile(path string) (SheetMeta, error) {
-	raw, err := readFileClean(path)
-	if err != nil {
-		return SheetMeta{}, fmt.Errorf("read meta %s: %w", path, err)
-	}
-	var meta SheetMeta
-	if err := json.Unmarshal(raw, &meta); err != nil {
-		return SheetMeta{}, fmt.Errorf("parse meta %s: %w", path, err)
-	}
-	return meta, nil
-}
-
-func writeMetaFile(path string, meta SheetMeta) error {
-	raw, err := json.MarshalIndent(meta, "", "  ")
-	if err != nil {
-		return fmt.Errorf("marshal meta: %w", err)
-	}
-	return writeFileSafe(path, append(raw, '\n'))
-}
-
-func derefFloat(p *float64, fallback float64) float64 {
-	if p != nil {
-		return *p
-	}
-	return fallback
-}
-
-func derefInt(p *int, fallback int) int {
-	if p != nil {
-		return *p
-	}
-	return fallback
-}
-
-func defaultStr(s, fallback string) string {
-	if s != "" {
-		return s
-	}
-	return fallback
+	return resolveJailedRecipePath(r.jailRoot, target)
 }

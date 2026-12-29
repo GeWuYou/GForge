@@ -249,7 +249,7 @@ export const en = {
     compareBaseline: 'Baseline',
     saveSnap1: 'Save 1',
     saveSnap2: 'Save 2',
-    toggleAbHint: 'Tab: A/B',
+    toggleAbHint: '\\ / Q: A/B',
     holdBaseline: 'Hold C: Baseline',
     baselinePinned: 'Baseline Locked',
     dioramaTitle: 'Interactive Diorama & 9-Slice HUD Preview',

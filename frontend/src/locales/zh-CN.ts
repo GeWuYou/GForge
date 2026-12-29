@@ -246,7 +246,7 @@ export const zhCN: LocaleMessages = {
     compareBaseline: '磁盘基线',
     saveSnap1: '存为 1',
     saveSnap2: '存为 2',
-    toggleAbHint: 'Tab：切换 A/B',
+    toggleAbHint: '\\ / Q：切换 A/B',
     holdBaseline: '按住 C：对比基线',
     baselinePinned: '已锁定基线',
     dioramaTitle: '交互场景微缩模型与九宫格 HUD 预览',

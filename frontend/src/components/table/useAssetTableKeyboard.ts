@@ -35,7 +35,16 @@ export function useAssetTableKeyboard(state: AssetTableKeyboardState): void {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const s = stateRef.current
-      if (s.compareOpen || isEditableElement(e.target)) return
+      if (
+        s.compareOpen ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        isEditableElement(e.target) ||
+        Boolean(document.querySelector('[role="dialog"]'))
+      ) {
+        return
+      }
       const key = e.key.toLowerCase()
       if (e.key === '[' && s.safePage > 1) {
         e.preventDefault()

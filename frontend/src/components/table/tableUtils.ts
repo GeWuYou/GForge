@@ -181,11 +181,13 @@ export function observedAssetsToRows(
 export function stagedBatchesToRows(
   slug: string,
   batches: readonly StagedBatch[],
+  reviewsByTarget?: ReadonlyMap<string, ReviewItem>,
 ): AssetTableRow[] {
   const rows: AssetTableRow[] = []
   for (const batch of batches) {
     for (const item of batch.items) {
-      const targetId = `staged:${batch.id}:${item.id}`
+      const targetId = item.id.startsWith('staged:') ? item.id : `staged:${batch.id}:${item.id}`
+      const saved = reviewsByTarget?.get(targetId) ?? reviewsByTarget?.get(item.id)
       rows.push({
         rowKey: `${batch.domain}:${targetId}`,
         domain: batch.domain,
@@ -193,16 +195,17 @@ export function stagedBatchesToRows(
         name: item.name,
         relPath: item.relPath || `${batch.origin}/${item.name}`,
         kind: `staged:${item.mode}`,
-        status: 'pending',
-        notes: batch.title,
-        auditPassed: true,
-        failCount: 0,
-        gitStatus: 'untracked',
-        origin: 'staged',
+        status: saved?.status ?? 'pending',
+        notes: saved ? (saved.notes ?? '') : batch.title,
+        auditPassed: saved?.auditPassed ?? true,
+        failCount: saved?.failCount ?? 0,
+        gitStatus: saved?.gitStatus ?? 'untracked',
+        stale: saved?.stale,
+        origin: batch.origin || 'staged',
         contentSha256: item.sha256,
         previewUrl: item.previewUrl,
         mimeType: item.mimeType,
-        updatedAt: batch.createdAt,
+        updatedAt: saved?.updatedAt ?? batch.createdAt,
         labHref: buildLabHrefForRow(slug, batch.domain, targetId),
       })
     }

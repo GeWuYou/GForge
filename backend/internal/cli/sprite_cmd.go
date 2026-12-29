@@ -76,9 +76,9 @@ func (rt *Runtime) runSpriteList(ctx context.Context, args []string) error {
 func (rt *Runtime) runSpriteShow(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("sprite show", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("sprite show requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "sprite show requires <id>")
+	if err != nil {
+		return err
 	}
 	detail, err := rt.App.GetSprite(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -174,9 +174,9 @@ func (rt *Runtime) runSpriteAdjust(ctx context.Context, args []string) error {
 	offsetsFlag := fs.String("offsets", "", `JSON map of "row:col":[dx,dy] frame nudges`)
 	excludeFlag := fs.String("exclude", "", `comma-separated "row:col" frames to exclude`)
 	bleedFlag := fs.Int("bleed", 2, "alpha bleed iterations")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("sprite adjust requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "sprite adjust requires <id>")
+	if err != nil {
+		return err
 	}
 
 	var offsets map[string][2]int
@@ -218,9 +218,9 @@ func (rt *Runtime) runSpriteMirrorRow(ctx context.Context, args []string) error 
 	targetNameFlag := fs.String("target-name", "", "optional animation name for mirrored row")
 	flipFlag := fs.String("flip", "horizontal", "flip mode: horizontal|vertical")
 	bleedFlag := fs.Int("bleed", 2, "alpha bleed iterations")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("sprite mirror-row requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "sprite mirror-row requires <id>")
+	if err != nil {
+		return err
 	}
 	var targetRow *int
 	if *targetRowFlag >= 0 {
@@ -251,9 +251,10 @@ func (rt *Runtime) runSpriteAudit(ctx context.Context, args []string) error {
 	haloFlag := fs.Bool("check-dark-halo", false, "enforce strict S5 dark transparent halo check")
 	walkRowFlag := fs.Int("walk-row", -1, "optional walk row index override")
 	noWalkFlag := fs.Bool("no-walk", false, "skip walk-gait audit")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("sprite audit requires <id>")
+	noFailFlag := fs.Bool("no-fail", false, "exit 0 even when audit gates fail")
+	pos, err := requirePositionals(fs, args, 1, "sprite audit requires <id>")
+	if err != nil {
+		return err
 	}
 	includeWalk := !*noWalkFlag
 	var walkRow *int
@@ -270,9 +271,14 @@ func (rt *Runtime) runSpriteAudit(ctx context.Context, args []string) error {
 		return err
 	}
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, res)
+		if err := writeJSON(rt.Stdout, res); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "Sprite Audit %s: passed=%v (layerPassed=%v)\n",
+			res.ID, res.Passed, res.LayerAudit.Passed); err != nil {
+			return err
+		}
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Sprite Audit %s: passed=%v (layerPassed=%v)\n",
-		res.ID, res.Passed, res.LayerAudit.Passed)
-	return err
+	return auditExitError(res.Passed, *noFailFlag, "sprite")
 }

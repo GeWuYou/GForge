@@ -23,6 +23,12 @@ export interface ObservedCelStripPanelProps {
   onCopySuccess: (msg: string) => void
 }
 
+function isEditableElement(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  const tag = el.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+}
+
 export function ObservedCelStripPanel({
   workspaceSlug,
   rows,
@@ -63,16 +69,28 @@ export function ObservedCelStripPanel({
 
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'c' && !e.repeat) setHoldMaster(true)
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        isEditableElement(e.target) ||
+        Boolean(document.querySelector('[role="dialog"]'))
+      ) {
+        return
+      }
+      if (e.key.toLowerCase() === 'm' && !e.repeat) setHoldMaster(true)
     }
     const onUp = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'c') setHoldMaster(false)
+      if (e.key.toLowerCase() === 'm') setHoldMaster(false)
     }
+    const onBlur = () => setHoldMaster(false)
     window.addEventListener('keydown', onDown)
     window.addEventListener('keyup', onUp)
+    window.addEventListener('blur', onBlur)
     return () => {
       window.removeEventListener('keydown', onDown)
       window.removeEventListener('keyup', onUp)
+      window.removeEventListener('blur', onBlur)
     }
   }, [])
 

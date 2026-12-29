@@ -75,6 +75,12 @@ type StageAssetsInput struct {
 
 // GetWorkspaceContext builds a compact, cached AI-native snapshot of a workspace with zero inline base64.
 func (a *App) GetWorkspaceContext(ctx context.Context, slugOrPath, reviewStoreURI, previewStoreURI string) (WorkspaceContext, error) {
+	if err := validateStoreURIForContext(ctx, reviewStoreURI); err != nil {
+		return WorkspaceContext{}, err
+	}
+	if err := validateStoreURIForContext(ctx, previewStoreURI); err != nil {
+		return WorkspaceContext{}, err
+	}
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return WorkspaceContext{}, err
@@ -149,6 +155,9 @@ func (a *App) ListObservedAssets(ctx context.Context, slugOrPath, domainFilter, 
 
 // ListObservedAssetsPage discovers read-only repo assets with additive search, preset, sort, and pagination.
 func (a *App) ListObservedAssetsPage(ctx context.Context, slugOrPath string, opts ObservedListOptions) (ObservedCatalogPage, error) {
+	if err := validateStoreURIForContext(ctx, opts.ReviewStoreURI); err != nil {
+		return ObservedCatalogPage{}, err
+	}
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return ObservedCatalogPage{}, err
@@ -207,6 +216,9 @@ func (a *App) ListObservedAssetsPage(ctx context.Context, slugOrPath string, opt
 // OpenWorkspaceBlob opens a seekable stream for either a `rel:<base64url>` workspace asset
 // or a content-addressed `<sha256>` preview blob from the pluggable BlobStore.
 func (a *App) OpenWorkspaceBlob(ctx context.Context, slugOrPath, ref, storeURI string) (io.ReadSeekCloser, blobstore.BlobMeta, error) {
+	if err := validateStoreURIForContext(ctx, storeURI); err != nil {
+		return nil, blobstore.BlobMeta{}, err
+	}
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return nil, blobstore.BlobMeta{}, err
@@ -252,6 +264,9 @@ func (a *App) OpenWorkspaceBlob(ctx context.Context, slugOrPath, ref, storeURI s
 // StageAssets ingests candidate media files from any local path (worktree, scratch, artifacts)
 // into the configured pluggable BlobStore and records a browseable staged batch.
 func (a *App) StageAssets(ctx context.Context, slugOrPath string, in StageAssetsInput) (blobstore.StagedBatch, error) {
+	if err := validateStoreURIForContext(ctx, in.PreviewStoreURI); err != nil {
+		return blobstore.StagedBatch{}, err
+	}
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return blobstore.StagedBatch{}, err
@@ -286,7 +301,11 @@ func (a *App) StageAssets(ctx context.Context, slugOrPath string, in StageAssets
 
 	items := make([]blobstore.StagedItem, 0, len(in.Files))
 	for i, rawPath := range in.Files {
-		item, sErr := stageOneFile(ctx, bs, ws, batchID, storeURI, mode, i, rawPath)
+		safePath, pErr := jailPathForContext(ctx, ws.Path, rawPath)
+		if pErr != nil {
+			return blobstore.StagedBatch{}, pErr
+		}
+		item, sErr := stageOneFile(ctx, bs, ws, batchID, storeURI, mode, i, safePath)
 		if sErr != nil {
 			return blobstore.StagedBatch{}, sErr
 		}
@@ -427,72 +446,4 @@ func (a *App) ListStagedBatches(ctx context.Context, slugOrPath, domainFilter st
 		}
 	}
 	return out, nil
-}
-
-// ListProjectCheckouts returns all valid checkouts/worktrees for a project, auto-pruning vanished directories.
-func (a *App) ListProjectCheckouts(ctx context.Context, slugOrPath string) ([]store.ProjectCheckoutRecord, error) {
-	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
-	if err != nil {
-		return nil, err
-	}
-	if a.store == nil {
-		return nil, nil
-	}
-	recs, err := a.store.ListProjectCheckouts(ctx, ws.Slug)
-	if err != nil {
-		return nil, err
-	}
-	valid := make([]store.ProjectCheckoutRecord, 0, len(recs))
-	for _, r := range recs {
-		if info, sErr := os.Stat(r.Path); sErr != nil || !info.IsDir() {
-			_ = a.store.DeleteProjectCheckout(ctx, ws.Slug, r.CheckoutID)
-			continue
-		}
-		if b := workspace.CurrentGitBranch(ctx, r.Path); b != "" {
-			r.Branch = b
-		}
-		valid = append(valid, r)
-	}
-	if len(valid) == 0 {
-		// Ensure primary workspace checkout always has a record.
-		rec, uErr := a.store.UpsertProjectCheckout(ctx, store.ProjectCheckoutRecord{
-			ProjectID:  ws.Slug,
-			CheckoutID: "primary",
-			Label:      "primary",
-			Path:       ws.Path,
-			Branch:     workspace.CurrentGitBranch(ctx, ws.Path),
-			IsActive:   true,
-			IsPrimary:  true,
-		})
-		if uErr == nil {
-			valid = append(valid, rec)
-		}
-	}
-	return valid, nil
-}
-
-// ActivateProjectCheckout switches the active checkout/worktree for a logical project and updates watchers.
-func (a *App) ActivateProjectCheckout(ctx context.Context, slugOrPath, checkoutID string) (store.ProjectCheckoutRecord, error) {
-	if a.store == nil {
-		return store.ProjectCheckoutRecord{}, domain.InvalidInputError("workspace store is not configured", nil)
-	}
-	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
-	if err != nil {
-		return store.ProjectCheckoutRecord{}, err
-	}
-	rec, err := a.store.ActivateProjectCheckout(ctx, ws.Slug, strings.TrimSpace(checkoutID))
-	if err != nil {
-		return store.ProjectCheckoutRecord{}, err
-	}
-	if a.watcher != nil {
-		_ = a.watcher.Watch(ws.Slug, rec.Path)
-	}
-	a.InvalidateObserveCache(ws.Path)
-	a.InvalidateObserveCache(rec.Path)
-	a.PublishScoped(ctx, realtime.ScopedScope{
-		WorkspaceSlug: ws.Slug,
-		ProjectID:     ws.Slug,
-		CheckoutID:    rec.CheckoutID,
-	}, realtime.TopicWorkspace)
-	return rec, nil
 }

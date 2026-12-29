@@ -24,16 +24,17 @@ import (
 	"github.com/GeWuYou/GForge/internal/store/sqlite"
 )
 
-func assembleCLIApp(ctx context.Context, build app.BuildInfo, paths daemon.Paths) (*app.App, func(), error) {
+func assembleCLIApp(ctx context.Context, build app.BuildInfo, paths daemon.Paths, trustWorkspacePlugins bool) (*app.App, func(), error) {
 	st, err := sqlite.Open(ctx, paths.DBPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open store %s: %w", paths.DBPath, err)
 	}
 	application := app.New(app.Config{
-		Build:    build,
-		Paths:    paths,
-		Store:    st,
-		InDaemon: false,
+		Build:                 build,
+		Paths:                 paths,
+		Store:                 st,
+		InDaemon:              false,
+		TrustWorkspacePlugins: trustWorkspacePlugins,
 	})
 	cleanup := func() {
 		_ = st.Close()
@@ -51,6 +52,14 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 	// (on Linux, /proc/self/exe becomes "<path> (deleted)" after atomic rename).
 	exePath := resolveCanonicalExecutablePath()
 	waitForPreviousPID(ctx, opts.WaitPID)
+
+	if paths.LockFile != "" {
+		unlockDaemon, lockErr := daemon.AcquireLock(paths.LockFile, true)
+		if lockErr != nil {
+			return fmt.Errorf("another gforge daemon instance already holds %s: %w", paths.LockFile, lockErr)
+		}
+		defer unlockDaemon()
+	}
 
 	st, err := sqlite.Open(ctx, paths.DBPath)
 	if err != nil {
@@ -75,7 +84,57 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 		return err
 	}
 
+	srv, restartCh, shutdownCh := buildDaemonHTTPServer(ctx, build, paths, baseURL, st, broker, watcher)
+
+	if err := daemon.SaveState(paths.StateFile, daemon.State{
+		PID: os.Getpid(), Host: host, Port: actualPort, URL: baseURL,
+		Version: build.Version, DataDir: paths.DataDir, StateDir: paths.StateDir, StartedAt: build.StartedAt,
+	}); err != nil {
+		_ = watcher.Close()
+		broker.Close()
+		_ = ln.Close()
+		return fmt.Errorf("save daemon state: %w", err)
+	}
+	defer func() { _ = daemon.RemoveStateIfPID(paths.StateFile, os.Getpid()) }()
+
+	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		if serveErr := srv.Serve(ln); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			errCh <- serveErr
+			return
+		}
+		errCh <- nil
+	}()
+
+	restarting := false
+	select {
+	case <-sigCtx.Done():
+	case <-shutdownCh:
+	case <-restartCh:
+		restarting = true
+	case serveErr := <-errCh:
+		_ = watcher.Close()
+		broker.Close()
+		return serveErr
+	}
+
+	return shutdownDaemonServer(srv, watcher, broker, errCh, restarting, exePath, host, actualPort, paths)
+}
+
+func buildDaemonHTTPServer(
+	ctx context.Context,
+	build app.BuildInfo,
+	paths daemon.Paths,
+	baseURL string,
+	st *sqlite.Store,
+	broker *realtime.Broker,
+	watcher *realtime.HybridWatcher,
+) (*http.Server, <-chan struct{}, <-chan struct{}) {
 	restartCh := make(chan struct{}, 1)
+	shutdownCh := make(chan struct{}, 1)
 	application := app.New(app.Config{
 		Build:      build,
 		Paths:      paths,
@@ -100,44 +159,14 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 		App:    application,
 		Broker: broker,
 		MCP:    mcpserver.New(application),
+		RequestShutdown: func() {
+			select {
+			case shutdownCh <- struct{}{}:
+			default:
+			}
+		},
 	})
-	srv := &http.Server{Handler: engine, ReadHeaderTimeout: 10 * time.Second}
-
-	if err := daemon.SaveState(paths.StateFile, daemon.State{
-		PID: os.Getpid(), Host: host, Port: actualPort, URL: baseURL,
-		Version: build.Version, DataDir: paths.DataDir, StateDir: paths.StateDir, StartedAt: build.StartedAt,
-	}); err != nil {
-		_ = watcher.Close()
-		broker.Close()
-		_ = ln.Close()
-		return fmt.Errorf("save daemon state: %w", err)
-	}
-	defer func() { _ = daemon.RemoveState(paths.StateFile) }()
-
-	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	errCh := make(chan error, 1)
-	go func() {
-		if serveErr := srv.Serve(ln); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			errCh <- serveErr
-			return
-		}
-		errCh <- nil
-	}()
-
-	restarting := false
-	select {
-	case <-sigCtx.Done():
-	case <-restartCh:
-		restarting = true
-	case serveErr := <-errCh:
-		_ = watcher.Close()
-		broker.Close()
-		return serveErr
-	}
-
-	return shutdownDaemonServer(srv, watcher, broker, errCh, restarting, exePath, host, actualPort, paths)
+	return &http.Server{Handler: engine, ReadHeaderTimeout: 10 * time.Second}, restartCh, shutdownCh
 }
 
 func shutdownDaemonServer(

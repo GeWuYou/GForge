@@ -88,6 +88,7 @@ func AuditChromeSpec(spec ChromeSpec, ramp [7]string) ChromeAuditReport {
 	plateResults := make([]PNGAuditResult, 0, len(spec.Plates)*2)
 	for _, plate := range spec.Plates {
 		findings = append(findings, auditPlateUIB002(plate))
+		findings = append(findings, auditPlateUIB004(plate))
 		for _, state := range plate.States {
 			res, stateFindings := auditBakedPlateState(spec, plate, state, ramp, opts)
 			plateResults = append(plateResults, res)
@@ -206,6 +207,42 @@ func auditPlateUIB002(plate PlateSpec) GateFinding {
 		Message:   fmt.Sprintf("Consistent margins and semantic kind (%s) across %d state(s)", plate.Kind, len(plate.States)),
 		Metric:    float64(len(plate.States)),
 		Threshold: 1,
+	}
+}
+
+func auditPlateUIB004(plate PlateSpec) GateFinding {
+	cm := plate.ContentMargins
+	hSum := cm.Left + cm.Right
+	vSum := cm.Top + cm.Bottom
+	minClear := min(min(cm.Left, cm.Right), min(cm.Top, cm.Bottom))
+	minReq := max(0, plate.BevelWidth)
+	if marginsNegative(cm) || hSum >= plate.Width || vSum >= plate.Height {
+		return GateFinding{
+			Gate:      GateUIB004,
+			PlateID:   plate.ID,
+			Passed:    false,
+			Message:   fmt.Sprintf("Content margins (L=%d,T=%d,R=%d,B=%d) collapse inner content/focus-ring area for %dx%d plate", cm.Left, cm.Top, cm.Right, cm.Bottom, plate.Width, plate.Height),
+			Metric:    float64(min(plate.Width-hSum, plate.Height-vSum)),
+			Threshold: 1,
+		}
+	}
+	if minClear < minReq {
+		return GateFinding{
+			Gate:      GateUIB004,
+			PlateID:   plate.ID,
+			Passed:    false,
+			Message:   fmt.Sprintf("Content margin clearance %dpx < bevelWidth %dpx (inner content/focus ring overlaps border)", minClear, minReq),
+			Metric:    float64(minClear),
+			Threshold: float64(minReq),
+		}
+	}
+	return GateFinding{
+		Gate:      GateUIB004,
+		PlateID:   plate.ID,
+		Passed:    true,
+		Message:   fmt.Sprintf("Inner content/focus-ring safe margin clearance passed (min=%dpx >= bevel %dpx)", minClear, minReq),
+		Metric:    float64(minClear),
+		Threshold: float64(minReq),
 	}
 }
 

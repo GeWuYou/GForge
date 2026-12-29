@@ -25,7 +25,7 @@ const (
 	defaultProtocolVersion = "2024-11-05"
 	LatestProtocolVersion  = "2025-06-18"
 	pluginCacheTTL         = 30 * time.Second
-	inlineTextSummaryLimit = 1024
+	inlineTextJSONMaxBytes = 64 << 10
 )
 
 // Options configures which MCP tools are advertised in tools/list.
@@ -95,10 +95,11 @@ type toolAnnotations struct {
 }
 
 type toolDefinition struct {
-	Name        string           `json:"name"`
-	Description string           `json:"description"`
-	InputSchema map[string]any   `json:"inputSchema"`
-	Annotations *toolAnnotations `json:"annotations,omitempty"`
+	Name         string           `json:"name"`
+	Description  string           `json:"description"`
+	InputSchema  map[string]any   `json:"inputSchema"`
+	OutputSchema map[string]any   `json:"outputSchema,omitempty"`
+	Annotations  *toolAnnotations `json:"annotations,omitempty"`
 }
 
 type toolCallParams struct {
@@ -241,8 +242,8 @@ func okResult(payload any) toolCallResult {
 	clean := sanitizePayload(payload)
 	encoded, _ := marshalNoEscape(clean)
 	text := string(encoded)
-	if len(encoded) > inlineTextSummaryLimit {
-		text = fmt.Sprintf("Structured JSON payload (%d bytes) returned in structuredContent.", len(encoded))
+	if len(encoded) > inlineTextJSONMaxBytes {
+		text = fmt.Sprintf(`{"truncated":true,"byteSize":%d,"note":"Full payload returned in structuredContent."}`, len(encoded))
 	}
 	return toolCallResult{
 		Content:           []toolContent{{Type: "text", Text: text}},

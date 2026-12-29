@@ -67,9 +67,9 @@ func (rt *Runtime) runPaletteList(ctx context.Context, args []string) error {
 func (rt *Runtime) runPaletteShow(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("palette show", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("palette show requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "palette show requires <id>")
+	if err != nil {
+		return err
 	}
 	detail, err := rt.App.GetPalette(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -90,9 +90,9 @@ func (rt *Runtime) runPaletteExtract(ctx context.Context, args []string) error {
 	nameFlag := fs.String("palette-name", "Extracted Biome Themes", "palette display name")
 	kFlag := fs.Int("clusters", 8, "OKLab cluster count (4..16)")
 	saveFlag := fs.Bool("save", false, "immediately save suggested spec to workspace")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("palette extract requires one or more image paths")
+	pos, err := requirePositionals(fs, args, 1, "palette extract requires one or more image paths")
+	if err != nil {
+		return err
 	}
 	images := make([]app.ExtractImageInput, 0, len(pos))
 	for _, p := range pos {
@@ -125,9 +125,9 @@ func (rt *Runtime) runPaletteSave(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("palette save", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	idFlag := fs.String("id", "", "optional palette ID override")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("palette save requires <spec.json>")
+	pos, err := requirePositionals(fs, args, 1, "palette save requires <spec.json>")
+	if err != nil {
+		return err
 	}
 	raw, err := os.ReadFile(pos[0]) //nolint:gosec // G304: explicit CLI file path argument
 	if err != nil {
@@ -156,20 +156,26 @@ func (rt *Runtime) runPaletteSave(ctx context.Context, args []string) error {
 func (rt *Runtime) runPaletteAudit(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("palette audit", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("palette audit requires <id>")
+	noFailFlag := fs.Bool("no-fail", false, "exit 0 even when audit gates fail")
+	pos, err := requirePositionals(fs, args, 1, "palette audit requires <id>")
+	if err != nil {
+		return err
 	}
 	report, err := rt.App.AuditPalette(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
 		return err
 	}
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "Audit %s: passed=%v (pass=%d, fail=%d)\n",
+			report.PaletteID, report.Passed, report.PassCount, report.FailCount); err != nil {
+			return err
+		}
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Audit %s: passed=%v (pass=%d, fail=%d)\n",
-		report.PaletteID, report.Passed, report.PassCount, report.FailCount)
-	return err
+	return auditExitError(report.Passed, *noFailFlag, "palette")
 }
 
 func (rt *Runtime) runPaletteExport(ctx context.Context, args []string) error {
@@ -178,9 +184,9 @@ func (rt *Runtime) runPaletteExport(ctx context.Context, args []string) error {
 	targetsFlag := fs.String("targets", "lut,ramp,godot,aseprite,gframework", "comma-separated export targets")
 	outDirFlag := fs.String("out", "", "optional relative export output directory")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link after export")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("palette export requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "palette export requires <id>")
+	if err != nil {
+		return err
 	}
 	var targets []string
 	for _, t := range strings.Split(*targetsFlag, ",") {
@@ -226,9 +232,9 @@ func (rt *Runtime) runPaletteSample(ctx context.Context, args []string) error {
 func (rt *Runtime) runPaletteFeedbackGet(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("palette feedback-get", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("palette feedback-get requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "palette feedback-get requires <id>")
+	if err != nil {
+		return err
 	}
 	fb, err := rt.App.GetPaletteFeedback(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -246,9 +252,9 @@ func (rt *Runtime) runPaletteFeedbackSet(ctx context.Context, args []string) err
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	statusFlag := fs.String("status", palette.FeedbackApproved, "status: pending|approved|revise|dropped")
 	notesFlag := fs.String("notes", "", "review notes")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("palette feedback-set requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "palette feedback-set requires <id>")
+	if err != nil {
+		return err
 	}
 	saved, err := rt.App.SavePaletteFeedback(ctx, defaultWorkspaceArg(*wsFlag), pos[0], palette.Feedback{
 		Status: *statusFlag,

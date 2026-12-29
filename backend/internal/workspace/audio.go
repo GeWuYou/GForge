@@ -47,23 +47,30 @@ func ResolveAudioDir(root string) (string, error) {
 
 // ListAudioPacks scans the workspace audio directory for valid audio-recipes.v1 JSON files.
 func ListAudioPacks(root string) ([]AudioPackFileInfo, error) {
+	items, _, err := ListAudioPacksWithWarnings(root)
+	return items, err
+}
+
+// ListAudioPacksWithWarnings scans the audio directory and returns warnings for skipped/invalid files.
+func ListAudioPacksWithWarnings(root string) ([]AudioPackFileInfo, []string, error) {
 	dir, err := ResolveAudioDir(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return []AudioPackFileInfo{}, nil
+			return []AudioPackFileInfo{}, nil, nil
 		}
-		return nil, fmt.Errorf("read audio dir: %w", err)
+		return nil, nil, fmt.Errorf("read audio dir: %w", err)
 	}
 
 	validator, err := NewValidator()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]AudioPackFileInfo, 0, len(entries))
+	var warnings []string
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -74,10 +81,12 @@ func ListAudioPacks(root string) ([]AudioPackFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("audio %s: %v", name, err))
 			continue
 		}
 		spec, err := readAndValidateAudioPack(fullPath, validator)
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("audio %s: %v", name, err))
 			continue
 		}
 		sr := spec.SampleRate
@@ -96,7 +105,7 @@ func ListAudioPacks(root string) ([]AudioPackFileInfo, error) {
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ID < out[j].ID
 	})
-	return out, nil
+	return out, warnings, nil
 }
 
 // LoadAudioPack reads and schema-validates a single audio recipe pack by ID.
@@ -208,7 +217,11 @@ func WriteAudioExports(
 	written = append(written, manifestArt)
 	entries = append(entries, manifestEntry)
 
-	provPath, err := UpdateProvenanceEntries(root, "audio-exports", "Cue", entries)
+	section := "audio-exports"
+	if strings.TrimSpace(packID) != "" {
+		section = "audio-exports:" + strings.TrimSpace(packID)
+	}
+	provPath, err := UpdateProvenanceEntries(root, section, "Cue", entries)
 	if err != nil {
 		return nil, "", "", err
 	}

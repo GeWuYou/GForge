@@ -99,6 +99,12 @@ func fetchTargetRelease(ctx context.Context, client *http.Client, opts Options) 
 		return rel, nil
 	}
 
+	if opts.Channel == "stable" {
+		if rel, ok := fetchLatestStableRelease(ctx, client, opts); ok {
+			return rel, nil
+		}
+	}
+
 	endpoint := fmt.Sprintf("%s/repos/%s/releases?per_page=20", opts.GitHubAPIBase, opts.Repo)
 	raw, err := downloadBytesLimited(ctx, client, opts, endpoint, maxReleasesResponseBytes)
 	if err != nil {
@@ -113,6 +119,26 @@ func fetchTargetRelease(ctx context.Context, client *http.Client, opts Options) 
 		return githubRelease{}, fmt.Errorf("no %s release found in %s", opts.Channel, opts.Repo)
 	}
 	return best, nil
+}
+
+func fetchLatestStableRelease(ctx context.Context, client *http.Client, opts Options) (githubRelease, bool) {
+	latestEndpoint := fmt.Sprintf("%s/repos/%s/releases/latest", opts.GitHubAPIBase, opts.Repo)
+	raw, err := downloadBytesLimited(ctx, client, opts, latestEndpoint, maxReleasesResponseBytes)
+	if err != nil {
+		return githubRelease{}, false
+	}
+	var rel githubRelease
+	if err := json.Unmarshal(raw, &rel); err != nil {
+		return githubRelease{}, false
+	}
+	if rel.Draft || rel.Prerelease || strings.TrimSpace(rel.TagName) == "" {
+		return githubRelease{}, false
+	}
+	sv, ok := ParseSemVer(rel.TagName)
+	if !ok || sv.Prerelease != "" {
+		return githubRelease{}, false
+	}
+	return rel, true
 }
 
 func selectBestRelease(releases []githubRelease, channel string) (githubRelease, bool) {

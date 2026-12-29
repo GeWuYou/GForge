@@ -112,7 +112,7 @@ func TestCheckUpdateTTLCacheSingleflightAndNoTopicLoop(t *testing.T) {
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("expected cached hit without upstream call, got calls=%d", got)
 	}
-	if cachedRes.FromCache || cachedRes.CheckError != "" || !cachedRes.UpdateAvailable || !cachedRes.CanApply || cachedRes.LatestTag != "v0.10.0" {
+	if !cachedRes.FromCache || cachedRes.CheckError != "" || !cachedRes.UpdateAvailable || !cachedRes.CanApply || cachedRes.LatestTag != "v0.10.0" {
 		t.Fatalf("unexpected fresh cached result: %+v", cachedRes)
 	}
 

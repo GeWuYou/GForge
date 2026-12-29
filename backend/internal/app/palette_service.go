@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -179,6 +180,13 @@ func (a *App) ExtractPalette(ctx context.Context, slugOrPath string, in ExtractP
 	styleProfile := palette.StyleHighKeyStylized
 
 	for idx, img := range in.Images {
+		if strings.TrimSpace(img.Path) != "" {
+			safePath, pErr := jailPathForContext(ctx, ws.Path, img.Path)
+			if pErr != nil {
+				return ExtractPaletteResult{}, pErr
+			}
+			img.Path = safePath
+		}
 		raw, source, biomeID, biomeName, readErr := readExtractInput(ws.Path, img, idx)
 		if readErr != nil {
 			return ExtractPaletteResult{}, readErr
@@ -230,17 +238,24 @@ func (a *App) ExportPalette(ctx context.Context, slugOrPath, id string, in Expor
 	if len(in.Targets) == 0 {
 		return ExportPaletteResult{}, domain.InvalidInputError("at least one export target is required", nil)
 	}
-	compiled, err := palette.CompileExports(spec, in.Targets)
-	if err != nil {
-		return ExportPaletteResult{}, err
-	}
+	cfg, cfgErr := workspace.LoadConfig(ws.Path)
 	outDir := strings.TrimSpace(in.OutDir)
 	if outDir == "" {
-		if cfg, cfgErr := workspace.LoadConfig(ws.Path); cfgErr == nil && strings.TrimSpace(cfg.Paths.Exports) != "" {
+		if cfgErr == nil && strings.TrimSpace(cfg.Paths.Exports) != "" {
 			outDir = filepath.Join(cfg.Paths.Exports, "palettes", spec.ID)
 		} else {
 			outDir = filepath.Join("exports", "palettes", spec.ID)
 		}
+	}
+	godotResRoot := ""
+	if cfgErr == nil {
+		godotResRoot = cfg.Project.GodotResRoot
+	}
+	compiled, err := palette.CompileExportsWithOptions(spec, in.Targets, palette.ExportOptions{
+		GodotResPrefix: computeGodotResPrefix(ws.Path, godotResRoot, outDir),
+	})
+	if err != nil {
+		return ExportPaletteResult{}, err
 	}
 	written, provPath, err := workspace.WriteExports(ws.Path, outDir, compiled)
 	if err != nil {
@@ -390,15 +405,24 @@ func readExtractInput(wsRoot string, img ExtractImageInput, idx int) ([]byte, st
 	return raw, source, biomeID, biomeName, nil
 }
 
+const maxExtractImageBytes = 32 << 20
+
 func loadExtractImageBytes(wsRoot string, img ExtractImageInput, idx int) ([]byte, string, error) {
 	if strings.TrimSpace(img.DataBase64) != "" {
 		payload := img.DataBase64
 		if comma := strings.Index(payload, ","); strings.HasPrefix(payload, "data:") && comma > 0 {
 			payload = payload[comma+1:]
 		}
-		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(payload))
+		trimmed := strings.TrimSpace(payload)
+		if len(trimmed) > base64.StdEncoding.EncodedLen(maxExtractImageBytes)+4 {
+			return nil, "", domain.InvalidInputError(fmt.Sprintf("base64 image payload exceeds %d byte limit", maxExtractImageBytes), nil)
+		}
+		decoded, err := base64.StdEncoding.DecodeString(trimmed)
 		if err != nil {
 			return nil, "", domain.InvalidInputError("invalid base64 image payload", nil)
+		}
+		if len(decoded) > maxExtractImageBytes {
+			return nil, "", domain.InvalidInputError(fmt.Sprintf("decoded image payload exceeds %d byte limit", maxExtractImageBytes), nil)
 		}
 		source := firstNonEmpty(strings.TrimSpace(img.Filename), fmt.Sprintf("upload_%d.png", idx+1))
 		return decoded, source, nil
@@ -414,9 +438,17 @@ func loadExtractImageBytes(wsRoot string, img ExtractImageInput, idx int) ([]byt
 		}
 		resolved = safe
 	}
-	data, err := os.ReadFile(resolved) //nolint:gosec // G304: explicit user/agent image input path
+	f, err := os.Open(resolved) //nolint:gosec // G304: explicit user/agent image input path
 	if err != nil {
 		return nil, "", domain.InvalidInputError(fmt.Sprintf("read image %s: %v", img.Path, err), map[string]string{"path": img.Path})
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxExtractImageBytes+1))
+	if err != nil {
+		return nil, "", domain.InvalidInputError(fmt.Sprintf("read image %s: %v", img.Path, err), map[string]string{"path": img.Path})
+	}
+	if len(data) > maxExtractImageBytes {
+		return nil, "", domain.InvalidInputError(fmt.Sprintf("image %s exceeds %d byte limit", img.Path, maxExtractImageBytes), map[string]string{"path": img.Path})
 	}
 	return data, img.Path, nil
 }

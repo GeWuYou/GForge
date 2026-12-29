@@ -167,6 +167,7 @@ type Store interface {
 	UpsertAssetFeedback(ctx context.Context, rec AssetFeedbackRecord) (AssetFeedbackRecord, error)
 	GetAssetFeedback(ctx context.Context, workspaceSlug, domainName, targetID string) (AssetFeedbackRecord, error)
 	ListAssetFeedback(ctx context.Context, workspaceSlug, domainName string, limit int) ([]AssetFeedbackRecord, error)
+	DeleteAssetFeedback(ctx context.Context, workspaceSlug, domainName, targetID string) error
 
 	RecordAssetAuditRun(ctx context.Context, rec AssetAuditRunRecord) (AssetAuditRunRecord, error)
 	ListAssetAuditRuns(ctx context.Context, workspaceSlug, domainName, targetID string, limit int) ([]AssetAuditRunRecord, error)

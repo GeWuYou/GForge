@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -89,15 +90,6 @@ func (s *Store) CheckpointWAL(ctx context.Context) error {
 }
 
 func (s *Store) runMigrations(ctx context.Context) error {
-	const createTable = `
-CREATE TABLE IF NOT EXISTS schema_migrations (
-	version TEXT PRIMARY KEY,
-	applied_at TEXT NOT NULL
-);`
-	if _, err := s.db.ExecContext(ctx, createTable); err != nil {
-		return fmt.Errorf("create schema_migrations: %w", err)
-	}
-
 	entries, err := fs.ReadDir(migrationFiles, "migrations")
 	if err != nil {
 		return fmt.Errorf("read embedded migrations: %w", err)
@@ -110,6 +102,22 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 	}
 	sort.Strings(names)
 
+	// Fast read-only path: when PRAGMA user_version already matches the embedded migration count,
+	// skip CREATE TABLE / write locks so read-only CLI invocations never contend with a running daemon.
+	var userVer int
+	if err := s.db.QueryRowContext(ctx, `PRAGMA user_version;`).Scan(&userVer); err == nil && userVer == len(names) {
+		return nil
+	}
+
+	const createTable = `
+CREATE TABLE IF NOT EXISTS schema_migrations (
+	version TEXT PRIMARY KEY,
+	applied_at TEXT NOT NULL
+);`
+	if _, err := s.db.ExecContext(ctx, createTable); err != nil {
+		return fmt.Errorf("create schema_migrations: %w", err)
+	}
+
 	for _, name := range names {
 		applied, err := s.isMigrationApplied(ctx, name)
 		if err != nil {
@@ -121,6 +129,9 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 		if err := s.applyMigration(ctx, name); err != nil {
 			return err
 		}
+	}
+	if _, err := s.db.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(len(names))+";"); err != nil {
+		return fmt.Errorf("set sqlite user_version: %w", err)
 	}
 	return nil
 }

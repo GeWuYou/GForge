@@ -42,7 +42,7 @@ func AuditLayerIntegrity(img image.Image, ref image.Image, opts LayerAuditOption
 
 	rgba := ToNRGBA(img)
 	w, h := rgba.Bounds().Dx(), rgba.Bounds().Dy()
-	opaque := buildOpaqueMask(rgba, w, h)
+	opaque, s4OpaquePx := buildOpaqueMask(rgba, w, h)
 
 	s1Px, s1Mode, err := countS1BlackCore(rgba, ref, w, h)
 	if err != nil {
@@ -59,7 +59,7 @@ func AuditLayerIntegrity(img image.Image, ref image.Image, opts LayerAuditOption
 	s5DarkHaloPx := countS5DarkHalo(rgba, opaque, w, h)
 
 	failures, advisories := collectLayerAuditFindings(
-		s1Px, s1Mode, s2OrphanPx, s2OrphanComps, len(s3Cuts), s3MaxCut, s5DarkHaloPx, opts,
+		s1Px, s1Mode, s2OrphanPx, s2OrphanComps, len(s3Cuts), s3MaxCut, s4OpaquePx, s5DarkHaloPx, opts,
 	)
 
 	return LayerAuditReport{
@@ -72,6 +72,7 @@ func AuditLayerIntegrity(img image.Image, ref image.Image, opts LayerAuditOption
 		S3StraightCuts:     s3Cuts,
 		S3StraightCutCount: len(s3Cuts),
 		S3MaxStraightCutPx: s3MaxCut,
+		S4OpaquePx:         s4OpaquePx,
 		S5DarkHaloPx:       s5DarkHaloPx,
 		S5Strict:           opts.CheckDarkHalo,
 		Passed:             len(failures) == 0,
@@ -83,7 +84,7 @@ func AuditLayerIntegrity(img image.Image, ref image.Image, opts LayerAuditOption
 func collectLayerAuditFindings(
 	s1Px int,
 	s1Mode string,
-	s2OrphanPx, s2OrphanComps, s3Count, s3MaxCut, s5DarkHaloPx int,
+	s2OrphanPx, s2OrphanComps, s3Count, s3MaxCut, s4OpaquePx, s5DarkHaloPx int,
 	opts LayerAuditOptions,
 ) ([]string, []string) {
 	failures := []string{}
@@ -102,6 +103,9 @@ func collectLayerAuditFindings(
 			"S3 straight_cuts=%d (max_len=%d >= %d)", s3Count, s3MaxCut, opts.MinStraightCut,
 		))
 	}
+	if s4OpaquePx == 0 {
+		failures = append(failures, "S4 opaque_px=0 (empty transparent sprite layer)")
+	}
 	if s5DarkHaloPx > 0 {
 		msg := fmt.Sprintf("S5 dark_halo_px=%d (missing alpha bleed on transparent border)", s5DarkHaloPx)
 		if opts.CheckDarkHalo {
@@ -113,16 +117,21 @@ func collectLayerAuditFindings(
 	return failures, advisories
 }
 
-func buildOpaqueMask(rgba *image.NRGBA, w, h int) []bool {
+func buildOpaqueMask(rgba *image.NRGBA, w, h int) ([]bool, int) {
 	opaque := make([]bool, w*h)
+	count := 0
 	for y := 0; y < h; y++ {
 		pRow := y * rgba.Stride
 		oRow := y * w
 		for x := 0; x < w; x++ {
-			opaque[oRow+x] = rgba.Pix[pRow+x*4+3] >= opaqueAlphaThreshold
+			isOp := rgba.Pix[pRow+x*4+3] >= opaqueAlphaThreshold
+			opaque[oRow+x] = isOp
+			if isOp {
+				count++
+			}
 		}
 	}
-	return opaque
+	return opaque, count
 }
 
 func countS1BlackCore(rgba *image.NRGBA, ref image.Image, w, h int) (int, string, error) {

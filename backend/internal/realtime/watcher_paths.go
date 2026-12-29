@@ -250,7 +250,7 @@ func isMountedAs9pOrDrvFS(absRoot, mountsFile string) bool {
 	if err != nil {
 		return false
 	}
-	cleanedRoot := filepath.Clean(absRoot)
+	cleanedRoot := filepath.ToSlash(filepath.Clean(absRoot))
 	bestLen := -1
 	bestFS := ""
 	for _, line := range strings.Split(string(raw), "\n") {
@@ -258,7 +258,7 @@ func isMountedAs9pOrDrvFS(absRoot, mountsFile string) bool {
 		if len(fields) < 3 {
 			continue
 		}
-		mountPoint := filepath.Clean(fields[1])
+		mountPoint := filepath.ToSlash(filepath.Clean(fields[1]))
 		fsType := strings.ToLower(fields[2])
 		if !pathWithinMount(cleanedRoot, mountPoint) {
 			continue

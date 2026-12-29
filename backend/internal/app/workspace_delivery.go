@@ -174,6 +174,9 @@ func (a *App) RegisterWorkspace(ctx context.Context, in RegisterWorkspaceInput) 
 	if err != nil {
 		return WorkspaceSummary{}, domain.InvalidInputError("invalid workspace path", nil)
 	}
+	if err := a.validateWorkspaceRegistrationPath(absPath); err != nil {
+		return WorkspaceSummary{}, err
+	}
 	info, err := os.Stat(absPath)
 	if err != nil || !info.IsDir() {
 		return WorkspaceSummary{}, domain.InvalidInputError(fmt.Sprintf("workspace directory not found: %s", absPath), map[string]string{"path": absPath})
@@ -280,8 +283,15 @@ func (a *App) DeleteWorkspace(ctx context.Context, slug string) error {
 	if a.store == nil {
 		return domain.InvalidInputError("workspace store is not configured", nil)
 	}
+	var wsPath string
+	if rec, err := a.store.GetWorkspace(ctx, slug); err == nil {
+		wsPath = rec.Path
+	}
 	if err := a.store.DeleteWorkspace(ctx, slug); err != nil {
 		return err
+	}
+	if wsPath != "" {
+		a.InvalidateObserveCache(wsPath)
 	}
 	if a.watcher != nil {
 		a.watcher.Unwatch(slug)
@@ -318,19 +328,9 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 		return store.DeliveryRecord{}, domain.InvalidInputError("delivery targetId is required", nil)
 	}
 
-	wsSlug := strings.TrimSpace(in.WorkspaceSlug)
-	if wsSlug == "" && strings.TrimSpace(in.WorkspacePath) != "" {
-		summary, err := a.RegisterWorkspace(ctx, RegisterWorkspaceInput{
-			Path:          in.WorkspacePath,
-			InitIfMissing: true,
-		})
-		if err != nil {
-			return store.DeliveryRecord{}, err
-		}
-		wsSlug = summary.Slug
-	}
-	if wsSlug == "" {
-		return store.DeliveryRecord{}, domain.InvalidInputError("workspaceSlug or workspacePath is required", nil)
+	wsSlug, err := a.resolveDeliveryWorkspaceSlug(ctx, in)
+	if err != nil {
+		return store.DeliveryRecord{}, err
 	}
 	wsRec, err := a.store.GetWorkspace(ctx, wsSlug)
 	if err != nil {
@@ -348,18 +348,7 @@ func (a *App) CreateDelivery(ctx context.Context, in CreateDeliveryInput) (store
 	if u, idErr := uuid.NewV7(); idErr == nil {
 		deliveryID = u.String()
 	}
-	relArtifacts := make([]string, 0, len(in.ArtifactPaths))
-	for _, ap := range in.ArtifactPaths {
-		trimmed := strings.TrimSpace(ap)
-		if trimmed == "" {
-			continue
-		}
-		if rel, rErr := filepath.Rel(wsRec.Path, trimmed); rErr == nil && !strings.HasPrefix(rel, "..") {
-			relArtifacts = append(relArtifacts, filepath.ToSlash(rel))
-		} else {
-			relArtifacts = append(relArtifacts, filepath.ToSlash(trimmed))
-		}
-	}
+	relArtifacts := normalizeDeliveryArtifacts(wsRec.Path, in.ArtifactPaths)
 	// Persist transport-independent relative studioPath; HTTP/CLI callers may resolve against StudioBaseURL.
 	created, err := a.store.CreateDelivery(ctx, store.DeliveryRecord{
 		ID:            deliveryID,
@@ -407,69 +396,6 @@ func (a *App) SyncWorkspaceWatchers(ctx context.Context) {
 		if _, ok := active[watchedSlug]; !ok {
 			a.watcher.Unwatch(watchedSlug)
 		}
-	}
-}
-
-func (a *App) summarizeWorkspace(ctx context.Context, rec store.WorkspaceRecord, baseURL string) WorkspaceSummary {
-	paletteCount := 0
-	if items, err := workspace.ListPalettes(rec.Path); err == nil {
-		paletteCount = len(items)
-	}
-	uiChromeCount := 0
-	if items, err := workspace.ListUIChromes(rec.Path); err == nil {
-		uiChromeCount = len(items)
-	}
-	spriteCount := 0
-	if items, err := workspace.ListSprites(rec.Path); err == nil {
-		spriteCount = len(items)
-	}
-	audioCount := 0
-	if items, err := workspace.ListAudioPacks(rec.Path); err == nil {
-		audioCount = len(items)
-	}
-	portraitCount := 0
-	if items, err := workspace.ListPortraits(rec.Path); err == nil {
-		portraitCount = len(items)
-	}
-	mediaQaCount := 0
-	if items, err := workspace.ListVfxManifests(rec.Path); err == nil {
-		mediaQaCount += len(items)
-	}
-	if items, err := workspace.ListTrailerManifests(rec.Path); err == nil {
-		mediaQaCount += len(items)
-	}
-	if cat, err := a.observeWorkspaceCached(ctx, rec.Path, "", false); err == nil {
-		for _, a := range cat.Assets {
-			switch a.Domain {
-			case DomainPalette:
-				paletteCount++
-			case DomainUIChrome:
-				uiChromeCount++
-			case DomainSprite:
-				spriteCount++
-			case DomainAudio:
-				audioCount++
-			case DomainPortrait:
-				portraitCount++
-			case DomainMediaQA:
-				mediaQaCount++
-			}
-		}
-	}
-	return WorkspaceSummary{
-		Slug:          rec.Slug,
-		Name:          rec.Name,
-		Path:          rec.Path,
-		Engine:        rec.Engine,
-		PaletteCount:  paletteCount,
-		UIChromeCount: uiChromeCount,
-		SpriteCount:   spriteCount,
-		AudioCount:    audioCount,
-		PortraitCount: portraitCount,
-		MediaQaCount:  mediaQaCount,
-		StudioURL:     paletteStudioURL(baseURL, rec.Slug, "", ""),
-		RegisteredAt:  rec.RegisteredAt,
-		UpdatedAt:     rec.UpdatedAt,
 	}
 }
 

@@ -22,13 +22,14 @@ import (
 
 // GlobalOptions captures top-level flags parsed before subcommand dispatch.
 type GlobalOptions struct {
-	DataDir      string
-	StateDir     string
-	ServerURL    string
-	Token        string
-	ReviewStore  string
-	PreviewStore string
-	JSONOut      bool
+	DataDir               string
+	StateDir              string
+	ServerURL             string
+	Token                 string
+	ReviewStore           string
+	PreviewStore          string
+	JSONOut               bool
+	TrustWorkspacePlugins bool
 }
 
 // DaemonRunOptions configures foreground Studio daemon execution.
@@ -144,14 +145,21 @@ func (rt *Runtime) runVersion(args []string) error {
 const maxPluginStdinBytes = 4 << 20
 
 func (rt *Runtime) runExternalPlugin(ctx context.Context, name string, args []string) error {
-	wsArg, forwardedArgs, err := extractWorkspaceFlag(args)
+	wsArg, trustWS, forwardedArgs, err := extractPluginExecFlags(args)
 	if err != nil {
 		return err
+	}
+	if trustWS {
+		ctx = app.WithTrustWorkspacePlugins(ctx)
 	}
 	plugins := rt.App.ListPlugins(ctx, wsArg)
 	matched, ok := findPluginByName(plugins, name)
 	if !ok {
 		return fmt.Errorf("unknown command %q (run `gforge --help`)", name)
+	}
+	if matched.Status == plugin.TrustStatusUntrusted {
+		return fmt.Errorf("workspace plugin %q (%s) is untrusted; re-run with --trust-workspace-plugins or trust it with `gforge plugins trust %s`",
+			matched.Name, matched.Executable, matched.Executable)
 	}
 	wsPath := resolvePluginWorkspacePath(ctx, rt.App, wsArg)
 	stdinBytes, err := readPipedStdin(rt.Stdin)
@@ -183,8 +191,9 @@ func findPluginByName(plugins []plugin.Info, name string) (plugin.Info, bool) {
 	return plugin.Info{}, false
 }
 
-func extractWorkspaceFlag(args []string) (string, []string, error) {
+func extractPluginExecFlags(args []string) (string, bool, []string, error) {
 	var ws string
+	var trustWS bool
 	remaining := make([]string, 0, len(args))
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -192,9 +201,13 @@ func extractWorkspaceFlag(args []string) (string, []string, error) {
 			remaining = append(remaining, args[i:]...)
 			break
 		}
+		if arg == "--trust-workspace-plugins" {
+			trustWS = true
+			continue
+		}
 		if arg == "--workspace" {
 			if i+1 >= len(args) {
-				return "", nil, errors.New("--workspace requires a value")
+				return "", false, nil, errors.New("--workspace requires a value")
 			}
 			ws = strings.TrimSpace(args[i+1])
 			i++
@@ -206,7 +219,7 @@ func extractWorkspaceFlag(args []string) (string, []string, error) {
 		}
 		remaining = append(remaining, arg)
 	}
-	return ws, remaining, nil
+	return ws, trustWS, remaining, nil
 }
 
 func resolvePluginWorkspacePath(ctx context.Context, application *app.App, wsArg string) string {
@@ -305,72 +318,90 @@ func ParseGlobalFlags(args []string) (GlobalOptions, []string, error) {
 		ReviewStore:  strings.TrimSpace(os.Getenv("GFORGE_REVIEW_STORE")),
 		PreviewStore: strings.TrimSpace(os.Getenv("GFORGE_PREVIEW_STORE")),
 	}
+	valueTargets := map[string]*string{
+		"--data-dir":      &opts.DataDir,
+		"--state-dir":     &opts.StateDir,
+		"--server":        &opts.ServerURL,
+		"--token":         &opts.Token,
+		"--review-store":  &opts.ReviewStore,
+		"--preview-store": &opts.PreviewStore,
+	}
 	rest := args
 	for len(rest) > 0 {
 		arg := rest[0]
-		switch {
-		case arg == "--json":
+		if arg == "--json" {
 			opts.JSONOut = true
 			rest = rest[1:]
-		case arg == "--data-dir":
-			if len(rest) < 2 {
-				return opts, nil, errors.New("--data-dir requires a value")
-			}
-			opts.DataDir = rest[1]
-			rest = rest[2:]
-		case strings.HasPrefix(arg, "--data-dir="):
-			opts.DataDir = strings.TrimPrefix(arg, "--data-dir=")
+			continue
+		}
+		if arg == "--trust-workspace-plugins" {
+			opts.TrustWorkspacePlugins = true
 			rest = rest[1:]
-		case arg == "--state-dir":
-			if len(rest) < 2 {
-				return opts, nil, errors.New("--state-dir requires a value")
-			}
-			opts.StateDir = rest[1]
-			rest = rest[2:]
-		case strings.HasPrefix(arg, "--state-dir="):
-			opts.StateDir = strings.TrimPrefix(arg, "--state-dir=")
-			rest = rest[1:]
-		case arg == "--server":
-			if len(rest) < 2 {
-				return opts, nil, errors.New("--server requires a value")
-			}
-			opts.ServerURL = rest[1]
-			rest = rest[2:]
-		case strings.HasPrefix(arg, "--server="):
-			opts.ServerURL = strings.TrimPrefix(arg, "--server=")
-			rest = rest[1:]
-		case arg == "--token":
-			if len(rest) < 2 {
-				return opts, nil, errors.New("--token requires a value")
-			}
-			opts.Token = rest[1]
-			rest = rest[2:]
-		case strings.HasPrefix(arg, "--token="):
-			opts.Token = strings.TrimPrefix(arg, "--token=")
-			rest = rest[1:]
-		case arg == "--review-store":
-			if len(rest) < 2 {
-				return opts, nil, errors.New("--review-store requires a value")
-			}
-			opts.ReviewStore = rest[1]
-			rest = rest[2:]
-		case strings.HasPrefix(arg, "--review-store="):
-			opts.ReviewStore = strings.TrimPrefix(arg, "--review-store=")
-			rest = rest[1:]
-		case arg == "--preview-store":
-			if len(rest) < 2 {
-				return opts, nil, errors.New("--preview-store requires a value")
-			}
-			opts.PreviewStore = rest[1]
-			rest = rest[2:]
-		case strings.HasPrefix(arg, "--preview-store="):
-			opts.PreviewStore = strings.TrimPrefix(arg, "--preview-store=")
-			rest = rest[1:]
-		default:
+			continue
+		}
+		matched, nextRest, err := consumeGlobalValueFlag(rest, valueTargets)
+		if err != nil {
+			return opts, nil, err
+		}
+		if !matched {
 			return opts, rest, nil
 		}
+		rest = nextRest
 	}
 	return opts, rest, nil
+}
+
+func consumeGlobalValueFlag(rest []string, targets map[string]*string) (bool, []string, error) {
+	arg := rest[0]
+	if name, val, hasEq := strings.Cut(arg, "="); hasEq {
+		if dst, ok := targets[name]; ok {
+			*dst = val
+			return true, rest[1:], nil
+		}
+		return false, rest, nil
+	}
+	dst, ok := targets[arg]
+	if !ok {
+		return false, rest, nil
+	}
+	if len(rest) < 2 {
+		return true, nil, fmt.Errorf("%s requires a value", arg)
+	}
+	*dst = rest[1]
+	return true, rest[2:], nil
+}
+
+// ExitCodeError carries an explicit process exit code (e.g., 2 when audit gates fail).
+type ExitCodeError struct {
+	Code int
+	Err  error
+}
+
+func (e *ExitCodeError) Error() string {
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	return fmt.Sprintf("exit status %d", e.Code)
+}
+
+func (e *ExitCodeError) Unwrap() error { return e.Err }
+
+func auditExitError(passed, noFail bool, label string) error {
+	if passed || noFail {
+		return nil
+	}
+	return &ExitCodeError{Code: 2, Err: fmt.Errorf("%s audit failed", label)}
+}
+
+func requirePositionals(fs *flag.FlagSet, args []string, minPos int, usageErr string) ([]string, error) {
+	pos, err := splitFlagsAndPositionals(fs, args)
+	if err != nil {
+		return nil, err
+	}
+	if len(pos) < minPos {
+		return nil, errors.New(usageErr)
+	}
+	return pos, nil
 }
 
 // splitFlagsAndPositionals lets users place flags either before or after positional arguments.

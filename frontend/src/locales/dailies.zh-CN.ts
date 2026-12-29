@@ -126,7 +126,7 @@ export const dailiesZhCN = {
     celStripFps: '帧率',
     celStripPlay: '播放',
     celStripPause: '暂停',
-    celStripHoldMaster: '按住 C 对比基准图',
+    celStripHoldMaster: '按住 M 对比基准图',
     celStripEmpty: '请选择一个立绘资产以播放序列帧并与基准图对比。',
     stagedEmpty: '暂无暂存预览批次。可运行 `gforge stage <文件...>` 将候选资源送入预览库。',
     stagedOrigin: '来源',

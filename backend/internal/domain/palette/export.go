@@ -13,6 +13,7 @@ import (
 	"image/png"
 	"math"
 	"path"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -29,9 +30,19 @@ type ExportArtifact struct {
 	SHA256  string
 }
 
+// ExportOptions configures engine-relative resource paths for compiled palette exports.
+type ExportOptions struct {
+	GodotResPrefix string
+}
+
 // CompileExports deterministically compiles requested export targets for a BiomeThemeSpec.
 // Supported targets: lut, ramp, godot, aseprite, gframework.
 func CompileExports(spec BiomeThemeSpec, targets []string) ([]ExportArtifact, error) {
+	return CompileExportsWithOptions(spec, targets, ExportOptions{})
+}
+
+// CompileExportsWithOptions compiles palette export targets while honoring Godot res:// prefixes.
+func CompileExportsWithOptions(spec BiomeThemeSpec, targets []string, opts ExportOptions) ([]ExportArtifact, error) {
 	if len(spec.Biomes) == 0 {
 		return nil, domain.InvalidInputError("biome theme spec has no biomes", nil)
 	}
@@ -40,10 +51,11 @@ func CompileExports(spec BiomeThemeSpec, targets []string) ([]ExportArtifact, er
 		return nil, err
 	}
 
+	includeLUT := slices.Contains(orderedTargets, TargetLUT)
 	synthesized := SynthesizeTheme(spec)
 	var out []ExportArtifact
 	for _, target := range orderedTargets {
-		items, err := compileTarget(spec, synthesized, target)
+		items, err := compileTarget(spec, synthesized, target, opts, includeLUT)
 		if err != nil {
 			return nil, err
 		}
@@ -75,14 +87,14 @@ func normalizeExportTargets(targets []string) ([]string, error) {
 	return out, nil
 }
 
-func compileTarget(spec BiomeThemeSpec, synth []SynthesizedBiome, target string) ([]ExportArtifact, error) {
+func compileTarget(spec BiomeThemeSpec, synth []SynthesizedBiome, target string, opts ExportOptions, includeLUT bool) ([]ExportArtifact, error) {
 	switch target {
 	case TargetLUT:
 		return compileLUTArtifacts(spec)
 	case TargetRamp:
 		return compileRampArtifacts(spec, synth)
 	case TargetGodot:
-		return compileGodotArtifacts(spec, synth)
+		return compileGodotArtifacts(spec, synth, opts, includeLUT)
 	case TargetAseprite:
 		return compileAsepriteArtifacts(spec, synth)
 	case TargetGFramework:
@@ -211,10 +223,10 @@ func compileRampArtifacts(spec BiomeThemeSpec, synth []SynthesizedBiome) ([]Expo
 	return out, nil
 }
 
-func compileGodotArtifacts(spec BiomeThemeSpec, synth []SynthesizedBiome) ([]ExportArtifact, error) {
+func compileGodotArtifacts(spec BiomeThemeSpec, synth []SynthesizedBiome, opts ExportOptions, includeLUT bool) ([]ExportArtifact, error) {
 	out := make([]ExportArtifact, 0, len(spec.Biomes)+1)
 	for _, biome := range spec.Biomes {
-		envData, err := renderGodotEnvironmentTRES(biome)
+		envData, err := renderGodotEnvironmentTRES(spec.ID, biome, opts.GodotResPrefix, includeLUT)
 		if err != nil {
 			return nil, err
 		}
@@ -230,7 +242,16 @@ func compileGodotArtifacts(spec BiomeThemeSpec, synth []SynthesizedBiome) ([]Exp
 	return out, nil
 }
 
-func renderGodotEnvironmentTRES(biome BiomeSpec) ([]byte, error) {
+func paletteGodotResPath(prefix, rel string) string {
+	cleanPrefix := strings.Trim(strings.TrimPrefix(strings.TrimSpace(prefix), "res://"), "/")
+	cleanRel := strings.TrimLeft(path.Clean(strings.ReplaceAll(rel, "\\", "/")), "/")
+	if cleanPrefix == "" || cleanPrefix == "." {
+		return "res://" + cleanRel
+	}
+	return "res://" + path.Join(cleanPrefix, cleanRel)
+}
+
+func renderGodotEnvironmentTRES(specID string, biome BiomeSpec, resPrefix string, includeLUT bool) ([]byte, error) {
 	fog, err := ParseHex(biome.Atmosphere.FogColor)
 	if err != nil {
 		return nil, err
@@ -240,11 +261,15 @@ func renderGodotEnvironmentTRES(biome BiomeSpec) ([]byte, error) {
 		return nil, err
 	}
 	size := normalizeLUTSize(biome.Lut.Size)
-	lutFile := fmt.Sprintf("%s_lut_%d.png", biome.ID, size)
+	lutRel := path.Join(specID, fmt.Sprintf("%s_lut_%d.png", biome.ID, size))
 
 	var sb strings.Builder
-	sb.WriteString("[gd_resource type=\"Environment\" load_steps=2 format=3]\n\n")
-	fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"./%s\" id=\"1_lut\"]\n\n", lutFile)
+	if includeLUT {
+		sb.WriteString("[gd_resource type=\"Environment\" load_steps=2 format=3]\n\n")
+		fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"%s\" id=\"1_lut\"]\n\n", paletteGodotResPath(resPrefix, lutRel))
+	} else {
+		sb.WriteString("[gd_resource type=\"Environment\" format=3]\n\n")
+	}
 	sb.WriteString("[resource]\n")
 	sb.WriteString("background_mode = 1\n")
 	fmt.Fprintf(&sb, "background_color = Color(%.4f, %.4f, %.4f, 1.0)\n", fog.R, fog.G, fog.B)
@@ -255,7 +280,9 @@ func renderGodotEnvironmentTRES(biome BiomeSpec) ([]byte, error) {
 	sb.WriteString("adjustment_enabled = true\n")
 	fmt.Fprintf(&sb, "adjustment_contrast = %.4f\n", biome.Lut.Contrast)
 	fmt.Fprintf(&sb, "adjustment_saturation = %.4f\n", biome.Lut.Saturation)
-	sb.WriteString("adjustment_color_correction = ExtResource(\"1_lut\")\n")
+	if includeLUT {
+		sb.WriteString("adjustment_color_correction = ExtResource(\"1_lut\")\n")
+	}
 	return []byte(sb.String()), nil
 }
 
@@ -280,10 +307,21 @@ func renderGodotThemeColorsTRES(spec BiomeThemeSpec, synth []SynthesizedBiome) (
 }
 
 func compileAsepriteArtifacts(spec BiomeThemeSpec, synth []SynthesizedBiome) ([]ExportArtifact, error) {
+	cols := 0
+	for i, biome := range spec.Biomes {
+		for _, r := range biome.Anchors.OrderedRoles() {
+			if n := len(synth[i].Ramps[r.Role]); n > cols {
+				cols = n
+			}
+		}
+	}
+	if cols <= 0 {
+		cols = 5
+	}
 	var sb strings.Builder
 	sb.WriteString("GIMP Palette\n")
 	fmt.Fprintf(&sb, "Name: %s\n", spec.Name)
-	sb.WriteString("Columns: 5\n")
+	fmt.Fprintf(&sb, "Columns: %d\n", cols)
 	sb.WriteString("# Generated deterministically by GForge\n")
 
 	for i, biome := range spec.Biomes {

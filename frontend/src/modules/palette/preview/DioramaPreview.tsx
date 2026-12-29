@@ -49,14 +49,25 @@ export function DioramaPreview({ biome, baselineBiome }: DioramaPreviewProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) return
+      if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isEditableTarget(event.target) ||
+        Boolean(document.querySelector('[role="dialog"]'))
+      ) {
+        return
+      }
       if (event.key === '1' && snap1) {
         event.preventDefault()
         setViewMode((prev) => (prev === 'snap1' ? 'live' : 'snap1'))
       } else if (event.key === '2' && snap2) {
         event.preventDefault()
         setViewMode((prev) => (prev === 'snap2' ? 'live' : 'snap2'))
-      } else if (event.key === 'Tab' && (snap1 || snap2)) {
+      } else if (
+        (event.key === '\\' || event.key === 'q' || event.key === 'Q') &&
+        (snap1 || snap2)
+      ) {
         event.preventDefault()
         setViewMode((prev) => {
           if (snap1 && snap2) {

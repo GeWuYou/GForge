@@ -48,6 +48,12 @@ function isVideoMime(mime?: string, url?: string): boolean {
   return Boolean(url && /\.(?:mp4|webm|mov)(?:$|\?)/i.test(url))
 }
 
+function isEditableElement(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  const tag = el.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+}
+
 export function CompareLightbox({ open, onOpenChange, target, onVerdict }: CompareLightboxProps) {
   const { t } = useI18n()
   const [mode, setMode] = useState<CompareMode>('side-by-side')
@@ -63,18 +69,25 @@ export function CompareLightbox({ open, onOpenChange, target, onVerdict }: Compa
   const hasHead = Boolean(target?.headPreviewUrl)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setHoldingHead(false)
+      return
+    }
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isEditableElement(e.target)) return
       if (e.key.toLowerCase() === 'c' && !e.repeat) setHoldingHead(true)
     }
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === 'c') setHoldingHead(false)
     }
+    const onBlur = () => setHoldingHead(false)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
     }
   }, [open])
 
