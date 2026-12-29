@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react'
-import { AppCheckbox, AppSelect, Input, Tooltip } from '@gewuyou/gkit-ui'
+import { formatApiError } from '@/api/formatError'
+import {
+  AppCheckbox,
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  Tooltip,
+} from '@gewuyou/gkit-ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Activity, Download, FlipHorizontal2, Link2, RefreshCw, ShieldCheck } from 'lucide-react'
 import {
@@ -13,9 +25,6 @@ import {
   type SpriteWalkGaitReport,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
@@ -78,7 +87,7 @@ export function SpriteAuditPanel({
       if (res.walkAudit) setWalkAudit(res.walkAudit)
       void queryClient.invalidateQueries({ queryKey: ['sprites', workspaceSlug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const mirrorMutation = useMutation({
@@ -95,7 +104,7 @@ export function SpriteAuditPanel({
       void queryClient.invalidateQueries({ queryKey: ['sprites', workspaceSlug] })
       void queryClient.invalidateQueries({ queryKey: ['sprite', workspaceSlug, detail.id] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const deliveryMutation = useMutation({
@@ -110,7 +119,7 @@ export function SpriteAuditPanel({
       showToast('success', t.sprite.deliveryCreated)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const exportMutation = useMutation({
@@ -119,7 +128,7 @@ export function SpriteAuditPanel({
       showToast('success', `${t.palette.exportArtifactsTitle}: ${res.artifacts.length}`)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const maxSpan = walkAudit ? Math.max(1, ...walkAudit.legSpansPx) : 1
@@ -130,17 +139,17 @@ export function SpriteAuditPanel({
     <div className="space-y-4">
       {showAudit ? (
         <>
-          <AppCard>
-            <AppCardHeader className="flex-wrap">
+          <Card>
+            <CardHeader className="flex-wrap">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
-                <AppCardTitle>{t.sprite.layerAuditTitle}</AppCardTitle>
+                <CardTitle>{t.sprite.layerAuditTitle}</CardTitle>
               </div>
-              <AppBadge tone={layerAudit.passed ? 'success' : 'danger'}>
+              <Badge variant={layerAudit.passed ? 'success' : 'danger'}>
                 {layerAudit.passed ? t.sprite.auditPassed : t.sprite.auditFailed}
-              </AppBadge>
-            </AppCardHeader>
-            <AppCardContent className="space-y-3 text-xs">
+              </Badge>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
                   <div className="text-[10px] text-[var(--app-fg-faint)]">
@@ -189,7 +198,7 @@ export function SpriteAuditPanel({
                   />
                   <span>{t.sprite.strictS5}</span>
                 </label>
-                <AppButton
+                <Button
                   size="sm"
                   variant="secondary"
                   disabled={reAuditMutation.isPending}
@@ -197,17 +206,17 @@ export function SpriteAuditPanel({
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   {reAuditMutation.isPending ? t.sprite.auditing : t.sprite.reAudit}
-                </AppButton>
+                </Button>
               </div>
-            </AppCardContent>
-          </AppCard>
+            </CardContent>
+          </Card>
 
           {/* Walk Gait Audit with Row Picker */}
-          <AppCard>
-            <AppCardHeader className="flex-wrap">
+          <Card>
+            <CardHeader className="flex-wrap">
               <div className="flex items-center gap-2">
                 <Activity className="h-4 w-4 text-[var(--app-primary)]" />
-                <AppCardTitle>{t.sprite.walkAuditTitle}</AppCardTitle>
+                <CardTitle>{t.sprite.walkAuditTitle}</CardTitle>
               </div>
               <div className="flex items-center gap-1.5">
                 <AppSelect
@@ -223,14 +232,14 @@ export function SpriteAuditPanel({
                   options={rowOptions}
                 />
                 {walkAudit ? (
-                  <AppBadge tone={walkAudit.passed ? 'success' : 'danger'}>
+                  <Badge variant={walkAudit.passed ? 'success' : 'danger'}>
                     {walkAudit.passed ? t.sprite.auditPassed : t.sprite.auditFailed}
-                  </AppBadge>
+                  </Badge>
                 ) : null}
               </div>
-            </AppCardHeader>
+            </CardHeader>
             {walkAudit ? (
-              <AppCardContent className="space-y-3 text-xs">
+              <CardContent className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                   <div className="flex justify-between rounded bg-[var(--app-surface-muted)] px-2 py-1">
                     <span className="text-[var(--app-fg-muted)]">{t.sprite.torsoJitter}</span>
@@ -284,18 +293,18 @@ export function SpriteAuditPanel({
                     </div>
                   </div>
                 ) : null}
-              </AppCardContent>
+              </CardContent>
             ) : null}
-          </AppCard>
+          </Card>
 
-          <AppCard>
-            <AppCardHeader>
+          <Card>
+            <CardHeader>
               <div className="flex items-center gap-2">
                 <FlipHorizontal2 className="h-4 w-4 text-[var(--app-primary)]" />
-                <AppCardTitle>{t.sprite.mirrorTitle}</AppCardTitle>
+                <CardTitle>{t.sprite.mirrorTitle}</CardTitle>
               </div>
-            </AppCardHeader>
-            <AppCardContent className="space-y-2.5 text-xs">
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <AppSelect
                   layout="field"
@@ -321,7 +330,7 @@ export function SpriteAuditPanel({
                 className="h-8 font-mono text-xs"
               />
               <div className="flex gap-2">
-                <AppButton
+                <Button
                   variant="secondary"
                   data-action-layout="block"
                   className="flex-1"
@@ -330,15 +339,15 @@ export function SpriteAuditPanel({
                 >
                   <FlipHorizontal2 className="h-3.5 w-3.5" />
                   {mirrorMutation.isPending ? t.sprite.mirroring : t.sprite.mirrorRun}
-                </AppButton>
-                <AppButton
+                </Button>
+                <Button
                   variant="soft"
                   disabled={deliveryMutation.isPending}
                   onClick={() => deliveryMutation.mutate()}
                 >
                   <Link2 className="h-3.5 w-3.5" />
                   {deliveryMutation.isPending ? t.sprite.creatingDelivery : t.sprite.createDelivery}
-                </AppButton>
+                </Button>
               </div>
               <div className="flex items-center gap-2 border-t border-[var(--app-border)] pt-2.5">
                 <div className="flex-1">
@@ -354,18 +363,18 @@ export function SpriteAuditPanel({
                     ]}
                   />
                 </div>
-                <AppButton
-                  variant="primary"
+                <Button
+                  variant="default"
                   size="sm"
                   disabled={exportMutation.isPending}
                   onClick={() => exportMutation.mutate()}
                 >
                   <Download className="h-3.5 w-3.5" />
                   {exportMutation.isPending ? t.palette.exporting : t.palette.exportRun}
-                </AppButton>
+                </Button>
               </div>
-            </AppCardContent>
-          </AppCard>
+            </CardContent>
+          </Card>
         </>
       ) : null}
 

@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppCheckbox, AppSlider } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  AppSlider,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import { Pause, Play, ScanFace } from 'lucide-react'
 import type { PortraitPinSpec, PortraitRigSpec } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 import {
   buildFallbackLayerCanvas,
@@ -199,19 +205,19 @@ export function PortraitRigCanvas({
   }
 
   return (
-    <AppCard>
-      <AppCardHeader className="flex-wrap">
+    <Card>
+      <CardHeader className="flex-wrap">
         <div className="flex items-center gap-2">
           <ScanFace className="h-4 w-4 text-[var(--app-primary)]" />
-          <AppCardTitle>{t.portrait.canvasTitle}</AppCardTitle>
+          <CardTitle>{t.portrait.canvasTitle}</CardTitle>
         </div>
         <div className="flex items-center gap-2">
-          <AppBadge tone="neutral" className="font-mono">
+          <Badge variant="neutral" className="font-mono">
             {rigW}×{rigH} · {t.p1.portraitNativeAspect}
-          </AppBadge>
-          <AppButton
+          </Badge>
+          <Button
             size="sm"
-            variant={playing ? 'soft' : 'primary'}
+            variant={playing ? 'soft' : 'default'}
             onClick={() => {
               setScrubPhase(phaseRef.current)
               setPlaying((p) => !p)
@@ -219,11 +225,11 @@ export function PortraitRigCanvas({
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {playing ? t.portrait.pause : t.portrait.play}
-          </AppButton>
+          </Button>
         </div>
-      </AppCardHeader>
+      </CardHeader>
 
-      <AppCardContent className="space-y-3">
+      <CardContent className="space-y-3">
         <div className="flex justify-center">
           <canvas
             ref={canvasRef}
@@ -290,7 +296,7 @@ export function PortraitRigCanvas({
             </label>
           </div>
         </div>
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   )
 }

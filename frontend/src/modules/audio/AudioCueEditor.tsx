@@ -1,4 +1,14 @@
-import { AppCheckbox, AppSelect, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  AppSelect,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  NumberScrubberInput,
+} from '@gewuyou/gkit-ui'
 import { Layers, Plus, Sliders } from 'lucide-react'
 import type {
   AudioCueCategory,
@@ -7,8 +17,6 @@ import type {
   AudioLayerType,
   AudioModalPartial,
 } from '@/api/client'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 import { AudioLayerCard } from './AudioLayerCard'
 import { buildNewAudioLayer } from './preview/audioDefaults'
@@ -76,14 +84,14 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.audio.cuePropsTitle}</AppCardTitle>
+            <CardTitle>{t.audio.cuePropsTitle}</CardTitle>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3 text-xs">
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.audio.cueId}</span>
@@ -160,27 +168,27 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
             />
             <span>{t.audio.loopFlag}</span>
           </label>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>
+            <CardTitle>
               {t.audio.layersTitle} ({cue.layers.length})
-            </AppCardTitle>
+            </CardTitle>
           </div>
-          <AppButton
+          <Button
             size="sm"
             variant="secondary"
             onClick={() => onUpdateCue({ layers: [...cue.layers, buildNewAudioLayer('osc')] })}
           >
             <Plus className="h-3.5 w-3.5" />
             {t.audio.addLayer}
-          </AppButton>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3 text-xs">
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
           {cue.layers.map((layer, idx) => (
             <AudioLayerCard
               key={`${cue.id}-layer-${idx}`}
@@ -196,8 +204,8 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
               onRemovePartial={(pIdx) => removeModalPartial(idx, pIdx)}
             />
           ))}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

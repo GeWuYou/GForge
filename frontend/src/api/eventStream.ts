@@ -1,8 +1,12 @@
 import {
-  connectEventStream as connectGKitEventStream,
-  type RealtimeConnectionStatus as GKitRealtimeStatus,
+  createEventStream,
+  type EventStreamClient,
+  type RawSseFrame,
+  type RealtimeConnectionStatus,
   type RealtimeEvent,
 } from '@gewuyou/gkit-ui/realtime'
+
+export type { EventStreamClient, RealtimeConnectionStatus }
 
 export type RealtimeTopic =
   | 'workspace'
@@ -21,20 +25,7 @@ export type RealtimeTopic =
   | 'update'
   | 'job'
 
-export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unavailable'
-
-export interface RealtimeScope {
-  workspaceSlug?: string
-  projectId?: string
-  checkoutId?: string
-  domain?: string
-  targetId?: string
-}
-
-export interface ConnectEventStreamOptions {
-  onStatus: (status: RealtimeConnectionStatus) => void
-  onInvalidate: (topics: RealtimeTopic[], scopes?: RealtimeScope[]) => void
-  onConnected?: (topics: RealtimeTopic[]) => void
+export interface CreateStudioEventStreamOptions {
   url?: string
   initialRetryMs?: number
   maxRetryMs?: number
@@ -59,13 +50,6 @@ const VALID_TOPICS = new Set<RealtimeTopic>([
   'job',
 ])
 
-function mapStatus(status: GKitRealtimeStatus): RealtimeConnectionStatus {
-  if (status === 'connected') return 'connected'
-  if (status === 'reconnecting') return 'reconnecting'
-  if (status === 'unavailable' || status === 'unauthorized') return 'unavailable'
-  return 'connecting'
-}
-
 function parseTopicsFromPayload(payload: Record<string, unknown>): RealtimeTopic[] {
   const out: RealtimeTopic[] = []
   const rawTopics = payload.topics
@@ -84,59 +68,70 @@ function parseTopicsFromPayload(payload: Record<string, unknown>): RealtimeTopic
   return out
 }
 
-function parseScopesFromPayload(payload: Record<string, unknown>): RealtimeScope[] {
+function parseWorkspaceSlugsFromPayload(payload: Record<string, unknown>): string[] {
   const raw = payload.scopes
   if (!Array.isArray(raw)) return []
-  const out: RealtimeScope[] = []
+  const slugs = new Set<string>()
   for (const item of raw) {
+    if (typeof item === 'string' && item.trim()) {
+      slugs.add(item.trim())
+      continue
+    }
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue
     const rec = item as Record<string, unknown>
-    out.push({
-      workspaceSlug: typeof rec.workspaceSlug === 'string' ? rec.workspaceSlug : undefined,
-      projectId: typeof rec.projectId === 'string' ? rec.projectId : undefined,
-      checkoutId: typeof rec.checkoutId === 'string' ? rec.checkoutId : undefined,
-      domain: typeof rec.domain === 'string' ? rec.domain : undefined,
-      targetId: typeof rec.targetId === 'string' ? rec.targetId : undefined,
-    })
+    if (typeof rec.workspaceSlug === 'string' && rec.workspaceSlug.trim()) {
+      slugs.add(rec.workspaceSlug.trim())
+    }
   }
-  return out
+  return Array.from(slugs)
 }
 
-function extractRecord(event: RealtimeEvent): Record<string, unknown> {
-  if (event.parsed && typeof event.parsed === 'object' && !Array.isArray(event.parsed)) {
-    return event.parsed as Record<string, unknown>
+export function parseStudioSseFrame(raw: RawSseFrame): RealtimeEvent | null {
+  let parsed: unknown
+  try {
+    parsed = raw.data ? JSON.parse(raw.data) : undefined
+  } catch {
+    parsed = undefined
   }
-  return {}
+  const record =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {}
+
+  if (raw.event === 'invalidate' || raw.event === 'message') {
+    const topics = parseTopicsFromPayload(record)
+    const scopes = parseWorkspaceSlugsFromPayload(record)
+    return {
+      id: raw.id,
+      event: raw.event,
+      data: raw.data,
+      parsed,
+      topic: topics[0],
+      scope: scopes[0],
+      topics,
+      scopes,
+    }
+  }
+
+  return {
+    id: raw.id,
+    event: raw.event,
+    data: raw.data,
+    parsed,
+    topics: [],
+    scopes: [],
+  }
 }
 
-export function connectEventStream(options: ConnectEventStreamOptions): () => void {
-  const client = connectGKitEventStream({
+export function createStudioEventStream(
+  options: CreateStudioEventStreamOptions = {},
+): EventStreamClient {
+  return createEventStream({
     url: options.url ?? '/api/v1/stream',
     baseReconnectDelayMs: options.initialRetryMs ?? 2_000,
     maxReconnectDelayMs: options.maxRetryMs ?? 45_000,
     watchdogMs: options.watchdogMs ?? 45_000,
     debounceMs: 0,
-    onStatusChange: (status) => {
-      options.onStatus(mapStatus(status))
-    },
-    onEvent: (event) => {
-      const payload = extractRecord(event)
-      if (event.event === 'connected') {
-        options.onStatus('connected')
-        options.onConnected?.(parseTopicsFromPayload(payload))
-        return
-      }
-      if (event.event === 'invalidate' || event.event === 'message') {
-        const topics = parseTopicsFromPayload(payload)
-        const scopes = parseScopesFromPayload(payload)
-        if (topics.length > 0 || scopes.length > 0) {
-          options.onInvalidate(topics, scopes)
-        }
-      }
-    },
+    parseEvent: parseStudioSseFrame,
   })
-
-  return () => {
-    client.destroy()
-  }
 }

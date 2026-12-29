@@ -3,15 +3,15 @@ import {
   AppDataTable,
   AppFloatingBatchBar,
   AppListPanel,
+  Button,
   EmptyState,
+  type ViewMode,
   useDeferredPending,
   usePageBounds,
   useTableColumnSettings,
-  type ViewMode,
 } from '@gewuyou/gkit-ui'
 import { Check, Copy, Inbox, RotateCcw, X } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
-import { AppButton } from '@/components/AppButton'
 import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
 import { useI18n } from '@/locales'
 import { AssetGalleryGridView } from './AssetGalleryCard'
@@ -397,9 +397,9 @@ export function AssetDataTable({
                 title={t.table.emptyFiltered}
                 action={
                   hasFilters ? (
-                    <AppButton size="sm" variant="secondary" onClick={handleResetFilters}>
+                    <Button size="sm" variant="secondary" onClick={handleResetFilters}>
                       {t.table.resetFilters}
-                    </AppButton>
+                    </Button>
                   ) : undefined
                 }
               />

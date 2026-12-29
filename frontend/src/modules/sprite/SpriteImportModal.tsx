@@ -1,8 +1,10 @@
 import { useState, type ChangeEvent } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation } from '@tanstack/react-query'
 import {
   AppCheckbox,
   AppSelect,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -22,7 +24,6 @@ import {
   type SpriteKeyColor,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 
 const IMPORT_MODES: readonly SpriteImportMode[] = [
@@ -108,7 +109,7 @@ export function SpriteImportModal({
       onImported(detail)
       onOpenChange(false)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const handleFile =
@@ -279,16 +280,12 @@ export function SpriteImportModal({
         </div>
 
         <DialogFooter>
-          <AppButton variant="secondary" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {t.app.cancel}
-          </AppButton>
-          <AppButton
-            variant="primary"
-            disabled={!canSubmit}
-            onClick={() => importMutation.mutate()}
-          >
+          </Button>
+          <Button variant="default" disabled={!canSubmit} onClick={() => importMutation.mutate()}>
             {importMutation.isPending ? t.sprite.importing : t.sprite.importSubmit}
-          </AppButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

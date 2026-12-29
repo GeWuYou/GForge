@@ -2,8 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AppErrorBoundary } from '@gewuyou/gkit-ui'
 import { AppRouter } from './app/router'
-import { ErrorBoundary } from './components/ErrorBoundary'
 import { detectInitialLocale, locales } from './locales'
 import './index.css'
 
@@ -23,7 +23,7 @@ const rootEl = document.getElementById('root')
 if (rootEl) {
   createRoot(rootEl).render(
     <StrictMode>
-      <ErrorBoundary
+      <AppErrorBoundary
         title={initialMessages.errorBoundary.title}
         retryLabel={initialMessages.errorBoundary.retry}
       >
@@ -32,7 +32,7 @@ if (rootEl) {
             <AppRouter />
           </BrowserRouter>
         </QueryClientProvider>
-      </ErrorBoundary>
+      </AppErrorBoundary>
     </StrictMode>,
   )
 }

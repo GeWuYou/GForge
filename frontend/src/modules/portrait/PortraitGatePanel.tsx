@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppSelect, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import {
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  NumberScrubberInput,
+} from '@gewuyou/gkit-ui'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,9 +28,6 @@ import {
   type PortraitAuditReport,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
@@ -60,7 +67,7 @@ export function PortraitGatePanel({
       setLiveAudit(report)
       void queryClient.invalidateQueries({ queryKey: ['portraits', workspaceSlug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const deliveryMutation = useMutation({
@@ -75,7 +82,7 @@ export function PortraitGatePanel({
       showToast('success', t.portrait.deliveryCreated)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const exportMutation = useMutation({
@@ -85,25 +92,25 @@ export function PortraitGatePanel({
       showToast('success', `${t.palette.exportArtifactsTitle}: ${res.artifacts.length}`)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const gateG = liveAudit.gates.G
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.portrait.gatesTitle}</AppCardTitle>
+            <CardTitle>{t.portrait.gatesTitle}</CardTitle>
           </div>
-          <AppBadge tone={liveAudit.passed ? 'success' : 'danger'}>
+          <Badge variant={liveAudit.passed ? 'success' : 'danger'}>
             {liveAudit.passed ? t.portrait.gatesAllPassed : t.portrait.gatesFailures}
-          </AppBadge>
-        </AppCardHeader>
+          </Badge>
+        </CardHeader>
 
-        <AppCardContent className="space-y-3 text-xs">
+        <CardContent className="space-y-3 text-xs">
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
             <div className="w-24">
               <NumberScrubberInput
@@ -127,7 +134,7 @@ export function PortraitGatePanel({
                 onChange={(v) => setGrid(Math.max(4, Math.min(32, Math.round(v))))}
               />
             </div>
-            <AppButton
+            <Button
               size="sm"
               variant="secondary"
               className="ml-auto"
@@ -136,7 +143,7 @@ export function PortraitGatePanel({
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {reAuditMutation.isPending ? t.portrait.auditing : t.portrait.reAudit}
-            </AppButton>
+            </Button>
           </div>
 
           <div className="space-y-2">
@@ -153,14 +160,14 @@ export function PortraitGatePanel({
                     <span className="font-mono font-semibold text-[var(--app-fg)]">
                       Gate {key} · {gate.name}
                     </span>
-                    <AppBadge tone={gate.passed ? 'success' : 'danger'}>
+                    <Badge variant={gate.passed ? 'success' : 'danger'}>
                       {gate.passed ? (
                         <CheckCircle2 className="h-3 w-3" />
                       ) : (
                         <XCircle className="h-3 w-3" />
                       )}
                       <span>{gate.passed ? t.portrait.gatePass : t.portrait.gateFail}</span>
-                    </AppBadge>
+                    </Badge>
                   </div>
 
                   {dispEntries.length > 0 ? (
@@ -195,9 +202,9 @@ export function PortraitGatePanel({
                   <AlertTriangle className="h-3.5 w-3.5" />
                   Gate G · {gateG.name}
                 </span>
-                <AppBadge tone="warning">
+                <Badge variant="warning">
                   {gateG.warnings?.length ?? 0} {t.portrait.gateWarn}
-                </AppBadge>
+                </Badge>
               </div>
               {gateG.warnings && gateG.warnings.length > 0 ? (
                 <div className="space-y-0.5 text-[11px] text-[var(--app-fg)]">
@@ -223,18 +230,18 @@ export function PortraitGatePanel({
                 ]}
               />
             </div>
-            <AppButton
-              variant="primary"
+            <Button
+              variant="default"
               size="sm"
               disabled={exportMutation.isPending}
               onClick={() => exportMutation.mutate()}
             >
               <Download className="h-3.5 w-3.5" />
               {exportMutation.isPending ? t.palette.exporting : t.palette.exportRun}
-            </AppButton>
+            </Button>
           </div>
 
-          <AppButton
+          <Button
             variant="soft"
             data-action-layout="block"
             className="w-full"
@@ -243,9 +250,9 @@ export function PortraitGatePanel({
           >
             <Link2 className="h-3.5 w-3.5" />
             {deliveryMutation.isPending ? t.portrait.creatingDelivery : t.portrait.createDelivery}
-          </AppButton>
-        </AppCardContent>
-      </AppCard>
+          </Button>
+        </CardContent>
+      </Card>
 
       <AssetReviewPanel
         workspaceSlug={workspaceSlug}

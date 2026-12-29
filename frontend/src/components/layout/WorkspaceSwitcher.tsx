@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import {
   AppScrollArea,
+  Badge,
+  cn,
   Input,
   Popover,
   PopoverContent,
@@ -9,8 +11,6 @@ import {
 } from '@gewuyou/gkit-ui'
 import { Check, ChevronsUpDown, FolderGit2, GitBranch, Plus, Search, Settings2 } from 'lucide-react'
 import type { WorkspaceContextResponse, WorkspaceSummary } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
 export interface WorkspaceSwitcherProps {
@@ -188,9 +188,9 @@ export function WorkspaceSwitcher({
                       </span>
                     </span>
                   </span>
-                  <AppBadge tone="info" className="shrink-0">
+                  <Badge variant="info" className="shrink-0">
                     {ws.engine}
-                  </AppBadge>
+                  </Badge>
                 </button>
               )
             })
@@ -222,7 +222,7 @@ export function WorkspaceSwitcher({
                   <GitBranch className="h-3 w-3 shrink-0" />
                   <span className="truncate font-mono">{co.branch || co.checkoutId}</span>
                 </span>
-                <AppBadge tone={co.isActive ? 'primary' : 'neutral'}>{co.label}</AppBadge>
+                <Badge variant={co.isActive ? 'primary' : 'neutral'}>{co.label}</Badge>
               </button>
             ))}
             <div className="space-y-0.5 px-2 pt-1 font-mono text-[10px] text-[var(--app-fg-faint)]">

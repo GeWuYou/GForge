@@ -18,10 +18,12 @@ const staticChecks = [
   'stylelint',
   'theme-tokens:check',
   'i18n:check',
-  'gkit:check',
+  'gkit:check:pre',
 ] as const
 
 const buildAndTestChecks = ['test', 'build:vite'] as const
+
+const postBuildChecks = ['gkit:check:post'] as const
 
 async function runScript(script: string): Promise<CheckResult> {
   const started = performance.now()
@@ -95,7 +97,12 @@ if (reportFailures(buildTestResults)) {
   process.exit(1)
 }
 
+const postBuildResults = await runPool(postBuildChecks, 1)
+if (reportFailures(postBuildResults)) {
+  process.exit(1)
+}
+
 const totalMs = Math.round(performance.now() - totalStarted)
 console.log(
-  `All ${staticChecks.length + buildAndTestChecks.length} frontend checks passed in ${(totalMs / 1000).toFixed(2)}s.`,
+  `All ${staticChecks.length + buildAndTestChecks.length + postBuildChecks.length} frontend checks passed in ${(totalMs / 1000).toFixed(2)}s.`,
 )

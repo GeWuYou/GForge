@@ -1,8 +1,6 @@
-import { CardGalleryGrid } from '@gewuyou/gkit-ui'
+import { Badge, Button, CardGalleryGrid } from '@gewuyou/gkit-ui'
 import { getMediaBackdropStyle } from '@gewuyou/gkit-ui/media'
 import { Eye, Inbox } from 'lucide-react'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 import { isAudioRow, type AssetTableRow } from './tableUtils'
 
@@ -48,22 +46,22 @@ export function AssetGalleryCard({
       <div className="space-y-1.5 p-2.5">
         <div className="truncate text-xs font-semibold text-[var(--app-fg)]">{row.name}</div>
         <div className="flex items-center justify-between gap-1">
-          <AppBadge tone={row.auditPassed ? 'success' : 'danger'}>
+          <Badge variant={row.auditPassed ? 'success' : 'danger'}>
             {row.auditPassed ? 'PASS' : 'FAIL'}
-          </AppBadge>
+          </Badge>
           <div className="flex items-center gap-1">
-            <AppButton
+            <Button
               size="sm"
               variant="ghost"
               aria-label={t.compare.title}
               onClick={() => onOpenCompare(row)}
             >
               <Eye className="h-3 w-3" />
-            </AppButton>
+            </Button>
             {onOpenRow ? (
-              <AppButton size="sm" variant="soft" onClick={() => onOpenRow(row)}>
+              <Button size="sm" variant="soft" onClick={() => onOpenRow(row)}>
                 {t.app.open}
-              </AppButton>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -110,9 +108,9 @@ export function AssetGalleryGridView({
         emptyTitle={t.table.emptyFiltered}
         emptyAction={
           hasFilters ? (
-            <AppButton size="sm" variant="secondary" onClick={onResetFilters}>
+            <Button size="sm" variant="secondary" onClick={onResetFilters}>
               {t.table.resetFilters}
-            </AppButton>
+            </Button>
           ) : undefined
         }
         renderItem={(row, idx) => (

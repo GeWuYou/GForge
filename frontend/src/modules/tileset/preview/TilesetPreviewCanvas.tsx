@@ -1,8 +1,7 @@
+import { Badge, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getMediaBackdropStyle } from '@gewuyou/gkit-ui/media'
 import type { TilesetSpec } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 
 const GRID_SIZE = 7
@@ -109,14 +108,14 @@ export function TilesetPreviewCanvas({ spec, onToggleSlotPresent }: TilesetPrevi
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
-          <AppCardTitle>{t.p2.tileset.autotilePreviewTitle}</AppCardTitle>
-          <AppBadge tone="info" className="font-mono">
+      <Card>
+        <CardHeader className="flex-wrap">
+          <CardTitle>{t.p2.tileset.autotilePreviewTitle}</CardTitle>
+          <Badge variant="info" className="font-mono">
             {spec.autotileMode === 'wang16' ? t.p2.tileset.modeWang16 : t.p2.tileset.modeBlob47}
-          </AppBadge>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-3">
           <p className="text-xs text-[var(--app-fg-muted)]">{t.p2.tileset.autotilePreviewHint}</p>
           <div
             className="flex items-center justify-center rounded-xl border border-[var(--app-border)] p-4"
@@ -130,17 +129,17 @@ export function TilesetPreviewCanvas({ spec, onToggleSlotPresent }: TilesetPrevi
               className="h-[252px] w-[252px] cursor-pointer rounded-md border border-[var(--app-border)] [image-rendering:pixelated]"
             />
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
-          <AppCardTitle>{t.p2.tileset.paintGridTitle}</AppCardTitle>
-          <AppBadge tone="neutral" className="font-mono">
+      <Card>
+        <CardHeader className="flex-wrap">
+          <CardTitle>{t.p2.tileset.paintGridTitle}</CardTitle>
+          <Badge variant="neutral" className="font-mono">
             {presentMasks.size}/{spec.tiles.length}
-          </AppBadge>
-        </AppCardHeader>
-        <AppCardContent className="space-y-2.5">
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-2.5">
           <p className="text-xs text-[var(--app-fg-muted)]">{t.p2.tileset.paintGridHint}</p>
           <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
             {spec.tiles.map((slot) => (
@@ -163,8 +162,8 @@ export function TilesetPreviewCanvas({ spec, onToggleSlotPresent }: TilesetPrevi
               </button>
             ))}
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

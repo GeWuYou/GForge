@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useAppStore } from '@/app/store'
 import {
-  connectEventStream,
+  useEventStreamInvalidation,
+  type EventStreamClient,
   type RealtimeConnectionStatus,
-  type RealtimeTopic,
-} from './eventStream'
+  type RealtimeInvalidation,
+} from '@gewuyou/gkit-ui/realtime'
+import { useAppStore } from '@/app/store'
+import { createStudioEventStream, type RealtimeTopic } from './eventStream'
 
 export const WORKSPACE_SCOPED_QUERY_PREFIXES = [
   'palettes',
@@ -124,58 +126,65 @@ export function triggerRealtimeReconnect(): void {
 export function useRealtimeStream(enabled = true): RealtimeConnectionStatus {
   const queryClient = useQueryClient()
   const setRealtimeStatus = useAppStore((s) => s.setRealtimeStatus)
-  const [status, setStatus] = useState<RealtimeConnectionStatus>('connecting')
-  const [epoch, setEpoch] = useState(0)
-  const hasConnectedOnceRef = useRef(false)
+  const [client, setClient] = useState<EventStreamClient | null>(null)
 
   useEffect(() => {
-    const bump = () => {
-      setEpoch((prev) => prev + 1)
+    if (!enabled) {
+      setClient(null)
+      return
+    }
+    const stream = createStudioEventStream()
+    setClient(stream)
+    stream.start()
+    const handleReconnect = () => {
+      stream.reconnect()
       void queryClient.invalidateQueries({ queryKey: ['health'] })
       void queryClient.invalidateQueries({ queryKey: ['daemon'] })
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       void queryClient.invalidateQueries({ queryKey: ['jobs'] })
     }
-    reconnectListeners.add(bump)
+    reconnectListeners.add(handleReconnect)
     return () => {
-      reconnectListeners.delete(bump)
+      reconnectListeners.delete(handleReconnect)
+      stream.destroy()
+      setClient(null)
     }
-  }, [queryClient])
+  }, [enabled, queryClient])
 
-  useEffect(() => {
-    if (!enabled) return
-    return connectEventStream({
-      onStatus: (next) => {
-        setStatus(next)
-        setRealtimeStatus(next)
-      },
-      onConnected: () => {
-        if (hasConnectedOnceRef.current) {
-          void queryClient.invalidateQueries({ refetchType: 'active' })
-        } else {
-          hasConnectedOnceRef.current = true
-        }
-      },
-      onInvalidate: (topics, scopes) => {
-        const slugs = new Set<string>()
-        for (const sc of scopes ?? []) {
-          if (sc.workspaceSlug) slugs.add(sc.workspaceSlug)
-        }
-        for (const topic of topics) {
-          const keys = TOPIC_QUERY_KEYS[topic]
-          for (const queryKey of keys) {
-            if (slugs.size > 0 && WORKSPACE_SCOPED_PREFIXES.has(queryKey[0])) {
-              for (const slug of slugs) {
-                void queryClient.invalidateQueries({ queryKey: [queryKey[0], slug] })
-              }
-            } else {
-              void queryClient.invalidateQueries({ queryKey: [...queryKey] })
+  const handleInvalidate = useCallback(
+    (topics: readonly string[], invalidation: RealtimeInvalidation) => {
+      const slugs = invalidation.scopes
+      for (const topic of topics) {
+        const keys = TOPIC_QUERY_KEYS[topic as RealtimeTopic]
+        if (!keys) continue
+        for (const queryKey of keys) {
+          if (slugs.length > 0 && WORKSPACE_SCOPED_PREFIXES.has(queryKey[0])) {
+            for (const slug of slugs) {
+              void queryClient.invalidateQueries({ queryKey: [queryKey[0], slug] })
             }
+          } else {
+            void queryClient.invalidateQueries({ queryKey: [...queryKey] })
           }
         }
-      },
-    })
-  }, [enabled, epoch, queryClient, setRealtimeStatus])
+      }
+    },
+    [queryClient],
+  )
+
+  const handleReconnectRecovery = useCallback(() => {
+    void queryClient.invalidateQueries({ refetchType: 'active' })
+  }, [queryClient])
+
+  const { status } = useEventStreamInvalidation({
+    client,
+    topics: ['*'],
+    onInvalidate: handleInvalidate,
+    onReconnect: handleReconnectRecovery,
+  })
+
+  useEffect(() => {
+    setRealtimeStatus(status)
+  }, [status, setRealtimeStatus])
 
   return status
 }

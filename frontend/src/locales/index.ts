@@ -4,7 +4,11 @@ import { zhCN } from './zh-CN'
 
 export type Locale = 'en' | 'zh-CN'
 
-export const LOCALE_STORAGE_KEY = 'gforge.locale'
+export const LOCALE_STORAGE_KEY = 'gforge_locale'
+
+export function normalizeLocale(value: string | null | undefined): Locale {
+  return value === 'zh-CN' ? 'zh-CN' : 'en'
+}
 
 export const locales: Record<Locale, LocaleMessages> = {
   en,

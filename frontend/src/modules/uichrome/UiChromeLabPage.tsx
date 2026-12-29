@@ -1,7 +1,8 @@
+import { formatApiError } from '@/api/formatError'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
+import { AppErrorFeedback, AppResponsivePage, Button, EmptyState } from '@gewuyou/gkit-ui'
 import { Layers, Sparkles, Table2 } from 'lucide-react'
 import {
   getPalette,
@@ -15,9 +16,7 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppButton } from '@/components/AppButton'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
@@ -158,7 +157,7 @@ export function UiChromeLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/ui-chrome/${encodeURIComponent(created.spec.id)}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const saveMutation = useMutation({
@@ -170,7 +169,7 @@ export function UiChromeLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['ui-chrome', slug, saved.spec.id] })
       void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const updateActivePlate = (patch: Partial<UiChromePlateSpec>) => {
@@ -246,9 +245,10 @@ export function UiChromeLabPage() {
         />
 
         {observed.isError ? (
-          <QueryErrorBanner
-            error={observed.error}
+          <AppErrorFeedback
+            tone="error"
             title={t.errorBoundary.queryFailed}
+            message={formatApiError(observed.error, t.errorBoundary.queryFailed)}
             retryLabel={t.errorBoundary.queryRetry}
             onRetry={observed.refetch}
           />
@@ -269,9 +269,13 @@ export function UiChromeLabPage() {
 
   const errorBanner =
     chromesQuery.isError || detailQuery.isError ? (
-      <QueryErrorBanner
-        error={chromesQuery.error ?? detailQuery.error}
+      <AppErrorFeedback
+        tone="error"
         title={t.errorBoundary.queryFailed}
+        message={formatApiError(
+          chromesQuery.error ?? detailQuery.error,
+          t.errorBoundary.queryFailed,
+        )}
         retryLabel={t.errorBoundary.queryRetry}
         onRetry={() => {
           void chromesQuery.refetch()
@@ -375,7 +379,7 @@ export function UiChromeLabPage() {
                 onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/ui-chrome`)}
               />
             ) : null}
-            <AppButton
+            <Button
               size="sm"
               variant="soft"
               disabled={!slug || createSampleMutation.isPending}
@@ -383,7 +387,7 @@ export function UiChromeLabPage() {
             >
               <Sparkles className="h-3.5 w-3.5" />
               {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
-            </AppButton>
+            </Button>
           </div>
         }
         errorBanner={errorBanner}
@@ -398,22 +402,22 @@ export function UiChromeLabPage() {
             title={t.uiChrome.noChromes}
             description={t.uiChrome.noChromesDesc}
             action={
-              <AppButton
+              <Button
                 size="sm"
-                variant="primary"
+                variant="default"
                 disabled={!slug || createSampleMutation.isPending}
                 onClick={() => createSampleMutation.mutate()}
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
-              </AppButton>
+              </Button>
             }
             secondaryAction={
               observed.observedCount > 0 ? (
-                <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
+                <Button size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
                   <Table2 className="h-3.5 w-3.5" />
                   {`${t.observed.switchToObserved} (${observed.observedCount})`}
-                </AppButton>
+                </Button>
               ) : undefined
             }
           />

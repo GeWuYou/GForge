@@ -1,14 +1,14 @@
-import { useEffect, useMemo } from 'react'
+import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AppShortcutDialog,
+  AppErrorBoundary,
   AppWorkbenchShell,
-  ShortcutProvider,
-  ToastProvider,
-  UnsavedChangesProvider,
+  Badge,
+  Button,
+  WorkbenchProviders,
+  cn,
   useMediaQuery,
-  WorkbenchUiProvider,
 } from '@gewuyou/gkit-ui'
 import { ArrowUpCircle, Server } from 'lucide-react'
 import {
@@ -20,31 +20,40 @@ import {
   listJobs,
   listWorkspaces,
 } from '@/api/client'
+import { formatApiError } from '@/api/formatError'
 import { useRealtimeStream, WORKSPACE_SCOPED_QUERY_PREFIXES } from '@/api/useRealtimeStream'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import { BrandMark } from '@/components/branding/BrandMark'
-import { cn } from '@/components/cn'
-import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { UpdateDialog } from '@/components/UpdateDialog'
 import { AppearanceMenu } from '@/components/layout/AppearanceMenu'
-import { CommandPalette } from '@/components/layout/CommandPalette'
 import { LocaleMenu } from '@/components/layout/LocaleMenu'
-import { StudioJobsDrawer, WorkspaceContextDrawer } from '@/components/layout/StudioDrawers'
 import { WorkbenchTabBar } from '@/components/layout/WorkbenchTabBar'
 import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { useI18n } from '@/locales'
 import {
   AppShellHeaderTrailing,
   GlobalStudioShortcuts,
-  StoreToastBridge,
   buildStudioNavGroups,
   buildStudioRouteLinks,
   deriveStudioRouteMeta,
   safeDecodeURIComponent,
 } from './AppShellExtras'
-import { applyAppearanceToDocument, useAppStore } from './store'
+import { appToastChannel, useAppStore } from './store'
 import { useTabStore } from './tabStore'
+
+const CommandPalette = lazy(() =>
+  import('@/components/layout/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+)
+const UpdateDialog = lazy(() =>
+  import('@/components/UpdateDialog').then((m) => ({ default: m.UpdateDialog })),
+)
+const StudioJobsDrawer = lazy(() =>
+  import('@/components/layout/StudioDrawers').then((m) => ({ default: m.StudioJobsDrawer })),
+)
+const WorkspaceContextDrawer = lazy(() =>
+  import('@/components/layout/StudioDrawers').then((m) => ({ default: m.WorkspaceContextDrawer })),
+)
+const StudioShortcutDialog = lazy(() =>
+  import('@/components/layout/StudioDrawers').then((m) => ({ default: m.StudioShortcutDialog })),
+)
 
 function AppShellInner() {
   const { t } = useI18n()
@@ -55,14 +64,13 @@ function AppShellInner() {
   const showToast = useAppStore((s) => s.showToast)
   const syncRouteTab = useTabStore((s) => s.syncRouteTab)
 
-  const theme = useAppStore((s) => s.theme)
-  const accent = useAppStore((s) => s.accent)
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const activeWorkspaceSlug = useAppStore((s) => s.activeWorkspaceSlug)
   const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
   const updateModalOpen = useAppStore((s) => s.updateModalOpen)
   const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen)
+  const commandOpen = useAppStore((s) => s.commandOpen)
   const setCommandOpen = useAppStore((s) => s.setCommandOpen)
   const shortcutDialogOpen = useAppStore((s) => s.shortcutDialogOpen)
   const setShortcutDialogOpen = useAppStore((s) => s.setShortcutDialogOpen)
@@ -72,18 +80,6 @@ function AppShellInner() {
   const setContextDrawer = useAppStore((s) => s.setContextDrawer)
 
   useRealtimeStream(true)
-
-  useEffect(() => {
-    applyAppearanceToDocument(theme, accent)
-    if (theme !== 'system' || typeof window === 'undefined' || !window.matchMedia) return
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => {
-      const resolved = applyAppearanceToDocument('system', useAppStore.getState().accent)
-      useAppStore.setState({ resolvedTheme: resolved })
-    }
-    media.addEventListener?.('change', onChange)
-    return () => media.removeEventListener?.('change', onChange)
-  }, [theme, accent])
 
   const workspacesQuery = useQuery({
     queryKey: ['workspaces'],
@@ -147,7 +143,7 @@ function AppShellInner() {
         void queryClient.invalidateQueries({ queryKey: [prefix, effectiveSlug] })
       }
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const reviewSummary = workspaceContextQuery.data?.reviewSummary
@@ -290,9 +286,9 @@ function AppShellInner() {
               <Server className="h-3.5 w-3.5 text-[var(--app-primary)]" />
               <span>{t.doctor.daemonTitle}</span>
             </span>
-            <AppBadge tone={daemonRunning ? 'success' : 'warning'}>
+            <Badge variant={daemonRunning ? 'success' : 'warning'}>
               {daemonRunning ? t.doctor.daemonRunning : t.doctor.daemonStopped}
-            </AppBadge>
+            </Badge>
           </div>
           <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--app-fg-muted)]">
             <span className="font-mono">
@@ -308,7 +304,6 @@ function AppShellInner() {
   return (
     <>
       <GlobalStudioShortcuts />
-      <StoreToastBridge />
 
       <AppWorkbenchShell
         navGroups={navGroups}
@@ -345,10 +340,10 @@ function AppShellInner() {
                 <AppearanceMenu align="start" />
                 <LocaleMenu />
               </div>
-              <AppButton size="sm" variant="secondary" onClick={() => setUpdateModalOpen(true)}>
+              <Button size="sm" variant="secondary" onClick={() => setUpdateModalOpen(true)}>
                 <ArrowUpCircle className="h-3.5 w-3.5" />
                 {displayVersion}
-              </AppButton>
+              </Button>
             </div>
           </div>
         }
@@ -372,65 +367,78 @@ function AppShellInner() {
         mainClassName="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
       >
         <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-          <ErrorBoundary
+          <AppErrorBoundary
             title={t.errorBoundary.title}
             retryLabel={t.errorBoundary.retry}
             resetKey={location.pathname}
           >
             <Outlet />
-          </ErrorBoundary>
+          </AppErrorBoundary>
         </div>
       </AppWorkbenchShell>
 
-      <CommandPalette workspaces={workspaces} activeSlug={effectiveSlug} {...links} />
+      <Suspense fallback={null}>
+        {commandOpen ? (
+          <CommandPalette workspaces={workspaces} activeSlug={effectiveSlug} {...links} />
+        ) : null}
 
-      <UpdateDialog
-        open={updateModalOpen}
-        onOpenChange={setUpdateModalOpen}
-        currentVersion={currentVersion}
-        gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
-      />
+        {updateModalOpen ? (
+          <UpdateDialog
+            open={updateModalOpen}
+            onOpenChange={setUpdateModalOpen}
+            currentVersion={currentVersion}
+            gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
+          />
+        ) : null}
 
-      <StudioJobsDrawer
-        open={jobsDrawerOpen}
-        onOpenChange={setJobsDrawerOpen}
-        workspaceSlug={effectiveSlug || undefined}
-      />
+        {jobsDrawerOpen ? (
+          <StudioJobsDrawer
+            open={jobsDrawerOpen}
+            onOpenChange={setJobsDrawerOpen}
+            workspaceSlug={effectiveSlug || undefined}
+          />
+        ) : null}
 
-      <WorkspaceContextDrawer
-        kind={contextDrawer}
-        onClose={() => setContextDrawer(null)}
-        context={workspaceContextQuery.data}
-      />
+        {contextDrawer ? (
+          <WorkspaceContextDrawer
+            kind={contextDrawer}
+            onClose={() => setContextDrawer(null)}
+            context={workspaceContextQuery.data}
+          />
+        ) : null}
 
-      <AppShortcutDialog
-        open={shortcutDialogOpen}
-        onOpenChange={setShortcutDialogOpen}
-        title={t.p1.shortcutsTitle}
-      />
+        {shortcutDialogOpen ? (
+          <StudioShortcutDialog
+            open={shortcutDialogOpen}
+            onOpenChange={setShortcutDialogOpen}
+            title={t.p1.shortcutsTitle}
+          />
+        ) : null}
+      </Suspense>
     </>
   )
 }
 
 export function AppShell() {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   const workbenchMessages = useMemo(
     () => ({
       shell: {
-        commandSearch: locale === 'zh-CN' ? '命令面板 ⌘K' : 'Command palette ⌘K',
+        commandSearch: t.command.paletteButton,
       },
     }),
-    [locale],
+    [t.command.paletteButton],
   )
   return (
-    <WorkbenchUiProvider locale={locale} messages={workbenchMessages} storagePrefix="gforge">
-      <ShortcutProvider>
-        <UnsavedChangesProvider warnOnBeforeUnload>
-          <ToastProvider renderToaster>
-            <AppShellInner />
-          </ToastProvider>
-        </UnsavedChangesProvider>
-      </ShortcutProvider>
-    </WorkbenchUiProvider>
+    <WorkbenchProviders
+      locale={locale}
+      messages={workbenchMessages}
+      storagePrefix="gforge"
+      unsavedChanges={{ warnOnBeforeUnload: true }}
+      toast={{ renderToaster: true, channel: appToastChannel }}
+      confirmDialog={false}
+    >
+      <AppShellInner />
+    </WorkbenchProviders>
   )
 }

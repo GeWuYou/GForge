@@ -1,10 +1,15 @@
 import { Tooltip } from '@gewuyou/gkit-ui'
 import { History, Plus, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react'
 import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSelect } from '@gewuyou/gkit-ui'
+import {
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import { useI18n } from '@/locales'
 
 export interface PaletteActionToolbarProps {
@@ -38,8 +43,8 @@ export function PaletteActionToolbar({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <AppButton
-          variant="primary"
+        <Button
+          variant="default"
           size="sm"
           data-action-layout="block"
           className="min-w-0 flex-1"
@@ -48,9 +53,9 @@ export function PaletteActionToolbar({
         >
           <Save className="h-3.5 w-3.5" />
           {saving ? t.palette.saving : t.palette.saveToDisk}
-        </AppButton>
+        </Button>
         <Tooltip content={t.palette.undo}>
-          <AppButton
+          <Button
             size="icon"
             variant="secondary"
             disabled={!canUndo}
@@ -58,10 +63,10 @@ export function PaletteActionToolbar({
             onClick={onUndo}
           >
             <Undo2 className="h-3.5 w-3.5" />
-          </AppButton>
+          </Button>
         </Tooltip>
         <Tooltip content={t.palette.redo}>
-          <AppButton
+          <Button
             size="icon"
             variant="secondary"
             disabled={!canRedo}
@@ -69,11 +74,11 @@ export function PaletteActionToolbar({
             onClick={onRedo}
           >
             <Redo2 className="h-3.5 w-3.5" />
-          </AppButton>
+          </Button>
         </Tooltip>
         {onOpenHistory ? (
           <Tooltip content={`${t.p1.historyTitle} (${historyCount})`}>
-            <AppButton
+            <Button
               size="icon"
               variant="ghost"
               disabled={historyCount === 0}
@@ -81,11 +86,11 @@ export function PaletteActionToolbar({
               onClick={onOpenHistory}
             >
               <History className="h-3.5 w-3.5" />
-            </AppButton>
+            </Button>
           </Tooltip>
         ) : null}
         <Tooltip content={t.palette.resetDraft}>
-          <AppButton
+          <Button
             size="icon"
             variant="ghost"
             disabled={!canReset}
@@ -93,7 +98,7 @@ export function PaletteActionToolbar({
             onClick={onReset}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-          </AppButton>
+          </Button>
         </Tooltip>
       </div>
       {errorMessage ? (
@@ -109,11 +114,11 @@ export function ExtractedClustersCard({ clusters }: { clusters: readonly ColorCl
   const { t } = useI18n()
   if (clusters.length === 0) return null
   return (
-    <AppCard>
-      <AppCardHeader>
-        <AppCardTitle>{t.palette.extractedClusters}</AppCardTitle>
-      </AppCardHeader>
-      <AppCardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <Card>
+      <CardHeader>
+        <CardTitle>{t.palette.extractedClusters}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {clusters.map((cluster, idx) => (
           <div
             key={`${cluster.hex}-detail-${idx}`}
@@ -133,8 +138,8 @@ export function ExtractedClustersCard({ clusters }: { clusters: readonly ColorCl
             </div>
           </div>
         ))}
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -193,7 +198,7 @@ export function CompactPaletteSelectorStrip({
           }))}
         />
       ) : null}
-      <AppButton
+      <Button
         variant="soft"
         size="sm"
         disabled={creatingSample || !canCreateSample}
@@ -201,10 +206,10 @@ export function CompactPaletteSelectorStrip({
       >
         <Plus className="h-3.5 w-3.5" />
         {t.palette.newSamplePalette}
-      </AppButton>
-      <AppBadge tone={isDirty ? 'warning' : 'success'}>
+      </Button>
+      <Badge variant={isDirty ? 'warning' : 'success'}>
         {isDirty ? t.palette.unsavedChanges : t.palette.savedToDisk}
-      </AppBadge>
+      </Badge>
     </div>
   )
 }

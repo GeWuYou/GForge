@@ -1,6 +1,15 @@
 import { useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppCheckbox } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import { CheckCircle2, Download, ShieldCheck, XCircle } from 'lucide-react'
 import {
   exportTileset,
@@ -9,9 +18,6 @@ import {
   type TilesetAuditReport,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
@@ -43,7 +49,7 @@ export function TilesetAuditExportPanel({
       showToast('success', `${t.p2.tileset.exportedToast} (${res.artifacts.length})`)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const toggleTarget = (target: 'godot' | 'unity') => {
@@ -54,17 +60,17 @@ export function TilesetAuditExportPanel({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
+      <Card>
+        <CardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.p2.tileset.gatesTitle}</AppCardTitle>
+            <CardTitle>{t.p2.tileset.gatesTitle}</CardTitle>
           </div>
-          <AppBadge tone={audit.passed ? 'success' : 'danger'}>
+          <Badge variant={audit.passed ? 'success' : 'danger'}>
             {audit.passed ? 'PASS' : `${audit.failCount} FAIL`}
-          </AppBadge>
-        </AppCardHeader>
-        <AppCardContent className="space-y-2 text-xs">
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-2 text-xs">
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
               <div className="text-[10px] text-[var(--app-fg-faint)]">
@@ -90,14 +96,14 @@ export function TilesetAuditExportPanel({
               className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <AppBadge tone={f.passed ? 'success' : 'danger'} className="font-mono">
+                <Badge variant={f.passed ? 'success' : 'danger'} className="font-mono">
                   {f.passed ? (
                     <CheckCircle2 className="h-3 w-3" />
                   ) : (
                     <XCircle className="h-3 w-3" />
                   )}
                   <span>{f.gate}</span>
-                </AppBadge>
+                </Badge>
                 <span className="font-mono text-[10px] text-[var(--app-fg-muted)]">
                   {f.metric.toFixed(1)} / {f.threshold.toFixed(1)}
                 </span>
@@ -111,17 +117,17 @@ export function TilesetAuditExportPanel({
               {t.p2.tileset.missingMasks}: {audit.missingBitmasks.slice(0, 12).join(', ')}
             </div>
           ) : null}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Download className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.p2.tileset.exportTitle}</AppCardTitle>
+            <CardTitle>{t.p2.tileset.exportTitle}</CardTitle>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3 text-xs">
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
           <div className="space-y-1.5">
             {(['godot', 'unity'] as const).map((target) => (
               <label key={target} className="flex cursor-pointer items-center gap-2">
@@ -138,8 +144,8 @@ export function TilesetAuditExportPanel({
               </label>
             ))}
           </div>
-          <AppButton
-            variant="primary"
+          <Button
+            variant="default"
             data-action-layout="block"
             className="w-full"
             disabled={targets.length === 0 || exportMutation.isPending}
@@ -147,7 +153,7 @@ export function TilesetAuditExportPanel({
           >
             <Download className="h-3.5 w-3.5" />
             {exportMutation.isPending ? t.p2.tileset.exporting : t.p2.tileset.exportRun}
-          </AppButton>
+          </Button>
           {exportRes ? (
             <div className="space-y-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2 font-mono text-[10px]">
               {exportRes.artifacts.map((art) => (
@@ -157,8 +163,8 @@ export function TilesetAuditExportPanel({
               ))}
             </div>
           ) : null}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
       <SnapshotHistoryPanel
         workspaceSlug={workspaceSlug}

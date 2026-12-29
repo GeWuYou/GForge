@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { formatApiError } from '@/api/formatError'
 import { useMutation } from '@tanstack/react-query'
-import { Input } from '@gewuyou/gkit-ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@gewuyou/gkit-ui'
 import { CheckCircle2, MapPin, Plus, RotateCcw, Send } from 'lucide-react'
 import {
   addReviewAnnotation,
@@ -10,9 +11,6 @@ import {
   type ReviewAnnotation,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 
 export interface ReviewAnnotationsCardProps {
@@ -52,7 +50,7 @@ export function ReviewAnnotationsCard({
       showToast('success', t.p1.reviewPinAddedToast)
       onInvalidate()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const replyMutation = useMutation({
@@ -64,7 +62,7 @@ export function ReviewAnnotationsCard({
       showToast('success', t.p1.reviewReplyAddedToast)
       onInvalidate()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const resolveMutation = useMutation({
@@ -74,19 +72,19 @@ export function ReviewAnnotationsCard({
       onAnnotationsChange((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
       onInvalidate()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   return (
-    <AppCard>
-      <AppCardHeader>
+    <Card>
+      <CardHeader>
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4 text-[var(--app-primary)]" />
-          <AppCardTitle as="h3">{t.p1.reviewAnnotationsTitle}</AppCardTitle>
+          <CardTitle as="h3">{t.p1.reviewAnnotationsTitle}</CardTitle>
         </div>
-        <AppBadge tone="neutral">{annotations.length}</AppBadge>
-      </AppCardHeader>
-      <AppCardContent className="space-y-3 text-xs">
+        <Badge variant="neutral">{annotations.length}</Badge>
+      </CardHeader>
+      <CardContent className="space-y-3 text-xs">
         <div className="flex items-center gap-1.5">
           <Input
             value={newAnnotationBody}
@@ -101,7 +99,7 @@ export function ReviewAnnotationsCard({
             aria-label={t.p1.reviewAddAnnotation}
             className="h-8 flex-1 text-xs"
           />
-          <AppButton
+          <Button
             size="sm"
             variant="secondary"
             disabled={!newAnnotationBody.trim() || addAnnotationMutation.isPending}
@@ -109,7 +107,7 @@ export function ReviewAnnotationsCard({
           >
             <Plus className="h-3.5 w-3.5" />
             {t.p1.reviewAddAnnotation}
-          </AppButton>
+          </Button>
         </div>
 
         {annotations.length > 0 ? (
@@ -123,10 +121,10 @@ export function ReviewAnnotationsCard({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <AppBadge tone={ann.resolved ? 'success' : 'warning'}>
+                      <Badge variant={ann.resolved ? 'success' : 'warning'}>
                         {ann.resolved ? t.p1.reviewResolvedBadge : t.p1.reviewOpenBadge}
-                      </AppBadge>
-                      <AppBadge tone="neutral" className="font-mono text-[10px]">
+                      </Badge>
+                      <Badge variant="neutral" className="font-mono text-[10px]">
                         {ann.kind}
                         {ann.coords
                           ? ` (${Math.round(ann.coords.x * 100)}%, ${Math.round(ann.coords.y * 100)}%)`
@@ -135,9 +133,9 @@ export function ReviewAnnotationsCard({
                             : ann.biome
                               ? ` ${ann.biome}`
                               : ''}
-                      </AppBadge>
+                      </Badge>
                     </div>
-                    <AppButton
+                    <Button
                       size="sm"
                       variant="ghost"
                       disabled={resolveMutation.isPending}
@@ -154,7 +152,7 @@ export function ReviewAnnotationsCard({
                         <CheckCircle2 className="h-3 w-3" />
                       )}
                       {ann.resolved ? t.p1.reviewReopen : t.p1.reviewResolve}
-                    </AppButton>
+                    </Button>
                   </div>
 
                   <p className="leading-relaxed text-[var(--app-fg)]">{ann.body}</p>
@@ -189,7 +187,7 @@ export function ReviewAnnotationsCard({
                       aria-label={t.p1.reviewReplyPlaceholder}
                       className="h-7 flex-1 text-[11px]"
                     />
-                    <AppButton
+                    <Button
                       size="sm"
                       variant="ghost"
                       aria-label={t.p1.reviewReplySend}
@@ -202,14 +200,14 @@ export function ReviewAnnotationsCard({
                       }
                     >
                       <Send className="h-3 w-3" />
-                    </AppButton>
+                    </Button>
                   </div>
                 </div>
               )
             })}
           </div>
         ) : null}
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   )
 }

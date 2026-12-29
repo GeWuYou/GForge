@@ -1,7 +1,9 @@
+import { formatApiError } from '@/api/formatError'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AppErrorFeedback,
   AppResponsivePage,
   AppSegmentedControl,
   AppSelect,
@@ -23,7 +25,6 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { StudioLabHeader, type StudioLabHeaderAction } from '@/components/layout/StudioLabHeader'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
@@ -167,7 +168,7 @@ export function MediaQaPage() {
         `/w/${encodeURIComponent(slug)}/media-qa/vfx/${encodeURIComponent(created.manifest.id)}`,
       )
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const reAuditVfxMutation = useMutation({
@@ -176,7 +177,7 @@ export function MediaQaPage() {
       setLiveVfxAudit(report)
       void queryClient.invalidateQueries({ queryKey: ['media-qa', slug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const runTrailerAuditMutation = useMutation({
@@ -188,7 +189,7 @@ export function MediaQaPage() {
         queryKey: ['trailer-manifest', slug, selectedTrailerId],
       })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const deliveryMutation = useMutation({
@@ -203,7 +204,7 @@ export function MediaQaPage() {
       showToast('success', t.mediaQa.deliveryCreated)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const handleSelectVfx = (id: string) =>
@@ -334,13 +335,15 @@ export function MediaQaPage() {
       observed.isError ||
       (mode === 'vfx' && vfxDetailQuery.isError) ||
       (mode === 'trailer' && trailerDetailQuery.isError) ? (
-        <QueryErrorBanner
-          error={
-            listQuery.error ??
-            observed.error ??
-            (mode === 'vfx' ? vfxDetailQuery.error : trailerDetailQuery.error)
-          }
+        <AppErrorFeedback
+          tone="error"
           title={t.errorBoundary.queryFailed}
+          message={formatApiError(
+            listQuery.error ??
+              observed.error ??
+              (mode === 'vfx' ? vfxDetailQuery.error : trailerDetailQuery.error),
+            t.errorBoundary.queryFailed,
+          )}
           retryLabel={t.errorBoundary.queryRetry}
           onRetry={() => {
             void listQuery.refetch()

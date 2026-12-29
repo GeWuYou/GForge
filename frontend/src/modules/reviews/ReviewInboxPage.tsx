@@ -1,9 +1,18 @@
+import { formatApiError } from '@/api/formatError'
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AppErrorFeedback,
   AppResponsivePage,
   AppStatCard,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  cn,
   EmptyState,
   PageHeader,
   useCopyWithFeedback,
@@ -21,11 +30,6 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useTabStore } from '@/app/tabStore'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { cn } from '@/components/cn'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import {
   createInitialTableQuery,
@@ -131,7 +135,7 @@ export function ReviewInboxPage() {
       showToast('success', t.reviews.statusUpdatedToast)
       invalidateAll()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const batchMutation = useMutation({
@@ -150,7 +154,7 @@ export function ReviewInboxPage() {
       showToast('success', t.table.batchUpdatedToast)
       invalidateAll()
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   // Backend /reviews already aggregates managed + observed + staged reviews.
@@ -266,16 +270,17 @@ export function ReviewInboxPage() {
       header={<PageHeader title={t.reviews.title} description={t.reviews.subtitle} />}
       actions={
         summaryQuery.data?.storeUri ? (
-          <AppBadge tone="neutral" className="font-mono text-[10px]">
+          <Badge variant="neutral" className="font-mono text-[10px]">
             {summaryQuery.data.storeUri}
-          </AppBadge>
+          </Badge>
         ) : undefined
       }
     >
       {reviewsQuery.isError ? (
-        <QueryErrorBanner
-          error={reviewsQuery.error}
+        <AppErrorFeedback
+          tone="error"
           title={t.errorBoundary.queryFailed}
+          message={formatApiError(reviewsQuery.error, t.errorBoundary.queryFailed)}
           retryLabel={t.errorBoundary.queryRetry}
           onRetry={() => void reviewsQuery.refetch()}
         />
@@ -302,9 +307,9 @@ export function ReviewInboxPage() {
             value={null}
             className={cn('px-3 py-2.5 sm:px-3.5 sm:py-3', idx === 0 && 'col-span-2 sm:col-span-1')}
             badge={
-              <AppBadge tone={kpi.tone} className="font-mono text-sm">
+              <Badge variant={kpi.tone} className="font-mono text-sm">
                 {kpi.value}
-              </AppBadge>
+              </Badge>
             }
           />
         ))}
@@ -325,15 +330,15 @@ export function ReviewInboxPage() {
       />
 
       {/* Recent Delivery Links (Opens in Workbench Tab) */}
-      <AppCard>
-        <AppCardHeader>
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <Link2 className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle as="h2">{t.reviews.recentDeliveriesTitle}</AppCardTitle>
+            <CardTitle as="h2">{t.reviews.recentDeliveriesTitle}</CardTitle>
           </div>
-          <AppBadge tone="neutral">{deliveries.length}</AppBadge>
-        </AppCardHeader>
-        <AppCardContent className="space-y-2">
+          <Badge variant="neutral">{deliveries.length}</Badge>
+        </CardHeader>
+        <CardContent className="space-y-2">
           {deliveries.length === 0 ? (
             <EmptyState minimal title={t.reviews.noDeliveries} />
           ) : (
@@ -347,14 +352,14 @@ export function ReviewInboxPage() {
                     <span className="truncate text-xs font-semibold text-[var(--app-fg)]">
                       {del.title}
                     </span>
-                    <AppBadge tone="info">{del.domain}</AppBadge>
+                    <Badge variant="info">{del.domain}</Badge>
                   </div>
                   <div className="truncate font-mono text-[11px] text-[var(--app-fg-muted)]">
                     {del.studioUrl}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <AppButton
+                  <Button
                     size="sm"
                     variant="secondary"
                     onClick={() => void handleCopyUrl(del.id, del.studioUrl)}
@@ -365,8 +370,8 @@ export function ReviewInboxPage() {
                       <Copy className="h-3.5 w-3.5" />
                     )}
                     {copiedKey === del.id ? t.app.copied : t.doctor.deliveryCopy}
-                  </AppButton>
-                  <AppButton
+                  </Button>
+                  <Button
                     size="sm"
                     variant="soft"
                     onClick={() => {
@@ -382,13 +387,13 @@ export function ReviewInboxPage() {
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     {t.doctor.deliveryOpen}
-                  </AppButton>
+                  </Button>
                 </div>
               </div>
             ))
           )}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </AppResponsivePage>
   )
 }

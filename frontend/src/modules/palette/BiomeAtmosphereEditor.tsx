@@ -1,7 +1,14 @@
 import { Sliders, SunMedium } from 'lucide-react'
 import type { BiomeAtmosphere, BiomeLutConfig, BiomeSpec, BiomeThemeSpec } from '@/api/client'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSelect, AppSlider, Input } from '@gewuyou/gkit-ui'
+import {
+  AppSelect,
+  AppSlider,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+} from '@gewuyou/gkit-ui'
 import { useI18n } from '@/locales'
 import { STYLE_PROFILES } from './preview/colorMath'
 
@@ -53,14 +60,14 @@ export function BiomeAtmosphereEditor({
   }
 
   return (
-    <AppCard>
-      <AppCardHeader>
+    <Card>
+      <CardHeader>
         <div className="flex items-center gap-2">
           <SunMedium className="h-4 w-4 text-[var(--app-primary)]" />
-          <AppCardTitle>{t.palette.atmosphereTitle}</AppCardTitle>
+          <CardTitle>{t.palette.atmosphereTitle}</CardTitle>
         </div>
-      </AppCardHeader>
-      <AppCardContent className="space-y-4">
+      </CardHeader>
+      <CardContent className="space-y-4">
         {/* Style Profile Selector */}
         <div className="space-y-1.5">
           <span className="block text-xs font-medium text-[var(--app-fg-muted)]">
@@ -234,7 +241,7 @@ export function BiomeAtmosphereEditor({
             />
           </div>
         </div>
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   )
 }

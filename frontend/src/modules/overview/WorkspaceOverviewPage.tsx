@@ -1,14 +1,22 @@
+import { formatApiError } from '@/api/formatError'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
+  AppErrorFeedback,
   AppResponsivePage,
   AppStatCard,
+  Badge,
+  Button,
+  Card,
+  CardContent,
   CardGalleryGrid,
+  CardHeader,
+  CardTitle,
   EmptyState,
   PageHeader,
-  ViewModeToggle,
   type ViewMode,
+  ViewModeToggle,
 } from '@gewuyou/gkit-ui'
 import { getMediaBackdropStyle } from '@gewuyou/gkit-ui/media'
 import {
@@ -36,10 +44,6 @@ import {
   type WorkspaceGcResult,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { buildLabHrefForRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
 import { WorkspaceHealthCards } from './WorkspaceHealthCards'
@@ -84,7 +88,7 @@ export function WorkspaceOverviewPage() {
         report.passed ? t.p1.ciPassed : t.p1.ciFailed,
       )
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const gcMutation = useMutation({
@@ -96,7 +100,7 @@ export function WorkspaceOverviewPage() {
         `${t.p1.gcReclaimed}: ${(res.reclaimedBytes / 1024).toFixed(1)} KB (${res.orphanBlobs})`,
       )
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const ctx = contextQuery.data
@@ -181,36 +185,37 @@ export function WorkspaceOverviewPage() {
       }
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <AppButton size="sm" variant="secondary" onClick={() => setContextDrawer('styleBible')}>
+          <Button size="sm" variant="secondary" onClick={() => setContextDrawer('styleBible')}>
             <BookOpen className="h-3.5 w-3.5" />
             {t.p1.contextStyleBible}
-          </AppButton>
-          <AppButton size="sm" variant="secondary" onClick={() => setContextDrawer('provenance')}>
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setContextDrawer('provenance')}>
             <FileCheck2 className="h-3.5 w-3.5" />
             {t.p1.contextProvenance}
-          </AppButton>
+          </Button>
           {(ctx?.warnings?.length ?? 0) > 0 ? (
-            <AppButton size="sm" variant="secondary" onClick={() => setContextDrawer('warnings')}>
+            <Button size="sm" variant="secondary" onClick={() => setContextDrawer('warnings')}>
               <AlertTriangle className="h-3.5 w-3.5 text-[var(--app-warning)]" />
               {t.p1.contextWarnings} ({ctx?.warnings?.length})
-            </AppButton>
+            </Button>
           ) : null}
-          <AppButton
+          <Button
             size="sm"
-            variant="primary"
+            variant="default"
             disabled={ciMutation.isPending}
             onClick={() => ciMutation.mutate()}
           >
             <Play className="h-3.5 w-3.5" />
             {ciMutation.isPending ? t.p1.ciRunning : t.p1.ciRun}
-          </AppButton>
+          </Button>
         </div>
       }
     >
       {contextQuery.isError ? (
-        <QueryErrorBanner
-          error={contextQuery.error}
+        <AppErrorFeedback
+          tone="error"
           title={t.errorBoundary.queryFailed}
+          message={formatApiError(contextQuery.error, t.errorBoundary.queryFailed)}
           retryLabel={t.errorBoundary.queryRetry}
           onRetry={() => void contextQuery.refetch()}
         />
@@ -233,16 +238,16 @@ export function WorkspaceOverviewPage() {
       </div>
 
       {/* Quick Studio Lab Cards */}
-      <AppCard>
-        <AppCardHeader>
-          <AppCardTitle as="h2">{t.p1.quickLabsTitle}</AppCardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">{t.p1.quickLabsTitle}</CardTitle>
           {ctx?.branch ? (
-            <AppBadge tone="info" className="font-mono">
+            <Badge variant="info" className="font-mono">
               {ctx.engine} · {ctx.branch}
-            </AppBadge>
+            </Badge>
           ) : null}
-        </AppCardHeader>
-        <AppCardContent>
+        </CardHeader>
+        <CardContent>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
             {labCards.map((lab) => {
               const Icon = lab.icon
@@ -256,9 +261,9 @@ export function WorkspaceOverviewPage() {
                     <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
                       <Icon className="h-4 w-4" />
                     </span>
-                    <AppBadge tone="neutral" className="font-mono">
+                    <Badge variant="neutral" className="font-mono">
                       {lab.count}
-                    </AppBadge>
+                    </Badge>
                   </div>
                   <span className="truncate text-xs font-semibold text-[var(--app-fg)]">
                     {lab.label}
@@ -267,8 +272,8 @@ export function WorkspaceOverviewPage() {
               )
             })}
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
       <WorkspaceHealthCards
         ciReport={ciReport}
@@ -283,17 +288,17 @@ export function WorkspaceOverviewPage() {
       />
 
       {/* Contact-Sheet Asset Gallery */}
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
-          <AppCardTitle as="h2">{t.p1.galleryTitle}</AppCardTitle>
+      <Card>
+        <CardHeader className="flex-wrap">
+          <CardTitle as="h2">{t.p1.galleryTitle}</CardTitle>
           <ViewModeToggle
             value={galleryMode}
             onValueChange={setGalleryMode}
             modes={['grid', 'table']}
             labels={{ grid: t.p1.viewGrid, table: t.p1.viewTable }}
           />
-        </AppCardHeader>
-        <AppCardContent>
+        </CardHeader>
+        <CardContent>
           {galleryMode === 'table' ? (
             <div className="divide-y divide-[var(--app-border)] rounded-lg border border-[var(--app-border)]">
               {galleryItems.length === 0 ? (
@@ -316,10 +321,10 @@ export function WorkspaceOverviewPage() {
                         {item.name}
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <AppBadge tone="info">{item.domain}</AppBadge>
-                        <AppBadge tone={item.auditPassed ? 'success' : 'danger'}>
+                        <Badge variant="info">{item.domain}</Badge>
+                        <Badge variant={item.auditPassed ? 'success' : 'danger'}>
                           {item.auditPassed ? 'PASS' : 'FAIL'}
-                        </AppBadge>
+                        </Badge>
                       </div>
                     </button>
                   )
@@ -365,10 +370,10 @@ export function WorkspaceOverviewPage() {
                         {item.name}
                       </div>
                       <div className="flex items-center justify-between gap-1.5">
-                        <AppBadge tone="neutral">{item.domain}</AppBadge>
-                        <AppBadge tone={item.auditPassed ? 'success' : 'danger'}>
+                        <Badge variant="neutral">{item.domain}</Badge>
+                        <Badge variant={item.auditPassed ? 'success' : 'danger'}>
                           {item.auditPassed ? 'PASS' : 'FAIL'}
-                        </AppBadge>
+                        </Badge>
                       </div>
                     </div>
                   </button>
@@ -376,8 +381,8 @@ export function WorkspaceOverviewPage() {
               }}
             />
           )}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </AppResponsivePage>
   )
 }

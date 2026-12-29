@@ -1,9 +1,15 @@
 import { create } from 'zustand'
-import type { RealtimeConnectionStatus } from '@/api/eventStream'
-import { useLocaleStore, type Locale } from '@/locales'
+import {
+  createAppearanceController,
+  createToastChannel,
+  type ResolvedTheme,
+  type ThemePreference,
+} from '@gewuyou/gkit-ui'
+import type { RealtimeConnectionStatus } from '@gewuyou/gkit-ui/realtime'
+import { detectInitialLocale, normalizeLocale, useLocaleStore, type Locale } from '@/locales'
 
-export type ThemeMode = 'system' | 'light' | 'dark'
-export type ResolvedTheme = 'light' | 'dark'
+export type ThemeMode = ThemePreference
+export type { ResolvedTheme }
 export type AccentPreset = 'cobalt' | 'sakura' | 'astral' | 'emerald'
 export type ContextDrawerKind = 'styleBible' | 'provenance' | 'warnings' | null
 
@@ -13,56 +19,7 @@ export interface ToastMessage {
   text: string
 }
 
-const THEME_STORAGE_KEY = 'gforge.theme'
-const ACCENT_STORAGE_KEY = 'gforge.accent'
-const SIDEBAR_STORAGE_KEY = 'gforge.sidebarCollapsed'
 const WORKSPACE_STORAGE_KEY = 'gforge.activeWorkspaceSlug'
-const PAGE_TABS_STORAGE_KEY = 'gforge.pageTabsEnabled'
-
-export function resolveThemeMode(mode: ThemeMode): ResolvedTheme {
-  if (mode === 'dark' || mode === 'light') return mode
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-  }
-  return 'light'
-}
-
-function readInitialTheme(): ThemeMode {
-  if (typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
-      if (saved === 'dark' || saved === 'light' || saved === 'system') return saved
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
-  return 'system'
-}
-
-function readInitialAccent(): AccentPreset {
-  if (typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(ACCENT_STORAGE_KEY)
-      if (saved === 'cobalt' || saved === 'sakura' || saved === 'astral' || saved === 'emerald') {
-        return saved
-      }
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
-  return 'cobalt'
-}
-
-function readInitialSidebar(): boolean {
-  if (typeof window !== 'undefined') {
-    try {
-      return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1'
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
-  return false
-}
 
 function readInitialWorkspaceSlug(): string | null {
   if (typeof window !== 'undefined') {
@@ -73,17 +30,6 @@ function readInitialWorkspaceSlug(): string | null {
     }
   }
   return null
-}
-
-function readInitialPageTabsEnabled(): boolean {
-  if (typeof window !== 'undefined') {
-    try {
-      return window.localStorage.getItem(PAGE_TABS_STORAGE_KEY) !== '0'
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
-  return true
 }
 
 function syncFavicon(theme: ResolvedTheme, accent: AccentPreset): void {
@@ -102,37 +48,36 @@ function syncFavicon(theme: ResolvedTheme, accent: AccentPreset): void {
   }
 }
 
-export function applyAppearanceToDocument(mode: ThemeMode, accent: AccentPreset): ResolvedTheme {
-  const resolved = resolveThemeMode(mode)
-  if (typeof document !== 'undefined') {
-    document.documentElement.dataset.theme = resolved
-    document.documentElement.dataset.accent = accent
-    document.documentElement.dataset.surface = 'calibrated'
-    document.documentElement.classList.toggle('dark', resolved === 'dark')
-    syncFavicon(resolved, accent)
-  }
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, mode)
-      window.localStorage.setItem(ACCENT_STORAGE_KEY, accent)
-    } catch {
-      // Ignore storage access errors.
+export const appToastChannel = createToastChannel()
+
+export const appearanceController = createAppearanceController<AccentPreset>({
+  storagePrefix: 'gforge',
+  defaultTheme: 'system',
+  defaultAccent: 'cobalt',
+  validAccents: ['cobalt', 'sakura', 'astral', 'emerald'],
+  defaultSurface: 'calibrated',
+  defaultPageTabsEnabled: true,
+  defaultSidebarCollapsed: false,
+  defaultLocale: detectInitialLocale(),
+  onChange: (next) => {
+    syncFavicon(next.resolvedTheme, next.accent)
+    const nextLocale = normalizeLocale(next.locale)
+    if (useLocaleStore.getState().locale !== nextLocale) {
+      useLocaleStore.getState().setLocale(nextLocale)
     }
-  }
-  return resolved
-}
+    useAppStore.setState({
+      theme: next.theme,
+      resolvedTheme: next.resolvedTheme,
+      accent: next.accent,
+      sidebarCollapsed: next.sidebarCollapsed,
+      pageTabsEnabled: next.pageTabsEnabled,
+      locale: nextLocale,
+    })
+  },
+})
 
-type ToastListener = (entry: ToastMessage) => void
-const toastListeners = new Set<ToastListener>()
-
-export function subscribeAppToasts(listener: ToastListener): () => void {
-  toastListeners.add(listener)
-  return () => {
-    toastListeners.delete(listener)
-  }
-}
-
-let toastSeq = 1
+const initialAppearance = appearanceController.getSnapshot()
+syncFavicon(initialAppearance.resolvedTheme, initialAppearance.accent)
 
 interface AppState {
   theme: ThemeMode
@@ -172,16 +117,13 @@ interface AppState {
   clearToast: () => void
 }
 
-const initialTheme = readInitialTheme()
-const initialAccent = readInitialAccent()
-
-export const useAppStore = create<AppState>((set, get) => ({
-  theme: initialTheme,
-  resolvedTheme: resolveThemeMode(initialTheme),
-  accent: initialAccent,
+export const useAppStore = create<AppState>((set) => ({
+  theme: initialAppearance.theme,
+  resolvedTheme: initialAppearance.resolvedTheme,
+  accent: initialAppearance.accent,
   locale: useLocaleStore.getState().locale,
-  sidebarCollapsed: readInitialSidebar(),
-  pageTabsEnabled: readInitialPageTabsEnabled(),
+  sidebarCollapsed: initialAppearance.sidebarCollapsed,
+  pageTabsEnabled: initialAppearance.pageTabsEnabled,
   zenMode: false,
   activeWorkspaceSlug: readInitialWorkspaceSlug(),
   updateModalOpen: false,
@@ -192,51 +134,36 @@ export const useAppStore = create<AppState>((set, get) => ({
   realtimeStatus: 'connecting',
   toast: null,
   setTheme: (theme) => {
-    const resolvedTheme = applyAppearanceToDocument(theme, get().accent)
-    set({ theme, resolvedTheme })
+    appearanceController.setTheme(theme)
   },
   toggleTheme: () => {
-    const next: ThemeMode = get().resolvedTheme === 'dark' ? 'light' : 'dark'
-    const resolvedTheme = applyAppearanceToDocument(next, get().accent)
-    set({ theme: next, resolvedTheme })
+    appearanceController.toggleTheme()
   },
   setAccent: (accent) => {
-    const resolvedTheme = applyAppearanceToDocument(get().theme, accent)
-    set({ accent, resolvedTheme })
+    appearanceController.setAccent(accent)
   },
   setLocale: (locale) => {
     useLocaleStore.getState().setLocale(locale)
+    appearanceController.setLocale(locale)
     set({ locale })
   },
   toggleLocale: () => {
     useLocaleStore.getState().toggleLocale()
-    set({ locale: useLocaleStore.getState().locale })
+    const next = useLocaleStore.getState().locale
+    appearanceController.setLocale(next)
+    set({ locale: next })
   },
   setSidebarCollapsed: (collapsed) => {
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0')
-      } catch {
-        // Ignore storage access errors.
-      }
-    }
-    set({ sidebarCollapsed: collapsed })
+    appearanceController.setSidebarCollapsed(collapsed)
   },
   toggleSidebar: () => {
-    get().setSidebarCollapsed(!get().sidebarCollapsed)
+    appearanceController.toggleSidebar()
   },
   setPageTabsEnabled: (enabled) => {
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(PAGE_TABS_STORAGE_KEY, enabled ? '1' : '0')
-      } catch {
-        // Ignore storage access errors.
-      }
-    }
-    set({ pageTabsEnabled: enabled })
+    appearanceController.setPageTabsEnabled(enabled)
   },
   togglePageTabs: () => {
-    get().setPageTabsEnabled(!get().pageTabsEnabled)
+    appearanceController.togglePageTabs()
   },
   setZenMode: (zenMode) => set({ zenMode }),
   toggleZenMode: () => set((s) => ({ zenMode: !s.zenMode })),
@@ -261,11 +188,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setContextDrawer: (contextDrawer) => set({ contextDrawer }),
   setRealtimeStatus: (realtimeStatus) => set({ realtimeStatus }),
   showToast: (kind, text) => {
-    const entry: ToastMessage = { id: toastSeq++, kind, text }
-    set({ toast: entry })
-    for (const listener of toastListeners) {
-      listener(entry)
-    }
+    const id = appToastChannel.toast(kind, text)
+    set({ toast: { id, kind, text } })
   },
-  clearToast: () => set({ toast: null }),
+  clearToast: () => {
+    appToastChannel.dismissAll()
+    set({ toast: null })
+  },
 }))

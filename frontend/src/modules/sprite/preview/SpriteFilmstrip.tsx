@@ -1,10 +1,16 @@
+import {
+  AppHorizontalScroll,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  cn,
+} from '@gewuyou/gkit-ui'
+import { getMediaBackdropStyle } from '@gewuyou/gkit-ui/media'
 import { EyeOff, RotateCcw, Save } from 'lucide-react'
 import type { SpriteSheetMeta } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppHorizontalScroll } from '@gewuyou/gkit-ui'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
 export interface SpriteFilmstripProps {
@@ -60,28 +66,28 @@ export function SpriteFilmstrip({
   ).filter((isEx) => !isEx).length
 
   return (
-    <AppCard>
-      <AppCardHeader className="flex-wrap">
-        <AppCardTitle>{t.sprite.filmstripTitle}</AppCardTitle>
+    <Card>
+      <CardHeader className="flex-wrap">
+        <CardTitle>{t.sprite.filmstripTitle}</CardTitle>
         <div className="flex flex-wrap items-center gap-1.5">
           {hasPendingEdits ? (
-            <AppButton size="sm" variant="ghost" onClick={onResetEdits}>
+            <Button size="sm" variant="ghost" onClick={onResetEdits}>
               <RotateCcw className="h-3.5 w-3.5" />
               {t.sprite.resetAdjustments}
-            </AppButton>
+            </Button>
           ) : null}
-          <AppButton
+          <Button
             size="sm"
-            variant="primary"
+            variant="default"
             disabled={!hasPendingEdits || saving}
             onClick={onSaveAdjustments}
           >
             <Save className="h-3.5 w-3.5" />
             {saving ? t.sprite.savingAdjustments : t.sprite.saveAdjustments}
-          </AppButton>
+          </Button>
         </div>
-      </AppCardHeader>
-      <AppCardContent className="space-y-3">
+      </CardHeader>
+      <CardContent className="space-y-3">
         {/* Scrollable Frame Strip */}
         <AppHorizontalScroll trackClassName="flex gap-2 pb-1">
           {Array.from({ length: rowFrameCount }, (_, col) => {
@@ -105,7 +111,7 @@ export function SpriteFilmstrip({
               >
                 <div
                   className="flex h-16 w-16 items-center justify-center overflow-hidden rounded border border-[var(--app-border)]"
-                  style={{ backgroundColor: '#1E222B' }}
+                  style={getMediaBackdropStyle('dark')}
                 >
                   <div
                     style={{
@@ -139,7 +145,7 @@ export function SpriteFilmstrip({
             <span className="font-semibold text-[var(--app-fg)]">
               {t.sprite.frameLabel} #{activeFrame}
             </span>
-            {activeExcluded ? <AppBadge tone="danger">{t.sprite.excludedBadge}</AppBadge> : null}
+            {activeExcluded ? <Badge variant="danger">{t.sprite.excludedBadge}</Badge> : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -147,47 +153,47 @@ export function SpriteFilmstrip({
               <span className="font-mono text-[11px] text-[var(--app-fg-muted)]">
                 {t.sprite.nudgeDx}: {activeOffset[0]}
               </span>
-              <AppButton
+              <Button
                 size="sm"
                 variant="secondary"
                 aria-label={`${t.sprite.nudgeDx} -1`}
                 onClick={() => onNudge(activeRow, activeFrame, -1, 0)}
               >
                 -1
-              </AppButton>
-              <AppButton
+              </Button>
+              <Button
                 size="sm"
                 variant="secondary"
                 aria-label={`${t.sprite.nudgeDx} +1`}
                 onClick={() => onNudge(activeRow, activeFrame, 1, 0)}
               >
                 +1
-              </AppButton>
+              </Button>
             </div>
 
             <div className="flex items-center gap-1">
               <span className="font-mono text-[11px] text-[var(--app-fg-muted)]">
                 {t.sprite.nudgeDy}: {activeOffset[1]}
               </span>
-              <AppButton
+              <Button
                 size="sm"
                 variant="secondary"
                 aria-label={`${t.sprite.nudgeDy} -1`}
                 onClick={() => onNudge(activeRow, activeFrame, 0, -1)}
               >
                 -1
-              </AppButton>
-              <AppButton
+              </Button>
+              <Button
                 size="sm"
                 variant="secondary"
                 aria-label={`${t.sprite.nudgeDy} +1`}
                 onClick={() => onNudge(activeRow, activeFrame, 0, 1)}
               >
                 +1
-              </AppButton>
+              </Button>
             </div>
 
-            <AppButton
+            <Button
               size="sm"
               variant={activeExcluded ? 'danger' : 'secondary'}
               disabled={!activeExcluded && nonExcludedCount <= 1}
@@ -195,10 +201,10 @@ export function SpriteFilmstrip({
             >
               <EyeOff className="h-3.5 w-3.5" />
               {t.sprite.excludeFrame}
-            </AppButton>
+            </Button>
           </div>
         </div>
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   )
 }

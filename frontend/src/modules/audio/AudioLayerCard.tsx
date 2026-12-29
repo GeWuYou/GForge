@@ -1,4 +1,4 @@
-import { AppSelect, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import { AppSelect, Button, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
 import { Plus, Trash2 } from 'lucide-react'
 import type {
   AudioFilterSpec,
@@ -8,7 +8,6 @@ import type {
   AudioNoiseColor,
   AudioWaveform,
 } from '@/api/client'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 
 const LAYER_TYPES: readonly AudioLayerType[] = ['osc', 'fm', 'modal', 'noise', 'pluck', 'sample']
@@ -189,10 +188,10 @@ export function AudioLayerCard({
             <span className="text-[10px] font-semibold text-[var(--app-fg-muted)]">
               {t.p1.audioModalPartials}
             </span>
-            <AppButton size="sm" variant="ghost" onClick={onAddPartial}>
+            <Button size="sm" variant="ghost" onClick={onAddPartial}>
               <Plus className="h-3 w-3" />
               {t.p1.audioAddPartial}
-            </AppButton>
+            </Button>
           </div>
           {(layer.partials ?? []).map((p, pIdx) => (
             <div key={pIdx} className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-1">

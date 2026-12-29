@@ -1,6 +1,5 @@
+import { Badge, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
 import type { TypographyAuditReport, TypographySpec } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { useI18n } from '@/locales'
 
 export interface TypographyPreviewCanvasProps {
@@ -24,19 +23,19 @@ export function TypographyPreviewCanvas({
 
   return (
     <div className="space-y-4">
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
-          <AppCardTitle>{t.p2.typography.previewTitle}</AppCardTitle>
+      <Card>
+        <CardHeader className="flex-wrap">
+          <CardTitle>{t.p2.typography.previewTitle}</CardTitle>
           <div className="flex items-center gap-1.5">
-            <AppBadge tone="info" className="font-mono">
+            <Badge variant="info" className="font-mono">
               {activeLocale}
-            </AppBadge>
-            <AppBadge tone={localeObj?.rtl ? 'warning' : 'neutral'} className="font-mono">
+            </Badge>
+            <Badge variant={localeObj?.rtl ? 'warning' : 'neutral'} className="font-mono">
               {localeObj?.rtl ? t.p2.typography.rtlBadge : t.p2.typography.ltrBadge}
-            </AppBadge>
+            </Badge>
           </div>
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
+        </CardHeader>
+        <CardContent className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2" data-testid="typography-overflow-stage">
             {activeSims.map((sim) => (
               <div
@@ -47,9 +46,9 @@ export function TypographyPreviewCanvas({
                   <span className="truncate font-mono font-semibold text-[var(--app-fg)]">
                     {sim.key}
                   </span>
-                  <AppBadge tone={sim.overflows ? 'danger' : 'success'} className="font-mono">
+                  <Badge variant={sim.overflows ? 'danger' : 'success'} className="font-mono">
                     {sim.overflows ? t.p2.typography.overflowBadge : t.p2.typography.fitBadge}
-                  </AppBadge>
+                  </Badge>
                 </div>
                 <div
                   dir={sim.rtl ? 'rtl' : 'ltr'}
@@ -79,21 +78,21 @@ export function TypographyPreviewCanvas({
               </div>
             ))}
           </div>
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
 
-      <AppCard>
-        <AppCardHeader className="flex-wrap">
-          <AppCardTitle>{t.p2.typography.coverageTitle}</AppCardTitle>
-          <AppBadge
-            tone={audit.glyphCoveragePct >= 100 ? 'success' : 'danger'}
+      <Card>
+        <CardHeader className="flex-wrap">
+          <CardTitle>{t.p2.typography.coverageTitle}</CardTitle>
+          <Badge
+            variant={audit.glyphCoveragePct >= 100 ? 'success' : 'danger'}
             className="font-mono"
           >
             {audit.glyphCoveragePct.toFixed(1)}% ({audit.coveredGlyphCount}/
             {audit.requiredGlyphCount})
-          </AppBadge>
-        </AppCardHeader>
-        <AppCardContent className="space-y-2.5 text-xs">
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-2.5 text-xs">
           <div className="grid gap-2 sm:grid-cols-3">
             {audit.charsetBreakdown.map((cs) => (
               <div
@@ -127,8 +126,8 @@ export function TypographyPreviewCanvas({
               {t.p2.typography.missingGlyphsLabel}: {audit.missingGlyphs.slice(0, 24).join(' ')}
             </div>
           ) : null}
-        </AppCardContent>
-      </AppCard>
+        </CardContent>
+      </Card>
     </div>
   )
 }

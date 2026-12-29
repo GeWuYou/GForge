@@ -1,7 +1,19 @@
+import { formatApiError } from '@/api/formatError'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppSelect, EmptyState, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import {
+  AppErrorFeedback,
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  NumberScrubberInput,
+} from '@gewuyou/gkit-ui'
 import { Grid3x3, Plus } from 'lucide-react'
 import {
   createSampleTileset,
@@ -11,11 +23,7 @@ import {
   type TilesetSpec,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
-import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
@@ -79,7 +87,7 @@ export function TilesetLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['tilesets', slug] })
       navigate(`/w/${encodeURIComponent(slug)}/tilesets/${encodeURIComponent(created.spec.id)}`)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const saveMutation = useMutation({
@@ -90,7 +98,7 @@ export function TilesetLabPage() {
       void queryClient.invalidateQueries({ queryKey: ['tilesets', slug] })
       void queryClient.invalidateQueries({ queryKey: ['tileset', slug, activeId] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const toggleSlotPresent = (bitmask: number) => {
@@ -131,20 +139,20 @@ export function TilesetLabPage() {
   ) : null
 
   const seamInspector = draft ? (
-    <AppCard>
-      <AppCardHeader>
-        <AppCardTitle>{t.p2.tileset.seamInspectorTitle}</AppCardTitle>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t.p2.tileset.seamInspectorTitle}</CardTitle>
         {detail?.audit.atlasIsPot ? (
-          <AppBadge tone="success" className="font-mono">
+          <Badge variant="success" className="font-mono">
             POT
-          </AppBadge>
+          </Badge>
         ) : (
-          <AppBadge tone="danger" className="font-mono">
+          <Badge variant="danger" className="font-mono">
             Non-POT
-          </AppBadge>
+          </Badge>
         )}
-      </AppCardHeader>
-      <AppCardContent className="space-y-3 text-xs">
+      </CardHeader>
+      <CardContent className="space-y-3 text-xs">
         <div className="space-y-1">
           <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">Mode</span>
           <AppSelect
@@ -243,8 +251,8 @@ export function TilesetLabPage() {
             }
           />
         </div>
-      </AppCardContent>
-    </AppCard>
+      </CardContent>
+    </Card>
   ) : null
 
   const auditPanel = detail ? (
@@ -270,9 +278,13 @@ export function TilesetLabPage() {
         isEmpty={!listQuery.isLoading && items.length === 0}
         errorBanner={
           listQuery.isError || detailQuery.isError ? (
-            <QueryErrorBanner
-              error={listQuery.error ?? detailQuery.error}
+            <AppErrorFeedback
+              tone="error"
               title={t.errorBoundary.queryFailed}
+              message={formatApiError(
+                listQuery.error ?? detailQuery.error,
+                t.errorBoundary.queryFailed,
+              )}
               retryLabel={t.errorBoundary.queryRetry}
               onRetry={() => {
                 void listQuery.refetch()
@@ -315,7 +327,7 @@ export function TilesetLabPage() {
                 onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/tilesets`)}
               />
             ) : null}
-            <AppButton
+            <Button
               size="sm"
               variant="secondary"
               disabled={sampleMutation.isPending}
@@ -323,7 +335,7 @@ export function TilesetLabPage() {
             >
               <Plus className="h-3.5 w-3.5" />
               {sampleMutation.isPending ? t.p2.tileset.creatingSample : t.p2.tileset.newSample}
-            </AppButton>
+            </Button>
           </div>
         }
         emptyState={
@@ -331,14 +343,14 @@ export function TilesetLabPage() {
             title={t.p2.tileset.emptyTitle}
             description={t.p2.tileset.emptyDesc}
             action={
-              <AppButton
-                variant="primary"
+              <Button
+                variant="default"
                 disabled={sampleMutation.isPending}
                 onClick={() => sampleMutation.mutate()}
               >
                 <Plus className="h-4 w-4" />
                 {sampleMutation.isPending ? t.p2.tileset.creatingSample : t.p2.tileset.newSample}
-              </AppButton>
+              </Button>
             }
           />
         }

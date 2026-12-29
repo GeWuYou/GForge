@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppScrollArea, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import { AppScrollArea, Badge, Button, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
 import { CheckCircle2, MapPin, Send } from 'lucide-react'
 import {
   addReviewAnnotation,
@@ -9,9 +9,8 @@ import {
   type AssetDomain,
   type ReviewAnnotation,
 } from '@/api/client'
+import { formatApiError } from '@/api/formatError'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
 import { useI18n } from '@/locales'
 
 export interface CompareAnnotationsPanelProps {
@@ -65,7 +64,7 @@ export function CompareAnnotationsPanel({
         void queryClient.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
       }
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const replyMutation = useMutation({
@@ -78,7 +77,7 @@ export function CompareAnnotationsPanel({
       setReplyDrafts((prev) => ({ ...prev, [updated.id]: '' }))
       showToast('success', t.p1.reviewReplyAddedToast)
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   const resolveMutation = useMutation({
@@ -89,17 +88,17 @@ export function CompareAnnotationsPanel({
     onSuccess: (updated) => {
       onAnnotationsChange((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
   return (
-    <div className="flex min-w-0 flex-col space-y-2.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-3 text-xs">
+    <div className="flex min-w-0 flex-col space-y-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 font-semibold text-[var(--app-fg)]">
           <MapPin className="h-3.5 w-3.5 text-[var(--app-primary)]" />
           {t.p1.reviewAnnotationsTitle}
         </span>
-        <AppBadge tone="neutral">{annotations.length}</AppBadge>
+        <Badge variant="neutral">{annotations.length}</Badge>
       </div>
 
       {canAnnotate ? (
@@ -140,15 +139,15 @@ export function CompareAnnotationsPanel({
               aria-label={t.p1.reviewAddAnnotation}
               className="h-7 flex-1 text-xs"
             />
-            <AppButton
+            <Button
               size="sm"
-              variant="primary"
+              variant="default"
               aria-label={t.p1.reviewAddAnnotation}
               disabled={!pinBody.trim() || addPinMutation.isPending}
               onClick={() => addPinMutation.mutate()}
             >
               <Send className="h-3 w-3" />
-            </AppButton>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -160,16 +159,16 @@ export function CompareAnnotationsPanel({
             className="space-y-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2"
           >
             <div className="flex items-center justify-between gap-1">
-              <AppBadge tone={ann.resolved ? 'success' : 'warning'}>
+              <Badge variant={ann.resolved ? 'success' : 'warning'}>
                 {ann.kind}
                 {ann.coords
                   ? ` ${Math.round(ann.coords.x * 100)}%,${Math.round(ann.coords.y * 100)}%`
                   : ann.rangeMs && ann.rangeMs.length >= 2
                     ? ` ${ann.rangeMs[0]}-${ann.rangeMs[1]}ms`
                     : ''}
-              </AppBadge>
+              </Badge>
               {canAnnotate ? (
-                <AppButton
+                <Button
                   size="sm"
                   variant="ghost"
                   aria-label={ann.resolved ? t.p1.reviewReopen : t.p1.reviewResolve}
@@ -181,7 +180,7 @@ export function CompareAnnotationsPanel({
                   }
                 >
                   <CheckCircle2 className="h-3 w-3" />
-                </AppButton>
+                </Button>
               ) : null}
             </div>
             <p className="text-[11px] text-[var(--app-fg)]">{ann.body}</p>
@@ -201,7 +200,7 @@ export function CompareAnnotationsPanel({
                   aria-label={t.p1.reviewReplyPlaceholder}
                   className="h-6 flex-1 text-[11px]"
                 />
-                <AppButton
+                <Button
                   size="sm"
                   variant="ghost"
                   aria-label={t.p1.reviewReplySend}
@@ -214,7 +213,7 @@ export function CompareAnnotationsPanel({
                   }
                 >
                   <Send className="h-2.5 w-2.5" />
-                </AppButton>
+                </Button>
               </div>
             ) : null}
           </div>

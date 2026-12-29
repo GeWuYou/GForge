@@ -1,5 +1,15 @@
 import { useMemo, useState } from 'react'
-import { AppIdentifier, AppSegmentedControl, Tooltip } from '@gewuyou/gkit-ui'
+import {
+  AppIdentifier,
+  AppSegmentedControl,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Tooltip,
+} from '@gewuyou/gkit-ui'
 import {
   AppBackdropSwitcher,
   DEFAULT_MEDIA_BACKDROPS,
@@ -9,9 +19,6 @@ import {
 } from '@gewuyou/gkit-ui/media'
 import { CheckCircle2, Eye, Sparkles, XCircle } from 'lucide-react'
 import type { VfxAuditReport, VfxSpecimenPreview, VfxSpecimenReport } from '@/api/client'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
 import { useI18n } from '@/locales'
 
@@ -35,7 +42,7 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
       {
         id: 'clay',
         label: t.mediaQa.backdrops.clay,
-        style: { backgroundColor: 'var(--app-backdrop-clay)' },
+        className: 'gkit-media-backdrop-clay',
       },
     ],
     [t.mediaQa.backdrops.clay],
@@ -51,13 +58,13 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
           <span className="text-xs font-semibold text-[var(--app-fg)]">
             {t.mediaQa.vfxGatesTitle}
           </span>
-          <AppBadge tone={audit.passed ? 'success' : 'danger'}>
+          <Badge variant={audit.passed ? 'success' : 'danger'}>
             {audit.passed ? t.mediaQa.vfxPassed : `${audit.failCount} ${t.mediaQa.vfxFailed}`}
-          </AppBadge>
+          </Badge>
           {audit.advisoryCount > 0 ? (
-            <AppBadge tone="warning">
+            <Badge variant="warning">
               {audit.advisoryCount} {t.mediaQa.advisories}
-            </AppBadge>
+            </Badge>
           ) : null}
         </div>
 
@@ -100,17 +107,17 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                   .join('/')}`
               : undefined)
           return (
-            <AppCard key={spec.key}>
-              <AppCardHeader className="flex-wrap">
+            <Card key={spec.key}>
+              <CardHeader className="flex-wrap">
                 <div className="min-w-0">
-                  <AppCardTitle className="truncate">{spec.name}</AppCardTitle>
+                  <CardTitle className="truncate">{spec.name}</CardTitle>
                   <div className="font-mono text-[10px] text-[var(--app-fg-faint)]">
                     {spec.key} · {spec.category}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   {src ? (
-                    <AppButton
+                    <Button
                       size="sm"
                       variant="ghost"
                       onClick={() =>
@@ -127,27 +134,27 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                     >
                       <Eye className="h-3.5 w-3.5" />
                       {t.p1.mediaGoldenDiff}
-                    </AppButton>
+                    </Button>
                   ) : null}
                   {rep?.goldenMatch !== undefined ? (
-                    <AppBadge tone={rep.goldenMatch ? 'success' : 'danger'}>
+                    <Badge variant={rep.goldenMatch ? 'success' : 'danger'}>
                       {rep.goldenMatch ? t.mediaQa.goldenMatched : t.mediaQa.goldenMismatch}
-                    </AppBadge>
+                    </Badge>
                   ) : null}
                   {rep ? (
-                    <AppBadge tone={rep.passed ? 'success' : 'danger'}>
+                    <Badge variant={rep.passed ? 'success' : 'danger'}>
                       {rep.passed ? (
                         <CheckCircle2 className="h-3 w-3" />
                       ) : (
                         <XCircle className="h-3 w-3" />
                       )}
                       <span>{rep.passed ? 'PASS' : 'FAIL'}</span>
-                    </AppBadge>
+                    </Badge>
                   ) : null}
                 </div>
-              </AppCardHeader>
+              </CardHeader>
 
-              <AppCardContent className="space-y-3">
+              <CardContent className="space-y-3">
                 <div
                   className="flex h-48 items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] p-3"
                   style={getMediaBackdropStyle(backdrop, presets)}
@@ -179,8 +186,8 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                     {rep.findings.map((f, idx) => (
                       <Tooltip key={`${f.gate}-${idx}`} content={f.message} side="top">
                         <span>
-                          <AppBadge
-                            tone={
+                          <Badge
+                            variant={
                               f.passed
                                 ? 'success'
                                 : f.severity === 'advisory'
@@ -195,7 +202,7 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                               <XCircle className="h-2.5 w-2.5" />
                             )}
                             <span>{f.gate}</span>
-                          </AppBadge>
+                          </Badge>
                         </span>
                       </Tooltip>
                     ))}
@@ -261,8 +268,8 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                     <AppIdentifier value={sha} label={t.mediaQa.goldenShaLabel} />
                   </div>
                 ) : null}
-              </AppCardContent>
-            </AppCard>
+              </CardContent>
+            </Card>
           )
         })}
       </div>
