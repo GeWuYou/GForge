@@ -131,4 +131,17 @@ test.describe('GForge Studio E2E Smoke, Accessibility & Pixel-Crispness', () => 
     monitor.detach()
     faults.verify()
   })
+
+  test('SPA serves no-cache ETag on routes and returns 404 for missing hashed assets', async ({
+    page,
+  }) => {
+    const htmlRes = await page.request.get('/doctor')
+    expect(htmlRes.status()).toBe(200)
+    expect(htmlRes.headers()['cache-control']).toBe('no-cache')
+    expect(htmlRes.headers()['etag']).toBeTruthy()
+
+    const missingAssetRes = await page.request.get('/assets/stale-deleted-chunk.js')
+    expect(missingAssetRes.status()).toBe(404)
+    expect(missingAssetRes.headers()['cache-control']).toBe('no-store')
+  })
 })

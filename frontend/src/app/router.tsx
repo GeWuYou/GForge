@@ -1,45 +1,64 @@
-import { Suspense, lazy, type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { lazyWithChunkRecovery } from '@gewuyou/gkit-ui'
 import { listWorkspaces } from '@/api/client'
 import { useI18n } from '@/locales'
 import { AppShell } from './AppShell'
 import { useAppStore } from './store'
 
-const DoctorPage = lazy(() =>
-  import('@/modules/doctor/DoctorPage').then((m) => ({ default: m.DoctorPage })),
+const CHUNK_RECOVERY = { storageKey: 'gforge_chunk_reload' } as const
+
+const DoctorPage = lazyWithChunkRecovery(
+  () => import('@/modules/doctor/DoctorPage').then((m) => ({ default: m.DoctorPage })),
+  CHUNK_RECOVERY,
 )
-const WorkspaceOverviewPage = lazy(() =>
-  import('@/modules/overview/WorkspaceOverviewPage').then((m) => ({
-    default: m.WorkspaceOverviewPage,
-  })),
+const WorkspaceOverviewPage = lazyWithChunkRecovery(
+  () =>
+    import('@/modules/overview/WorkspaceOverviewPage').then((m) => ({
+      default: m.WorkspaceOverviewPage,
+    })),
+  CHUNK_RECOVERY,
 )
-const PaletteLabPage = lazy(() =>
-  import('@/modules/palette/PaletteLabPage').then((m) => ({ default: m.PaletteLabPage })),
+const PaletteLabPage = lazyWithChunkRecovery(
+  () => import('@/modules/palette/PaletteLabPage').then((m) => ({ default: m.PaletteLabPage })),
+  CHUNK_RECOVERY,
 )
-const UiChromeLabPage = lazy(() =>
-  import('@/modules/uichrome/UiChromeLabPage').then((m) => ({ default: m.UiChromeLabPage })),
+const UiChromeLabPage = lazyWithChunkRecovery(
+  () => import('@/modules/uichrome/UiChromeLabPage').then((m) => ({ default: m.UiChromeLabPage })),
+  CHUNK_RECOVERY,
 )
-const SpriteSandboxPage = lazy(() =>
-  import('@/modules/sprite/SpriteSandboxPage').then((m) => ({ default: m.SpriteSandboxPage })),
+const SpriteSandboxPage = lazyWithChunkRecovery(
+  () =>
+    import('@/modules/sprite/SpriteSandboxPage').then((m) => ({ default: m.SpriteSandboxPage })),
+  CHUNK_RECOVERY,
 )
-const AudioLabPage = lazy(() =>
-  import('@/modules/audio/AudioLabPage').then((m) => ({ default: m.AudioLabPage })),
+const AudioLabPage = lazyWithChunkRecovery(
+  () => import('@/modules/audio/AudioLabPage').then((m) => ({ default: m.AudioLabPage })),
+  CHUNK_RECOVERY,
 )
-const PortraitLabPage = lazy(() =>
-  import('@/modules/portrait/PortraitLabPage').then((m) => ({ default: m.PortraitLabPage })),
+const PortraitLabPage = lazyWithChunkRecovery(
+  () => import('@/modules/portrait/PortraitLabPage').then((m) => ({ default: m.PortraitLabPage })),
+  CHUNK_RECOVERY,
 )
-const MediaQaPage = lazy(() =>
-  import('@/modules/mediaqa/MediaQaPage').then((m) => ({ default: m.MediaQaPage })),
+const MediaQaPage = lazyWithChunkRecovery(
+  () => import('@/modules/mediaqa/MediaQaPage').then((m) => ({ default: m.MediaQaPage })),
+  CHUNK_RECOVERY,
 )
-const TilesetLabPage = lazy(() =>
-  import('@/modules/tileset/TilesetLabPage').then((m) => ({ default: m.TilesetLabPage })),
+const TilesetLabPage = lazyWithChunkRecovery(
+  () => import('@/modules/tileset/TilesetLabPage').then((m) => ({ default: m.TilesetLabPage })),
+  CHUNK_RECOVERY,
 )
-const TypographyLabPage = lazy(() =>
-  import('@/modules/typography/TypographyLabPage').then((m) => ({ default: m.TypographyLabPage })),
+const TypographyLabPage = lazyWithChunkRecovery(
+  () =>
+    import('@/modules/typography/TypographyLabPage').then((m) => ({
+      default: m.TypographyLabPage,
+    })),
+  CHUNK_RECOVERY,
 )
-const ReviewInboxPage = lazy(() =>
-  import('@/modules/reviews/ReviewInboxPage').then((m) => ({ default: m.ReviewInboxPage })),
+const ReviewInboxPage = lazyWithChunkRecovery(
+  () => import('@/modules/reviews/ReviewInboxPage').then((m) => ({ default: m.ReviewInboxPage })),
+  CHUNK_RECOVERY,
 )
 
 function RouteSuspense({ children }: { children: ReactNode }) {

@@ -147,8 +147,12 @@ export const AssetNameCell = memo(function AssetNameCell({ row }: { row: AssetTa
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="font-semibold text-[var(--app-fg)]">{row.name}</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <Tooltip content={row.name}>
+          <span className="max-w-[260px] truncate font-semibold text-[var(--app-fg)]">
+            {row.name}
+          </span>
+        </Tooltip>
         {row.gitStatus && row.gitStatus !== 'clean' ? (
           <Badge variant="warning">
             {row.gitStatus === 'modified'
@@ -167,14 +171,22 @@ export const AssetNameCell = memo(function AssetNameCell({ row }: { row: AssetTa
           </Tooltip>
         ) : null}
         {row.collection ? (
-          <Badge variant="info" className="font-mono text-[10px]">
-            {row.collection}
-          </Badge>
+          <Tooltip content={row.collection}>
+            <span className="inline-flex max-w-[160px] min-w-0">
+              <Badge variant="info" truncate className="max-w-full font-mono text-[10px]">
+                {row.collection}
+              </Badge>
+            </span>
+          </Tooltip>
         ) : null}
         {(row.tags ?? []).slice(0, 3).map((tag) => (
-          <Badge key={tag} variant="neutral" className="font-mono text-[10px]">
-            #{tag}
-          </Badge>
+          <Tooltip key={tag} content={`#${tag}`}>
+            <span className="inline-flex max-w-[160px] min-w-0">
+              <Badge variant="neutral" truncate className="max-w-full font-mono text-[10px]">
+                #{tag}
+              </Badge>
+            </span>
+          </Tooltip>
         ))}
       </div>
       <div className="max-w-[320px] truncate font-mono text-[10px] text-[var(--app-fg-faint)]">
@@ -204,9 +216,13 @@ export const AssetKindCell = memo(function AssetKindCell({ row }: { row: AssetTa
     return <span className="text-xs text-[var(--app-fg-faint)]">—</span>
   }
   return (
-    <Badge variant="neutral" className="max-w-[130px] truncate">
-      {label}
-    </Badge>
+    <Tooltip content={label}>
+      <span className="inline-flex max-w-[130px] min-w-0">
+        <Badge variant="neutral" truncate className="max-w-full">
+          {label}
+        </Badge>
+      </span>
+    </Tooltip>
   )
 })
 

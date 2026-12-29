@@ -235,12 +235,12 @@ export function SnapshotHistoryPanel({
                         <span className="text-[var(--app-primary-text)]">[{c.op}]</span>{' '}
                         <span className="text-[var(--app-fg)]">{c.path}</span>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <span className="truncate text-[var(--app-danger)]">
+                      <div className="flex min-w-0 max-w-full items-center gap-1">
+                        <span className="min-w-0 truncate text-[var(--app-danger)]">
                           {formatDiffVal(c.before)}
                         </span>
-                        <span className="text-[var(--app-fg-faint)]">→</span>
-                        <span className="truncate text-[var(--app-success)]">
+                        <span className="shrink-0 text-[var(--app-fg-faint)]">→</span>
+                        <span className="min-w-0 truncate text-[var(--app-success)]">
                           {formatDiffVal(c.after)}
                         </span>
                       </div>
