@@ -261,11 +261,18 @@ func (rt *Runtime) runSpritePack(ctx context.Context, args []string) error {
 	inputsFlag := fs.String("inputs", "", "comma-separated workspace-relative PNG paths to pack")
 	maxWFlag := fs.Int("max-width", 2048, "maximum atlas width in pixels")
 	maxHFlag := fs.Int("max-height", 2048, "maximum atlas height in pixels")
+	maxPagesFlag := fs.Int("max-pages", 1, "maximum atlas pages for multi-page overflow")
 	padFlag := fs.Int("padding", 2, "padding pixels between frames")
 	extrudeFlag := fs.Int("extrude", 1, "edge extrusion pixels around each frame")
 	trimFlag := fs.Bool("trim", true, "trim transparent borders around frames")
 	potFlag := fs.Bool("pot", true, "round atlas dimensions up to power-of-two")
+	channelsFlag := fs.String("channels", "", "comma-separated synced companion channels: normal|emission|specular|mask|auto")
 	targetFlag := fs.String("target", "json,godot", "comma-separated targets: json|godot|unity|all")
+	texFmtFlag := fs.String("texture-format", "png", "optional GPU texture format: png|webp|ktx2")
+	texQualFlag := fs.Int("texture-quality", 85, "optional encoder quality for webp/ktx2")
+	texLosslessFlag := fs.Bool("texture-lossless", false, "use lossless encoding for webp")
+	ktx2ModeFlag := fs.String("ktx2-mode", "etc1s", "KTX2 mode: etc1s|uastc")
+	mipmapsFlag := fs.Bool("mipmaps", true, "generate mipmaps for KTX2 exports")
 	outFlag := fs.String("out", "", "optional relative export output directory")
 	resPrefixFlag := fs.String("godot-res-prefix", "", "optional Godot res:// prefix")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link")
@@ -282,43 +289,59 @@ func (rt *Runtime) runSpritePack(ctx context.Context, args []string) error {
 	}
 	spriteIDs := splitNonEmptyCSV(*spritesFlag)
 	inputPaths := splitNonEmptyCSV(*inputsFlag)
+	channels := splitNonEmptyCSV(*channelsFlag)
 	targets := splitCSVTargets(*targetFlag, "json")
 	pad, ext := *padFlag, *extrudeFlag
+	mipmaps := *mipmapsFlag
 	ws := defaultWorkspaceArg(*wsFlag)
 
 	var res app.PackSpriteAtlasResult
 	if rt.Remote != nil {
 		ep := fmt.Sprintf("/api/v1/workspaces/%s/sprites/pack", url.PathEscape(ws))
 		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, ep, map[string]any{
-			"atlasId":        atlasID,
-			"spriteIds":      spriteIDs,
-			"inputPaths":     inputPaths,
-			"maxWidth":       *maxWFlag,
-			"maxHeight":      *maxHFlag,
-			"paddingPx":      pad,
-			"extrudePx":      ext,
-			"trimAlpha":      *trimFlag,
-			"powerOfTwo":     *potFlag,
-			"targets":        targets,
-			"outDir":         *outFlag,
-			"godotResPrefix": *resPrefixFlag,
-			"createDelivery": *deliverFlag,
+			"atlasId":         atlasID,
+			"spriteIds":       spriteIDs,
+			"inputPaths":      inputPaths,
+			"maxWidth":        *maxWFlag,
+			"maxHeight":       *maxHFlag,
+			"maxPages":        *maxPagesFlag,
+			"paddingPx":       pad,
+			"extrudePx":       ext,
+			"trimAlpha":       *trimFlag,
+			"powerOfTwo":      *potFlag,
+			"channels":        channels,
+			"targets":         targets,
+			"textureFormat":   *texFmtFlag,
+			"textureQuality":  *texQualFlag,
+			"textureLossless": *texLosslessFlag,
+			"ktx2Mode":        *ktx2ModeFlag,
+			"mipmaps":         mipmaps,
+			"outDir":          *outFlag,
+			"godotResPrefix":  *resPrefixFlag,
+			"createDelivery":  *deliverFlag,
 		}, &res)
 	} else {
 		res, err = rt.App.PackSpriteAtlas(ctx, ws, app.PackSpriteAtlasInput{
-			AtlasID:        atlasID,
-			SpriteIDs:      spriteIDs,
-			InputPaths:     inputPaths,
-			MaxWidth:       *maxWFlag,
-			MaxHeight:      *maxHFlag,
-			PaddingPx:      &pad,
-			ExtrudePx:      &ext,
-			TrimAlpha:      trimFlag,
-			PowerOfTwo:     potFlag,
-			Targets:        targets,
-			OutDir:         *outFlag,
-			GodotResPrefix: *resPrefixFlag,
-			CreateDelivery: *deliverFlag,
+			AtlasID:         atlasID,
+			SpriteIDs:       spriteIDs,
+			InputPaths:      inputPaths,
+			MaxWidth:        *maxWFlag,
+			MaxHeight:       *maxHFlag,
+			MaxPages:        *maxPagesFlag,
+			PaddingPx:       &pad,
+			ExtrudePx:       &ext,
+			TrimAlpha:       trimFlag,
+			PowerOfTwo:      potFlag,
+			Channels:        channels,
+			Targets:         targets,
+			TextureFormat:   *texFmtFlag,
+			TextureQuality:  *texQualFlag,
+			TextureLossless: *texLosslessFlag,
+			KTX2Mode:        *ktx2ModeFlag,
+			Mipmaps:         &mipmaps,
+			OutDir:          *outFlag,
+			GodotResPrefix:  *resPrefixFlag,
+			CreateDelivery:  *deliverFlag,
 		})
 	}
 	if err != nil {

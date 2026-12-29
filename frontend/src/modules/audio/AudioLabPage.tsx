@@ -20,7 +20,9 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { nextSequentialId } from '@/app/slugHelper'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
+import { StagedUploadTrigger } from '@/components/StagedUploadDialog'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
@@ -114,7 +116,10 @@ export function AudioLabPage() {
 
   const createSampleMutation = useMutation({
     mutationFn: () => {
-      const id = `audio-${Date.now().toString(36).slice(-4)}`
+      const id = nextSequentialId(
+        'audio',
+        packs.map((p) => p.id),
+      )
       const spec = buildSampleAudioPack(id, 'Starter SFX Pack')
       return saveAudioPack(slug, id, spec)
     },
@@ -378,6 +383,11 @@ export function AudioLabPage() {
         headerControls={modeSwitcher}
         headerActions={
           <div className="flex items-center gap-1.5">
+            <StagedUploadTrigger
+              workspaceSlug={slug}
+              domain="audio"
+              accept=".wav,.ogg,.mp3,.flac,audio/*"
+            />
             {draftSpec ? (
               <AssetCrudActions
                 workspaceSlug={slug}

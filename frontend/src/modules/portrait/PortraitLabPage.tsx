@@ -20,7 +20,9 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { nextSequentialId } from '@/app/slugHelper'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
+import { StagedUploadTrigger } from '@/components/StagedUploadDialog'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
@@ -133,9 +135,11 @@ export function PortraitLabPage() {
 
   const createSampleMutation = useMutation({
     mutationFn: () => {
-      const id = `portrait-${Date.now().toString(36).slice(-4)}`
-      const spec = buildSamplePortraitRig(id, 'Starter Live Portrait')
-      return savePortrait(slug, id, spec)
+      const id = nextSequentialId(
+        'portrait',
+        portraits.map((p) => p.id),
+      )
+      return savePortrait(slug, id, buildSamplePortraitRig(id, 'Starter Live Portrait'))
     },
     onSuccess: (created) => {
       setViewMode('managed')
@@ -399,6 +403,22 @@ export function PortraitLabPage() {
       />
     ) : null
 
+  const editorGateTabs = [
+    { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
+    { value: 'gates', label: t.portrait.tabGates, content: gateSection },
+  ]
+  const newSampleBtn = (variant: 'default' | 'soft') => (
+    <Button
+      size="sm"
+      variant={variant}
+      disabled={!slug || createSampleMutation.isPending}
+      onClick={() => createSampleMutation.mutate()}
+    >
+      <Sparkles className="h-3.5 w-3.5" />
+      {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
+    </Button>
+  )
+
   return (
     <>
       <StudioLabShell
@@ -408,6 +428,11 @@ export function PortraitLabPage() {
         headerControls={modeSwitcher}
         headerActions={
           <div className="flex items-center gap-1.5">
+            <StagedUploadTrigger
+              workspaceSlug={slug}
+              domain="portrait"
+              accept="image/png,image/webp,.png,.webp,.json"
+            />
             {draftSpec ? (
               <AssetCrudActions
                 workspaceSlug={slug}
@@ -420,15 +445,7 @@ export function PortraitLabPage() {
                 onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/portraits`)}
               />
             ) : null}
-            <Button
-              size="sm"
-              variant="soft"
-              disabled={!slug || createSampleMutation.isPending}
-              onClick={() => createSampleMutation.mutate()}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
-            </Button>
+            {newSampleBtn('soft')}
           </div>
         }
         errorBanner={errorBanner}
@@ -444,17 +461,7 @@ export function PortraitLabPage() {
             icon={ScanFace}
             title={t.portrait.noRigs}
             description={t.portrait.noRigsDesc}
-            action={
-              <Button
-                size="sm"
-                variant="default"
-                disabled={!slug || createSampleMutation.isPending}
-                onClick={() => createSampleMutation.mutate()}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
-              </Button>
-            }
+            action={newSampleBtn('default')}
             secondaryAction={
               observed.observedCount > 0 ? (
                 <Button size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
@@ -470,23 +477,16 @@ export function PortraitLabPage() {
         toolbar={toolbar}
         mobileTabValue={mobileTab}
         onMobileTabChange={setMobileTab}
-        mobileTabs={[
-          { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
-          { value: 'gates', label: t.portrait.tabGates, content: gateSection },
-        ]}
+        mobileTabs={editorGateTabs}
         compactTabValue={compactTab}
         onCompactTabChange={setCompactTab}
         compactTabs={[
           { value: 'layers', label: t.portrait.tabLayers, content: layerSidebar },
-          { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
-          { value: 'gates', label: t.portrait.tabGates, content: gateSection },
+          ...editorGateTabs,
         ]}
         wideTabValue={wideTab}
         onWideTabChange={setWideTab}
-        wideTabs={[
-          { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
-          { value: 'gates', label: t.portrait.tabGates, content: gateSection },
-        ]}
+        wideTabs={editorGateTabs}
       />
       <DraftHistoryDrawer
         open={historyOpen}

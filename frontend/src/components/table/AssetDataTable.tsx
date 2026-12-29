@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
 import {
   AppDataTable,
-  AppFloatingBatchBar,
   AppListPanel,
   Button,
   EmptyState,
@@ -10,13 +10,16 @@ import {
   usePageBounds,
   useTableColumnSettings,
 } from '@gewuyou/gkit-ui'
-import { Check, Copy, Inbox, RotateCcw, X } from 'lucide-react'
+import { Inbox } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
-import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
+import { CompareLightbox } from '@/components/compare/CompareLightbox'
 import { useI18n } from '@/locales'
+import { AssetBatchBar } from './AssetBatchBar'
 import { AssetGalleryGridView, GALLERY_VIRTUALIZE_THRESHOLD } from './AssetGalleryCard'
 import { AssetMobileCard } from './AssetTableRowItem'
 import { AssetTableToolbar } from './AssetTableToolbar'
+import { BatchTagDialog } from './BatchTagDialog'
+import { buildBatchExportCliCommand, runBatchReAudit } from './batchExportHelpers'
 import {
   buildAiRevisionCommand,
   buildAssetQuickFilters,
@@ -33,6 +36,7 @@ import {
   type TablePreset,
 } from './tableUtils'
 import { useAssetAudioPreview } from './useAssetAudioPreview'
+import { useAssetCompareQueue } from './useAssetCompareQueue'
 import { useAssetTableColumns } from './useAssetTableColumns'
 import { useAssetTableKeyboard } from './useAssetTableKeyboard'
 import { useAssetTableSelection } from './useAssetTableSelection'
@@ -94,11 +98,14 @@ export function AssetDataTable({
   onCopySuccess,
 }: AssetDataTableProps) {
   const { t } = useI18n()
+  const queryClient = useContext(QueryClientContext)
   const [clientQuery, setClientQuery] = useState<AssetTableQueryState>(() =>
     createInitialTableQuery(initialPreset),
   )
   const [viewMode, setViewMode] = useState<ViewMode>('table')
   const [tileWidth, setTileWidth] = useState(230)
+  const [batchTagOpen, setBatchTagOpen] = useState(false)
+  const [batchAuditing, setBatchAuditing] = useState(false)
   const query = serverMode ? serverMode.query : clientQuery
 
   const updateQuery = useCallback(
@@ -109,8 +116,6 @@ export function AssetDataTable({
     [serverMode],
   )
   const [activeIndex, setActiveIndex] = useState(0)
-  const [compareTarget, setCompareTarget] = useState<CompareTarget | null>(null)
-  const [compareRow, setCompareRow] = useState<AssetTableRow | null>(null)
   const { playingKey, loopAudio, setLoopAudio, stopAudio, togglePlayAudio } = useAssetAudioPreview()
   const { enrichedRows, availableKinds, availableTags } = useWorkspaceRowTags(workspaceSlug, rows)
   const hasTagFilter = Boolean(query.tagFilter && query.tagFilter !== 'all')
@@ -144,24 +149,9 @@ export function AssetDataTable({
   useEffect(() => setActiveIndex(0), [safePage])
   const clampedIndex = pageRows.length > 0 ? Math.min(activeIndex, pageRows.length - 1) : 0
   const activeRow = pageRows[clampedIndex] ?? null
-  const openCompare = useCallback(
-    (row: AssetTableRow) => {
-      setCompareRow(row)
-      setCompareTarget({
-        id: row.targetId,
-        workspaceSlug,
-        domain: row.domain,
-        name: row.name,
-        relPath: row.relPath,
-        mimeType: row.mimeType,
-        previewUrl: row.previewUrl,
-        headPreviewUrl: row.headPreviewUrl,
-        status: row.status,
-        annotations: row.annotations,
-      })
-    },
-    [workspaceSlug],
-  )
+
+  const compareQueue = useAssetCompareQueue(workspaceSlug, pageRows, onUpdateRow)
+
   const handlePageChange = useCallback(
     (page: number) => {
       setActiveIndex(0)
@@ -187,7 +177,7 @@ export function AssetDataTable({
   })
 
   useAssetTableKeyboard({
-    compareOpen: Boolean(compareTarget),
+    compareOpen: Boolean(compareQueue.compareTarget),
     pageRows,
     activeRow,
     safePage,
@@ -198,7 +188,7 @@ export function AssetDataTable({
     onUpdateRow,
     togglePlayAudio,
     stopAudio,
-    openCompare,
+    openCompare: compareQueue.openCompare,
     onPageChange: handlePageChange,
   })
 
@@ -247,6 +237,39 @@ export function AssetDataTable({
     }
   }, [selectedRows, pageRows, workspaceSlug, onCopySuccess, t.table.aiCommandCopied])
 
+  const handleCopyExportCli = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(buildBatchExportCliCommand(workspaceSlug, selectedRows))
+      onCopySuccess?.(t.wave3.batchExportCliCopied)
+    } catch {
+      // Ignore clipboard failures.
+    }
+  }, [workspaceSlug, selectedRows, onCopySuccess, t.wave3.batchExportCliCopied])
+
+  const handleBatchReAudit = useCallback(async () => {
+    if (selectedRows.length === 0 || batchAuditing) return
+    setBatchAuditing(true)
+    try {
+      const { succeeded, failed } = await runBatchReAudit(workspaceSlug, selectedRows)
+      onCopySuccess?.(
+        t.wave3.batchReAuditDoneToast
+          .replace('{ok}', String(succeeded))
+          .replace('{failed}', String(failed)),
+      )
+      void queryClient?.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
+      void queryClient?.invalidateQueries({ queryKey: ['review-summary', workspaceSlug] })
+    } finally {
+      setBatchAuditing(false)
+    }
+  }, [
+    selectedRows,
+    batchAuditing,
+    workspaceSlug,
+    onCopySuccess,
+    t.wave3.batchReAuditDoneToast,
+    queryClient,
+  ])
+
   const quickFilters = useMemo(
     () =>
       buildAssetQuickFilters(presetCounts, {
@@ -263,7 +286,7 @@ export function AssetDataTable({
     showDomainColumn: showDomainFilter,
     playingKey,
     onTogglePlay: togglePlayAudio,
-    onOpenCompare: openCompare,
+    onOpenCompare: compareQueue.openCompare,
     onOpenRow,
     onStatusChange: handleStatusChange,
     onNoteCommit: handleNoteCommit,
@@ -292,7 +315,7 @@ export function AssetDataTable({
         onActivate={handleActivate}
         onToggleCheck={toggleRowCheck}
         onTogglePlay={togglePlayAudio}
-        onOpenCompare={openCompare}
+        onOpenCompare={compareQueue.openCompare}
         onOpenRow={onOpenRow}
         onStatusChange={handleStatusChange}
         onNoteCommit={handleNoteCommit}
@@ -306,7 +329,7 @@ export function AssetDataTable({
       handleActivate,
       toggleRowCheck,
       togglePlayAudio,
-      openCompare,
+      compareQueue.openCompare,
       onOpenRow,
       handleStatusChange,
       handleNoteCommit,
@@ -370,7 +393,7 @@ export function AssetDataTable({
             onTileWidthChange={setTileWidth}
             onResetFilters={handleResetFilters}
             onActivate={handleActivate}
-            onOpenCompare={openCompare}
+            onOpenCompare={compareQueue.openCompare}
             onOpenRow={onOpenRow}
           />
         ) : (
@@ -434,57 +457,35 @@ export function AssetDataTable({
         )}
       </AppListPanel>
 
-      <AppFloatingBatchBar
-        visible={selectedRows.length > 0}
-        selectionLabel={`${selectedRows.length} ${t.table.selectedCount}`}
-        primaryAction={{
-          label: t.table.batchApprove,
-          onClick: () => applyBatch('approved'),
-          icon: <Check className="h-3.5 w-3.5" />,
-        }}
-        secondaryActions={[
-          {
-            key: 'revise',
-            label: t.table.batchRevise,
-            onClick: () => applyBatch('revise'),
-            variant: 'secondary',
-            icon: <RotateCcw className="h-3.5 w-3.5" />,
-          },
-          {
-            key: 'drop',
-            label: t.table.batchDrop,
-            onClick: () => applyBatch('dropped'),
-            variant: 'ghost',
-            icon: <X className="h-3.5 w-3.5" />,
-          },
-          {
-            key: 'copy-ai',
-            label: t.table.copyAiCommand,
-            onClick: () => void handleCopyAiCmd(),
-            variant: 'outline',
-            icon: <Copy className="h-3.5 w-3.5" />,
-          },
-        ]}
+      <AssetBatchBar
+        selectedCount={selectedRows.length}
+        batchAuditing={batchAuditing}
+        onApplyBatch={applyBatch}
+        onOpenBatchTag={() => setBatchTagOpen(true)}
+        onBatchReAudit={() => void handleBatchReAudit()}
+        onCopyExportCli={() => void handleCopyExportCli()}
+        onCopyAiCommand={() => void handleCopyAiCmd()}
         onClear={clearSelection}
-        clearLabel={t.table.clearSelection}
+      />
+
+      <BatchTagDialog
+        workspaceSlug={workspaceSlug}
+        rows={selectedRows}
+        open={batchTagOpen}
+        onOpenChange={setBatchTagOpen}
+        onApplied={clearSelection}
       />
 
       <CompareLightbox
-        open={Boolean(compareTarget)}
+        open={Boolean(compareQueue.compareTarget)}
         onOpenChange={(open) => {
-          if (!open) {
-            setCompareTarget(null)
-            setCompareRow(null)
-          }
+          if (!open) compareQueue.closeCompare()
         }}
-        target={compareTarget}
-        onVerdict={async (status, opts) => {
-          if (compareRow) {
-            await onUpdateRow(compareRow, status, compareRow.notes, opts)
-          }
-          setCompareTarget(null)
-          setCompareRow(null)
-        }}
+        target={compareQueue.compareTarget}
+        onPrevAsset={compareQueue.onPrevAsset}
+        onNextAsset={compareQueue.onNextAsset}
+        positionLabel={compareQueue.positionLabel}
+        onVerdict={compareQueue.onVerdict}
       />
     </div>
   )

@@ -335,6 +335,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/sprites/import-aseprite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse and import a native .aseprite or .ase binary sprite file in pure Go via JSON or multipart upload */
+        post: operations["importAsepriteSprite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{slug}/sprites/{id}": {
         parameters: {
             query?: never;
@@ -350,7 +367,8 @@ export interface paths {
         delete: operations["deleteSprite"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update sprite metadata (hitboxes, hurtboxes, colliders, pivot, FPS, animations, frameDurationsMs, frameEvents) without altering PNG pixels */
+        patch: operations["updateSpriteMeta"];
         trace?: never;
     };
     "/api/v1/workspaces/{slug}/sprites/{id}/adjust": {
@@ -762,6 +780,23 @@ export interface paths {
         put?: never;
         /** Save one or more structured review verdicts atomically in the active review store */
         post: operations["batchSaveAssetFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/reviews/batch-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch-assign, add, or remove tags and collection membership across multiple workspace assets */
+        post: operations["batchSetAssetTags"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1505,6 +1540,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/textures/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcode a workspace sprite or PNG texture to PNG, WebP (cwebp or pure-Go VP8L), or KTX2/Basis Universal and report VRAM savings */
+        post: operations["exportTexture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/staged/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload candidate Audio, Tileset, Portrait, VFX, or Sprite files via multipart/form-data into the preview blob store */
+        post: operations["uploadStagedAssets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2148,6 +2217,14 @@ export interface components {
             delivery?: components["schemas"]["DeliveryItem"];
             artifacts: components["schemas"]["UiChromeExportedArtifact"][];
         };
+        SpriteFrameEvent: {
+            frame: string;
+            name: string;
+            tag?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+        };
         SpriteSheetMeta: {
             cols: number;
             rows: number;
@@ -2163,6 +2240,10 @@ export interface components {
             };
             rowFrames?: number[];
             fps?: number;
+            frameDurationsMs?: {
+                [key: string]: number;
+            };
+            frameEvents?: components["schemas"]["SpriteFrameEvent"][];
             offsets?: {
                 [key: string]: number[];
             };
@@ -2270,12 +2351,48 @@ export interface components {
             cropTight?: boolean;
             createDelivery?: boolean;
         };
+        ImportAsepriteRequest: {
+            id?: string;
+            path?: string;
+            dataBase64?: string;
+            filename?: string;
+            bleedPx?: number;
+            /** @enum {string} */
+            anchorMode?: "foot" | "center";
+            createDelivery?: boolean;
+        };
+        UpdateSpriteMetaRequest: {
+            anchorXRatio?: number;
+            bottomPadRatio?: number;
+            /** @enum {string} */
+            anchorMode?: "foot" | "center";
+            fps?: number;
+            animations?: {
+                [key: string]: number;
+            };
+            frameDurationsMs?: {
+                [key: string]: number;
+            };
+            frameEvents?: components["schemas"]["SpriteFrameEvent"][];
+            hitboxes?: components["schemas"]["SpriteBoxRegion"][];
+            hurtboxes?: components["schemas"]["SpriteBoxRegion"][];
+            colliders?: components["schemas"]["SpriteBoxRegion"][];
+        };
         AdjustSpriteRequest: {
             offsets?: {
                 [key: string]: number[];
             };
             excluded?: string[];
             bleedPx?: number;
+            anchorXRatio?: number;
+            bottomPadRatio?: number;
+            /** @enum {string} */
+            anchorMode?: "foot" | "center";
+            fps?: number;
+            frameDurationsMs?: {
+                [key: string]: number;
+            };
+            frameEvents?: components["schemas"]["SpriteFrameEvent"][];
             hitboxes?: components["schemas"]["SpriteBoxRegion"][];
             hurtboxes?: components["schemas"]["SpriteBoxRegion"][];
             colliders?: components["schemas"]["SpriteBoxRegion"][];
@@ -3147,6 +3264,59 @@ export interface components {
             failOnWarnings?: boolean;
             checkProvenance?: boolean;
             checkCrossDomain?: boolean;
+            baselinePath?: string;
+            writeBaselinePath?: string;
+            includePrComment?: boolean;
+            /** Format: double */
+            vramRegressionPct?: number;
+            /** Format: double */
+            audioRegressionPct?: number;
+        };
+        CiBaselineDomainDelta: {
+            domain: string;
+            /** Format: double */
+            baselineVramMb: number;
+            /** Format: double */
+            currentVramMb: number;
+            /** Format: double */
+            vramDeltaMb: number;
+            /** Format: double */
+            baselineAudioMb: number;
+            /** Format: double */
+            currentAudioMb: number;
+            /** Format: double */
+            audioDeltaMb: number;
+        };
+        CiBaselineRegression: {
+            ruleId: string;
+            domain: string;
+            targetId?: string;
+            path?: string;
+            message: string;
+        };
+        CiBaselineDiff: {
+            regressed: boolean;
+            /** Format: double */
+            baselineVramMb: number;
+            /** Format: double */
+            currentVramMb: number;
+            /** Format: double */
+            vramDeltaMb: number;
+            /** Format: double */
+            vramDeltaPct: number;
+            /** Format: double */
+            baselineAudioMb: number;
+            /** Format: double */
+            currentAudioMb: number;
+            /** Format: double */
+            audioDeltaMb: number;
+            /** Format: double */
+            audioDeltaPct: number;
+            newFailuresCount: number;
+            removedGoldens?: string[];
+            domainDeltas?: components["schemas"]["CiBaselineDomainDelta"][];
+            regressedAssets?: components["schemas"]["CiBaselineRegression"][];
+            contactSheetLinks?: string[];
         };
         CiFinding: {
             ruleId: string;
@@ -3168,6 +3338,9 @@ export interface components {
             durationMs: number;
             /** Format: date-time */
             checkedAt: string;
+            baselineDiff?: components["schemas"]["CiBaselineDiff"];
+            prCommentMarkdown?: string;
+            baselineWrittenPath?: string;
         };
         AssetGraphNode: {
             id: string;
@@ -3244,6 +3417,20 @@ export interface components {
         SetAssetTagsRequest: {
             tags: string[];
             collection?: string;
+        };
+        BatchTagTargetItem: {
+            /** @enum {string} */
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
+            targetId: string;
+            tags?: string[];
+            collection?: string;
+        };
+        BatchSetAssetTagsRequest: {
+            /** @enum {string} */
+            mode?: "replace" | "add" | "remove";
+            tags?: string[];
+            collection?: string;
+            items: components["schemas"]["BatchTagTargetItem"][];
         };
         AssetTagsItem: {
             workspaceSlug: string;
@@ -3328,15 +3515,69 @@ export interface components {
             sha256: string;
             bytes: number;
         };
+        TextureCompressionEstimate: {
+            width: number;
+            height: number;
+            format: string;
+            ktx2Mode?: string;
+            mipmaps: boolean;
+            /** Format: int64 */
+            sourcePngBytes: number;
+            /** Format: int64 */
+            outputBytes: number;
+            estimatedOutput: boolean;
+            /** Format: double */
+            diskSavingsPct: number;
+            /** Format: int64 */
+            rgba8VramBytes: number;
+            /** Format: int64 */
+            targetVramBytes: number;
+            /** Format: double */
+            vramSavingsPct: number;
+            recommendedFormat: string;
+        };
+        ExportTextureRequest: {
+            spriteId?: string;
+            inputPath?: string;
+            /** @enum {string} */
+            format: "png" | "webp" | "ktx2";
+            quality?: number;
+            lossless?: boolean;
+            /** @enum {string} */
+            ktx2Mode?: "etc1s" | "uastc";
+            mipmaps?: boolean;
+            normalMap?: boolean;
+            estimateOnly?: boolean;
+            outDir?: string;
+            createDelivery?: boolean;
+        };
+        ExportTextureResponse: {
+            assetId: string;
+            format: string;
+            toolUsed: string;
+            estimateOnly: boolean;
+            estimate: components["schemas"]["TextureCompressionEstimate"];
+            provenancePath?: string;
+            artifact?: components["schemas"]["GenericExportArtifact"];
+            delivery?: components["schemas"]["DeliveryItem"];
+        };
         ExportSpriteRequest: {
             targets: ("godot" | "unity" | "texturepacker" | "all")[];
             outDir?: string;
             godotResPrefix?: string;
+            /** @enum {string} */
+            textureFormat?: "png" | "webp" | "ktx2";
+            textureQuality?: number;
+            textureLossless?: boolean;
+            /** @enum {string} */
+            ktx2Mode?: "etc1s" | "uastc";
             createDelivery?: boolean;
         };
         ExportSpriteResponse: {
             spriteId: string;
             targets: string[];
+            textureFormat?: string;
+            textureEstimate?: components["schemas"]["TextureCompressionEstimate"];
             provenancePath?: string;
             delivery?: components["schemas"]["DeliveryItem"];
             artifacts: components["schemas"]["GenericExportArtifact"][];
@@ -3770,17 +4011,32 @@ export interface components {
             inputPaths?: string[];
             maxWidth?: number;
             maxHeight?: number;
+            maxPages?: number;
             paddingPx?: number;
             extrudePx?: number;
             trimAlpha?: boolean;
             powerOfTwo?: boolean;
+            channels?: ("normal" | "emission" | "specular" | "mask" | "auto")[];
+            channelPaths?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
             targets?: ("json" | "godot" | "unity" | "all")[];
+            /** @enum {string} */
+            textureFormat?: "png" | "webp" | "ktx2";
+            textureQuality?: number;
+            textureLossless?: boolean;
+            /** @enum {string} */
+            ktx2Mode?: "etc1s" | "uastc";
+            mipmaps?: boolean;
             outDir?: string;
             godotResPrefix?: string;
             createDelivery?: boolean;
         };
         PackedSpriteFrame: {
             name: string;
+            page?: number;
             x: number;
             y: number;
             w: number;
@@ -3790,6 +4046,18 @@ export interface components {
             sourceY: number;
             sourceW: number;
             sourceH: number;
+        };
+        PackedAtlasPage: {
+            page: number;
+            width: number;
+            height: number;
+            /** Format: double */
+            efficiency: number;
+            sha256: string;
+            filename: string;
+            channelSha256?: {
+                [key: string]: string;
+            };
         };
         PackSpriteAtlasResponse: {
             atlasId: string;
@@ -3801,6 +4069,10 @@ export interface components {
             /** Format: double */
             efficiency: number;
             sha256: string;
+            channels?: string[];
+            pages?: components["schemas"]["PackedAtlasPage"][];
+            textureFormat?: string;
+            textureEstimates?: components["schemas"]["TextureCompressionEstimate"][];
             previewUrl?: string;
             provenancePath?: string;
             delivery?: components["schemas"]["DeliveryItem"];
@@ -4618,6 +4890,43 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    importAsepriteSprite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportAsepriteRequest"];
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    id?: string;
+                    bleedPx?: number;
+                    /** @enum {string} */
+                    anchorMode?: "foot" | "center";
+                    createDelivery?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Imported Aseprite sprite detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpriteDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getSprite: {
         parameters: {
             query?: never;
@@ -4664,6 +4973,39 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    updateSpriteMeta: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional optimistic concurrency ETag from a prior GET response. */
+                "If-Match"?: components["parameters"]["IfMatchHeader"];
+            };
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSpriteMetaRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated sprite detail bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpriteDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
         };
     };
     adjustSprite: {
@@ -5499,6 +5841,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchSaveAssetFeedbackResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    batchSetAssetTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchSetAssetTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated asset tag records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetTagListResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -6841,6 +7211,71 @@ export interface operations {
                     "application/json": components["schemas"]["WorkspaceBudgetsResponse"];
                 };
             };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportTexture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportTextureRequest"];
+            };
+        };
+        responses: {
+            /** @description GPU texture export result and compression/VRAM estimate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportTextureResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadStagedAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @enum {string} */
+                    domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
+                    title?: string;
+                    origin?: string;
+                    batchId?: string;
+                    previewStore?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created staged candidate batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StagedBatch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };

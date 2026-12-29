@@ -146,15 +146,17 @@ func (rt *Runtime) runLabTag(ctx context.Context, domainName string, args []stri
 
 func (rt *Runtime) runTag(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("tag requires a subcommand: list|set")
+		return errors.New("tag requires a subcommand: list|set|batch")
 	}
 	switch args[0] {
 	case "list":
 		return rt.runTagList(ctx, args[1:])
 	case "set":
 		return rt.runTagSet(ctx, args[1:])
+	case "batch":
+		return rt.runTagBatch(ctx, args[1:])
 	default:
-		return fmt.Errorf("unknown tag subcommand %q (expected: list|set)", args[0])
+		return fmt.Errorf("unknown tag subcommand %q (expected: list|set|batch)", args[0])
 	}
 }
 

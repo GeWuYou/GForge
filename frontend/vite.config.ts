@@ -15,8 +15,8 @@ const LAZY_GKIT_MODULES = [
   /\/@gewuyou\/gkit-ui\/dist\/components\/data\//,
   /\/@gewuyou\/gkit-ui\/dist\/components\/shell\/AppSplitWorkbenchShell\.js$/,
   /\/@gewuyou\/gkit-ui\/dist\/platform\/shortcuts\/(?:AppShortcutDialog|AppShortcutSettings)\.js$/,
-  /\/@gewuyou\/gkit-ui\/dist\/components\/ui\/(?:AppCodeBlock|AppCommandPalette|AppConflictBanner|AppDrawer|AppDropzone|AppErrorFeedback|AppFormValidationFeedback|AppItemActionsMenu|AppMarkdown|AppMeter|AppPagination|AppReleaseNotes|AppReleaseUpdateDialog|AppResponsivePage|AppSegmentedControl|AppSelect|AppSkeletonSection|AppSlider|AppStageProgress|AppStatCard|AppTagInput|Card|EmptyState|markdownParser|NumberScrubberInput|PageHeader|ResizableSplitPane|Skeleton|Textarea)\.js$/,
-  /\/@gewuyou\/gkit-ui\/dist\/hooks\/(?:draftHash|draftHistoryReducer|useContainerDensity|useDeferredPending|useDraftState|useLoadingRows|usePageBounds|useReleaseUpdateController|useVersionArrivalPoll)\.js$/,
+  /\/@gewuyou\/gkit-ui\/dist\/components\/ui\/(?:ActivityQueueDrawer|AppAnsiLogViewer|AppCodeBlock|AppCommandPalette|AppConflictBanner|AppDateTimeRangePicker|AppDraftToolbar|AppDrawer|AppDropzone|AppErrorFeedback|AppFormValidationFeedback|AppHistoryList|AppItemActionsMenu|AppMarkdown|AppMeter|AppPagination|AppReleaseNotes|AppReleaseUpdateDialog|AppResponsivePage|AppSchemaForm|AppSegmentedControl|AppSelect|AppSkeletonSection|AppSlider|AppStageProgress|AppStatCard|AppTagInput|Card|EmptyState|markdownParser|NumberScrubberInput|PageHeader|ResizableSplitPane|Skeleton|Textarea|ViewModeToggle)\.js$/,
+  /\/@gewuyou\/gkit-ui\/dist\/hooks\/(?:draftHash|draftHistoryReducer|useDeferredPending|useDraftState|useLoadingRows|usePageBounds|useReleaseUpdateController|useStickToBottom|useVersionArrivalPoll)\.js$/,
 ]
 
 export default defineConfig({

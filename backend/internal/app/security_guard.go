@@ -101,6 +101,22 @@ func jailPathForContext(ctx context.Context, wsRoot, rawPath string) (string, er
 	return workspace.ResolveSafePath(wsRoot, trimmed)
 }
 
+// resolveWorkspaceOrLocalPath strictly jails all paths inside wsRoot under HTTP/MCP contexts,
+// and resolves workspace-relative paths inside wsRoot (while allowing explicit absolute paths) for local CLI calls.
+func resolveWorkspaceOrLocalPath(ctx context.Context, wsRoot, rawPath string) (string, error) {
+	trimmed := strings.TrimSpace(rawPath)
+	if trimmed == "" {
+		return "", domain.InvalidInputError("file path is required", nil)
+	}
+	if isStrictSlugLookup(ctx) {
+		return workspace.ResolveSafePath(wsRoot, trimmed)
+	}
+	if filepath.IsAbs(trimmed) {
+		return filepath.Clean(trimmed), nil
+	}
+	return workspace.ResolveSafePath(wsRoot, trimmed)
+}
+
 func (a *App) validateWorkspaceRegistrationPath(absPath string) error {
 	realPath, err := workspace.ResolveExistingPath(absPath)
 	if err != nil {

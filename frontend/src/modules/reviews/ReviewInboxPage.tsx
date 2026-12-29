@@ -5,21 +5,17 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   AppErrorFeedback,
   AppResponsivePage,
+  AppSavedViewsBar,
   AppStatCard,
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   cn,
-  EmptyState,
   PageHeader,
   Tooltip,
-  useCopyWithFeedback,
   usePageBounds,
+  useSavedViews,
 } from '@gewuyou/gkit-ui'
-import { Check, Copy, ExternalLink, Link2, Package } from 'lucide-react'
+import { Package } from 'lucide-react'
 import {
   batchSaveAssetFeedback,
   getWorkspaceReviewSummary,
@@ -41,15 +37,14 @@ import {
   type AssetTableRow,
 } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
-
-function extractRoutePath(studioUrl: string): string {
-  try {
-    const parsed = new URL(studioUrl)
-    return parsed.pathname + parsed.search
-  } catch {
-    return studioUrl.startsWith('/') ? studioUrl : '/doctor'
-  }
-}
+import { ReviewDeliveriesCard } from './ReviewDeliveriesCard'
+import {
+  applyBuiltInReviewView,
+  buildReviewBuiltInViews,
+  parseReviewSavedViewFilter,
+  type ReviewBuiltInViewId,
+  type ReviewSavedViewFilter,
+} from './reviewSavedViews'
 
 export function ReviewInboxPage() {
   const { t } = useI18n()
@@ -58,13 +53,26 @@ export function ReviewInboxPage() {
   const showToast = useAppStore((s) => s.showToast)
   const openTab = useTabStore((s) => s.openTab)
   const { slug = '' } = useParams<{ slug: string }>()
-  const { copiedKey, copy } = useCopyWithFeedback()
   const [query, setQuery] = useState<AssetTableQueryState>(() => createInitialTableQuery())
+  const [statusFilter, setStatusFilter] = useState<FeedbackStatus | undefined>(undefined)
   const [packModalOpen, setPackModalOpen] = useState(false)
+
+  const savedViews = useSavedViews<ReviewSavedViewFilter>({
+    storageKey: `gforge.review-views.v1.${slug || 'default'}`,
+    defaultActiveId: 'all',
+    parseFilters: parseReviewSavedViewFilter,
+    onSave: (view) =>
+      showToast('success', t.wave3.savedViewCreatedToast.replace('{name}', view.name)),
+    onDelete: (view) =>
+      showToast('info', t.wave3.savedViewDeletedToast.replace('{name}', view.name)),
+  })
 
   useEffect(() => {
     setQuery(createInitialTableQuery())
+    setStatusFilter(undefined)
+    savedViews.setActiveViewId('all')
     setPackModalOpen(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug])
 
   const summaryQuery = useQuery({
@@ -88,6 +96,7 @@ export function ReviewInboxPage() {
       query.tagFilter,
       query.search,
       query.preset,
+      statusFilter ?? 'any',
       query.sortKey,
       query.sortOrder,
       hasTagFilter ? 1 : query.page,
@@ -100,6 +109,7 @@ export function ReviewInboxPage() {
           domain: query.domainFilter === 'all' ? undefined : query.domainFilter,
           kind: query.kindFilter && query.kindFilter !== 'all' ? query.kindFilter : undefined,
           tag: hasTagFilter ? query.tagFilter : undefined,
+          status: statusFilter,
           q: query.search.trim() || undefined,
           preset: query.preset,
           sort: query.sortKey,
@@ -180,6 +190,9 @@ export function ReviewInboxPage() {
 
   const handleQueryChange = useCallback((patch: Partial<AssetTableQueryState>) => {
     setQuery((prev) => mergeTableQuery(prev, patch))
+    if ('preset' in patch) {
+      setStatusFilter(undefined)
+    }
   }, [])
 
   const serverPagination = useMemo(() => {
@@ -242,13 +255,63 @@ export function ReviewInboxPage() {
     return { total: tableRows.length, pending, revise, approved, auditFail }
   }, [summaryQuery.data, tableRows])
 
-  const deliveries = deliveriesQuery.data?.deliveries ?? []
+  const builtInViews = useMemo(
+    () =>
+      buildReviewBuiltInViews(
+        {
+          all: t.wave3.savedViewAll,
+          pending: t.reviews.kpiPending,
+          revise: t.reviews.kpiRevise,
+          approved: t.reviews.kpiApproved,
+          failed: t.wave3.savedViewGateBlocked,
+        },
+        kpis,
+      ),
+    [t.wave3.savedViewAll, t.wave3.savedViewGateBlocked, t.reviews, kpis],
+  )
 
-  const handleCopyUrl = async (id: string, url: string) => {
-    const ok = await copy(url, id)
-    if (ok) showToast('success', t.app.copied)
-    else showToast('error', t.app.unknownError)
-  }
+  const handleSelectBuiltInView = useCallback(
+    (viewId: ReviewBuiltInViewId) => {
+      savedViews.setActiveViewId(viewId)
+      const next = applyBuiltInReviewView(viewId)
+      setQuery(next.query)
+      setStatusFilter(next.statusFilter)
+    },
+    [savedViews],
+  )
+
+  const handleSelectCustomView = useCallback(
+    (view: { id: string; filters: ReviewSavedViewFilter }) => {
+      savedViews.setActiveViewId(view.id)
+      setQuery((prev) => ({
+        ...prev,
+        domainFilter: view.filters.domainFilter,
+        kindFilter: view.filters.kindFilter,
+        tagFilter: view.filters.tagFilter,
+        search: view.filters.search,
+        preset: view.filters.preset,
+        page: 1,
+      }))
+      setStatusFilter(view.filters.statusFilter)
+    },
+    [savedViews],
+  )
+
+  const handleSaveCustomView = useCallback(
+    (name: string) => {
+      savedViews.saveView(name, {
+        domainFilter: query.domainFilter,
+        kindFilter: query.kindFilter ?? 'all',
+        tagFilter: query.tagFilter ?? 'all',
+        search: query.search,
+        preset: query.preset,
+        statusFilter,
+      })
+    },
+    [savedViews, query, statusFilter],
+  )
+
+  const deliveries = deliveriesQuery.data?.deliveries ?? []
 
   const handleOpenRow = useCallback(
     (row: AssetTableRow) => {
@@ -346,6 +409,21 @@ export function ReviewInboxPage() {
         ))}
       </div>
 
+      {/* Saved Filter Views Bar (GKit v0.10.0) */}
+      <AppSavedViewsBar
+        testId="review-saved-views-bar"
+        barLabel={t.wave3.savedViewsBarLabel}
+        builtInViews={builtInViews}
+        activeViewId={savedViews.activeViewId}
+        customViews={savedViews.customViews}
+        onSelectBuiltIn={handleSelectBuiltInView}
+        onSelectCustom={handleSelectCustomView}
+        onSaveCustom={handleSaveCustomView}
+        onDeleteCustom={(view) => savedViews.deleteView(view.id)}
+        saveLabel={t.wave3.savedViewSave}
+        savePlaceholder={t.wave3.savedViewPlaceholder}
+      />
+
       {/* High-Density Paginated Batch Review Data Table */}
       <AssetDataTable
         workspaceSlug={slug}
@@ -361,73 +439,7 @@ export function ReviewInboxPage() {
       />
 
       {/* Recent Delivery Links (Opens in Workbench Tab) */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-[var(--app-primary)]" />
-            <CardTitle as="h2">{t.reviews.recentDeliveriesTitle}</CardTitle>
-          </div>
-          <Badge variant="neutral">{deliveries.length}</Badge>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {deliveries.length === 0 ? (
-            <EmptyState minimal title={t.reviews.noDeliveries} />
-          ) : (
-            deliveries.map((del) => (
-              <div
-                key={del.id}
-                className="flex flex-col gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-xs font-semibold text-[var(--app-fg)]">
-                      {del.title}
-                    </span>
-                    <Badge variant="info">
-                      {(t.reviews.domains as Record<string, string | undefined>)[del.domain] ??
-                        del.domain}
-                    </Badge>
-                  </div>
-                  <div className="truncate font-mono text-[11px] text-[var(--app-fg-muted)]">
-                    {del.studioUrl}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void handleCopyUrl(del.id, del.studioUrl)}
-                  >
-                    {copiedKey === del.id ? (
-                      <Check className="h-3.5 w-3.5 text-[var(--app-success)]" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    {copiedKey === del.id ? t.app.copied : t.doctor.deliveryCopy}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="soft"
-                    onClick={() => {
-                      const targetPath = extractRoutePath(del.studioUrl)
-                      openTab({
-                        path: targetPath,
-                        title: del.title,
-                        shortTitle: del.title,
-                        workspaceSlug: slug,
-                      })
-                      navigate(targetPath)
-                    }}
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    {t.doctor.deliveryOpen}
-                  </Button>
-                </div>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+      <ReviewDeliveriesCard workspaceSlug={slug} deliveries={deliveries} />
 
       <ReviewPackModal workspaceSlug={slug} open={packModalOpen} onOpenChange={setPackModalOpen} />
     </AppResponsivePage>

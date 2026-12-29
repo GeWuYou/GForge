@@ -154,3 +154,83 @@ func TestExtractSheetFramesAndSheetMetaBoxes(t *testing.T) {
 		t.Fatalf("expected tight 24x24 atlas, got %dx%d", atlas.Width, atlas.Height)
 	}
 }
+
+func TestPackAtlasMultiPageOverflowAndSyncedChannels(t *testing.T) {
+	red := color.NRGBA{R: 220, G: 40, B: 40, A: 255}
+	normColor := color.NRGBA{R: 150, G: 110, B: 255, A: 255}
+	emitColor := color.NRGBA{R: 255, G: 200, B: 20, A: 255}
+
+	makeFrame := func(name string) PackInputFrame {
+		return PackInputFrame{
+			Name: name,
+			Anim: "run",
+			FPS:  12,
+			Img:  makeBorderedSprite(36, 36, 4, red), // trims to 28x28 (+2 extrude +2 pad = 32 slot -> 4 per 64x64 page)
+			Channels: map[string]*image.NRGBA{
+				ChannelNormal:   makeBorderedSprite(36, 36, 4, normColor),
+				ChannelEmission: makeBorderedSprite(36, 36, 4, emitColor),
+			},
+		}
+	}
+
+	frames := []PackInputFrame{
+		makeFrame("f0"), makeFrame("f1"), makeFrame("f2"), makeFrame("f3"), makeFrame("f4"),
+	}
+	opts := DefaultPackAtlasOptions()
+	opts.MaxWidth = 64
+	opts.MaxHeight = 64
+	opts.MaxPages = 4
+	opts.PaddingPx = 2
+	opts.ExtrudePx = 1
+	opts.TrimAlpha = true
+	opts.PowerOfTwo = true
+	opts.Channels = []string{ChannelNormal, ChannelEmission}
+
+	atlas, err := PackAtlasMaxRects("hero-pbr", frames, opts)
+	if err != nil {
+		t.Fatalf("PackAtlasMaxRects multi-page: %v", err)
+	}
+	if len(atlas.Pages) < 2 {
+		t.Fatalf("expected multi-page overflow (>=2 pages), got %d", len(atlas.Pages))
+	}
+	if atlas.Pages[0].Filename != "hero-pbr_atlas_p0.png" || atlas.Pages[1].Filename != "hero-pbr_atlas_p1.png" {
+		t.Fatalf("unexpected multi-page filenames: %s, %s", atlas.Pages[0].Filename, atlas.Pages[1].Filename)
+	}
+	// Verify synced normal & emission channels match exact frame placement & 1px extrusion!
+	f0 := atlas.Frames[0]
+	p0 := atlas.Pages[f0.Page]
+	if got := p0.Channels[ChannelNormal].NRGBAAt(f0.X, f0.Y); got != normColor {
+		t.Fatalf("normal channel pixel at (%d,%d) = %+v, want %+v", f0.X, f0.Y, got, normColor)
+	}
+	if got := p0.Channels[ChannelNormal].NRGBAAt(f0.X-1, f0.Y); got != normColor {
+		t.Fatalf("normal channel extruded pixel at (%d,%d) = %+v, want %+v", f0.X-1, f0.Y, got, normColor)
+	}
+	if got := p0.Channels[ChannelEmission].NRGBAAt(f0.X, f0.Y); got != emitColor {
+		t.Fatalf("emission channel pixel at (%d,%d) = %+v, want %+v", f0.X, f0.Y, got, emitColor)
+	}
+
+	arts, err := CompilePackedAtlasExports(atlas, []string{"all"}, "res://atlases")
+	if err != nil {
+		t.Fatalf("CompilePackedAtlasExports multi-page: %v", err)
+	}
+	var hasCanvasTex, hasUnitySecondary, hasNormalMeta, hasMultiPageJSON bool
+	for _, a := range arts {
+		body := string(a.Data)
+		if strings.HasSuffix(a.RelPath, "_atlas.tres") && strings.Contains(body, `type="CanvasTexture"`) && strings.Contains(body, "normal_texture = ExtResource") {
+			hasCanvasTex = true
+		}
+		if strings.HasSuffix(a.RelPath, "_atlas_p0.png.meta") && strings.Contains(body, "secondarySpriteTextures:") && strings.Contains(body, "_NormalMap") && strings.Contains(body, "_EmissionMap") {
+			hasUnitySecondary = true
+		}
+		if strings.HasSuffix(a.RelPath, "_atlas_p0_normal.png.meta") && strings.Contains(body, "textureType: 1") {
+			hasNormalMeta = true
+		}
+		if strings.HasSuffix(a.RelPath, "_atlas.json") && strings.Contains(body, `"pages"`) && strings.Contains(body, `hero-pbr_atlas_p1_normal.png`) {
+			hasMultiPageJSON = true
+		}
+	}
+	if !hasCanvasTex || !hasUnitySecondary || !hasNormalMeta || !hasMultiPageJSON {
+		t.Fatalf("missing multi-channel/multi-page engine metadata: godotCanvas=%v unitySec=%v normalMeta=%v json=%v",
+			hasCanvasTex, hasUnitySecondary, hasNormalMeta, hasMultiPageJSON)
+	}
+}

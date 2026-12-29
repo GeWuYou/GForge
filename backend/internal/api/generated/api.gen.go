@@ -11,6 +11,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +41,24 @@ func (e AddReviewAnnotationRequestKind) Valid() bool {
 	case AddReviewAnnotationRequestKindRect:
 		return true
 	case AddReviewAnnotationRequestKindTimecode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdjustSpriteRequestAnchorMode.
+const (
+	AdjustSpriteRequestAnchorModeCenter AdjustSpriteRequestAnchorMode = "center"
+	AdjustSpriteRequestAnchorModeFoot   AdjustSpriteRequestAnchorMode = "foot"
+)
+
+// Valid indicates whether the value is a known member of the AdjustSpriteRequestAnchorMode enum.
+func (e AdjustSpriteRequestAnchorMode) Valid() bool {
+	switch e {
+	case AdjustSpriteRequestAnchorModeCenter:
+		return true
+	case AdjustSpriteRequestAnchorModeFoot:
 		return true
 	default:
 		return false
@@ -352,6 +371,63 @@ func (e BatchFeedbackItemStatus) Valid() bool {
 	case BatchFeedbackItemStatusPending:
 		return true
 	case BatchFeedbackItemStatusRevise:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BatchSetAssetTagsRequestMode.
+const (
+	Add     BatchSetAssetTagsRequestMode = "add"
+	Remove  BatchSetAssetTagsRequestMode = "remove"
+	Replace BatchSetAssetTagsRequestMode = "replace"
+)
+
+// Valid indicates whether the value is a known member of the BatchSetAssetTagsRequestMode enum.
+func (e BatchSetAssetTagsRequestMode) Valid() bool {
+	switch e {
+	case Add:
+		return true
+	case Remove:
+		return true
+	case Replace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BatchTagTargetItemDomain.
+const (
+	BatchTagTargetItemDomainAudio      BatchTagTargetItemDomain = "audio"
+	BatchTagTargetItemDomainMediaqa    BatchTagTargetItemDomain = "mediaqa"
+	BatchTagTargetItemDomainPalette    BatchTagTargetItemDomain = "palette"
+	BatchTagTargetItemDomainPortrait   BatchTagTargetItemDomain = "portrait"
+	BatchTagTargetItemDomainSprite     BatchTagTargetItemDomain = "sprite"
+	BatchTagTargetItemDomainTileset    BatchTagTargetItemDomain = "tileset"
+	BatchTagTargetItemDomainTypography BatchTagTargetItemDomain = "typography"
+	BatchTagTargetItemDomainUichrome   BatchTagTargetItemDomain = "uichrome"
+)
+
+// Valid indicates whether the value is a known member of the BatchTagTargetItemDomain enum.
+func (e BatchTagTargetItemDomain) Valid() bool {
+	switch e {
+	case BatchTagTargetItemDomainAudio:
+		return true
+	case BatchTagTargetItemDomainMediaqa:
+		return true
+	case BatchTagTargetItemDomainPalette:
+		return true
+	case BatchTagTargetItemDomainPortrait:
+		return true
+	case BatchTagTargetItemDomainSprite:
+		return true
+	case BatchTagTargetItemDomainTileset:
+		return true
+	case BatchTagTargetItemDomainTypography:
+		return true
+	case BatchTagTargetItemDomainUichrome:
 		return true
 	default:
 		return false
@@ -691,6 +767,24 @@ func (e ExportPortraitRequestTargets) Valid() bool {
 	}
 }
 
+// Defines values for ExportSpriteRequestKtx2Mode.
+const (
+	ExportSpriteRequestKtx2ModeEtc1S ExportSpriteRequestKtx2Mode = "etc1s"
+	ExportSpriteRequestKtx2ModeUastc ExportSpriteRequestKtx2Mode = "uastc"
+)
+
+// Valid indicates whether the value is a known member of the ExportSpriteRequestKtx2Mode enum.
+func (e ExportSpriteRequestKtx2Mode) Valid() bool {
+	switch e {
+	case ExportSpriteRequestKtx2ModeEtc1S:
+		return true
+	case ExportSpriteRequestKtx2ModeUastc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportSpriteRequestTargets.
 const (
 	ExportSpriteRequestTargetsAll           ExportSpriteRequestTargets = "all"
@@ -709,6 +803,66 @@ func (e ExportSpriteRequestTargets) Valid() bool {
 	case ExportSpriteRequestTargetsTexturepacker:
 		return true
 	case ExportSpriteRequestTargetsUnity:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportSpriteRequestTextureFormat.
+const (
+	ExportSpriteRequestTextureFormatKtx2 ExportSpriteRequestTextureFormat = "ktx2"
+	ExportSpriteRequestTextureFormatPng  ExportSpriteRequestTextureFormat = "png"
+	ExportSpriteRequestTextureFormatWebp ExportSpriteRequestTextureFormat = "webp"
+)
+
+// Valid indicates whether the value is a known member of the ExportSpriteRequestTextureFormat enum.
+func (e ExportSpriteRequestTextureFormat) Valid() bool {
+	switch e {
+	case ExportSpriteRequestTextureFormatKtx2:
+		return true
+	case ExportSpriteRequestTextureFormatPng:
+		return true
+	case ExportSpriteRequestTextureFormatWebp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportTextureRequestFormat.
+const (
+	ExportTextureRequestFormatKtx2 ExportTextureRequestFormat = "ktx2"
+	ExportTextureRequestFormatPng  ExportTextureRequestFormat = "png"
+	ExportTextureRequestFormatWebp ExportTextureRequestFormat = "webp"
+)
+
+// Valid indicates whether the value is a known member of the ExportTextureRequestFormat enum.
+func (e ExportTextureRequestFormat) Valid() bool {
+	switch e {
+	case ExportTextureRequestFormatKtx2:
+		return true
+	case ExportTextureRequestFormatPng:
+		return true
+	case ExportTextureRequestFormatWebp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportTextureRequestKtx2Mode.
+const (
+	ExportTextureRequestKtx2ModeEtc1S ExportTextureRequestKtx2Mode = "etc1s"
+	ExportTextureRequestKtx2ModeUastc ExportTextureRequestKtx2Mode = "uastc"
+)
+
+// Valid indicates whether the value is a known member of the ExportTextureRequestKtx2Mode enum.
+func (e ExportTextureRequestKtx2Mode) Valid() bool {
+	switch e {
+	case ExportTextureRequestKtx2ModeEtc1S:
+		return true
+	case ExportTextureRequestKtx2ModeUastc:
 		return true
 	default:
 		return false
@@ -808,6 +962,24 @@ func (e ExtractedImageResultKeyProfile) Valid() bool {
 	case ExtractedImageResultKeyProfileHighKeyStylized:
 		return true
 	case ExtractedImageResultKeyProfileLowKeyAtmospheric:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportAsepriteRequestAnchorMode.
+const (
+	ImportAsepriteRequestAnchorModeCenter ImportAsepriteRequestAnchorMode = "center"
+	ImportAsepriteRequestAnchorModeFoot   ImportAsepriteRequestAnchorMode = "foot"
+)
+
+// Valid indicates whether the value is a known member of the ImportAsepriteRequestAnchorMode enum.
+func (e ImportAsepriteRequestAnchorMode) Valid() bool {
+	switch e {
+	case ImportAsepriteRequestAnchorModeCenter:
+		return true
+	case ImportAsepriteRequestAnchorModeFoot:
 		return true
 	default:
 		return false
@@ -1045,6 +1217,51 @@ func (e OklchAnchorRampStops) Valid() bool {
 	}
 }
 
+// Defines values for PackSpriteAtlasRequestChannels.
+const (
+	PackSpriteAtlasRequestChannelsAuto     PackSpriteAtlasRequestChannels = "auto"
+	PackSpriteAtlasRequestChannelsEmission PackSpriteAtlasRequestChannels = "emission"
+	PackSpriteAtlasRequestChannelsMask     PackSpriteAtlasRequestChannels = "mask"
+	PackSpriteAtlasRequestChannelsNormal   PackSpriteAtlasRequestChannels = "normal"
+	PackSpriteAtlasRequestChannelsSpecular PackSpriteAtlasRequestChannels = "specular"
+)
+
+// Valid indicates whether the value is a known member of the PackSpriteAtlasRequestChannels enum.
+func (e PackSpriteAtlasRequestChannels) Valid() bool {
+	switch e {
+	case PackSpriteAtlasRequestChannelsAuto:
+		return true
+	case PackSpriteAtlasRequestChannelsEmission:
+		return true
+	case PackSpriteAtlasRequestChannelsMask:
+		return true
+	case PackSpriteAtlasRequestChannelsNormal:
+		return true
+	case PackSpriteAtlasRequestChannelsSpecular:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PackSpriteAtlasRequestKtx2Mode.
+const (
+	PackSpriteAtlasRequestKtx2ModeEtc1S PackSpriteAtlasRequestKtx2Mode = "etc1s"
+	PackSpriteAtlasRequestKtx2ModeUastc PackSpriteAtlasRequestKtx2Mode = "uastc"
+)
+
+// Valid indicates whether the value is a known member of the PackSpriteAtlasRequestKtx2Mode enum.
+func (e PackSpriteAtlasRequestKtx2Mode) Valid() bool {
+	switch e {
+	case PackSpriteAtlasRequestKtx2ModeEtc1S:
+		return true
+	case PackSpriteAtlasRequestKtx2ModeUastc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackSpriteAtlasRequestTargets.
 const (
 	PackSpriteAtlasRequestTargetsAll   PackSpriteAtlasRequestTargets = "all"
@@ -1063,6 +1280,27 @@ func (e PackSpriteAtlasRequestTargets) Valid() bool {
 	case PackSpriteAtlasRequestTargetsJSON:
 		return true
 	case PackSpriteAtlasRequestTargetsUnity:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PackSpriteAtlasRequestTextureFormat.
+const (
+	PackSpriteAtlasRequestTextureFormatKtx2 PackSpriteAtlasRequestTextureFormat = "ktx2"
+	PackSpriteAtlasRequestTextureFormatPng  PackSpriteAtlasRequestTextureFormat = "png"
+	PackSpriteAtlasRequestTextureFormatWebp PackSpriteAtlasRequestTextureFormat = "webp"
+)
+
+// Valid indicates whether the value is a known member of the PackSpriteAtlasRequestTextureFormat enum.
+func (e PackSpriteAtlasRequestTextureFormat) Valid() bool {
+	switch e {
+	case PackSpriteAtlasRequestTextureFormatKtx2:
+		return true
+	case PackSpriteAtlasRequestTextureFormatPng:
+		return true
+	case PackSpriteAtlasRequestTextureFormatWebp:
 		return true
 	default:
 		return false
@@ -1554,22 +1792,22 @@ func (e UIChromePlateSpecKind) Valid() bool {
 
 // Defines values for UIChromePlateSpecStates.
 const (
-	Disabled UIChromePlateSpecStates = "disabled"
-	Hover    UIChromePlateSpecStates = "hover"
-	Normal   UIChromePlateSpecStates = "normal"
-	Pressed  UIChromePlateSpecStates = "pressed"
+	UIChromePlateSpecStatesDisabled UIChromePlateSpecStates = "disabled"
+	UIChromePlateSpecStatesHover    UIChromePlateSpecStates = "hover"
+	UIChromePlateSpecStatesNormal   UIChromePlateSpecStates = "normal"
+	UIChromePlateSpecStatesPressed  UIChromePlateSpecStates = "pressed"
 )
 
 // Valid indicates whether the value is a known member of the UIChromePlateSpecStates enum.
 func (e UIChromePlateSpecStates) Valid() bool {
 	switch e {
-	case Disabled:
+	case UIChromePlateSpecStatesDisabled:
 		return true
-	case Hover:
+	case UIChromePlateSpecStatesHover:
 		return true
-	case Normal:
+	case UIChromePlateSpecStatesNormal:
 		return true
-	case Pressed:
+	case UIChromePlateSpecStatesPressed:
 		return true
 	default:
 		return false
@@ -1588,6 +1826,24 @@ func (e UpdateResultChannel) Valid() bool {
 	case UpdateResultChannelBeta:
 		return true
 	case UpdateResultChannelStable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateSpriteMetaRequestAnchorMode.
+const (
+	UpdateSpriteMetaRequestAnchorModeCenter UpdateSpriteMetaRequestAnchorMode = "center"
+	UpdateSpriteMetaRequestAnchorModeFoot   UpdateSpriteMetaRequestAnchorMode = "foot"
+)
+
+// Valid indicates whether the value is a known member of the UpdateSpriteMetaRequestAnchorMode enum.
+func (e UpdateSpriteMetaRequestAnchorMode) Valid() bool {
+	switch e {
+	case UpdateSpriteMetaRequestAnchorModeCenter:
+		return true
+	case UpdateSpriteMetaRequestAnchorModeFoot:
 		return true
 	default:
 		return false
@@ -2347,6 +2603,24 @@ func (e GetWorkspaceSbomParamsFormat) Valid() bool {
 	}
 }
 
+// Defines values for ImportAsepriteSpriteMultipartBodyAnchorMode.
+const (
+	ImportAsepriteSpriteMultipartBodyAnchorModeCenter ImportAsepriteSpriteMultipartBodyAnchorMode = "center"
+	ImportAsepriteSpriteMultipartBodyAnchorModeFoot   ImportAsepriteSpriteMultipartBodyAnchorMode = "foot"
+)
+
+// Valid indicates whether the value is a known member of the ImportAsepriteSpriteMultipartBodyAnchorMode enum.
+func (e ImportAsepriteSpriteMultipartBodyAnchorMode) Valid() bool {
+	switch e {
+	case ImportAsepriteSpriteMultipartBodyAnchorModeCenter:
+		return true
+	case ImportAsepriteSpriteMultipartBodyAnchorModeFoot:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListStagedBatchesParamsDomain.
 const (
 	ListStagedBatchesParamsDomainAudio      ListStagedBatchesParamsDomain = "audio"
@@ -2377,6 +2651,42 @@ func (e ListStagedBatchesParamsDomain) Valid() bool {
 	case ListStagedBatchesParamsDomainTypography:
 		return true
 	case ListStagedBatchesParamsDomainUichrome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UploadStagedAssetsMultipartBodyDomain.
+const (
+	UploadStagedAssetsMultipartBodyDomainAudio      UploadStagedAssetsMultipartBodyDomain = "audio"
+	UploadStagedAssetsMultipartBodyDomainMediaqa    UploadStagedAssetsMultipartBodyDomain = "mediaqa"
+	UploadStagedAssetsMultipartBodyDomainPalette    UploadStagedAssetsMultipartBodyDomain = "palette"
+	UploadStagedAssetsMultipartBodyDomainPortrait   UploadStagedAssetsMultipartBodyDomain = "portrait"
+	UploadStagedAssetsMultipartBodyDomainSprite     UploadStagedAssetsMultipartBodyDomain = "sprite"
+	UploadStagedAssetsMultipartBodyDomainTileset    UploadStagedAssetsMultipartBodyDomain = "tileset"
+	UploadStagedAssetsMultipartBodyDomainTypography UploadStagedAssetsMultipartBodyDomain = "typography"
+	UploadStagedAssetsMultipartBodyDomainUichrome   UploadStagedAssetsMultipartBodyDomain = "uichrome"
+)
+
+// Valid indicates whether the value is a known member of the UploadStagedAssetsMultipartBodyDomain enum.
+func (e UploadStagedAssetsMultipartBodyDomain) Valid() bool {
+	switch e {
+	case UploadStagedAssetsMultipartBodyDomainAudio:
+		return true
+	case UploadStagedAssetsMultipartBodyDomainMediaqa:
+		return true
+	case UploadStagedAssetsMultipartBodyDomainPalette:
+		return true
+	case UploadStagedAssetsMultipartBodyDomainPortrait:
+		return true
+	case UploadStagedAssetsMultipartBodyDomainSprite:
+		return true
+	case UploadStagedAssetsMultipartBodyDomainTileset:
+		return true
+	case UploadStagedAssetsMultipartBodyDomainTypography:
+		return true
+	case UploadStagedAssetsMultipartBodyDomainUichrome:
 		return true
 	default:
 		return false
@@ -2441,13 +2751,22 @@ type AddReviewAnnotationRequestKind string
 
 // AdjustSpriteRequest defines model for AdjustSpriteRequest.
 type AdjustSpriteRequest struct {
-	BleedPx   *int               `json:"bleedPx,omitempty"`
-	Colliders *[]SpriteBoxRegion `json:"colliders,omitempty"`
-	Excluded  *[]string          `json:"excluded,omitempty"`
-	Hitboxes  *[]SpriteBoxRegion `json:"hitboxes,omitempty"`
-	Hurtboxes *[]SpriteBoxRegion `json:"hurtboxes,omitempty"`
-	Offsets   *map[string][]int  `json:"offsets,omitempty"`
+	AnchorMode       *AdjustSpriteRequestAnchorMode `json:"anchorMode,omitempty"`
+	AnchorXRatio     *float32                       `json:"anchorXRatio,omitempty"`
+	BleedPx          *int                           `json:"bleedPx,omitempty"`
+	BottomPadRatio   *float32                       `json:"bottomPadRatio,omitempty"`
+	Colliders        *[]SpriteBoxRegion             `json:"colliders,omitempty"`
+	Excluded         *[]string                      `json:"excluded,omitempty"`
+	Fps              *float32                       `json:"fps,omitempty"`
+	FrameDurationsMs *map[string]int                `json:"frameDurationsMs,omitempty"`
+	FrameEvents      *[]SpriteFrameEvent            `json:"frameEvents,omitempty"`
+	Hitboxes         *[]SpriteBoxRegion             `json:"hitboxes,omitempty"`
+	Hurtboxes        *[]SpriteBoxRegion             `json:"hurtboxes,omitempty"`
+	Offsets          *map[string][]int              `json:"offsets,omitempty"`
 }
+
+// AdjustSpriteRequestAnchorMode defines model for AdjustSpriteRequest.AnchorMode.
+type AdjustSpriteRequestAnchorMode string
 
 // AnnotationCoords defines model for AnnotationCoords.
 type AnnotationCoords struct {
@@ -2905,6 +3224,28 @@ type BatchSaveAssetFeedbackResponse struct {
 	Saved []AssetFeedback `json:"saved"`
 }
 
+// BatchSetAssetTagsRequest defines model for BatchSetAssetTagsRequest.
+type BatchSetAssetTagsRequest struct {
+	Collection *string                       `json:"collection,omitempty"`
+	Items      []BatchTagTargetItem          `json:"items"`
+	Mode       *BatchSetAssetTagsRequestMode `json:"mode,omitempty"`
+	Tags       *[]string                     `json:"tags,omitempty"`
+}
+
+// BatchSetAssetTagsRequestMode defines model for BatchSetAssetTagsRequest.Mode.
+type BatchSetAssetTagsRequestMode string
+
+// BatchTagTargetItem defines model for BatchTagTargetItem.
+type BatchTagTargetItem struct {
+	Collection *string                  `json:"collection,omitempty"`
+	Domain     BatchTagTargetItemDomain `json:"domain"`
+	Tags       *[]string                `json:"tags,omitempty"`
+	TargetID   string                   `json:"targetId"`
+}
+
+// BatchTagTargetItemDomain defines model for BatchTagTargetItem.Domain.
+type BatchTagTargetItemDomain string
+
 // BiomeAnchors defines model for BiomeAnchors.
 type BiomeAnchors struct {
 	Foliage     OklchAnchor `json:"foliage"`
@@ -3055,6 +3396,44 @@ type BuildStepSpec struct {
 	TargetID    *string            `json:"targetId,omitempty"`
 	Targets     *[]string          `json:"targets,omitempty"`
 	ToolVersion *string            `json:"toolVersion,omitempty"`
+}
+
+// CiBaselineDiff defines model for CiBaselineDiff.
+type CiBaselineDiff struct {
+	AudioDeltaMb      float64                  `json:"audioDeltaMb"`
+	AudioDeltaPct     float64                  `json:"audioDeltaPct"`
+	BaselineAudioMb   float64                  `json:"baselineAudioMb"`
+	BaselineVramMb    float64                  `json:"baselineVramMb"`
+	ContactSheetLinks *[]string                `json:"contactSheetLinks,omitempty"`
+	CurrentAudioMb    float64                  `json:"currentAudioMb"`
+	CurrentVramMb     float64                  `json:"currentVramMb"`
+	DomainDeltas      *[]CiBaselineDomainDelta `json:"domainDeltas,omitempty"`
+	NewFailuresCount  int                      `json:"newFailuresCount"`
+	Regressed         bool                     `json:"regressed"`
+	RegressedAssets   *[]CiBaselineRegression  `json:"regressedAssets,omitempty"`
+	RemovedGoldens    *[]string                `json:"removedGoldens,omitempty"`
+	VramDeltaMb       float64                  `json:"vramDeltaMb"`
+	VramDeltaPct      float64                  `json:"vramDeltaPct"`
+}
+
+// CiBaselineDomainDelta defines model for CiBaselineDomainDelta.
+type CiBaselineDomainDelta struct {
+	AudioDeltaMb    float64 `json:"audioDeltaMb"`
+	BaselineAudioMb float64 `json:"baselineAudioMb"`
+	BaselineVramMb  float64 `json:"baselineVramMb"`
+	CurrentAudioMb  float64 `json:"currentAudioMb"`
+	CurrentVramMb   float64 `json:"currentVramMb"`
+	Domain          string  `json:"domain"`
+	VramDeltaMb     float64 `json:"vramDeltaMb"`
+}
+
+// CiBaselineRegression defines model for CiBaselineRegression.
+type CiBaselineRegression struct {
+	Domain   string  `json:"domain"`
+	Message  string  `json:"message"`
+	Path     *string `json:"path,omitempty"`
+	RuleID   string  `json:"ruleId"`
+	TargetID *string `json:"targetId,omitempty"`
 }
 
 // CiFinding defines model for CiFinding.
@@ -3314,22 +3693,67 @@ type ExportReviewPackResponse struct {
 
 // ExportSpriteRequest defines model for ExportSpriteRequest.
 type ExportSpriteRequest struct {
-	CreateDelivery *bool                        `json:"createDelivery,omitempty"`
-	GodotResPrefix *string                      `json:"godotResPrefix,omitempty"`
-	OutDir         *string                      `json:"outDir,omitempty"`
-	Targets        []ExportSpriteRequestTargets `json:"targets"`
+	CreateDelivery  *bool                             `json:"createDelivery,omitempty"`
+	GodotResPrefix  *string                           `json:"godotResPrefix,omitempty"`
+	Ktx2Mode        *ExportSpriteRequestKtx2Mode      `json:"ktx2Mode,omitempty"`
+	OutDir          *string                           `json:"outDir,omitempty"`
+	Targets         []ExportSpriteRequestTargets      `json:"targets"`
+	TextureFormat   *ExportSpriteRequestTextureFormat `json:"textureFormat,omitempty"`
+	TextureLossless *bool                             `json:"textureLossless,omitempty"`
+	TextureQuality  *int                              `json:"textureQuality,omitempty"`
 }
+
+// ExportSpriteRequestKtx2Mode defines model for ExportSpriteRequest.Ktx2Mode.
+type ExportSpriteRequestKtx2Mode string
 
 // ExportSpriteRequestTargets defines model for ExportSpriteRequest.Targets.
 type ExportSpriteRequestTargets string
 
+// ExportSpriteRequestTextureFormat defines model for ExportSpriteRequest.TextureFormat.
+type ExportSpriteRequestTextureFormat string
+
 // ExportSpriteResponse defines model for ExportSpriteResponse.
 type ExportSpriteResponse struct {
-	Artifacts      []GenericExportArtifact `json:"artifacts"`
-	Delivery       *DeliveryItem           `json:"delivery,omitempty"`
-	ProvenancePath *string                 `json:"provenancePath,omitempty"`
-	SpriteID       string                  `json:"spriteId"`
-	Targets        []string                `json:"targets"`
+	Artifacts       []GenericExportArtifact     `json:"artifacts"`
+	Delivery        *DeliveryItem               `json:"delivery,omitempty"`
+	ProvenancePath  *string                     `json:"provenancePath,omitempty"`
+	SpriteID        string                      `json:"spriteId"`
+	Targets         []string                    `json:"targets"`
+	TextureEstimate *TextureCompressionEstimate `json:"textureEstimate,omitempty"`
+	TextureFormat   *string                     `json:"textureFormat,omitempty"`
+}
+
+// ExportTextureRequest defines model for ExportTextureRequest.
+type ExportTextureRequest struct {
+	CreateDelivery *bool                         `json:"createDelivery,omitempty"`
+	EstimateOnly   *bool                         `json:"estimateOnly,omitempty"`
+	Format         ExportTextureRequestFormat    `json:"format"`
+	InputPath      *string                       `json:"inputPath,omitempty"`
+	Ktx2Mode       *ExportTextureRequestKtx2Mode `json:"ktx2Mode,omitempty"`
+	Lossless       *bool                         `json:"lossless,omitempty"`
+	Mipmaps        *bool                         `json:"mipmaps,omitempty"`
+	NormalMap      *bool                         `json:"normalMap,omitempty"`
+	OutDir         *string                       `json:"outDir,omitempty"`
+	Quality        *int                          `json:"quality,omitempty"`
+	SpriteID       *string                       `json:"spriteId,omitempty"`
+}
+
+// ExportTextureRequestFormat defines model for ExportTextureRequest.Format.
+type ExportTextureRequestFormat string
+
+// ExportTextureRequestKtx2Mode defines model for ExportTextureRequest.Ktx2Mode.
+type ExportTextureRequestKtx2Mode string
+
+// ExportTextureResponse defines model for ExportTextureResponse.
+type ExportTextureResponse struct {
+	Artifact       *GenericExportArtifact     `json:"artifact,omitempty"`
+	AssetID        string                     `json:"assetId"`
+	Delivery       *DeliveryItem              `json:"delivery,omitempty"`
+	Estimate       TextureCompressionEstimate `json:"estimate"`
+	EstimateOnly   bool                       `json:"estimateOnly"`
+	Format         string                     `json:"format"`
+	ProvenancePath *string                    `json:"provenancePath,omitempty"`
+	ToolUsed       string                     `json:"toolUsed"`
 }
 
 // ExportTilesetRequest defines model for ExportTilesetRequest.
@@ -3450,6 +3874,20 @@ type HealthResponse struct {
 	Status    string    `json:"status"`
 	Version   string    `json:"version"`
 }
+
+// ImportAsepriteRequest defines model for ImportAsepriteRequest.
+type ImportAsepriteRequest struct {
+	AnchorMode     *ImportAsepriteRequestAnchorMode `json:"anchorMode,omitempty"`
+	BleedPx        *int                             `json:"bleedPx,omitempty"`
+	CreateDelivery *bool                            `json:"createDelivery,omitempty"`
+	DataBase64     *string                          `json:"dataBase64,omitempty"`
+	Filename       *string                          `json:"filename,omitempty"`
+	ID             *string                          `json:"id,omitempty"`
+	Path           *string                          `json:"path,omitempty"`
+}
+
+// ImportAsepriteRequestAnchorMode defines model for ImportAsepriteRequest.AnchorMode.
+type ImportAsepriteRequestAnchorMode string
 
 // ImportSpriteRequest defines model for ImportSpriteRequest.
 type ImportSpriteRequest struct {
@@ -3626,45 +4064,78 @@ type P2GateFinding struct {
 
 // PackSpriteAtlasRequest defines model for PackSpriteAtlasRequest.
 type PackSpriteAtlasRequest struct {
-	AtlasID        string                           `json:"atlasId"`
-	CreateDelivery *bool                            `json:"createDelivery,omitempty"`
-	ExtrudePx      *int                             `json:"extrudePx,omitempty"`
-	GodotResPrefix *string                          `json:"godotResPrefix,omitempty"`
-	InputPaths     *[]string                        `json:"inputPaths,omitempty"`
-	MaxHeight      *int                             `json:"maxHeight,omitempty"`
-	MaxWidth       *int                             `json:"maxWidth,omitempty"`
-	OutDir         *string                          `json:"outDir,omitempty"`
-	PaddingPx      *int                             `json:"paddingPx,omitempty"`
-	PowerOfTwo     *bool                            `json:"powerOfTwo,omitempty"`
-	SpriteIds      *[]string                        `json:"spriteIds,omitempty"`
-	Targets        *[]PackSpriteAtlasRequestTargets `json:"targets,omitempty"`
-	TrimAlpha      *bool                            `json:"trimAlpha,omitempty"`
+	AtlasID         string                               `json:"atlasId"`
+	ChannelPaths    *map[string]map[string]string        `json:"channelPaths,omitempty"`
+	Channels        *[]PackSpriteAtlasRequestChannels    `json:"channels,omitempty"`
+	CreateDelivery  *bool                                `json:"createDelivery,omitempty"`
+	ExtrudePx       *int                                 `json:"extrudePx,omitempty"`
+	GodotResPrefix  *string                              `json:"godotResPrefix,omitempty"`
+	InputPaths      *[]string                            `json:"inputPaths,omitempty"`
+	Ktx2Mode        *PackSpriteAtlasRequestKtx2Mode      `json:"ktx2Mode,omitempty"`
+	MaxHeight       *int                                 `json:"maxHeight,omitempty"`
+	MaxPages        *int                                 `json:"maxPages,omitempty"`
+	MaxWidth        *int                                 `json:"maxWidth,omitempty"`
+	Mipmaps         *bool                                `json:"mipmaps,omitempty"`
+	OutDir          *string                              `json:"outDir,omitempty"`
+	PaddingPx       *int                                 `json:"paddingPx,omitempty"`
+	PowerOfTwo      *bool                                `json:"powerOfTwo,omitempty"`
+	SpriteIds       *[]string                            `json:"spriteIds,omitempty"`
+	Targets         *[]PackSpriteAtlasRequestTargets     `json:"targets,omitempty"`
+	TextureFormat   *PackSpriteAtlasRequestTextureFormat `json:"textureFormat,omitempty"`
+	TextureLossless *bool                                `json:"textureLossless,omitempty"`
+	TextureQuality  *int                                 `json:"textureQuality,omitempty"`
+	TrimAlpha       *bool                                `json:"trimAlpha,omitempty"`
 }
+
+// PackSpriteAtlasRequestChannels defines model for PackSpriteAtlasRequest.Channels.
+type PackSpriteAtlasRequestChannels string
+
+// PackSpriteAtlasRequestKtx2Mode defines model for PackSpriteAtlasRequest.Ktx2Mode.
+type PackSpriteAtlasRequestKtx2Mode string
 
 // PackSpriteAtlasRequestTargets defines model for PackSpriteAtlasRequest.Targets.
 type PackSpriteAtlasRequestTargets string
 
+// PackSpriteAtlasRequestTextureFormat defines model for PackSpriteAtlasRequest.TextureFormat.
+type PackSpriteAtlasRequestTextureFormat string
+
 // PackSpriteAtlasResponse defines model for PackSpriteAtlasResponse.
 type PackSpriteAtlasResponse struct {
-	Artifacts      []GenericExportArtifact `json:"artifacts"`
-	AtlasID        string                  `json:"atlasId"`
-	Delivery       *DeliveryItem           `json:"delivery,omitempty"`
-	Efficiency     float64                 `json:"efficiency"`
-	ExtrudePx      int                     `json:"extrudePx"`
-	Frames         []PackedSpriteFrame     `json:"frames"`
-	Height         int                     `json:"height"`
-	PaddingPx      int                     `json:"paddingPx"`
-	PowerOfTwo     bool                    `json:"powerOfTwo"`
-	PreviewURL     *string                 `json:"previewUrl,omitempty"`
-	ProvenancePath *string                 `json:"provenancePath,omitempty"`
-	Sha256         string                  `json:"sha256"`
-	Width          int                     `json:"width"`
+	Artifacts        []GenericExportArtifact       `json:"artifacts"`
+	AtlasID          string                        `json:"atlasId"`
+	Channels         *[]string                     `json:"channels,omitempty"`
+	Delivery         *DeliveryItem                 `json:"delivery,omitempty"`
+	Efficiency       float64                       `json:"efficiency"`
+	ExtrudePx        int                           `json:"extrudePx"`
+	Frames           []PackedSpriteFrame           `json:"frames"`
+	Height           int                           `json:"height"`
+	PaddingPx        int                           `json:"paddingPx"`
+	Pages            *[]PackedAtlasPage            `json:"pages,omitempty"`
+	PowerOfTwo       bool                          `json:"powerOfTwo"`
+	PreviewURL       *string                       `json:"previewUrl,omitempty"`
+	ProvenancePath   *string                       `json:"provenancePath,omitempty"`
+	Sha256           string                        `json:"sha256"`
+	TextureEstimates *[]TextureCompressionEstimate `json:"textureEstimates,omitempty"`
+	TextureFormat    *string                       `json:"textureFormat,omitempty"`
+	Width            int                           `json:"width"`
+}
+
+// PackedAtlasPage defines model for PackedAtlasPage.
+type PackedAtlasPage struct {
+	ChannelSha256 *map[string]string `json:"channelSha256,omitempty"`
+	Efficiency    float64            `json:"efficiency"`
+	Filename      string             `json:"filename"`
+	Height        int                `json:"height"`
+	Page          int                `json:"page"`
+	Sha256        string             `json:"sha256"`
+	Width         int                `json:"width"`
 }
 
 // PackedSpriteFrame defines model for PackedSpriteFrame.
 type PackedSpriteFrame struct {
 	H       int    `json:"h"`
 	Name    string `json:"name"`
+	Page    *int   `json:"page,omitempty"`
 	SourceH int    `json:"sourceH"`
 	SourceW int    `json:"sourceW"`
 	SourceX int    `json:"sourceX"`
@@ -4203,10 +4674,15 @@ type RunBuildRequest struct {
 
 // RunWorkspaceCiRequest defines model for RunWorkspaceCiRequest.
 type RunWorkspaceCiRequest struct {
-	CheckCrossDomain *bool                           `json:"checkCrossDomain,omitempty"`
-	CheckProvenance  *bool                           `json:"checkProvenance,omitempty"`
-	Domains          *[]RunWorkspaceCiRequestDomains `json:"domains,omitempty"`
-	FailOnWarnings   *bool                           `json:"failOnWarnings,omitempty"`
+	AudioRegressionPct *float64                        `json:"audioRegressionPct,omitempty"`
+	BaselinePath       *string                         `json:"baselinePath,omitempty"`
+	CheckCrossDomain   *bool                           `json:"checkCrossDomain,omitempty"`
+	CheckProvenance    *bool                           `json:"checkProvenance,omitempty"`
+	Domains            *[]RunWorkspaceCiRequestDomains `json:"domains,omitempty"`
+	FailOnWarnings     *bool                           `json:"failOnWarnings,omitempty"`
+	IncludePrComment   *bool                           `json:"includePrComment,omitempty"`
+	VramRegressionPct  *float64                        `json:"vramRegressionPct,omitempty"`
+	WriteBaselinePath  *string                         `json:"writeBaselinePath,omitempty"`
 }
 
 // RunWorkspaceCiRequestDomains defines model for RunWorkspaceCiRequest.Domains.
@@ -4334,6 +4810,14 @@ type SpriteDetailResponse struct {
 	WalkAudit  *SpriteWalkGaitReport  `json:"walkAudit,omitempty"`
 }
 
+// SpriteFrameEvent defines model for SpriteFrameEvent.
+type SpriteFrameEvent struct {
+	Frame   string          `json:"frame"`
+	Name    string          `json:"name"`
+	Payload *map[string]any `json:"payload,omitempty"`
+	Tag     *string         `json:"tag,omitempty"`
+}
+
 // SpriteLayerAuditReport defines model for SpriteLayerAuditReport.
 type SpriteLayerAuditReport struct {
 	Advisories         []string            `json:"advisories"`
@@ -4369,6 +4853,8 @@ type SpriteSheetMeta struct {
 	Cols                int                        `json:"cols"`
 	ExcludedFrames      *[]string                  `json:"excludedFrames,omitempty"`
 	Fps                 *float32                   `json:"fps,omitempty"`
+	FrameDurationsMs    *map[string]int            `json:"frameDurationsMs,omitempty"`
+	FrameEvents         *[]SpriteFrameEvent        `json:"frameEvents,omitempty"`
 	Hitboxes            *[]SpriteBoxRegion         `json:"hitboxes,omitempty"`
 	Hurtboxes           *[]SpriteBoxRegion         `json:"hurtboxes,omitempty"`
 	Offsets             *map[string][]int          `json:"offsets,omitempty"`
@@ -4470,6 +4956,23 @@ type SubmitJobRequestKind string
 type SynthesizedBiome struct {
 	BiomeID string                `json:"biomeId"`
 	Ramps   map[string][]RampStop `json:"ramps"`
+}
+
+// TextureCompressionEstimate defines model for TextureCompressionEstimate.
+type TextureCompressionEstimate struct {
+	DiskSavingsPct    float64 `json:"diskSavingsPct"`
+	EstimatedOutput   bool    `json:"estimatedOutput"`
+	Format            string  `json:"format"`
+	Height            int     `json:"height"`
+	Ktx2Mode          *string `json:"ktx2Mode,omitempty"`
+	Mipmaps           bool    `json:"mipmaps"`
+	OutputBytes       int64   `json:"outputBytes"`
+	RecommendedFormat string  `json:"recommendedFormat"`
+	Rgba8VramBytes    int64   `json:"rgba8VramBytes"`
+	SourcePngBytes    int64   `json:"sourcePngBytes"`
+	TargetVramBytes   int64   `json:"targetVramBytes"`
+	VramSavingsPct    float64 `json:"vramSavingsPct"`
+	Width             int     `json:"width"`
 }
 
 // TileSlot defines model for TileSlot.
@@ -4902,6 +5405,23 @@ type UpdateResult struct {
 // UpdateResultChannel defines model for UpdateResult.Channel.
 type UpdateResultChannel string
 
+// UpdateSpriteMetaRequest defines model for UpdateSpriteMetaRequest.
+type UpdateSpriteMetaRequest struct {
+	AnchorMode       *UpdateSpriteMetaRequestAnchorMode `json:"anchorMode,omitempty"`
+	AnchorXRatio     *float32                           `json:"anchorXRatio,omitempty"`
+	Animations       *map[string]int                    `json:"animations,omitempty"`
+	BottomPadRatio   *float32                           `json:"bottomPadRatio,omitempty"`
+	Colliders        *[]SpriteBoxRegion                 `json:"colliders,omitempty"`
+	Fps              *float32                           `json:"fps,omitempty"`
+	FrameDurationsMs *map[string]int                    `json:"frameDurationsMs,omitempty"`
+	FrameEvents      *[]SpriteFrameEvent                `json:"frameEvents,omitempty"`
+	Hitboxes         *[]SpriteBoxRegion                 `json:"hitboxes,omitempty"`
+	Hurtboxes        *[]SpriteBoxRegion                 `json:"hurtboxes,omitempty"`
+}
+
+// UpdateSpriteMetaRequestAnchorMode defines model for UpdateSpriteMetaRequest.AnchorMode.
+type UpdateSpriteMetaRequestAnchorMode string
+
 // VfxAuditReport defines model for VfxAuditReport.
 type VfxAuditReport struct {
 	AdvisoryCount int                 `json:"advisoryCount"`
@@ -5053,14 +5573,17 @@ type WorkspaceBudgetsResponse struct {
 
 // WorkspaceCiReport defines model for WorkspaceCiReport.
 type WorkspaceCiReport struct {
-	AssetsChecked int         `json:"assetsChecked"`
-	CheckedAt     time.Time   `json:"checkedAt"`
-	DurationMs    int64       `json:"durationMs"`
-	ErrorCount    int         `json:"errorCount"`
-	Findings      []CiFinding `json:"findings"`
-	Passed        bool        `json:"passed"`
-	WarningCount  int         `json:"warningCount"`
-	WorkspaceSlug string      `json:"workspaceSlug"`
+	AssetsChecked       int             `json:"assetsChecked"`
+	BaselineDiff        *CiBaselineDiff `json:"baselineDiff,omitempty"`
+	BaselineWrittenPath *string         `json:"baselineWrittenPath,omitempty"`
+	CheckedAt           time.Time       `json:"checkedAt"`
+	DurationMs          int64           `json:"durationMs"`
+	ErrorCount          int             `json:"errorCount"`
+	Findings            []CiFinding     `json:"findings"`
+	Passed              bool            `json:"passed"`
+	PrCommentMarkdown   *string         `json:"prCommentMarkdown,omitempty"`
+	WarningCount        int             `json:"warningCount"`
+	WorkspaceSlug       string          `json:"workspaceSlug"`
 }
 
 // WorkspaceContextResponse defines model for WorkspaceContextResponse.
@@ -5361,6 +5884,24 @@ type DiffSpecSnapshotParams struct {
 	CompareTo *string `form:"compareTo,omitempty" json:"compareTo,omitempty"`
 }
 
+// ImportAsepriteSpriteMultipartBody defines body for ImportAsepriteSprite for multipart/form-data ContentType.
+type ImportAsepriteSpriteMultipartBody struct {
+	AnchorMode     *ImportAsepriteSpriteMultipartBodyAnchorMode `json:"anchorMode,omitempty"`
+	BleedPx        *int                                         `json:"bleedPx,omitempty"`
+	CreateDelivery *bool                                        `json:"createDelivery,omitempty"`
+	File           openapi_types.File                           `json:"file"`
+	ID             *string                                      `json:"id,omitempty"`
+}
+
+// ImportAsepriteSpriteMultipartBodyAnchorMode defines model for ImportAsepriteSpriteMultipartBody.AnchorMode.
+type ImportAsepriteSpriteMultipartBodyAnchorMode string
+
+// UpdateSpriteMetaParams defines parameters for UpdateSpriteMeta.
+type UpdateSpriteMetaParams struct {
+	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
+	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
+}
+
 // ListStagedBatchesParams defines parameters for ListStagedBatches.
 type ListStagedBatchesParams struct {
 	Domain *ListStagedBatchesParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
@@ -5369,6 +5910,19 @@ type ListStagedBatchesParams struct {
 
 // ListStagedBatchesParamsDomain defines parameters for ListStagedBatches.
 type ListStagedBatchesParamsDomain string
+
+// UploadStagedAssetsMultipartBody defines body for UploadStagedAssets for multipart/form-data ContentType.
+type UploadStagedAssetsMultipartBody struct {
+	BatchID      *string                                `json:"batchId,omitempty"`
+	Domain       *UploadStagedAssetsMultipartBodyDomain `json:"domain,omitempty"`
+	File         openapi_types.File                     `json:"file"`
+	Origin       *string                                `json:"origin,omitempty"`
+	PreviewStore *string                                `json:"previewStore,omitempty"`
+	Title        *string                                `json:"title,omitempty"`
+}
+
+// UploadStagedAssetsMultipartBodyDomain defines model for UploadStagedAssetsMultipartBody.Domain.
+type UploadStagedAssetsMultipartBodyDomain string
 
 // ListAssetTagsParams defines parameters for ListAssetTags.
 type ListAssetTagsParams struct {
@@ -5488,6 +6042,9 @@ type ExportPortraitJSONRequestBody = ExportPortraitRequest
 // BatchSaveAssetFeedbackJSONRequestBody defines body for BatchSaveAssetFeedback for application/json ContentType.
 type BatchSaveAssetFeedbackJSONRequestBody = BatchSaveAssetFeedbackRequest
 
+// BatchSetAssetTagsJSONRequestBody defines body for BatchSetAssetTags for application/json ContentType.
+type BatchSetAssetTagsJSONRequestBody = BatchSetAssetTagsRequest
+
 // SaveAssetFeedbackJSONRequestBody defines body for SaveAssetFeedback for application/json ContentType.
 type SaveAssetFeedbackJSONRequestBody = SaveAssetFeedbackRequest
 
@@ -5509,8 +6066,17 @@ type RollbackSpecSnapshotJSONRequestBody = RollbackSpecSnapshotRequest
 // ImportSpriteJSONRequestBody defines body for ImportSprite for application/json ContentType.
 type ImportSpriteJSONRequestBody = ImportSpriteRequest
 
+// ImportAsepriteSpriteJSONRequestBody defines body for ImportAsepriteSprite for application/json ContentType.
+type ImportAsepriteSpriteJSONRequestBody = ImportAsepriteRequest
+
+// ImportAsepriteSpriteMultipartRequestBody defines body for ImportAsepriteSprite for multipart/form-data ContentType.
+type ImportAsepriteSpriteMultipartRequestBody ImportAsepriteSpriteMultipartBody
+
 // PackSpriteAtlasJSONRequestBody defines body for PackSpriteAtlas for application/json ContentType.
 type PackSpriteAtlasJSONRequestBody = PackSpriteAtlasRequest
+
+// UpdateSpriteMetaJSONRequestBody defines body for UpdateSpriteMeta for application/json ContentType.
+type UpdateSpriteMetaJSONRequestBody = UpdateSpriteMetaRequest
 
 // AdjustSpriteJSONRequestBody defines body for AdjustSprite for application/json ContentType.
 type AdjustSpriteJSONRequestBody = AdjustSpriteRequest
@@ -5526,6 +6092,12 @@ type MirrorSpriteRowJSONRequestBody = MirrorSpriteRowRequest
 
 // CreateStagedBatchJSONRequestBody defines body for CreateStagedBatch for application/json ContentType.
 type CreateStagedBatchJSONRequestBody = CreateStagedBatchRequest
+
+// UploadStagedAssetsMultipartRequestBody defines body for UploadStagedAssets for multipart/form-data ContentType.
+type UploadStagedAssetsMultipartRequestBody UploadStagedAssetsMultipartBody
+
+// ExportTextureJSONRequestBody defines body for ExportTexture for application/json ContentType.
+type ExportTextureJSONRequestBody = ExportTextureRequest
 
 // CreateSampleTilesetJSONRequestBody defines body for CreateSampleTileset for application/json ContentType.
 type CreateSampleTilesetJSONRequestBody = CreateSampleAssetRequest
@@ -5754,6 +6326,9 @@ type ServerInterface interface {
 	// BatchSaveAssetFeedback Save one or more structured review verdicts atomically in the active review store
 	// (POST /api/v1/workspaces/{slug}/reviews/batch)
 	BatchSaveAssetFeedback(c *gin.Context, slug WorkspaceSlug)
+	// BatchSetAssetTags Batch-assign, add, or remove tags and collection membership across multiple workspace assets
+	// (POST /api/v1/workspaces/{slug}/reviews/batch-tags)
+	BatchSetAssetTags(c *gin.Context, slug WorkspaceSlug)
 	// GetWorkspaceReviewSummary Return lightweight aggregate review counts for sidebar badges and AI context digests
 	// (GET /api/v1/workspaces/{slug}/reviews/summary)
 	GetWorkspaceReviewSummary(c *gin.Context, slug WorkspaceSlug, params GetWorkspaceReviewSummaryParams)
@@ -5790,6 +6365,9 @@ type ServerInterface interface {
 	// ImportSprite Import, generate sample, chroma-key, slice, or double-background-matte a sprite into a workspace
 	// (POST /api/v1/workspaces/{slug}/sprites/import)
 	ImportSprite(c *gin.Context, slug WorkspaceSlug)
+	// ImportAsepriteSprite Parse and import a native .aseprite or .ase binary sprite file in pure Go via JSON or multipart upload
+	// (POST /api/v1/workspaces/{slug}/sprites/import-aseprite)
+	ImportAsepriteSprite(c *gin.Context, slug WorkspaceSlug)
 	// PackSpriteAtlas Pack sprite frames into an extruded MaxRects-BSSF texture atlas with engine manifests
 	// (POST /api/v1/workspaces/{slug}/sprites/pack)
 	PackSpriteAtlas(c *gin.Context, slug WorkspaceSlug)
@@ -5799,6 +6377,9 @@ type ServerInterface interface {
 	// GetSprite Load a sprite sheet PNG, metadata, S1-S5 layer audit, walk-gait audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/sprites/{id})
 	GetSprite(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// UpdateSpriteMeta Update sprite metadata (hitboxes, hurtboxes, colliders, pivot, FPS, animations, frameDurationsMs, frameEvents) without altering PNG pixels
+	// (PATCH /api/v1/workspaces/{slug}/sprites/{id})
+	UpdateSpriteMeta(c *gin.Context, slug WorkspaceSlug, id AssetID, params UpdateSpriteMetaParams)
 	// AdjustSprite Nudge individual sprite frames, compact excluded frames, re-bleed alpha, and persist
 	// (POST /api/v1/workspaces/{slug}/sprites/{id}/adjust)
 	AdjustSprite(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -5817,9 +6398,15 @@ type ServerInterface interface {
 	// CreateStagedBatch Stage candidate media files into the configured pluggable preview blob store
 	// (POST /api/v1/workspaces/{slug}/staged)
 	CreateStagedBatch(c *gin.Context, slug WorkspaceSlug)
+	// UploadStagedAssets Upload candidate Audio, Tileset, Portrait, VFX, or Sprite files via multipart/form-data into the preview blob store
+	// (POST /api/v1/workspaces/{slug}/staged/upload)
+	UploadStagedAssets(c *gin.Context, slug WorkspaceSlug)
 	// ListAssetTags List asset tags and collections across a workspace
 	// (GET /api/v1/workspaces/{slug}/tags)
 	ListAssetTags(c *gin.Context, slug WorkspaceSlug, params ListAssetTagsParams)
+	// ExportTexture Transcode a workspace sprite or PNG texture to PNG, WebP (cwebp or pure-Go VP8L), or KTX2/Basis Universal and report VRAM savings
+	// (POST /api/v1/workspaces/{slug}/textures/export)
+	ExportTexture(c *gin.Context, slug WorkspaceSlug)
 	// ListTilesets List tileset & autotile QA specs in a workspace
 	// (GET /api/v1/workspaces/{slug}/tilesets)
 	ListTilesets(c *gin.Context, slug WorkspaceSlug)
@@ -8065,6 +8652,31 @@ func (siw *ServerInterfaceWrapper) BatchSaveAssetFeedback(c *gin.Context) {
 	siw.Handler.BatchSaveAssetFeedback(c, slug)
 }
 
+// BatchSetAssetTags operation middleware
+func (siw *ServerInterfaceWrapper) BatchSetAssetTags(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BatchSetAssetTags(c, slug)
+}
+
 // GetWorkspaceReviewSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkspaceReviewSummary(c *gin.Context) {
 
@@ -8533,6 +9145,31 @@ func (siw *ServerInterfaceWrapper) ImportSprite(c *gin.Context) {
 	siw.Handler.ImportSprite(c, slug)
 }
 
+// ImportAsepriteSprite operation middleware
+func (siw *ServerInterfaceWrapper) ImportAsepriteSprite(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ImportAsepriteSprite(c, slug)
+}
+
 // PackSpriteAtlas operation middleware
 func (siw *ServerInterfaceWrapper) PackSpriteAtlas(c *gin.Context) {
 
@@ -8624,6 +9261,64 @@ func (siw *ServerInterfaceWrapper) GetSprite(c *gin.Context) {
 	}
 
 	siw.Handler.GetSprite(c, slug, id)
+}
+
+// UpdateSpriteMeta operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSpriteMeta(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateSpriteMetaParams
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateSpriteMeta(c, slug, id, params)
 }
 
 // AdjustSprite operation middleware
@@ -8831,6 +9526,31 @@ func (siw *ServerInterfaceWrapper) CreateStagedBatch(c *gin.Context) {
 	siw.Handler.CreateStagedBatch(c, slug)
 }
 
+// UploadStagedAssets operation middleware
+func (siw *ServerInterfaceWrapper) UploadStagedAssets(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UploadStagedAssets(c, slug)
+}
+
 // ListAssetTags operation middleware
 func (siw *ServerInterfaceWrapper) ListAssetTags(c *gin.Context) {
 
@@ -8881,6 +9601,31 @@ func (siw *ServerInterfaceWrapper) ListAssetTags(c *gin.Context) {
 	}
 
 	siw.Handler.ListAssetTags(c, slug, params)
+}
+
+// ExportTexture operation middleware
+func (siw *ServerInterfaceWrapper) ExportTexture(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportTexture(c, slug)
 }
 
 // ListTilesets operation middleware
@@ -9644,8 +10389,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/ui-chrome/:id/export", wrapper.ExportUIChrome)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/sprites", wrapper.ListSprites)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/import", wrapper.ImportSprite)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/import-aseprite", wrapper.ImportAsepriteSprite)
 	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id", wrapper.DeleteSprite)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id", wrapper.GetSprite)
+	router.PATCH(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id", wrapper.UpdateSpriteMeta)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/adjust", wrapper.AdjustSprite)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/mirror-row", wrapper.MirrorSpriteRow)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/audit", wrapper.AuditSprite)
@@ -9677,6 +10424,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/reviews", wrapper.ListWorkspaceReviews)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/reviews/summary", wrapper.GetWorkspaceReviewSummary)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/reviews/batch", wrapper.BatchSaveAssetFeedback)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/reviews/batch-tags", wrapper.BatchSetAssetTags)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/reviews/:domain/:id", wrapper.SaveAssetFeedback)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/reviews/:domain/:id/annotations", wrapper.AddReviewAnnotation)
 	router.PATCH(options.BaseURL+"/api/v1/workspaces/:slug/reviews/:domain/:id/annotations/:annotationId", wrapper.ResolveReviewAnnotation)
@@ -9726,6 +10474,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/pack", wrapper.PackSpriteAtlas)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/sbom", wrapper.GetWorkspaceSbom)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/budgets", wrapper.GetWorkspaceBudgets)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/textures/export", wrapper.ExportTexture)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/staged/upload", wrapper.UploadStagedAssets)
 }
 
 type BadRequestJSONResponse ErrorResponse
@@ -12585,6 +13335,57 @@ func (response BatchSaveAssetFeedback404JSONResponse) VisitBatchSaveAssetFeedbac
 	return err
 }
 
+type BatchSetAssetTagsRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *BatchSetAssetTagsJSONRequestBody
+}
+
+type BatchSetAssetTagsResponseObject interface {
+	VisitBatchSetAssetTagsResponse(w http.ResponseWriter) error
+}
+
+type BatchSetAssetTags200JSONResponse AssetTagListResponse
+
+func (response BatchSetAssetTags200JSONResponse) VisitBatchSetAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BatchSetAssetTags400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response BatchSetAssetTags400JSONResponse) VisitBatchSetAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BatchSetAssetTags404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response BatchSetAssetTags404JSONResponse) VisitBatchSetAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWorkspaceReviewSummaryRequestObject struct {
 	Slug   WorkspaceSlug `json:"slug"`
 	Params GetWorkspaceReviewSummaryParams
@@ -13166,6 +13967,58 @@ func (response ImportSprite404JSONResponse) VisitImportSpriteResponse(w http.Res
 	return err
 }
 
+type ImportAsepriteSpriteRequestObject struct {
+	Slug          WorkspaceSlug `json:"slug"`
+	JSONBody      *ImportAsepriteSpriteJSONRequestBody
+	MultipartBody *multipart.Reader
+}
+
+type ImportAsepriteSpriteResponseObject interface {
+	VisitImportAsepriteSpriteResponse(w http.ResponseWriter) error
+}
+
+type ImportAsepriteSprite200JSONResponse SpriteDetailResponse
+
+func (response ImportAsepriteSprite200JSONResponse) VisitImportAsepriteSpriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportAsepriteSprite400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ImportAsepriteSprite400JSONResponse) VisitImportAsepriteSpriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportAsepriteSprite404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ImportAsepriteSprite404JSONResponse) VisitImportAsepriteSpriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PackSpriteAtlasRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 	Body *PackSpriteAtlasJSONRequestBody
@@ -13287,6 +14140,73 @@ func (response GetSprite404JSONResponse) VisitGetSpriteResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSpriteMetaRequestObject struct {
+	Slug   WorkspaceSlug `json:"slug"`
+	ID     AssetID       `json:"id"`
+	Params UpdateSpriteMetaParams
+	Body   *UpdateSpriteMetaJSONRequestBody
+}
+
+type UpdateSpriteMetaResponseObject interface {
+	VisitUpdateSpriteMetaResponse(w http.ResponseWriter) error
+}
+
+type UpdateSpriteMeta200JSONResponse SpriteDetailResponse
+
+func (response UpdateSpriteMeta200JSONResponse) VisitUpdateSpriteMetaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSpriteMeta400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateSpriteMeta400JSONResponse) VisitUpdateSpriteMetaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSpriteMeta404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateSpriteMeta404JSONResponse) VisitUpdateSpriteMetaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSpriteMeta412JSONResponse struct{ PreconditionFailedJSONResponse }
+
+func (response UpdateSpriteMeta412JSONResponse) VisitUpdateSpriteMetaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -13587,6 +14507,57 @@ func (response CreateStagedBatch404JSONResponse) VisitCreateStagedBatchResponse(
 	return err
 }
 
+type UploadStagedAssetsRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *multipart.Reader
+}
+
+type UploadStagedAssetsResponseObject interface {
+	VisitUploadStagedAssetsResponse(w http.ResponseWriter) error
+}
+
+type UploadStagedAssets200JSONResponse StagedBatch
+
+func (response UploadStagedAssets200JSONResponse) VisitUploadStagedAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadStagedAssets400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UploadStagedAssets400JSONResponse) VisitUploadStagedAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadStagedAssets404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UploadStagedAssets404JSONResponse) VisitUploadStagedAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAssetTagsRequestObject struct {
 	Slug   WorkspaceSlug `json:"slug"`
 	Params ListAssetTagsParams
@@ -13627,6 +14598,57 @@ func (response ListAssetTags400JSONResponse) VisitListAssetTagsResponse(w http.R
 type ListAssetTags404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ListAssetTags404JSONResponse) VisitListAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTextureRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *ExportTextureJSONRequestBody
+}
+
+type ExportTextureResponseObject interface {
+	VisitExportTextureResponse(w http.ResponseWriter) error
+}
+
+type ExportTexture200JSONResponse ExportTextureResponse
+
+func (response ExportTexture200JSONResponse) VisitExportTextureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTexture400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ExportTexture400JSONResponse) VisitExportTextureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTexture404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ExportTexture404JSONResponse) VisitExportTextureResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -14741,6 +15763,9 @@ type StrictServerInterface interface {
 	// BatchSaveAssetFeedback Save one or more structured review verdicts atomically in the active review store
 	// (POST /api/v1/workspaces/{slug}/reviews/batch)
 	BatchSaveAssetFeedback(ctx context.Context, request BatchSaveAssetFeedbackRequestObject) (BatchSaveAssetFeedbackResponseObject, error)
+	// BatchSetAssetTags Batch-assign, add, or remove tags and collection membership across multiple workspace assets
+	// (POST /api/v1/workspaces/{slug}/reviews/batch-tags)
+	BatchSetAssetTags(ctx context.Context, request BatchSetAssetTagsRequestObject) (BatchSetAssetTagsResponseObject, error)
 	// GetWorkspaceReviewSummary Return lightweight aggregate review counts for sidebar badges and AI context digests
 	// (GET /api/v1/workspaces/{slug}/reviews/summary)
 	GetWorkspaceReviewSummary(ctx context.Context, request GetWorkspaceReviewSummaryRequestObject) (GetWorkspaceReviewSummaryResponseObject, error)
@@ -14777,6 +15802,9 @@ type StrictServerInterface interface {
 	// ImportSprite Import, generate sample, chroma-key, slice, or double-background-matte a sprite into a workspace
 	// (POST /api/v1/workspaces/{slug}/sprites/import)
 	ImportSprite(ctx context.Context, request ImportSpriteRequestObject) (ImportSpriteResponseObject, error)
+	// ImportAsepriteSprite Parse and import a native .aseprite or .ase binary sprite file in pure Go via JSON or multipart upload
+	// (POST /api/v1/workspaces/{slug}/sprites/import-aseprite)
+	ImportAsepriteSprite(ctx context.Context, request ImportAsepriteSpriteRequestObject) (ImportAsepriteSpriteResponseObject, error)
 	// PackSpriteAtlas Pack sprite frames into an extruded MaxRects-BSSF texture atlas with engine manifests
 	// (POST /api/v1/workspaces/{slug}/sprites/pack)
 	PackSpriteAtlas(ctx context.Context, request PackSpriteAtlasRequestObject) (PackSpriteAtlasResponseObject, error)
@@ -14786,6 +15814,9 @@ type StrictServerInterface interface {
 	// GetSprite Load a sprite sheet PNG, metadata, S1-S5 layer audit, walk-gait audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/sprites/{id})
 	GetSprite(ctx context.Context, request GetSpriteRequestObject) (GetSpriteResponseObject, error)
+	// UpdateSpriteMeta Update sprite metadata (hitboxes, hurtboxes, colliders, pivot, FPS, animations, frameDurationsMs, frameEvents) without altering PNG pixels
+	// (PATCH /api/v1/workspaces/{slug}/sprites/{id})
+	UpdateSpriteMeta(ctx context.Context, request UpdateSpriteMetaRequestObject) (UpdateSpriteMetaResponseObject, error)
 	// AdjustSprite Nudge individual sprite frames, compact excluded frames, re-bleed alpha, and persist
 	// (POST /api/v1/workspaces/{slug}/sprites/{id}/adjust)
 	AdjustSprite(ctx context.Context, request AdjustSpriteRequestObject) (AdjustSpriteResponseObject, error)
@@ -14804,9 +15835,15 @@ type StrictServerInterface interface {
 	// CreateStagedBatch Stage candidate media files into the configured pluggable preview blob store
 	// (POST /api/v1/workspaces/{slug}/staged)
 	CreateStagedBatch(ctx context.Context, request CreateStagedBatchRequestObject) (CreateStagedBatchResponseObject, error)
+	// UploadStagedAssets Upload candidate Audio, Tileset, Portrait, VFX, or Sprite files via multipart/form-data into the preview blob store
+	// (POST /api/v1/workspaces/{slug}/staged/upload)
+	UploadStagedAssets(ctx context.Context, request UploadStagedAssetsRequestObject) (UploadStagedAssetsResponseObject, error)
 	// ListAssetTags List asset tags and collections across a workspace
 	// (GET /api/v1/workspaces/{slug}/tags)
 	ListAssetTags(ctx context.Context, request ListAssetTagsRequestObject) (ListAssetTagsResponseObject, error)
+	// ExportTexture Transcode a workspace sprite or PNG texture to PNG, WebP (cwebp or pure-Go VP8L), or KTX2/Basis Universal and report VRAM savings
+	// (POST /api/v1/workspaces/{slug}/textures/export)
+	ExportTexture(ctx context.Context, request ExportTextureRequestObject) (ExportTextureResponseObject, error)
 	// ListTilesets List tileset & autotile QA specs in a workspace
 	// (GET /api/v1/workspaces/{slug}/tilesets)
 	ListTilesets(ctx context.Context, request ListTilesetsRequestObject) (ListTilesetsResponseObject, error)
@@ -17242,6 +18279,50 @@ func (sh *strictHandler) BatchSaveAssetFeedback(ctx *gin.Context, slug Workspace
 	}
 }
 
+// BatchSetAssetTags operation middleware
+func (sh *strictHandler) BatchSetAssetTags(ctx *gin.Context, slug WorkspaceSlug) {
+	var request BatchSetAssetTagsRequestObject
+
+	request.Slug = slug
+
+	var body BatchSetAssetTagsJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.BatchSetAssetTags(ctx, request.(BatchSetAssetTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BatchSetAssetTags")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(BatchSetAssetTagsResponseObject); ok {
+		if err := validResponse.VisitBatchSetAssetTagsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetWorkspaceReviewSummary operation middleware
 func (sh *strictHandler) GetWorkspaceReviewSummary(ctx *gin.Context, slug WorkspaceSlug, params GetWorkspaceReviewSummaryParams) {
 	var request GetWorkspaceReviewSummaryRequestObject
@@ -17699,6 +18780,61 @@ func (sh *strictHandler) ImportSprite(ctx *gin.Context, slug WorkspaceSlug) {
 	}
 }
 
+// ImportAsepriteSprite operation middleware
+func (sh *strictHandler) ImportAsepriteSprite(ctx *gin.Context, slug WorkspaceSlug) {
+	var request ImportAsepriteSpriteRequestObject
+
+	request.Slug = slug
+	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/json") {
+
+		var body ImportAsepriteSpriteJSONRequestBody
+		var err error
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = ctx.ShouldBindJSON(&body)
+		} else if binding.Validator != nil {
+			// ShouldBindJSON runs the struct validator after decoding; keep that.
+			err = binding.Validator.ValidateStruct(&body)
+		}
+		if err != nil {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+		request.JSONBody = &body
+
+	}
+	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "multipart/form-data") {
+		if reader, err := ctx.Request.MultipartReader(); err != nil {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		} else {
+			request.MultipartBody = reader
+		}
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ImportAsepriteSprite(ctx, request.(ImportAsepriteSpriteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportAsepriteSprite")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ImportAsepriteSpriteResponseObject); ok {
+		if err := validResponse.VisitImportAsepriteSpriteResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PackSpriteAtlas operation middleware
 func (sh *strictHandler) PackSpriteAtlas(ctx *gin.Context, slug WorkspaceSlug) {
 	var request PackSpriteAtlasRequestObject
@@ -17790,6 +18926,52 @@ func (sh *strictHandler) GetSprite(ctx *gin.Context, slug WorkspaceSlug, id Asse
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetSpriteResponseObject); ok {
 		if err := validResponse.VisitGetSpriteResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateSpriteMeta operation middleware
+func (sh *strictHandler) UpdateSpriteMeta(ctx *gin.Context, slug WorkspaceSlug, id AssetID, params UpdateSpriteMetaParams) {
+	var request UpdateSpriteMetaRequestObject
+
+	request.Slug = slug
+	request.ID = id
+	request.Params = params
+
+	var body UpdateSpriteMetaJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.UpdateSpriteMeta(ctx, request.(UpdateSpriteMetaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSpriteMeta")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(UpdateSpriteMetaResponseObject); ok {
+		if err := validResponse.VisitUpdateSpriteMetaResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -18051,6 +19233,39 @@ func (sh *strictHandler) CreateStagedBatch(ctx *gin.Context, slug WorkspaceSlug)
 	}
 }
 
+// UploadStagedAssets operation middleware
+func (sh *strictHandler) UploadStagedAssets(ctx *gin.Context, slug WorkspaceSlug) {
+	var request UploadStagedAssetsRequestObject
+
+	request.Slug = slug
+
+	if reader, err := ctx.Request.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.UploadStagedAssets(ctx, request.(UploadStagedAssetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadStagedAssets")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(UploadStagedAssetsResponseObject); ok {
+		if err := validResponse.VisitUploadStagedAssetsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAssetTags operation middleware
 func (sh *strictHandler) ListAssetTags(ctx *gin.Context, slug WorkspaceSlug, params ListAssetTagsParams) {
 	var request ListAssetTagsRequestObject
@@ -18071,6 +19286,50 @@ func (sh *strictHandler) ListAssetTags(ctx *gin.Context, slug WorkspaceSlug, par
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ListAssetTagsResponseObject); ok {
 		if err := validResponse.VisitListAssetTagsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportTexture operation middleware
+func (sh *strictHandler) ExportTexture(ctx *gin.Context, slug WorkspaceSlug) {
+	var request ExportTextureRequestObject
+
+	request.Slug = slug
+
+	var body ExportTextureJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ExportTexture(ctx, request.(ExportTextureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportTexture")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ExportTextureResponseObject); ok {
+		if err := validResponse.VisitExportTextureResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

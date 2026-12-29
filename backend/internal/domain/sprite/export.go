@@ -226,7 +226,8 @@ func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefi
 			if fi > 0 {
 				sb.WriteString(", ")
 			}
-			fmt.Fprintf(&sb, "{\"duration\": 1.0, \"texture\": SubResource(\"AtlasTexture_%s_%d\")}", escapeSpriteGodotString(a.name), f)
+			dur := godotFrameDurationFactor(meta, a.row, f, fps)
+			fmt.Fprintf(&sb, "{\"duration\": %.3g, \"texture\": SubResource(\"AtlasTexture_%s_%d\")}", dur, escapeSpriteGodotString(a.name), f)
 		}
 		loop := a.name != "death" && a.name != "attack"
 		fmt.Fprintf(&sb, "],\n\"loop\": %t,\n\"name\": &\"%s\",\n\"speed\": %.2f\n}", loop, escapeSpriteGodotString(a.name), fps)
@@ -237,6 +238,9 @@ func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefi
 	out := []ExportArtifact{newSpriteArtifact(TargetGodot, rel, []byte(sb.String()))}
 	if sidecar, ok := compileBoxesSidecar(TargetGodot, spriteID, spriteID+"_boxes.json", meta); ok {
 		out = append(out, sidecar)
+	}
+	if evSidecar, ok := compileEventsSidecar(TargetGodot, spriteID, spriteID+"_events.json", meta); ok {
+		out = append(out, evSidecar)
 	}
 	return out
 }
@@ -351,6 +355,9 @@ func compileUnitySpriteMeta(spriteID, texFile, workspaceRelPath string, existing
 	if sidecar, ok := compileBoxesSidecar(TargetUnity, spriteID, spriteID+".boxes.json", meta); ok {
 		out = append(out, sidecar)
 	}
+	if evSidecar, ok := compileEventsSidecar(TargetUnity, spriteID, spriteID+".events.json", meta); ok {
+		out = append(out, evSidecar)
+	}
 	return out
 }
 
@@ -378,6 +385,7 @@ type tpFrame struct {
 	SpriteSourceSize tpRect  `json:"spriteSourceSize"`
 	SourceSize       tpSize  `json:"sourceSize"`
 	Pivot            tpPivot `json:"pivot"`
+	Duration         int     `json:"duration,omitempty"`
 }
 
 type tpFrameTag struct {
@@ -390,16 +398,18 @@ type tpFrameTag struct {
 type tpAtlas struct {
 	Frames map[string]tpFrame `json:"frames"`
 	Meta   struct {
-		App       string       `json:"app"`
-		Version   string       `json:"version"`
-		Image     string       `json:"image"`
-		Format    string       `json:"format"`
-		Size      tpSize       `json:"size"`
-		Scale     string       `json:"scale"`
-		FrameTags []tpFrameTag `json:"frameTags"`
-		Hitboxes  []BoxRegion  `json:"hitboxes,omitempty"`
-		Hurtboxes []BoxRegion  `json:"hurtboxes,omitempty"`
-		Colliders []BoxRegion  `json:"colliders,omitempty"`
+		App              string         `json:"app"`
+		Version          string         `json:"version"`
+		Image            string         `json:"image"`
+		Format           string         `json:"format"`
+		Size             tpSize         `json:"size"`
+		Scale            string         `json:"scale"`
+		FrameTags        []tpFrameTag   `json:"frameTags"`
+		FrameDurationsMs map[string]int `json:"frameDurationsMs,omitempty"`
+		FrameEvents      []FrameEvent   `json:"frameEvents,omitempty"`
+		Hitboxes         []BoxRegion    `json:"hitboxes,omitempty"`
+		Hurtboxes        []BoxRegion    `json:"hurtboxes,omitempty"`
+		Colliders        []BoxRegion    `json:"colliders,omitempty"`
 	} `json:"meta"`
 }
 
@@ -423,6 +433,8 @@ func compileTexturePackerAtlas(spriteID, texFile string, meta SheetMeta) (Export
 	atlas.Meta.Format = "RGBA8888"
 	atlas.Meta.Size = tpSize{W: meta.Cols * meta.CellWidth, H: meta.Rows * meta.CellHeight}
 	atlas.Meta.Scale = "1"
+	atlas.Meta.FrameDurationsMs = meta.FrameDurationsMs
+	atlas.Meta.FrameEvents = meta.FrameEvents
 	atlas.Meta.Hitboxes = meta.Hitboxes
 	atlas.Meta.Hurtboxes = meta.Hurtboxes
 	atlas.Meta.Colliders = meta.Colliders
@@ -442,6 +454,7 @@ func compileTexturePackerAtlas(spriteID, texFile string, meta SheetMeta) (Export
 				SpriteSourceSize: tpRect{X: 0, Y: 0, W: meta.CellWidth, H: meta.CellHeight},
 				SourceSize:       tpSize{W: meta.CellWidth, H: meta.CellHeight},
 				Pivot:            tpPivot{X: roundTo(pivotX, 4), Y: roundTo(pivotY, 4)},
+				Duration:         frameDurationMsFor(meta, a.row, f),
 			}
 			idx++
 		}

@@ -53,6 +53,15 @@ type BoxRegion struct {
 	Frame string `json:"frame,omitempty"` // e.g. "0:0" (row:col)
 }
 
+// FrameEvent defines a named gameplay animation trigger on a specific sprite frame
+// (e.g. hit_start, footstep, sfx_cue, vfx_socket).
+type FrameEvent struct {
+	Frame   string         `json:"frame"`
+	Name    string         `json:"name"`
+	Tag     string         `json:"tag,omitempty"`
+	Payload map[string]any `json:"payload,omitempty"`
+}
+
 // SheetMeta is the canonical v1 metadata sidecar (*.sheet.json) for an aligned sprite sheet.
 type SheetMeta struct {
 	Cols                int                    `json:"cols"`
@@ -66,6 +75,8 @@ type SheetMeta struct {
 	Animations          map[string]int         `json:"animations,omitempty"`
 	RowFrames           []int                  `json:"row_frames,omitempty"`
 	FPS                 float64                `json:"fps,omitempty"`
+	FrameDurationsMs    map[string]int         `json:"frame_durations_ms,omitempty"`
+	FrameEvents         []FrameEvent           `json:"frame_events,omitempty"`
 	Offsets             map[string][2]int      `json:"offsets,omitempty"`
 	ExcludedFrames      []string               `json:"excluded_frames,omitempty"`
 	Hitboxes            []BoxRegion            `json:"hitboxes,omitempty"`

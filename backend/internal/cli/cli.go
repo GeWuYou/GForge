@@ -106,6 +106,8 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runUIChrome(ctx, rest)
 	case "sprite":
 		return rt.runSprite(ctx, rest)
+	case "texture":
+		return rt.runTexture(ctx, rest)
 	case "audio":
 		return rt.runAudio(ctx, rest)
 	case "portrait":
@@ -312,7 +314,8 @@ Commands:
   delivery     Manage clickable Studio delivery links (list|create)
   palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|delete|rename|duplicate|tag|feedback-get|feedback-set)
   ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
-  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|export|pack|delete|rename|duplicate|tag|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
+  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|import-aseprite|meta|adjust|mirror-row|audit|export|pack|delete|rename|duplicate|tag|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
+  texture      GPU texture compression & VRAM estimation pipeline (export --format png|webp|ktx2)
   audio        Procedural & sample audio pipeline (list|show|sample|save|audit|export|render|delete|rename|duplicate|tag)
   portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
   tileset      Tileset & autotile QA pipeline (list|get|sample|save|audit|export|delete|rename|duplicate|tag)

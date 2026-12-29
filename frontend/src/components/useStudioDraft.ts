@@ -1,7 +1,14 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { UNSAFE_LocationContext } from 'react-router-dom'
-import { useDraftState, useRegisterUnsavedChanges } from '@gewuyou/gkit-ui'
-import { useTabStore } from '@/app/tabStore'
+import {
+  useCommandBindings,
+  useDraftState,
+  useRegisterUnsavedChanges,
+  type CommandDefinition,
+  type ShortcutBinding,
+} from '@gewuyou/gkit-ui'
+import { makeTabId, useTabStore } from '@/app/tabStore'
+import { useI18n } from '@/locales'
 
 export interface DraftHistoryEntry<T> {
   id: string
@@ -32,6 +39,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 const DEFAULT_MAX_HISTORY = 80
 const DEFAULT_DEBOUNCE_MS = 280
+const DRAFT_SHORTCUT_SCOPE = { id: 'studio-draft', kind: 'page' as const }
 
 export function useStudioDraft<T>({
   workspaceSlug,
@@ -46,6 +54,7 @@ export function useStudioDraft<T>({
   onSync,
   onClear,
 }: UseStudioDraftOptions<T>) {
+  const { t } = useI18n()
   const resourceKey = sourceSpec ? `${workspaceSlug}:${specId}` : `${workspaceSlug}:__empty__`
   const draftState = useDraftState<T>({
     source: sourceSpec,
@@ -72,12 +81,24 @@ export function useStudioDraft<T>({
   const setTabDirty = useTabStore((s) => s.setTabDirty)
   const locationCtx = useContext(UNSAFE_LocationContext)
   const effectiveTabPath = tabPath ?? locationCtx?.location?.pathname ?? ''
+  const unsavedEntryId = effectiveTabPath ? makeTabId(effectiveTabPath) : resourceKey
 
-  useRegisterUnsavedChanges(
-    resourceKey,
-    draftState.isDirty,
-    label ?? (specId || workspaceSlug || 'Studio draft'),
-  )
+  const reloadDisk = useCallback(() => {
+    draftStateRef.current.reloadSource()
+    setHistoryEntries([])
+    if (sourceSpec) {
+      const cloned = structuredClone(sourceSpec)
+      draftRef.current = cloned
+      onSyncRef.current?.(cloned)
+    } else {
+      draftRef.current = null
+    }
+  }, [sourceSpec])
+
+  useRegisterUnsavedChanges(unsavedEntryId, draftState.isDirty, {
+    label: label ?? (specId || workspaceSlug || 'Studio draft'),
+    discard: reloadDisk,
+  })
 
   useEffect(() => {
     if (!effectiveTabPath) return
@@ -147,21 +168,69 @@ export function useStudioDraft<T>({
     onSyncRef.current?.(cloned)
   }, [])
 
-  const reloadDisk = useCallback(() => {
-    draftStateRef.current.reloadSource()
-    setHistoryEntries([])
-    if (sourceSpec) {
-      const cloned = structuredClone(sourceSpec)
-      draftRef.current = cloned
-      onSyncRef.current?.(cloned)
-    } else {
-      draftRef.current = null
-    }
-  }, [sourceSpec])
+  const draftScope = useMemo(
+    () => ({
+      ...DRAFT_SHORTCUT_SCOPE,
+      active: () => enableShortcuts && draftRef.current != null,
+    }),
+    [enableShortcuts],
+  )
+
+  const draftCommands = useMemo<readonly CommandDefinition[]>(
+    () => [
+      {
+        id: 'studio.draft.save',
+        label: t.wave3.shortcutSaveDraft,
+        group: t.wave3.shortcutGroupDraft,
+        canExecute: () =>
+          Boolean(onSaveRef.current) &&
+          draftRef.current != null &&
+          draftStateRef.current.isDirty &&
+          !(typeof document !== 'undefined' && document.querySelector('[role="dialog"]')),
+        execute: () => {
+          if (onSaveRef.current && draftRef.current != null && draftStateRef.current.isDirty) {
+            onSaveRef.current(draftRef.current)
+          }
+        },
+      },
+      {
+        id: 'studio.draft.undo',
+        label: t.wave3.shortcutUndo,
+        group: t.wave3.shortcutGroupDraft,
+        canExecute: () => draftStateRef.current.canUndo,
+        execute: () => draftStateRef.current.undo(),
+      },
+      {
+        id: 'studio.draft.redo',
+        label: t.wave3.shortcutRedo,
+        group: t.wave3.shortcutGroupDraft,
+        canExecute: () => draftStateRef.current.canRedo,
+        execute: () => draftStateRef.current.redo(),
+      },
+    ],
+    [
+      t.wave3.shortcutGroupDraft,
+      t.wave3.shortcutRedo,
+      t.wave3.shortcutSaveDraft,
+      t.wave3.shortcutUndo,
+    ],
+  )
+
+  const draftBindings = useMemo<readonly ShortcutBinding[]>(
+    () => [
+      { command: 'studio.draft.save', keys: ['Mod+S'], category: 'action', allowInput: true },
+      { command: 'studio.draft.undo', keys: ['Mod+Z'], category: 'action' },
+      { command: 'studio.draft.redo', keys: ['Mod+Shift+Z', 'Mod+Y'], category: 'action' },
+    ],
+    [],
+  )
+
+  useCommandBindings(draftScope, draftCommands, draftBindings)
 
   useEffect(() => {
     if (!enableShortcuts) return
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
       const mod = event.metaKey || event.ctrlKey
       if (!mod) return
       const key = event.key.toLowerCase()

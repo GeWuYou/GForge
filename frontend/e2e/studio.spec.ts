@@ -232,4 +232,75 @@ test.describe('GForge Studio E2E Smoke, Accessibility & Pixel-Crispness', () => 
     monitor.detach()
     faults.verify()
   })
+
+  test('Wave 3 Creative UX: Atlas Packer, Hitbox/Events Editor, Saved Views, Batch Tag, and Guided Job Launcher pass E2E & Axe', async ({
+    page,
+  }) => {
+    const faults = new RealApiFaults(page)
+    const monitor = faults.attachToPage()
+
+    // 1. Sprite Lab: Interactive Hitbox/Pivot/Frame Events + Save via PATCH + Atlas Packer Modal
+    await page.goto(`/w/${encodeURIComponent(WORKSPACE_SLUG)}/sprites`)
+    await expect(page.getByTestId('sprite-sandbox-canvas')).toBeVisible()
+    await expect(page.getByTestId('sprite-meta-editor')).toBeVisible()
+
+    await page.getByTestId('sprite-tool-hitbox').click()
+    await page.getByTestId('sprite-add-box-btn').click()
+    await page.getByRole('button', { name: '+hit_start' }).click()
+    await page.getByRole('button', { name: /^Save$|^保存$/i }).click()
+    await expect(page.getByText(/saved|已保存/i).first()).toBeVisible()
+
+    // Open Atlas Packer modal, run pack, verify preview & Axe
+    await page.getByTestId('sprite-open-atlas-packer').click()
+    const atlasDialog = page.getByTestId('sprite-atlas-packer-modal')
+    await expect(atlasDialog).toBeVisible()
+    await atlasDialog.getByRole('button', { name: /Pack Atlas|打包图集/i }).click()
+    await expect(atlasDialog.getByText(/frames|帧/i).first()).toBeVisible()
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+    await page.keyboard.press('Escape')
+
+    // 2. Review Inbox: Saved Views Bar + Batch Tag Dialog + CompareLightbox Dailies + Axe
+    await page.goto(`/w/${encodeURIComponent(WORKSPACE_SLUG)}/reviews`)
+    await expect(page.getByTestId('review-saved-views-bar')).toBeVisible()
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+
+    // Select first row checkbox and open Batch Tag dialog from floating bar
+    const firstRowCheck = page.getByRole('checkbox', { name: /Select |选择 /i }).first()
+    if ((await firstRowCheck.count()) > 0) {
+      await firstRowCheck.click()
+      await page.getByRole('button', { name: /Batch Tag|批量标签/i }).click()
+      const tagDialog = page.getByTestId('batch-tag-dialog')
+      await expect(tagDialog).toBeVisible()
+      await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+      await page.keyboard.press('Escape')
+    }
+
+    // Open CompareLightbox Dailies mode and verify queue position label + Axe
+    const compareBtn = page.getByRole('button', { name: /Compare|对比/i }).first()
+    if ((await compareBtn.count()) > 0) {
+      await compareBtn.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expect(page.getByRole('dialog').getByText(/\d+\s*\/\s*\d+/)).toBeVisible()
+      await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+      await page.keyboard.press('Escape')
+    }
+
+    // 3. Guided Typed Job Launcher + Advanced JSON toggle in StudioJobsDrawer
+    await page
+      .getByRole('button', { name: /Jobs|任务/i })
+      .first()
+      .click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('button', { name: /Run Tool|运行工具/i }).click()
+    const jsonToggle = page.getByTestId('job-launcher-json-toggle')
+    await expect(jsonToggle).toBeVisible()
+    await jsonToggle.click()
+    await expect(page.getByLabel(/Parameters \(JSON\)|参数/i)).toBeVisible()
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+    await page.keyboard.press('Escape')
+
+    monitor.assertNoUnexpected()
+    monitor.detach()
+    faults.verify()
+  })
 })

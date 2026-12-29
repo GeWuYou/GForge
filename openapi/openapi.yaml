@@ -505,6 +505,48 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/sprites/import-aseprite:
+    post:
+      operationId: importAsepriteSprite
+      summary: Parse and import a native .aseprite or .ase binary sprite file in pure Go via JSON or multipart upload
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportAsepriteRequest'
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                id:
+                  type: string
+                bleedPx:
+                  type: integer
+                  minimum: 0
+                anchorMode:
+                  type: string
+                  enum: [foot, center]
+                createDelivery:
+                  type: boolean
+      responses:
+        '200':
+          description: Imported Aseprite sprite detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpriteDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/workspaces/{slug}/sprites/{id}:
     get:
       operationId: getSprite
@@ -521,6 +563,32 @@ paths:
                 $ref: '#/components/schemas/SpriteDetailResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateSpriteMeta
+      summary: Update sprite metadata (hitboxes, hurtboxes, colliders, pivot, FPS, animations, frameDurationsMs, frameEvents) without altering PNG pixels
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+        - $ref: '#/components/parameters/IfMatchHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSpriteMetaRequest'
+      responses:
+        '200':
+          description: Updated sprite detail bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpriteDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
     delete:
       operationId: deleteSprite
       summary: Delete a managed sprite PNG and companion metadata from disk
@@ -1291,6 +1359,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BatchSaveAssetFeedbackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/reviews/batch-tags:
+    post:
+      operationId: batchSetAssetTags
+      summary: Batch-assign, add, or remove tags and collection membership across multiple workspace assets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchSetAssetTagsRequest'
+      responses:
+        '200':
+          description: Updated asset tag records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetTagListResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -2441,6 +2533,70 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/textures/export:
+    post:
+      operationId: exportTexture
+      summary: Transcode a workspace sprite or PNG texture to PNG, WebP (cwebp or pure-Go VP8L), or KTX2/Basis Universal and report VRAM savings
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportTextureRequest'
+      responses:
+        '200':
+          description: GPU texture export result and compression/VRAM estimate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportTextureResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/staged/upload:
+    post:
+      operationId: uploadStagedAssets
+      summary: Upload candidate Audio, Tileset, Portrait, VFX, or Sprite files via multipart/form-data into the preview blob store
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                domain:
+                  type: string
+                  enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
+                title:
+                  type: string
+                origin:
+                  type: string
+                batchId:
+                  type: string
+                previewStore:
+                  type: string
+      responses:
+        '200':
+          description: Created staged candidate batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StagedBatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   parameters:
     IfMatchHeader:
@@ -3476,6 +3632,17 @@ components:
           type: array
           items: { $ref: '#/components/schemas/UiChromeExportedArtifact' }
 
+    SpriteFrameEvent:
+      type: object
+      required: [frame, name]
+      properties:
+        frame: { type: string }
+        name: { type: string }
+        tag: { type: string }
+        payload:
+          type: object
+          additionalProperties: true
+
     SpriteSheetMeta:
       type: object
       required: [cols, rows, cellWidth, cellHeight, bottomPadRatio]
@@ -3497,6 +3664,12 @@ components:
           type: array
           items: { type: integer }
         fps: { type: number }
+        frameDurationsMs:
+          type: object
+          additionalProperties: { type: integer, minimum: 1 }
+        frameEvents:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteFrameEvent' }
         offsets:
           type: object
           additionalProperties:
@@ -3660,6 +3833,47 @@ components:
         cropTight: { type: boolean }
         createDelivery: { type: boolean }
 
+    ImportAsepriteRequest:
+      type: object
+      properties:
+        id: { type: string }
+        path: { type: string }
+        dataBase64: { type: string }
+        filename: { type: string }
+        bleedPx: { type: integer, minimum: 0 }
+        anchorMode:
+          type: string
+          enum: [foot, center]
+        createDelivery: { type: boolean }
+
+    UpdateSpriteMetaRequest:
+      type: object
+      properties:
+        anchorXRatio: { type: number, minimum: 0, maximum: 1 }
+        bottomPadRatio: { type: number, minimum: 0 }
+        anchorMode:
+          type: string
+          enum: [foot, center]
+        fps: { type: number, minimum: 0 }
+        animations:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+        frameDurationsMs:
+          type: object
+          additionalProperties: { type: integer, minimum: 1 }
+        frameEvents:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteFrameEvent' }
+        hitboxes:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
+        hurtboxes:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
+        colliders:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
+
     AdjustSpriteRequest:
       type: object
       properties:
@@ -3674,6 +3888,18 @@ components:
           type: array
           items: { type: string }
         bleedPx: { type: integer, minimum: 0 }
+        anchorXRatio: { type: number, minimum: 0, maximum: 1 }
+        bottomPadRatio: { type: number, minimum: 0 }
+        anchorMode:
+          type: string
+          enum: [foot, center]
+        fps: { type: number, minimum: 0 }
+        frameDurationsMs:
+          type: object
+          additionalProperties: { type: integer, minimum: 1 }
+        frameEvents:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteFrameEvent' }
         hitboxes:
           type: array
           items: { $ref: '#/components/schemas/SpriteBoxRegion' }
@@ -4774,6 +5000,60 @@ components:
         failOnWarnings: { type: boolean }
         checkProvenance: { type: boolean }
         checkCrossDomain: { type: boolean }
+        baselinePath: { type: string }
+        writeBaselinePath: { type: string }
+        includePrComment: { type: boolean }
+        vramRegressionPct: { type: number, format: double, minimum: 0 }
+        audioRegressionPct: { type: number, format: double, minimum: 0 }
+
+    CiBaselineDomainDelta:
+      type: object
+      required: [domain, baselineVramMb, currentVramMb, vramDeltaMb, baselineAudioMb, currentAudioMb, audioDeltaMb]
+      properties:
+        domain: { type: string }
+        baselineVramMb: { type: number, format: double }
+        currentVramMb: { type: number, format: double }
+        vramDeltaMb: { type: number, format: double }
+        baselineAudioMb: { type: number, format: double }
+        currentAudioMb: { type: number, format: double }
+        audioDeltaMb: { type: number, format: double }
+
+    CiBaselineRegression:
+      type: object
+      required: [ruleId, domain, message]
+      properties:
+        ruleId: { type: string }
+        domain: { type: string }
+        targetId: { type: string }
+        path: { type: string }
+        message: { type: string }
+
+    CiBaselineDiff:
+      type: object
+      required: [regressed, baselineVramMb, currentVramMb, vramDeltaMb, vramDeltaPct, baselineAudioMb, currentAudioMb, audioDeltaMb, audioDeltaPct, newFailuresCount]
+      properties:
+        regressed: { type: boolean }
+        baselineVramMb: { type: number, format: double }
+        currentVramMb: { type: number, format: double }
+        vramDeltaMb: { type: number, format: double }
+        vramDeltaPct: { type: number, format: double }
+        baselineAudioMb: { type: number, format: double }
+        currentAudioMb: { type: number, format: double }
+        audioDeltaMb: { type: number, format: double }
+        audioDeltaPct: { type: number, format: double }
+        newFailuresCount: { type: integer }
+        removedGoldens:
+          type: array
+          items: { type: string }
+        domainDeltas:
+          type: array
+          items: { $ref: '#/components/schemas/CiBaselineDomainDelta' }
+        regressedAssets:
+          type: array
+          items: { $ref: '#/components/schemas/CiBaselineRegression' }
+        contactSheetLinks:
+          type: array
+          items: { type: string }
 
     CiFinding:
       type: object
@@ -4802,6 +5082,9 @@ components:
           items: { $ref: '#/components/schemas/CiFinding' }
         durationMs: { type: integer, format: int64 }
         checkedAt: { type: string, format: date-time }
+        baselineDiff: { $ref: '#/components/schemas/CiBaselineDiff' }
+        prCommentMarkdown: { type: string }
+        baselineWrittenPath: { type: string }
 
     AssetGraphNode:
       type: object
@@ -4923,6 +5206,35 @@ components:
           items: { type: string }
         collection: { type: string }
 
+    BatchTagTargetItem:
+      type: object
+      required: [domain, targetId]
+      properties:
+        domain:
+          type: string
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
+        targetId: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        collection: { type: string }
+
+    BatchSetAssetTagsRequest:
+      type: object
+      required: [items]
+      properties:
+        mode:
+          type: string
+          enum: [replace, add, remove]
+        tags:
+          type: array
+          items: { type: string }
+        collection: { type: string }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/BatchTagTargetItem' }
+
     AssetTagsItem:
       type: object
       required: [workspaceSlug, domain, targetId, tags, updatedAt]
@@ -5033,6 +5345,57 @@ components:
         sha256: { type: string }
         bytes: { type: integer }
 
+    TextureCompressionEstimate:
+      type: object
+      required: [width, height, format, mipmaps, sourcePngBytes, outputBytes, estimatedOutput, diskSavingsPct, rgba8VramBytes, targetVramBytes, vramSavingsPct, recommendedFormat]
+      properties:
+        width: { type: integer }
+        height: { type: integer }
+        format: { type: string }
+        ktx2Mode: { type: string }
+        mipmaps: { type: boolean }
+        sourcePngBytes: { type: integer, format: int64 }
+        outputBytes: { type: integer, format: int64 }
+        estimatedOutput: { type: boolean }
+        diskSavingsPct: { type: number, format: double }
+        rgba8VramBytes: { type: integer, format: int64 }
+        targetVramBytes: { type: integer, format: int64 }
+        vramSavingsPct: { type: number, format: double }
+        recommendedFormat: { type: string }
+
+    ExportTextureRequest:
+      type: object
+      required: [format]
+      properties:
+        spriteId: { type: string }
+        inputPath: { type: string }
+        format:
+          type: string
+          enum: [png, webp, ktx2]
+        quality: { type: integer, minimum: 1, maximum: 255 }
+        lossless: { type: boolean }
+        ktx2Mode:
+          type: string
+          enum: [etc1s, uastc]
+        mipmaps: { type: boolean }
+        normalMap: { type: boolean }
+        estimateOnly: { type: boolean }
+        outDir: { type: string }
+        createDelivery: { type: boolean }
+
+    ExportTextureResponse:
+      type: object
+      required: [assetId, format, toolUsed, estimateOnly, estimate]
+      properties:
+        assetId: { type: string }
+        format: { type: string }
+        toolUsed: { type: string }
+        estimateOnly: { type: boolean }
+        estimate: { $ref: '#/components/schemas/TextureCompressionEstimate' }
+        provenancePath: { type: string }
+        artifact: { $ref: '#/components/schemas/GenericExportArtifact' }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+
     ExportSpriteRequest:
       type: object
       required: [targets]
@@ -5045,6 +5408,14 @@ components:
             enum: [godot, unity, texturepacker, all]
         outDir: { type: string }
         godotResPrefix: { type: string }
+        textureFormat:
+          type: string
+          enum: [png, webp, ktx2]
+        textureQuality: { type: integer, minimum: 1, maximum: 255 }
+        textureLossless: { type: boolean }
+        ktx2Mode:
+          type: string
+          enum: [etc1s, uastc]
         createDelivery: { type: boolean }
 
     ExportSpriteResponse:
@@ -5055,6 +5426,8 @@ components:
         targets:
           type: array
           items: { type: string }
+        textureFormat: { type: string }
+        textureEstimate: { $ref: '#/components/schemas/TextureCompressionEstimate' }
         provenancePath: { type: string }
         delivery: { $ref: '#/components/schemas/DeliveryItem' }
         artifacts:
@@ -5690,15 +6063,35 @@ components:
           items: { type: string }
         maxWidth: { type: integer, minimum: 16 }
         maxHeight: { type: integer, minimum: 16 }
+        maxPages: { type: integer, minimum: 1, maximum: 64 }
         paddingPx: { type: integer, minimum: 0 }
         extrudePx: { type: integer, minimum: 0 }
         trimAlpha: { type: boolean }
         powerOfTwo: { type: boolean }
+        channels:
+          type: array
+          items:
+            type: string
+            enum: [normal, emission, specular, mask, auto]
+        channelPaths:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: { type: string }
         targets:
           type: array
           items:
             type: string
             enum: [json, godot, unity, all]
+        textureFormat:
+          type: string
+          enum: [png, webp, ktx2]
+        textureQuality: { type: integer, minimum: 1, maximum: 255 }
+        textureLossless: { type: boolean }
+        ktx2Mode:
+          type: string
+          enum: [etc1s, uastc]
+        mipmaps: { type: boolean }
         outDir: { type: string }
         godotResPrefix: { type: string }
         createDelivery: { type: boolean }
@@ -5708,6 +6101,7 @@ components:
       required: [name, x, y, w, h, trimmed, sourceX, sourceY, sourceW, sourceH]
       properties:
         name: { type: string }
+        page: { type: integer, minimum: 0 }
         x: { type: integer }
         y: { type: integer }
         w: { type: integer }
@@ -5717,6 +6111,20 @@ components:
         sourceY: { type: integer }
         sourceW: { type: integer }
         sourceH: { type: integer }
+
+    PackedAtlasPage:
+      type: object
+      required: [page, width, height, efficiency, sha256, filename]
+      properties:
+        page: { type: integer, minimum: 0 }
+        width: { type: integer }
+        height: { type: integer }
+        efficiency: { type: number, format: double }
+        sha256: { type: string }
+        filename: { type: string }
+        channelSha256:
+          type: object
+          additionalProperties: { type: string }
 
     PackSpriteAtlasResponse:
       type: object
@@ -5730,6 +6138,16 @@ components:
         powerOfTwo: { type: boolean }
         efficiency: { type: number, format: double }
         sha256: { type: string }
+        channels:
+          type: array
+          items: { type: string }
+        pages:
+          type: array
+          items: { $ref: '#/components/schemas/PackedAtlasPage' }
+        textureFormat: { type: string }
+        textureEstimates:
+          type: array
+          items: { $ref: '#/components/schemas/TextureCompressionEstimate' }
         previewUrl: { type: string }
         provenancePath: { type: string }
         delivery: { $ref: '#/components/schemas/DeliveryItem' }

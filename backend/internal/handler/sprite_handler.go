@@ -106,14 +106,25 @@ func (s *Server) AdjustSprite(ctx context.Context, req generated.AdjustSpriteReq
 	if req.Body.Excluded != nil {
 		excluded = *req.Body.Excluded
 	}
-	detail, err := s.app.AdjustSprite(reqCtx, req.Slug, req.ID, app.AdjustSpriteInput{
-		Offsets:   offsets,
-		Excluded:  excluded,
-		BleedPx:   req.Body.BleedPx,
-		Hitboxes:  unmapBoxRegions(req.Body.Hitboxes),
-		Hurtboxes: unmapBoxRegions(req.Body.Hurtboxes),
-		Colliders: unmapBoxRegions(req.Body.Colliders),
-	})
+	adjIn := app.AdjustSpriteInput{
+		Offsets:        offsets,
+		Excluded:       excluded,
+		BleedPx:        req.Body.BleedPx,
+		Hitboxes:       unmapBoxRegions(req.Body.Hitboxes),
+		Hurtboxes:      unmapBoxRegions(req.Body.Hurtboxes),
+		Colliders:      unmapBoxRegions(req.Body.Colliders),
+		AnchorXRatio:   float32PtrToFloat64Ptr(req.Body.AnchorXRatio),
+		BottomPadRatio: float32PtrToFloat64Ptr(req.Body.BottomPadRatio),
+		FPS:            float32PtrToFloat64Ptr(req.Body.Fps),
+		FrameEvents:    unmapFrameEvents(req.Body.FrameEvents),
+	}
+	if req.Body.AnchorMode != nil {
+		adjIn.AnchorMode = string(*req.Body.AnchorMode)
+	}
+	if req.Body.FrameDurationsMs != nil {
+		adjIn.FrameDurationsMs = *req.Body.FrameDurationsMs
+	}
+	detail, err := s.app.AdjustSprite(reqCtx, req.Slug, req.ID, adjIn)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.AdjustSprite404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -297,6 +308,14 @@ func mapSpriteSheetMeta(m sprite.SheetMeta) generated.SpriteSheetMeta {
 		v := float32(m.FPS)
 		out.Fps = &v
 	}
+	if len(m.FrameDurationsMs) > 0 {
+		cp := make(map[string]int, len(m.FrameDurationsMs))
+		for k, v := range m.FrameDurationsMs {
+			cp[k] = v
+		}
+		out.FrameDurationsMs = &cp
+	}
+	out.FrameEvents = mapFrameEvents(m.FrameEvents)
 	if len(m.Offsets) > 0 {
 		cp := make(map[string][]int, len(m.Offsets))
 		for k, v := range m.Offsets {

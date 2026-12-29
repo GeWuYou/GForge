@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useEventStreamInvalidation,
@@ -163,6 +163,7 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
 const WORKSPACE_SCOPED_PREFIXES = new Set<string>(WORKSPACE_SCOPED_QUERY_PREFIXES)
 
 const reconnectListeners = new Set<() => void>()
+const resumeListeners = new Set<() => void>()
 
 export function triggerRealtimeReconnect(): void {
   for (const fn of reconnectListeners) {
@@ -170,10 +171,41 @@ export function triggerRealtimeReconnect(): void {
   }
 }
 
+export function triggerRealtimeResume(): void {
+  useAppStore.getState().setRealtimePaused(false)
+  for (const fn of resumeListeners) {
+    fn()
+  }
+}
+
 export function useRealtimeStream(enabled = true): RealtimeConnectionStatus {
   const queryClient = useQueryClient()
   const setRealtimeStatus = useAppStore((s) => s.setRealtimeStatus)
+  const setRealtimeBufferedCount = useAppStore((s) => s.setRealtimeBufferedCount)
   const [client, setClient] = useState<EventStreamClient | null>(null)
+  const pendingBufferRef = useRef<
+    Array<{ topics: readonly string[]; invalidation: RealtimeInvalidation }>
+  >([])
+
+  const flushInvalidation = useCallback(
+    (topics: readonly string[], invalidation: RealtimeInvalidation) => {
+      const slugs = invalidation.scopes
+      for (const topic of topics) {
+        const keys = TOPIC_QUERY_KEYS[topic as RealtimeTopic]
+        if (!keys) continue
+        for (const queryKey of keys) {
+          if (slugs.length > 0 && WORKSPACE_SCOPED_PREFIXES.has(queryKey[0])) {
+            for (const slug of slugs) {
+              void queryClient.invalidateQueries({ queryKey: [queryKey[0], slug] })
+            }
+          } else {
+            void queryClient.invalidateQueries({ queryKey: [...queryKey] })
+          }
+        }
+      }
+    },
+    [queryClient],
+  )
 
   useEffect(() => {
     if (!enabled) {
@@ -198,24 +230,31 @@ export function useRealtimeStream(enabled = true): RealtimeConnectionStatus {
     }
   }, [enabled, queryClient])
 
+  useEffect(() => {
+    const handleResume = () => {
+      const queued = pendingBufferRef.current
+      pendingBufferRef.current = []
+      for (const entry of queued) {
+        flushInvalidation(entry.topics, entry.invalidation)
+      }
+      setRealtimeBufferedCount(0)
+    }
+    resumeListeners.add(handleResume)
+    return () => {
+      resumeListeners.delete(handleResume)
+    }
+  }, [flushInvalidation, setRealtimeBufferedCount])
+
   const handleInvalidate = useCallback(
     (topics: readonly string[], invalidation: RealtimeInvalidation) => {
-      const slugs = invalidation.scopes
-      for (const topic of topics) {
-        const keys = TOPIC_QUERY_KEYS[topic as RealtimeTopic]
-        if (!keys) continue
-        for (const queryKey of keys) {
-          if (slugs.length > 0 && WORKSPACE_SCOPED_PREFIXES.has(queryKey[0])) {
-            for (const slug of slugs) {
-              void queryClient.invalidateQueries({ queryKey: [queryKey[0], slug] })
-            }
-          } else {
-            void queryClient.invalidateQueries({ queryKey: [...queryKey] })
-          }
-        }
+      if (useAppStore.getState().realtimePaused) {
+        pendingBufferRef.current.push({ topics, invalidation })
+        setRealtimeBufferedCount(pendingBufferRef.current.length)
+        return
       }
+      flushInvalidation(topics, invalidation)
     },
-    [queryClient],
+    [flushInvalidation, setRealtimeBufferedCount],
   )
 
   const handleReconnectRecovery = useCallback(() => {

@@ -34,6 +34,18 @@ interface RequestOptions {
 
 const MUTATION_METHODS = new Set<HttpMethod>(['POST', 'PUT', 'PATCH', 'DELETE'])
 
+const etagCache = new Map<string, string>()
+
+export function getCachedEtag(path: string): string | undefined {
+  return etagCache.get(path)
+}
+
+export function setCachedEtag(path: string, etag: string | null | undefined): void {
+  if (etag && etag.trim()) {
+    etagCache.set(path, etag.trim())
+  }
+}
+
 export function buildQuery(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
@@ -109,6 +121,11 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
     await throwApiError(response)
   }
 
+  const responseEtag = response.headers?.get?.('ETag')
+  if (responseEtag) {
+    setCachedEtag(path, responseEtag)
+  }
+
   return (await response.json()) as T
 }
 
@@ -131,6 +148,11 @@ export async function requestFormData<T>(
 
   if (!response.ok) {
     await throwApiError(response)
+  }
+
+  const responseEtag = response.headers?.get?.('ETag')
+  if (responseEtag) {
+    setCachedEtag(path, responseEtag)
   }
 
   return (await response.json()) as T

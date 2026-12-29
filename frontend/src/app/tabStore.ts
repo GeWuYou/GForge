@@ -2,6 +2,9 @@ import { create } from 'zustand'
 import {
   createInitialWorkbenchTabsState,
   createWorkbenchTabsReducer,
+  getCloseImpact as computeTabCloseImpact,
+  type WorkbenchTabCloseAction,
+  type WorkbenchTabCloseImpact,
   type WorkbenchTabRecord,
   type WorkbenchTabsAction,
   type WorkbenchTabsState,
@@ -122,6 +125,7 @@ interface TabState {
   closeRightTabs: (id: string) => string | null
   closeOtherTabs: (id: string) => string | null
   closeAllClosableTabs: () => string | null
+  getCloseImpact: (action: WorkbenchTabCloseAction) => WorkbenchTabCloseImpact
   reopenLastClosed: () => WorkbenchTab | null
   togglePinTab: (id: string) => void
   setTabDirty: (path: string, dirty: boolean) => void
@@ -233,6 +237,16 @@ export const useTabStore = create<TabState>((set, get) => {
         return next.tabs.find((t) => t.id === next.activeId)?.path ?? null
       }
       return null
+    },
+    getCloseImpact: (action) => {
+      const state = get()._state
+      if (action.type === 'closeAll' && !state.tabs.some((t) => t.pinned)) {
+        const keepId = state.activeId ?? state.tabs[0]?.id
+        if (keepId) {
+          return computeTabCloseImpact(state, { type: 'closeOthers', id: keepId })
+        }
+      }
+      return computeTabCloseImpact(state, action)
     },
     reopenLastClosed: () => {
       const latest = get().closedHistory[0]

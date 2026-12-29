@@ -21,12 +21,15 @@ const (
 
 // Supported GPU texture compression formats and mipmap overhead factor.
 const (
-	FormatRGBA8    = "rgba8"
-	FormatBC7      = "bc7"
-	FormatASTC4x4  = "astc4x4"
-	FormatETC2     = "etc2"
-	FormatETC2RGBA = "etc2_rgba"
-	MipmapFactor   = 4.0 / 3.0
+	FormatRGBA8     = "rgba8"
+	FormatBC7       = "bc7"
+	FormatASTC4x4   = "astc4x4"
+	FormatETC2      = "etc2"
+	FormatETC2RGBA  = "etc2_rgba"
+	FormatKTX2ETC1S = "ktx2_etc1s"
+	FormatKTX2UASTC = "ktx2_uastc"
+	FormatWebP      = "webp"
+	MipmapFactor    = 4.0 / 3.0
 )
 
 const bytesPerMB = 1024.0 * 1024.0
@@ -132,6 +135,12 @@ func NormalizeVRAMFormat(raw string) string {
 		return FormatETC2RGBA
 	case FormatETC2, "etc2_rgb":
 		return FormatETC2
+	case FormatKTX2ETC1S, "ktx2", "etc1s":
+		return FormatKTX2ETC1S
+	case FormatKTX2UASTC, "uastc":
+		return FormatKTX2UASTC
+	case FormatWebP:
+		return FormatWebP
 	default:
 		return FormatRGBA8
 	}
@@ -140,9 +149,9 @@ func NormalizeVRAMFormat(raw string) string {
 // BitsPerPixel returns the effective GPU bits-per-pixel for a normalized VRAM format.
 func BitsPerPixel(format string) float64 {
 	switch NormalizeVRAMFormat(format) {
-	case FormatBC7, FormatASTC4x4, FormatETC2RGBA:
+	case FormatBC7, FormatASTC4x4, FormatETC2RGBA, FormatKTX2UASTC:
 		return 8.0
-	case FormatETC2:
+	case FormatETC2, FormatKTX2ETC1S:
 		return 4.0
 	default:
 		return 32.0
@@ -158,7 +167,7 @@ func EstimateTextureVRAMBytes(w, h int, format string, mipmaps bool) int64 {
 	}
 	norm := NormalizeVRAMFormat(format)
 	bw, bh := w, h
-	if norm != FormatRGBA8 {
+	if norm != FormatRGBA8 && norm != FormatWebP {
 		bw = ((w + 3) / 4) * 4
 		bh = ((h + 3) / 4) * 4
 	}

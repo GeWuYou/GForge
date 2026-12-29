@@ -16,6 +16,7 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { nextSequentialId } from '@/app/slugHelper'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
@@ -149,7 +150,10 @@ export function UiChromeLabPage() {
 
   const createSampleMutation = useMutation({
     mutationFn: () => {
-      const id = `chrome-${Date.now().toString(36).slice(-4)}`
+      const id = nextSequentialId(
+        'chrome',
+        chromes.map((c) => c.id),
+      )
       const firstPalette = palettes[0]
       const firstBiomeId = linkedPaletteQuery.data?.spec.biomes[0]?.id
       const paletteRef =
@@ -189,7 +193,10 @@ export function UiChromeLabPage() {
   }
 
   const addPlate = () => {
-    const id = `plate-${Date.now().toString(36).slice(-4)}`
+    const id = nextSequentialId(
+      'plate',
+      (draftSpec?.plates ?? []).map((p) => p.id),
+    )
     mutateSpec((prev) => ({
       ...prev,
       plates: [...prev.plates, buildNewChromePlate(id, t.uiChrome.newPlateDefaultName)],
@@ -199,7 +206,10 @@ export function UiChromeLabPage() {
 
   const duplicatePlate = () => {
     if (!activePlate) return
-    const id = `${activePlate.id}-${Date.now().toString(36).slice(-3)}`
+    const id = nextSequentialId(
+      activePlate.id,
+      (draftSpec?.plates ?? []).map((p) => p.id),
+    )
     mutateSpec((prev) => ({
       ...prev,
       plates: [

@@ -76,11 +76,12 @@ describe('StudioJobsDrawer & WorkspaceContextDrawer', () => {
       })
     })
 
-    // Expand launcher and submit a new parameterized job
+    // Expand launcher, switch to Advanced JSON mode, and submit a new parameterized job
     fireEvent.click(screen.getByRole('button', { name: /Run Tool \/ Pipeline Job/i }))
     fireEvent.change(screen.getByPlaceholderText(/e\.g\./i), {
       target: { value: 'hero-idle' },
     })
+    fireEvent.click(screen.getByTestId('job-launcher-json-toggle'))
     fireEvent.change(screen.getByLabelText(/Parameters \(JSON\)/i), {
       target: { value: '{"dryRun":true}' },
     })

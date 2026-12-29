@@ -420,6 +420,8 @@ func ApplyFrameAdjustments(
 	outMeta.Hitboxes = remapBoxRegions(meta.Hitboxes, frameMap, offsets)
 	outMeta.Hurtboxes = remapBoxRegions(meta.Hurtboxes, frameMap, offsets)
 	outMeta.Colliders = remapBoxRegions(meta.Colliders, frameMap, offsets)
+	outMeta.FrameDurationsMs = remapFrameDurations(meta.FrameDurationsMs, frameMap)
+	outMeta.FrameEvents = remapFrameEvents(meta.FrameEvents, frameMap)
 	outMeta.Offsets = nil
 	outMeta.ExcludedFrames = nil
 	return outSheet, outMeta, nil

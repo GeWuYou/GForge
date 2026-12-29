@@ -4,8 +4,10 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image/png"
 	"os"
 	"path"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/GeWuYou/GForge/internal/domain/portrait"
 	"github.com/GeWuYou/GForge/internal/domain/sprite"
+	"github.com/GeWuYou/GForge/internal/domain/texture"
 	"github.com/GeWuYou/GForge/internal/realtime"
 	"github.com/GeWuYou/GForge/internal/store"
 	"github.com/GeWuYou/GForge/internal/workspace"
@@ -20,19 +23,25 @@ import (
 
 // ExportSpriteInput configures Godot SpriteFrames / Unity .meta / TexturePacker JSON hash export.
 type ExportSpriteInput struct {
-	Targets        []string
-	OutDir         string
-	GodotResPrefix string
-	CreateDelivery bool
+	Targets         []string
+	OutDir          string
+	GodotResPrefix  string
+	TextureFormat   string // png | webp | ktx2
+	TextureQuality  int
+	TextureLossless bool
+	KTX2Mode        string
+	CreateDelivery  bool
 }
 
 // ExportSpriteResult summarizes written sprite engine bundle files and provenance.
 type ExportSpriteResult struct {
-	SpriteID       string                      `json:"spriteId"`
-	Targets        []string                    `json:"targets"`
-	ProvenancePath string                      `json:"provenancePath"`
-	Delivery       *store.DeliveryRecord       `json:"delivery,omitempty"`
-	Artifacts      []workspace.WrittenArtifact `json:"artifacts"`
+	SpriteID        string                       `json:"spriteId"`
+	Targets         []string                     `json:"targets"`
+	TextureFormat   string                       `json:"textureFormat,omitempty"`
+	TextureEstimate *texture.CompressionEstimate `json:"textureEstimate,omitempty"`
+	ProvenancePath  string                       `json:"provenancePath"`
+	Delivery        *store.DeliveryRecord        `json:"delivery,omitempty"`
+	Artifacts       []workspace.WrittenArtifact  `json:"artifacts"`
 }
 
 // ExportPortraitInput configures Godot .tres layered rig + WebP/PNG layer bundle manifest export.
@@ -90,15 +99,39 @@ func (a *App) ExportSprite(ctx context.Context, slugOrPath, id string, in Export
 	if err != nil {
 		return ExportSpriteResult{}, err
 	}
+	normTexFmt, err := texture.NormalizeFormat(in.TextureFormat)
+	if err != nil {
+		return ExportSpriteResult{}, err
+	}
+	var texEst *texture.CompressionEstimate
+	if normTexFmt != texture.FormatPNG {
+		w, h := meta.Cols*meta.CellWidth, meta.Rows*meta.CellHeight
+		if cfg, decErr := png.DecodeConfig(bytes.NewReader(pngBytes)); decErr == nil {
+			w, h = cfg.Width, cfg.Height
+		}
+		encBytes, _, est, encErr := encodePNGForTextureFormat(ctx, pngBytes, w, h, normTexFmt, textureFormatOptions{
+			Quality:  in.TextureQuality,
+			Lossless: in.TextureLossless,
+			KTX2Mode: in.KTX2Mode,
+			Mipmaps:  true,
+		})
+		if encErr != nil {
+			return ExportSpriteResult{}, encErr
+		}
+		texEst = &est
+		arts = append(arts, newEncodedSpriteArtifact(normTexFmt, path.Join(id, id+texture.FileExtension(normTexFmt)), encBytes))
+	}
 	written, provPath, err := workspace.WriteSpriteExports(ws.Path, in.OutDir, id, arts)
 	if err != nil {
 		return ExportSpriteResult{}, err
 	}
 	res := ExportSpriteResult{
-		SpriteID:       id,
-		Targets:        targets,
-		ProvenancePath: provPath,
-		Artifacts:      written,
+		SpriteID:        id,
+		Targets:         targets,
+		TextureFormat:   normTexFmt,
+		TextureEstimate: texEst,
+		ProvenancePath:  provPath,
+		Artifacts:       written,
 	}
 	paths := make([]string, 0, len(written))
 	for _, w := range written {

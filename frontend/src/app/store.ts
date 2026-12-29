@@ -32,22 +32,6 @@ function readInitialWorkspaceSlug(): string | null {
   return null
 }
 
-function syncFavicon(theme: ResolvedTheme, accent: AccentPreset): void {
-  if (typeof document === 'undefined') return
-  const href = `/favicons/${theme}-${accent}.svg`
-  let link = document.getElementById('app-favicon') as HTMLLinkElement | null
-  if (!link) {
-    link = document.createElement('link')
-    link.id = 'app-favicon'
-    link.rel = 'icon'
-    link.type = 'image/svg+xml'
-    document.head.appendChild(link)
-  }
-  if (link.getAttribute('href') !== href) {
-    link.setAttribute('href', href)
-  }
-}
-
 export const appToastChannel = createToastChannel()
 
 export const appearanceController = createAppearanceController<AccentPreset>({
@@ -59,8 +43,9 @@ export const appearanceController = createAppearanceController<AccentPreset>({
   defaultPageTabsEnabled: true,
   defaultSidebarCollapsed: false,
   defaultLocale: detectInitialLocale(),
+  faviconHref: (resolvedTheme, accent) => `/favicons/${resolvedTheme}-${accent}.svg`,
+  faviconLinkId: 'app-favicon',
   onChange: (next) => {
-    syncFavicon(next.resolvedTheme, next.accent)
     const nextLocale = normalizeLocale(next.locale)
     if (useLocaleStore.getState().locale !== nextLocale) {
       useLocaleStore.getState().setLocale(nextLocale)
@@ -77,7 +62,6 @@ export const appearanceController = createAppearanceController<AccentPreset>({
 })
 
 const initialAppearance = appearanceController.getSnapshot()
-syncFavicon(initialAppearance.resolvedTheme, initialAppearance.accent)
 
 interface AppState {
   theme: ThemeMode
@@ -94,6 +78,8 @@ interface AppState {
   jobsDrawerOpen: boolean
   contextDrawer: ContextDrawerKind
   realtimeStatus: RealtimeConnectionStatus
+  realtimePaused: boolean
+  realtimeBufferedCount: number
   toast: ToastMessage | null
   setTheme: (theme: ThemeMode) => void
   toggleTheme: () => void
@@ -113,6 +99,8 @@ interface AppState {
   setJobsDrawerOpen: (open: boolean) => void
   setContextDrawer: (drawer: ContextDrawerKind) => void
   setRealtimeStatus: (status: RealtimeConnectionStatus) => void
+  setRealtimePaused: (paused: boolean) => void
+  setRealtimeBufferedCount: (count: number) => void
   showToast: (kind: ToastMessage['kind'], text: string) => void
   clearToast: () => void
 }
@@ -132,6 +120,8 @@ export const useAppStore = create<AppState>((set) => ({
   jobsDrawerOpen: false,
   contextDrawer: null,
   realtimeStatus: 'connecting',
+  realtimePaused: false,
+  realtimeBufferedCount: 0,
   toast: null,
   setTheme: (theme) => {
     appearanceController.setTheme(theme)
@@ -187,6 +177,12 @@ export const useAppStore = create<AppState>((set) => ({
   setJobsDrawerOpen: (jobsDrawerOpen) => set({ jobsDrawerOpen }),
   setContextDrawer: (contextDrawer) => set({ contextDrawer }),
   setRealtimeStatus: (realtimeStatus) => set({ realtimeStatus }),
+  setRealtimePaused: (realtimePaused) =>
+    set((s) => ({
+      realtimePaused,
+      realtimeBufferedCount: realtimePaused ? s.realtimeBufferedCount : 0,
+    })),
+  setRealtimeBufferedCount: (realtimeBufferedCount) => set({ realtimeBufferedCount }),
   showToast: (kind, text) => {
     const id = appToastChannel.toast(kind, text)
     set({ toast: { id, kind, text } })

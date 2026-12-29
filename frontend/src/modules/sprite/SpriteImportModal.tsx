@@ -18,6 +18,7 @@ import {
 } from '@gewuyou/gkit-ui'
 import {
   importSprite,
+  uploadAsepriteSprite,
   type ImportSpriteRequest,
   type SpriteAnchorMode,
   type SpriteDetailResponse,
@@ -27,14 +28,21 @@ import {
 import { useAppStore } from '@/app/store'
 import { useI18n } from '@/locales'
 
-const IMPORT_MODES: readonly SpriteImportMode[] = [
+type ExtendedImportMode = SpriteImportMode | 'aseprite'
+
+const IMPORT_MODES: readonly ExtendedImportMode[] = [
   'spritesheet',
+  'aseprite',
   'sprite',
   'raw',
   'double_bg_matte',
 ]
 const KEY_COLORS: readonly SpriteKeyColor[] = ['none', 'green', 'magenta']
 const ANCHOR_MODES: readonly SpriteAnchorMode[] = ['foot', 'center']
+
+function isAsepriteFilename(name: string): boolean {
+  return /\.(?:aseprite|ase)$/i.test(name.trim())
+}
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -65,11 +73,12 @@ export function SpriteImportModal({
   const { t } = useI18n()
   const showToast = useAppStore((s) => s.showToast)
 
-  const [mode, setMode] = useState<SpriteImportMode>('spritesheet')
+  const [mode, setMode] = useState<ExtendedImportMode>('spritesheet')
   const [spriteId, setSpriteId] = useState('')
   const [cols, setCols] = useState(4)
   const [rows, setRows] = useState(2)
   const [targetHeight, setTargetHeight] = useState(96)
+  const [bleedPx, setBleedPx] = useState(1)
   const [keyColor, setKeyColor] = useState<SpriteKeyColor>('none')
   const [anchorMode, setAnchorMode] = useState<SpriteAnchorMode>('foot')
   const [createDelivery, setCreateDelivery] = useState(false)
@@ -80,6 +89,16 @@ export function SpriteImportModal({
 
   const importMutation = useMutation({
     mutationFn: async () => {
+      if (mode === 'aseprite') {
+        if (!singleFile) throw new Error(t.sprite.importNeedFile)
+        return uploadAsepriteSprite(workspaceSlug, {
+          file: singleFile,
+          id: spriteId.trim() || undefined,
+          bleedPx,
+          anchorMode,
+          createDelivery,
+        })
+      }
       const payload: ImportSpriteRequest = {
         mode,
         id: spriteId.trim() || undefined,
@@ -116,19 +135,27 @@ export function SpriteImportModal({
   const handleDroppedFile = (setter: (f: File | null) => void) => (files: File[]) => {
     const file = files[0] ?? null
     setter(file)
-    if (file && !spriteId) {
-      setSpriteId(
-        file.name
-          .replace(/\.[^.]+$/, '')
-          .toLowerCase()
-          .replace(/[^a-z0-9_-]+/g, '-'),
-      )
+    if (file) {
+      if (setter === setSingleFile && isAsepriteFilename(file.name)) {
+        setMode('aseprite')
+      }
+      if (!spriteId) {
+        setSpriteId(
+          file.name
+            .replace(/\.[^.]+$/, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, '-'),
+        )
+      }
     }
   }
 
   const canSubmit =
     !importMutation.isPending &&
     (mode === 'double_bg_matte' ? Boolean(blackFile && whiteFile) : Boolean(singleFile))
+
+  const getModeLabel = (m: ExtendedImportMode) =>
+    m === 'aseprite' ? t.wave3.spriteImportModeAseprite : t.sprite.importModes[m]
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -144,9 +171,9 @@ export function SpriteImportModal({
             <AppSelect
               layout="field"
               value={mode}
-              onValueChange={(v) => setMode(v as SpriteImportMode)}
+              onValueChange={(v) => setMode(v as ExtendedImportMode)}
               ariaLabel={t.sprite.importMode}
-              options={IMPORT_MODES.map((m) => ({ value: m, label: t.sprite.importModes[m] }))}
+              options={IMPORT_MODES.map((m) => ({ value: m, label: getModeLabel(m) }))}
             />
           </div>
 
@@ -185,14 +212,53 @@ export function SpriteImportModal({
             </div>
           ) : (
             <AppDropzone
-              accept="image/png,.png"
+              accept={mode === 'aseprite' ? '.aseprite,.ase' : 'image/png,.png,.aseprite,.ase'}
               maxFiles={1}
               multiple={false}
-              label={singleFile ? singleFile.name : t.wave3.spriteDropLabel}
-              description={singleFile ? t.sprite.importFile : t.wave3.spriteDropDesc}
+              label={
+                singleFile
+                  ? singleFile.name
+                  : mode === 'aseprite'
+                    ? t.wave3.spriteDropAsepriteLabel
+                    : t.wave3.spriteDropLabel
+              }
+              description={
+                singleFile
+                  ? t.sprite.importFile
+                  : mode === 'aseprite'
+                    ? t.wave3.spriteDropAsepriteDesc
+                    : t.wave3.spriteDropDesc
+              }
               onFiles={handleDroppedFile(setSingleFile)}
             />
           )}
+
+          {mode === 'aseprite' ? (
+            <div className="grid grid-cols-2 gap-2">
+              <NumberScrubberInput
+                label={t.wave3.spriteBleedPx}
+                unit="px"
+                min={0}
+                max={8}
+                step={1}
+                value={bleedPx}
+                ariaLabel={t.wave3.spriteBleedPx}
+                onChange={(v) => setBleedPx(Math.max(0, Math.min(8, Math.round(v))))}
+              />
+              <div className="space-y-1">
+                <span className="text-[11px] text-[var(--app-fg-muted)]">
+                  {t.sprite.importAnchorMode}
+                </span>
+                <AppSelect
+                  layout="field"
+                  value={anchorMode}
+                  onValueChange={(v) => setAnchorMode(v as SpriteAnchorMode)}
+                  ariaLabel={t.sprite.importAnchorMode}
+                  options={ANCHOR_MODES.map((a) => ({ value: a, label: t.sprite.anchorModes[a] }))}
+                />
+              </div>
+            </div>
+          ) : null}
 
           {mode === 'spritesheet' ? (
             <div className="grid grid-cols-3 gap-2">

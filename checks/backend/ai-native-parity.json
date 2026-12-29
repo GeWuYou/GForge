@@ -548,6 +548,41 @@
         "category": "cli_local_workflow",
         "reason": "Workspace VRAM and audio-bank runtime resource budget breakdown is a CLI/Studio diagnostic workflow; blocking BUD001-BUD004 failures surface via gf_audit."
       }
+    },
+    "importAsepriteSprite": {
+      "cli": "sprite import-aseprite",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Native .aseprite/.ase binary sprite ingestion performs binary parsing and PNG sheet generation locally via CLI/Studio without inline MCP binary payloads."
+      }
+    },
+    "updateSpriteMeta": {
+      "cli": "sprite meta",
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Interactive Studio/CLI sprite hitbox, pivot, timing, and frame event metadata editing helper intentionally excluded from the lean MCP tool surface."
+      }
+    },
+    "exportTexture": {
+      "cli": "texture export",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "GPU texture transcoding (WebP/KTX2) writes binary texture artifacts locally via CLI/Studio."
+      }
+    },
+    "batchSetAssetTags": {
+      "cli": "tag batch",
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Studio DataTable bulk tag assignment helper intentionally excluded from the lean MCP tool surface."
+      }
+    },
+    "uploadStagedAssets": {
+      "cli": "stage",
+      "mcpExempt": {
+        "category": "archive_io_cli_only",
+        "reason": "Browser multipart/form-data upload alias of CLI stage for Audio/Tileset/Portrait/VFX/Sprite candidate files."
+      }
     }
   },
   "exemptions": {

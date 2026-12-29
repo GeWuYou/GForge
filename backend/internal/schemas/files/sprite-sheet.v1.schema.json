@@ -58,6 +58,17 @@
       "type": "number",
       "minimum": 0
     },
+    "frame_durations_ms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "frame_events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/frameEvent" }
+    },
     "offsets": {
       "type": "object",
       "propertyNames": {
@@ -94,6 +105,17 @@
     "provenance": { "$ref": "#/$defs/provenance" }
   },
   "$defs": {
+    "frameEvent": {
+      "type": "object",
+      "required": ["frame", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "frame": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tag": { "type": "string", "maxLength": 120 },
+        "payload": { "type": "object" }
+      }
+    },
     "boxRegion": {
       "type": "object",
       "required": ["name", "kind", "x", "y", "w", "h"],

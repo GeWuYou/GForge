@@ -24,17 +24,30 @@
     "tooltipProviderRootFiles": ["src/app/AppShell.tsx"]
   },
   "designTokens": {
-    "exemptFiles": [
-      "src/modules/audio/preview/AudioWaveformCard.tsx",
-      "src/modules/palette/preview/DioramaSvg.tsx",
-      "src/modules/palette/preview/OklchGamutInspector.tsx",
-      "src/modules/palette/preview/colorMath.ts",
-      "src/modules/portrait/preview/portraitCanvasDraw.ts",
-      "src/modules/sprite/preview/spriteCanvasDraw.ts",
-      "src/modules/tileset/preview/TilesetPreviewCanvas.tsx",
-      "src/modules/uichrome/preview/ChromePreviewCanvas.tsx",
-      "src/modules/uichrome/preview/chromeDefaults.ts"
-    ]
+    "ruleExemptFiles": {
+      "no-raw-hex": [
+        "src/modules/audio/preview/AudioWaveformCard.tsx",
+        "src/modules/palette/preview/DioramaSvg.tsx",
+        "src/modules/palette/preview/OklchGamutInspector.tsx",
+        "src/modules/palette/preview/colorMath.ts",
+        "src/modules/portrait/preview/portraitCanvasDraw.ts",
+        "src/modules/sprite/preview/spriteCanvasDraw.ts",
+        "src/modules/tileset/preview/TilesetPreviewCanvas.tsx",
+        "src/modules/uichrome/preview/ChromePreviewCanvas.tsx",
+        "src/modules/uichrome/preview/chromeDefaults.ts"
+      ],
+      "no-raw-color-fn": [
+        "src/modules/audio/preview/AudioWaveformCard.tsx",
+        "src/modules/palette/preview/DioramaSvg.tsx",
+        "src/modules/palette/preview/OklchGamutInspector.tsx",
+        "src/modules/palette/preview/colorMath.ts",
+        "src/modules/portrait/preview/portraitCanvasDraw.ts",
+        "src/modules/sprite/preview/spriteCanvasDraw.ts",
+        "src/modules/tileset/preview/TilesetPreviewCanvas.tsx",
+        "src/modules/uichrome/preview/ChromePreviewCanvas.tsx",
+        "src/modules/uichrome/preview/chromeDefaults.ts"
+      ]
+    }
   },
   "boundaries": {
     "rules": [
@@ -51,7 +64,15 @@
     "allowedGeneratedImporters": ["src/api/"]
   },
   "i18n": {
-    "checkPlaceholderParity": true
+    "checkPlaceholderParity": true,
+    "checkValueLocaleParity": true
+  },
+  "browserCapability": {
+    "checkNotifications": true
+  },
+  "nativeOverlay": {},
+  "utilityExtraction": {
+    "checkDynamicConcat": true
   },
   "fileSize": {
     "defaultMaxLines": 500,

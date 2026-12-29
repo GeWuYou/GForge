@@ -103,6 +103,15 @@ func (s *Server) RunWorkspaceCi(ctx context.Context, req generated.RunWorkspaceC
 		opts.FailOnWarnings = derefBool(req.Body.FailOnWarnings)
 		opts.CheckProvenance = req.Body.CheckProvenance
 		opts.CheckCrossDomain = req.Body.CheckCrossDomain
+		opts.BaselinePath = derefString(req.Body.BaselinePath)
+		opts.WriteBaselinePath = derefString(req.Body.WriteBaselinePath)
+		opts.IncludePRComment = derefBool(req.Body.IncludePrComment)
+		if req.Body.VramRegressionPct != nil {
+			opts.VramRegressionPct = *req.Body.VramRegressionPct
+		}
+		if req.Body.AudioRegressionPct != nil {
+			opts.AudioRegressionPct = *req.Body.AudioRegressionPct
+		}
 	}
 	report, err := s.app.RunWorkspaceCI(requestContext(ctx), req.Slug, opts)
 	if err != nil {
@@ -114,27 +123,11 @@ func (s *Server) RunWorkspaceCi(ctx context.Context, req generated.RunWorkspaceC
 		}
 		return nil, err
 	}
-	findings := make([]generated.CiFinding, 0, len(report.Findings))
-	for _, f := range report.Findings {
-		findings = append(findings, generated.CiFinding{
-			RuleID:   f.RuleID,
-			Severity: generated.CiFindingSeverity(f.Severity),
-			Domain:   f.Domain,
-			TargetID: ptrString(f.TargetID),
-			Path:     ptrString(f.Path),
-			Message:  f.Message,
-		})
+	mapped, err := convertViaJSON[generated.WorkspaceCiReport](report)
+	if err != nil {
+		return nil, err
 	}
-	return generated.RunWorkspaceCi200JSONResponse(generated.WorkspaceCiReport{
-		WorkspaceSlug: report.WorkspaceSlug,
-		Passed:        report.Passed,
-		ErrorCount:    report.ErrorCount,
-		WarningCount:  report.WarningCount,
-		AssetsChecked: report.AssetsChecked,
-		Findings:      findings,
-		DurationMs:    report.DurationMs,
-		CheckedAt:     report.CheckedAt,
-	}), nil
+	return generated.RunWorkspaceCi200JSONResponse(mapped), nil
 }
 
 // GetWorkspaceGraph handles GET /api/v1/workspaces/{slug}/graph.

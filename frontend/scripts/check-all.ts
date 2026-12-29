@@ -16,8 +16,6 @@ const staticChecks = [
   'lint',
   'format:check',
   'stylelint',
-  'theme-tokens:check',
-  'i18n:check',
   'gkit:check:pre',
 ] as const
 

@@ -9,12 +9,10 @@
     "build": "tsc -b && vite build",
     "build:vite": "vite build",
     "typecheck": "tsc -b",
-    "lint": "eslint --max-warnings=0 src checks scripts e2e",
+    "lint": "eslint --max-warnings=0 src scripts e2e",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"e2e/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"e2e/**/*.ts\"",
     "stylelint": "stylelint \"src/**/*.css\"",
-    "theme-tokens:check": "bun run checks/check-theme-tokens.ts",
-    "i18n:check": "bun run checks/check-i18n.ts",
     "gkit:check:pre": "gkit-check --preset pre-build --config ./gkit.checks.json",
     "gkit:check:post": "gkit-check --preset post-build --config ./gkit.checks.json",
     "gkit:check": "bun run gkit:check:pre && bun run gkit:check:post",
@@ -24,7 +22,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@gewuyou/gkit-ui": "https://github.com/GeWuYou/GKit/releases/download/v0.9.3/gewuyou-gkit-ui-0.9.3.tgz",
+    "@gewuyou/gkit-ui": "https://github.com/GeWuYou/GKit/releases/download/v0.10.0/gewuyou-gkit-ui-0.10.0.tgz",
     "@tanstack/react-query": "^5.76.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.511.0",

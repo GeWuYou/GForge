@@ -38,12 +38,21 @@ func (s *Server) ExportSprite(ctx context.Context, req generated.ExportSpriteReq
 	for _, t := range req.Body.Targets {
 		targets = append(targets, string(t))
 	}
-	res, err := s.app.ExportSprite(requestContext(ctx), req.Slug, req.ID, app.ExportSpriteInput{
-		Targets:        targets,
-		OutDir:         derefString(req.Body.OutDir),
-		GodotResPrefix: derefString(req.Body.GodotResPrefix),
-		CreateDelivery: derefBool(req.Body.CreateDelivery),
-	})
+	in := app.ExportSpriteInput{
+		Targets:         targets,
+		OutDir:          derefString(req.Body.OutDir),
+		GodotResPrefix:  derefString(req.Body.GodotResPrefix),
+		TextureQuality:  derefInt(req.Body.TextureQuality),
+		TextureLossless: derefBool(req.Body.TextureLossless),
+		CreateDelivery:  derefBool(req.Body.CreateDelivery),
+	}
+	if req.Body.TextureFormat != nil {
+		in.TextureFormat = string(*req.Body.TextureFormat)
+	}
+	if req.Body.Ktx2Mode != nil {
+		in.KTX2Mode = string(*req.Body.Ktx2Mode)
+	}
+	res, err := s.app.ExportSprite(requestContext(ctx), req.Slug, req.ID, in)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.ExportSprite404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -56,8 +65,14 @@ func (s *Server) ExportSprite(ctx context.Context, req generated.ExportSpriteReq
 	resp := generated.ExportSpriteResponse{
 		SpriteID:       res.SpriteID,
 		Targets:        res.Targets,
+		TextureFormat:  ptrString(res.TextureFormat),
 		ProvenancePath: ptrString(res.ProvenancePath),
 		Artifacts:      mapGenericArtifacts(res.Artifacts),
+	}
+	if res.TextureEstimate != nil {
+		if mappedEst, mErr := convertViaJSON[generated.TextureCompressionEstimate](res.TextureEstimate); mErr == nil {
+			resp.TextureEstimate = &mappedEst
+		}
 	}
 	if res.Delivery != nil {
 		d := mapDeliveryItem(*res.Delivery)

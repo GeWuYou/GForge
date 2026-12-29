@@ -1,44 +1,48 @@
 import { formatApiError } from '@/api/formatError'
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  AppErrorFeedback,
-  AppResponsivePage,
-  Badge,
-  Button,
-  cn,
-  EmptyState,
-} from '@gewuyou/gkit-ui'
-import { Film, Sparkles, Table2, Upload } from 'lucide-react'
+import { AppErrorFeedback, AppResponsivePage, Button, EmptyState } from '@gewuyou/gkit-ui'
+import { Film, Package, Sparkles, Table2, Upload } from 'lucide-react'
 import {
   adjustSprite,
   getSprite,
   importSprite,
   listSprites,
+  updateSpriteMeta,
   type SpriteDetailResponse,
   type WorkspaceContextResponse,
 } from '@/api/client'
+import { nextSequentialId } from '@/app/slugHelper'
 import { useAppStore } from '@/app/store'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
+import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
+import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
+import { useStudioDraft } from '@/components/useStudioDraft'
 import { useI18n } from '@/locales'
+import { SpriteAtlasPackerModal } from './SpriteAtlasPackerModal'
 import { SpriteAuditPanel } from './SpriteAuditPanel'
 import { SpriteImportModal } from './SpriteImportModal'
+import { SpriteListSidebar } from './SpriteListSidebar'
 import { SpriteSandboxCanvas } from './preview/SpriteSandboxCanvas'
+import { extractSpriteMetaDraft, type SpriteMetaDraft } from './preview/spriteBoxGeometry'
 
 export function SpriteSandboxPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
   const { slug = '', spriteId: routeSpriteId } = useParams<{ slug: string; spriteId?: string }>()
 
   const [importOpen, setImportOpen] = useState(false)
+  const [atlasOpen, setAtlasOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activeRow, setActiveRow] = useState(0)
   const [offsets, setOffsets] = useState<Record<string, [number, number]>>({})
@@ -78,24 +82,66 @@ export function SpriteSandboxPage() {
 
   const detail = detailQuery.data
 
+  const sourceMetaDraft = useMemo<SpriteMetaDraft | undefined>(
+    () => (detail ? extractSpriteMetaDraft(detail.meta) : undefined),
+    [detail],
+  )
+
+  const saveMetaMutation = useMutation({
+    mutationFn: (draft: SpriteMetaDraft) => {
+      if (!detail) throw new Error('No sprite selected')
+      return updateSpriteMeta(slug, detail.id, draft)
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['sprite', slug, updated.id], updated)
+      syncSaved(extractSpriteMetaDraft(updated.meta), updated.id)
+      showToast('success', t.wave3.spriteMetaSavedToast)
+      void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
+    },
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
+  })
+
+  const {
+    draftSpec: metaDraft,
+    isDirty,
+    hasConflict,
+    canUndo,
+    canRedo,
+    historyEntries,
+    mutateSpec: mutateMeta,
+    undo,
+    redo,
+    restoreHistoryEntry,
+    syncSaved,
+    keepLocal,
+    reloadDisk,
+  } = useStudioDraft<SpriteMetaDraft>({
+    workspaceSlug: slug,
+    specId: detail?.id ?? selectedSpriteId,
+    sourceSpec: sourceMetaDraft,
+    tabPath: location.pathname,
+    label: detail?.id ? `Sprite ${detail.id}` : undefined,
+    onSave: (draft) => saveMetaMutation.mutate(draft),
+  })
+
   useEffect(() => {
     setViewMode('auto')
-    setActiveRow(0)
-    setOffsets({})
-    setExcluded([])
   }, [slug])
 
   useEffect(() => {
     setActiveRow(0)
     setOffsets({})
     setExcluded([])
-  }, [detail?.id])
+  }, [slug, detail?.id])
 
   const createSampleMutation = useMutation({
     mutationFn: () =>
       importSprite(slug, {
         mode: 'sample',
-        id: `sample-hero-${Date.now().toString(36).slice(-4)}`,
+        id: nextSequentialId(
+          'sample-hero',
+          sprites.map((sp) => sp.id),
+        ),
       }),
     onSuccess: (created) => {
       setViewMode('managed')
@@ -173,6 +219,16 @@ export function SpriteSandboxPage() {
       ) : null}
       <Button
         size="sm"
+        variant="secondary"
+        data-testid="sprite-open-atlas-packer"
+        disabled={!slug || sprites.length === 0}
+        onClick={() => setAtlasOpen(true)}
+      >
+        <Package className="h-3.5 w-3.5" />
+        {t.wave3.atlasPackerButton}
+      </Button>
+      <Button
+        size="sm"
         variant="soft"
         disabled={!slug || createSampleMutation.isPending}
         onClick={() => createSampleMutation.mutate()}
@@ -187,18 +243,33 @@ export function SpriteSandboxPage() {
     </>
   )
 
-  const importModal = (
-    <SpriteImportModal
-      workspaceSlug={slug}
-      open={importOpen}
-      onOpenChange={setImportOpen}
-      onImported={(created) => {
-        setViewMode('managed')
-        void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
-        void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
-        navigate(`/w/${encodeURIComponent(slug)}/sprites/${encodeURIComponent(created.id)}`)
-      }}
-    />
+  const modals = (
+    <>
+      <SpriteImportModal
+        workspaceSlug={slug}
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={(created) => {
+          setViewMode('managed')
+          void queryClient.invalidateQueries({ queryKey: ['sprites', slug] })
+          void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
+          navigate(`/w/${encodeURIComponent(slug)}/sprites/${encodeURIComponent(created.id)}`)
+        }}
+      />
+      <SpriteAtlasPackerModal
+        workspaceSlug={slug}
+        sprites={sprites}
+        defaultSpriteId={selectedSpriteId}
+        open={atlasOpen}
+        onOpenChange={setAtlasOpen}
+      />
+      <DraftHistoryDrawer
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        entries={historyEntries}
+        onRestore={restoreHistoryEntry}
+      />
+    </>
   )
 
   if (effectiveView === 'observed') {
@@ -248,66 +319,64 @@ export function SpriteSandboxPage() {
             onCopySuccess={observed.onCopySuccess}
           />
         </AppResponsivePage>
-        {importModal}
+        {modals}
       </>
     )
   }
 
   const sidebarContent = (
-    <div className="space-y-2">
-      <div className="text-xs font-semibold text-[var(--app-fg-muted)]">
-        {t.sprite.selectSprite} ({sprites.length})
-      </div>
-      <div className="space-y-1">
-        {sprites.map((sp) => {
-          const selected = sp.id === selectedSpriteId
-          return (
-            <button
-              key={sp.id}
-              type="button"
-              data-action-layout="block"
-              onClick={() => handleSelectSprite(sp.id)}
-              className={cn(
-                'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors',
-                selected
-                  ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                  : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg)] hover:bg-[var(--app-surface-hover)]',
-              )}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{sp.id}</div>
-                <div className="truncate font-mono text-[10px] text-[var(--app-fg-muted)]">
-                  {sp.cols}×{sp.rows} · {sp.cellWidth}×{sp.cellHeight}
-                </div>
-              </div>
-              <Badge variant={sp.layerAuditPassed ? 'success' : 'danger'}>
-                {sp.layerAuditPassed ? t.wave3.statusOk : t.p1.statusFail}
-              </Badge>
-            </button>
-          )
-        })}
-      </div>
-    </div>
+    <SpriteListSidebar
+      sprites={sprites}
+      selectedSpriteId={selectedSpriteId}
+      onSelect={handleSelectSprite}
+    />
   )
 
-  const mainStage = detail ? (
-    <SpriteSandboxCanvas
-      detail={detail}
-      activeRow={activeRow}
-      onActiveRowChange={setActiveRow}
-      offsets={offsets}
-      excluded={excluded}
-      hasPendingEdits={hasPendingEdits}
-      savingAdjustments={adjustMutation.isPending}
-      onNudge={handleNudge}
-      onToggleExclude={handleToggleExclude}
-      onResetEdits={() => {
-        setOffsets({})
-        setExcluded([])
-      }}
-      onSaveAdjustments={() => adjustMutation.mutate()}
-    />
-  ) : null
+  const draftToolbar =
+    detail && metaDraft ? (
+      <LabDraftToolbar
+        isDirty={isDirty}
+        hasConflict={hasConflict}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        canReset={isDirty}
+        saving={saveMetaMutation.isPending}
+        historyCount={historyEntries.length}
+        unsavedLabel={t.p1.draftUnsaved}
+        savedLabel={t.p1.draftSaved}
+        resetLabel={t.p1.draftReset}
+        saveLabel={t.p1.draftSave}
+        savingLabel={t.p1.draftSaving}
+        onKeepLocal={keepLocal}
+        onReloadDisk={reloadDisk}
+        onUndo={undo}
+        onRedo={redo}
+        onOpenHistory={() => setHistoryOpen(true)}
+        onSave={() => saveMetaMutation.mutate(metaDraft)}
+      />
+    ) : null
+
+  const mainStage =
+    detail && metaDraft ? (
+      <SpriteSandboxCanvas
+        detail={detail}
+        metaDraft={metaDraft}
+        activeRow={activeRow}
+        onActiveRowChange={setActiveRow}
+        offsets={offsets}
+        excluded={excluded}
+        hasPendingEdits={hasPendingEdits}
+        savingAdjustments={adjustMutation.isPending}
+        onNudge={handleNudge}
+        onToggleExclude={handleToggleExclude}
+        onResetEdits={() => {
+          setOffsets({})
+          setExcluded([])
+        }}
+        onSaveAdjustments={() => adjustMutation.mutate()}
+        onMutateMeta={mutateMeta}
+      />
+    ) : null
 
   const auditPanel = detail ? (
     <SpriteAuditPanel
@@ -335,6 +404,17 @@ export function SpriteSandboxPage() {
       />
     ) : null
 
+  const auditSection = (sec: 'audit' | 'feedback') =>
+    detail ? (
+      <SpriteAuditPanel
+        workspaceSlug={slug}
+        detail={detail}
+        activeRow={activeRow}
+        onDetailUpdated={handleDetailUpdated}
+        section={sec}
+      />
+    ) : null
+
   return (
     <>
       <StudioLabShell
@@ -343,6 +423,7 @@ export function SpriteSandboxPage() {
         storageKey="gforge.split.sprite"
         headerControls={modeSwitcher}
         headerActions={headerActions}
+        toolbar={draftToolbar}
         errorBanner={errorBanner}
         isLoading={spritesQuery.isLoading || (Boolean(selectedSpriteId) && detailQuery.isLoading)}
         isEmpty={!detail}
@@ -394,31 +475,11 @@ export function SpriteSandboxPage() {
         mobileTabs={
           detail
             ? [
-                {
-                  value: 'audit',
-                  label: t.sprite.tabAudit,
-                  content: (
-                    <SpriteAuditPanel
-                      workspaceSlug={slug}
-                      detail={detail}
-                      activeRow={activeRow}
-                      onDetailUpdated={handleDetailUpdated}
-                      section="audit"
-                    />
-                  ),
-                },
+                { value: 'audit', label: t.sprite.tabAudit, content: auditSection('audit') },
                 {
                   value: 'feedback',
                   label: t.sprite.tabFeedback,
-                  content: (
-                    <SpriteAuditPanel
-                      workspaceSlug={slug}
-                      detail={detail}
-                      activeRow={activeRow}
-                      onDetailUpdated={handleDetailUpdated}
-                      section="feedback"
-                    />
-                  ),
+                  content: auditSection('feedback'),
                 },
               ]
             : undefined
@@ -430,7 +491,7 @@ export function SpriteSandboxPage() {
           { value: 'audit', label: t.sprite.tabAudit, content: auditPanel },
         ]}
       />
-      {importModal}
+      {modals}
     </>
   )
 }
