@@ -182,6 +182,9 @@ func decodeImportImage(wsRoot, rawPath, rawBase64, label string) (image.Image, e
 	if err != nil {
 		return nil, err
 	}
+	if _, _, err := domain.ValidateImageConfigBytes(data); err != nil {
+		return nil, domain.InvalidInputError(fmt.Sprintf("invalid %s image dimensions: %v", label, err), nil)
+	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, domain.InvalidInputError(fmt.Sprintf("decode %s image: %v", label, err), nil)

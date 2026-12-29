@@ -87,7 +87,7 @@ func (a *App) loadReviewMap(ctx context.Context, ws store.WorkspaceRecord, expli
 		}
 	}
 	// Overlay active pluggable ReviewStore (takes precedence over legacy SQLite rows).
-	if rs, _, err := a.OpenReviewStore(ws.Slug, ws.Path, explicitStoreURI); err == nil {
+	if rs, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, explicitStoreURI); err == nil {
 		if recs, lErr := rs.List(ctx, reviewstore.ListFilter{ProjectID: ws.Slug}); lErr == nil {
 			for _, r := range recs {
 				out[r.Domain+"\x00"+r.RelAssetID] = r

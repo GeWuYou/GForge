@@ -265,11 +265,8 @@ func (s *Server) jailOptionalWorkspacePaths(ctx context.Context, slug string, pt
 	return nil
 }
 
-func setBlobSecurityHeaders(c *gin.Context, mimeType string) {
+func setBlobSecurityHeaders(c *gin.Context, _ string) {
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Cross-Origin-Resource-Policy", "same-origin")
-	mt := strings.ToLower(strings.TrimSpace(mimeType))
-	if strings.Contains(mt, "svg") || strings.Contains(mt, "html") || strings.Contains(mt, "xml") {
-		c.Header("Content-Security-Policy", "sandbox")
-	}
+	c.Header("Content-Security-Policy", "sandbox")
 }

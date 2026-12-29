@@ -25,6 +25,17 @@ export interface TrailerAuditPanelProps {
   onRunAudit: () => void
 }
 
+function encodeRelBlobRef(relPath: string): string {
+  const clean = relPath.replace(/^\/+/, '').replace(/\\/g, '/')
+  const bytes = new TextEncoder().encode(clean)
+  let binary = ''
+  for (const b of bytes) {
+    binary += String.fromCharCode(b)
+  }
+  const b64 = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+  return `rel:${b64}`
+}
+
 export function TrailerAuditPanel({
   workspaceSlug,
   manifest,
@@ -55,9 +66,10 @@ export function TrailerAuditPanel({
   )
 
   const videoSrc =
-    activeSpec && workspaceSlug
-      ? `/api/v1/workspaces/${encodeURIComponent(workspaceSlug)}/blobs/head/${encodeURIComponent(activeSpec.path)}`
-      : undefined
+    activeSpec?.previewUrl ||
+    (activeSpec && workspaceSlug
+      ? `/api/v1/workspaces/${encodeURIComponent(workspaceSlug)}/blobs/${encodeRelBlobRef(activeSpec.path)}`
+      : undefined)
 
   const stepFrames = (deltaFrames: number) => {
     const el = videoRef.current

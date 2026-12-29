@@ -55,18 +55,20 @@ func IsTerminalStatus(status string) bool {
 
 // Job represents an observable persistent async job with progress, logs, and structured result.
 type Job struct {
-	ID            string     `json:"id"`
-	WorkspaceSlug string     `json:"workspaceSlug"`
-	Kind          string     `json:"kind"`
-	Status        string     `json:"status"`
-	ProgressPct   int        `json:"progressPct"`
-	Message       string     `json:"message,omitempty"`
-	Result        any        `json:"result,omitempty"`
-	Error         string     `json:"error,omitempty"`
-	Logs          []string   `json:"logs"`
-	CreatedAt     time.Time  `json:"createdAt"`
-	StartedAt     *time.Time `json:"startedAt,omitempty"`
-	FinishedAt    *time.Time `json:"finishedAt,omitempty"`
+	ID            string         `json:"id"`
+	WorkspaceSlug string         `json:"workspaceSlug"`
+	Kind          string         `json:"kind"`
+	TargetID      string         `json:"targetId,omitempty"`
+	Params        map[string]any `json:"params,omitempty"`
+	Status        string         `json:"status"`
+	ProgressPct   int            `json:"progressPct"`
+	Message       string         `json:"message,omitempty"`
+	Result        any            `json:"result,omitempty"`
+	Error         string         `json:"error,omitempty"`
+	Logs          []string       `json:"logs"`
+	CreatedAt     time.Time      `json:"createdAt"`
+	StartedAt     *time.Time     `json:"startedAt,omitempty"`
+	FinishedAt    *time.Time     `json:"finishedAt,omitempty"`
 }
 
 // SubmitRequest describes a new async job to enqueue for a workspace.
@@ -76,6 +78,7 @@ type SubmitRequest struct {
 	TargetID      string         `json:"targetId,omitempty"`
 	TimeoutSec    int            `json:"timeoutSec,omitempty"`
 	Params        map[string]any `json:"params,omitempty"`
+	StrictOrigin  bool           `json:"-"`
 }
 
 // Executor runs one job kind inside a worker goroutine using ctx for timeout/cancellation.

@@ -4161,12 +4161,14 @@ type TrailerAuditReport struct {
 
 // TrailerDeliverableSpec defines model for TrailerDeliverableSpec.
 type TrailerDeliverableSpec struct {
-	DurationSec *float64 `json:"durationSec,omitempty"`
-	Fps         *float64 `json:"fps,omitempty"`
-	Height      *int     `json:"height,omitempty"`
-	MaxMb       *float64 `json:"maxMb,omitempty"`
-	Path        string   `json:"path"`
-	Width       *int     `json:"width,omitempty"`
+	DurationSec    *float64 `json:"durationSec,omitempty"`
+	Fps            *float64 `json:"fps,omitempty"`
+	HeadPreviewURL *string  `json:"headPreviewUrl,omitempty"`
+	Height         *int     `json:"height,omitempty"`
+	MaxMb          *float64 `json:"maxMb,omitempty"`
+	Path           string   `json:"path"`
+	PreviewURL     *string  `json:"previewUrl,omitempty"`
+	Width          *int     `json:"width,omitempty"`
 }
 
 // TrailerFinding defines model for TrailerFinding.
@@ -4553,15 +4555,16 @@ type VfxSpecimenMetrics struct {
 
 // VfxSpecimenPreview defines model for VfxSpecimenPreview.
 type VfxSpecimenPreview struct {
-	ByteSize   *int64  `json:"byteSize,omitempty"`
-	Category   string  `json:"category"`
-	DataURL    *string `json:"dataUrl,omitempty"`
-	Key        string  `json:"key"`
-	MimeType   *string `json:"mimeType,omitempty"`
-	Name       string  `json:"name"`
-	Path       string  `json:"path"`
-	PreviewURL *string `json:"previewUrl,omitempty"`
-	Sha256     *string `json:"sha256,omitempty"`
+	ByteSize       *int64  `json:"byteSize,omitempty"`
+	Category       string  `json:"category"`
+	DataURL        *string `json:"dataUrl,omitempty"`
+	HeadPreviewURL *string `json:"headPreviewUrl,omitempty"`
+	Key            string  `json:"key"`
+	MimeType       *string `json:"mimeType,omitempty"`
+	Name           string  `json:"name"`
+	Path           string  `json:"path"`
+	PreviewURL     *string `json:"previewUrl,omitempty"`
+	Sha256         *string `json:"sha256,omitempty"`
 }
 
 // VfxSpecimenReport defines model for VfxSpecimenReport.

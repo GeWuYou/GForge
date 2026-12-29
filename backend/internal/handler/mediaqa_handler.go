@@ -6,11 +6,16 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"strings"
 
 	"github.com/GeWuYou/GForge/internal/api/generated"
 	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/domain/mediaqa"
+	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
 // ListMediaQa handles GET /api/v1/workspaces/{slug}/media-qa.
@@ -65,7 +70,7 @@ func (s *Server) GetVfxManifest(ctx context.Context, req generated.GetVfxManifes
 		}
 		return nil, err
 	}
-	return generated.GetVfxManifest200JSONResponse(mapVfxManifestDetail(detail)), nil
+	return generated.GetVfxManifest200JSONResponse(mapVfxManifestDetail(req.Slug, detail)), nil
 }
 
 // CreateSampleVfx handles POST /api/v1/workspaces/{slug}/media-qa/vfx/sample.
@@ -85,7 +90,7 @@ func (s *Server) CreateSampleVfx(ctx context.Context, req generated.CreateSample
 		}
 		return nil, err
 	}
-	return generated.CreateSampleVfx200JSONResponse(mapVfxManifestDetail(detail)), nil
+	return generated.CreateSampleVfx200JSONResponse(mapVfxManifestDetail(req.Slug, detail)), nil
 }
 
 // AuditVfxManifest handles POST /api/v1/workspaces/{slug}/media-qa/vfx/{id}/audit.
@@ -110,7 +115,7 @@ func (s *Server) GetTrailerManifest(ctx context.Context, req generated.GetTraile
 		return nil, err
 	}
 	resp := generated.TrailerManifestDetailResponse{
-		Manifest:  mapTrailerManifest(detail.Manifest),
+		Manifest:  mapTrailerManifest(req.Slug, detail.Manifest, detail.DeliverableURLs),
 		Feedback:  mapAssetFeedback(detail.Feedback),
 		FilePath:  detail.FilePath,
 		StudioURL: detail.StudioURL,
@@ -147,7 +152,7 @@ func (s *Server) AuditTrailerManifest(ctx context.Context, req generated.AuditTr
 	return generated.AuditTrailerManifest200JSONResponse(mapTrailerAuditReport(report)), nil
 }
 
-func mapVfxManifestDetail(d app.VfxManifestDetail) generated.VfxManifestDetailResponse {
+func mapVfxManifestDetail(slug string, d app.VfxManifestDetail) generated.VfxManifestDetailResponse {
 	specimens := make([]generated.VfxSpecimenSpec, 0, len(d.Manifest.Specimens))
 	for _, sp := range d.Manifest.Specimens {
 		specimens = append(specimens, generated.VfxSpecimenSpec{
@@ -160,16 +165,25 @@ func mapVfxManifestDetail(d app.VfxManifestDetail) generated.VfxManifestDetailRe
 	}
 	previews := make([]generated.VfxSpecimenPreview, 0, len(d.Specimens))
 	for _, p := range d.Specimens {
+		prevURL := p.PreviewURL
+		if prevURL == "" && strings.TrimSpace(p.Path) != "" {
+			prevURL = relBlobURL(slug, p.Path)
+		}
+		headURL := p.HeadPreviewURL
+		if headURL == "" && strings.TrimSpace(p.Path) != "" {
+			headURL = headBlobURL(slug, p.Path)
+		}
 		previews = append(previews, generated.VfxSpecimenPreview{
-			Key:        p.Key,
-			Name:       p.Name,
-			Category:   p.Category,
-			Path:       p.Path,
-			PreviewURL: ptrString(p.PreviewURL),
-			DataURL:    ptrString(p.DataURL),
-			Sha256:     ptrString(p.SHA256),
-			ByteSize:   ptrInt64(p.ByteSize),
-			MimeType:   ptrString(p.MIMEType),
+			Key:            p.Key,
+			Name:           p.Name,
+			Category:       p.Category,
+			Path:           p.Path,
+			PreviewURL:     ptrString(prevURL),
+			HeadPreviewURL: ptrString(headURL),
+			DataURL:        ptrString(p.DataURL),
+			Sha256:         ptrString(p.SHA256),
+			ByteSize:       ptrInt64(p.ByteSize),
+			MimeType:       ptrString(p.MIMEType),
 		})
 	}
 	return generated.VfxManifestDetailResponse{
@@ -255,16 +269,30 @@ func mapVfxFindings(in []mediaqa.VfxGateFinding) []generated.VfxGateFinding {
 	return out
 }
 
-func mapTrailerManifest(m mediaqa.TrailerManifest) generated.TrailerManifest {
+func mapTrailerManifest(slug string, m mediaqa.TrailerManifest, urls map[string]app.DeliverableMediaURLs) generated.TrailerManifest {
 	delivs := make(map[string]generated.TrailerDeliverableSpec, len(m.Deliverables))
 	for k, v := range m.Deliverables {
+		prevURL := ""
+		headURL := ""
+		if u, ok := urls[k]; ok {
+			prevURL = u.PreviewURL
+			headURL = u.HeadPreviewURL
+		}
+		if prevURL == "" && strings.TrimSpace(v.Path) != "" {
+			prevURL = relBlobURL(slug, v.Path)
+		}
+		if headURL == "" && strings.TrimSpace(v.Path) != "" {
+			headURL = headBlobURL(slug, v.Path)
+		}
 		delivs[k] = generated.TrailerDeliverableSpec{
-			Path:        v.Path,
-			Width:       v.Width,
-			Height:      v.Height,
-			Fps:         v.FPS,
-			DurationSec: v.DurationSec,
-			MaxMb:       v.MaxMB,
+			Path:           v.Path,
+			Width:          v.Width,
+			Height:         v.Height,
+			Fps:            v.FPS,
+			DurationSec:    v.DurationSec,
+			MaxMb:          v.MaxMB,
+			PreviewURL:     ptrString(prevURL),
+			HeadPreviewURL: ptrString(headURL),
 		}
 	}
 	return generated.TrailerManifest{
@@ -275,6 +303,26 @@ func mapTrailerManifest(m mediaqa.TrailerManifest) generated.TrailerManifest {
 		RawDir:            ptrString(m.RawDir),
 		Deliverables:      delivs,
 	}
+}
+
+func relBlobURL(slug, relPath string) string {
+	clean := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(strings.TrimSpace(relPath))), "/")
+	if clean == "" || clean == "." {
+		return ""
+	}
+	return fmt.Sprintf("/api/v1/workspaces/%s/blobs/%s", url.PathEscape(slug), workspace.EncodeRelBlobRef(clean))
+}
+
+func headBlobURL(slug, relPath string) string {
+	clean := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(strings.TrimSpace(relPath))), "/")
+	if clean == "" || clean == "." {
+		return ""
+	}
+	segs := strings.Split(clean, "/")
+	for i, seg := range segs {
+		segs[i] = url.PathEscape(seg)
+	}
+	return fmt.Sprintf("/api/v1/workspaces/%s/blobs/head/%s", url.PathEscape(slug), strings.Join(segs, "/"))
 }
 
 func mapTrailerAuditReport(r mediaqa.TrailerAuditReport) generated.TrailerAuditReport {

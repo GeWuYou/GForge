@@ -158,21 +158,22 @@ func TestGraphBrokenRefsStaleExportsGCAndCISARIFJUnit(t *testing.T) {
 		t.Fatalf("stage asset: %v", err)
 	}
 
-	dryGC, err := application.RunWorkspaceGC(ctx, "p1-ws", app.GCOptions{DryRun: true})
+	zeroGrace := time.Duration(0)
+	dryGC, err := application.RunWorkspaceGC(ctx, "p1-ws", app.GCOptions{DryRun: true, GraceWindow: &zeroGrace})
 	if err != nil {
 		t.Fatalf("gc dry-run: %v", err)
 	}
 	if !dryGC.DryRun || dryGC.OrphanBlobs < 1 || dryGC.ReferencedBlobs < 1 {
 		t.Fatalf("unexpected dry-run gc result: %+v", dryGC)
 	}
-	execGC, err := application.RunWorkspaceGC(ctx, "p1-ws", app.GCOptions{DryRun: false})
+	execGC, err := application.RunWorkspaceGC(ctx, "p1-ws", app.GCOptions{DryRun: false, GraceWindow: &zeroGrace})
 	if err != nil {
 		t.Fatalf("gc execute: %v", err)
 	}
 	if execGC.DryRun || len(execGC.DeletedBlobs) < 1 {
 		t.Fatalf("expected orphan blobs deleted, got %+v", execGC)
 	}
-	afterGC, err := application.RunWorkspaceGC(ctx, "p1-ws", app.GCOptions{DryRun: true})
+	afterGC, err := application.RunWorkspaceGC(ctx, "p1-ws", app.GCOptions{DryRun: true, GraceWindow: &zeroGrace})
 	if err != nil {
 		t.Fatalf("gc recheck: %v", err)
 	}

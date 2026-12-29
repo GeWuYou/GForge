@@ -86,8 +86,14 @@ func (a *App) GetWorkspaceContext(ctx context.Context, slugOrPath, reviewStoreUR
 		return WorkspaceContext{}, err
 	}
 	cfg, _ := workspace.LoadConfig(ws.Path)
-	_, resolvedReviewURI, _ := a.OpenReviewStore(ws.Slug, ws.Path, reviewStoreURI)
-	_, resolvedPreviewURI, _ := a.OpenBlobStore(ws.Path, previewStoreURI)
+	_, resolvedReviewURI, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, reviewStoreURI)
+	if err != nil {
+		return WorkspaceContext{}, err
+	}
+	_, resolvedPreviewURI, err := a.OpenBlobStore(ctx, ws.Path, previewStoreURI)
+	if err != nil {
+		return WorkspaceContext{}, err
+	}
 
 	summary, items, warnings, err := a.computeReviewSummaryAndCounts(ctx, ws, reviewStoreURI)
 	if err != nil {
@@ -262,7 +268,7 @@ func (a *App) OpenWorkspaceBlob(ctx context.Context, slugOrPath, ref, storeURI s
 		}, nil
 	}
 
-	bs, _, err := a.OpenBlobStore(ws.Path, storeURI)
+	bs, _, err := a.OpenBlobStore(ctx, ws.Path, storeURI)
 	if err != nil {
 		return nil, blobstore.BlobMeta{}, err
 	}
@@ -293,7 +299,7 @@ func (a *App) StageAssets(ctx context.Context, slugOrPath string, in StageAssets
 	if err != nil {
 		return blobstore.StagedBatch{}, err
 	}
-	bs, storeURI, err := a.OpenBlobStore(ws.Path, in.PreviewStoreURI)
+	bs, storeURI, err := a.OpenBlobStore(ctx, ws.Path, in.PreviewStoreURI)
 	if err != nil {
 		return blobstore.StagedBatch{}, err
 	}

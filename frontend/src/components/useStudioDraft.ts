@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { UNSAFE_LocationContext } from 'react-router-dom'
 import { useDraftState, useRegisterUnsavedChanges } from '@gewuyou/gkit-ui'
 import { useTabStore } from '@/app/tabStore'
 
@@ -59,10 +60,14 @@ export function useStudioDraft<T>({
   onSyncRef.current = onSync
   const onClearRef = useRef(onClear)
   onClearRef.current = onClear
+  const draftStateRef = useRef(draftState)
+  draftStateRef.current = draftState
+  const draftRef = useRef<T | null>(draftState.draft)
+  draftRef.current = draftState.draft
 
   const setTabDirty = useTabStore((s) => s.setTabDirty)
-  const activeTabId = useTabStore((s) => s.activeTabId)
-  const effectiveTabPath = tabPath ?? activeTabId ?? ''
+  const locationCtx = useContext(UNSAFE_LocationContext)
+  const effectiveTabPath = tabPath ?? locationCtx?.location?.pathname ?? ''
 
   useRegisterUnsavedChanges(
     resourceKey,
@@ -114,42 +119,41 @@ export function useStudioDraft<T>({
 
   const mutateSpec = useCallback(
     (updater: (prev: T) => T, opts?: { label?: string; immediate?: boolean }) => {
-      draftState.update(
-        (prev) => {
-          const next = updater(prev)
-          recordHistory(next, opts?.label, Boolean(opts?.immediate))
-          return next
-        },
-        { immediate: opts?.immediate },
-      )
+      const current = draftRef.current
+      if (current == null) return
+      const next = updater(current)
+      draftRef.current = next
+      draftStateRef.current.update(next, { immediate: opts?.immediate })
+      recordHistory(next, opts?.label, Boolean(opts?.immediate))
     },
-    [draftState, recordHistory],
+    [recordHistory],
   )
 
-  const restoreHistoryEntry = useCallback(
-    (entry: DraftHistoryEntry<T>) => {
-      draftState.update(structuredClone(entry.snapshot), { immediate: true })
-    },
-    [draftState],
-  )
+  const restoreHistoryEntry = useCallback((entry: DraftHistoryEntry<T>) => {
+    const cloned = structuredClone(entry.snapshot)
+    draftRef.current = cloned
+    draftStateRef.current.update(cloned, { immediate: true })
+  }, [])
 
-  const syncSaved = useCallback(
-    (saved: T, _savedId?: string) => {
-      const cloned = structuredClone(saved)
-      draftState.markSaved(cloned)
-      setHistoryEntries([])
-      onSyncRef.current?.(cloned)
-    },
-    [draftState],
-  )
+  const syncSaved = useCallback((saved: T, _savedId?: string) => {
+    const cloned = structuredClone(saved)
+    draftRef.current = cloned
+    draftStateRef.current.markSaved(cloned)
+    setHistoryEntries([])
+    onSyncRef.current?.(cloned)
+  }, [])
 
   const reloadDisk = useCallback(() => {
-    draftState.reloadSource()
+    draftStateRef.current.reloadSource()
     setHistoryEntries([])
     if (sourceSpec) {
-      onSyncRef.current?.(structuredClone(sourceSpec))
+      const cloned = structuredClone(sourceSpec)
+      draftRef.current = cloned
+      onSyncRef.current?.(cloned)
+    } else {
+      draftRef.current = null
     }
-  }, [draftState, sourceSpec])
+  }, [sourceSpec])
 
   useEffect(() => {
     if (!enableShortcuts) return
@@ -158,17 +162,18 @@ export function useStudioDraft<T>({
       const mod = event.metaKey || event.ctrlKey
       if (!mod) return
       const key = event.key.toLowerCase()
-      if (key === 'z' && !event.shiftKey && draftState.canUndo) {
+      const current = draftStateRef.current
+      if (key === 'z' && !event.shiftKey && current.canUndo) {
         event.preventDefault()
-        draftState.undo()
-      } else if (((key === 'z' && event.shiftKey) || key === 'y') && draftState.canRedo) {
+        current.undo()
+      } else if (((key === 'z' && event.shiftKey) || key === 'y') && current.canRedo) {
         event.preventDefault()
-        draftState.redo()
+        current.redo()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [enableShortcuts, draftState])
+  }, [enableShortcuts])
 
   return {
     draftSpec: draftState.draft,

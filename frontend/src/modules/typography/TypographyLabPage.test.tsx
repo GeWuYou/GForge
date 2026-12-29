@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import * as apiClient from '@/api/client'
 import { TypographyLabPage } from './TypographyLabPage'
@@ -67,7 +67,10 @@ describe('TypographyLabPage', () => {
         boxBudgetLines: 2,
         targetCharsets: ['ascii'],
         availableGlyphs: 'Start Game',
-        locales: [{ locale: 'en', label: 'English', strings: { 'hud.start': 'Start Game' } }],
+        locales: [
+          { locale: 'en', label: 'English', strings: { 'hud.start': 'Start Game' } },
+          { locale: 'de', label: 'Deutsch', strings: { 'hud.start': 'Spiel starten' } },
+        ],
       },
       audit: {
         typographyId: 'hud-font',
@@ -135,5 +138,27 @@ describe('TypographyLabPage', () => {
       expect(screen.getByTestId('typography-overflow-stage')).toBeInTheDocument()
     })
     expect(screen.getByText('TYP001')).toBeInTheDocument()
+
+    // Edit English string, switch locale to German and back -> unsaved English edit must survive!
+    const enInput = screen.getByLabelText('en hud.start') as HTMLInputElement
+    fireEvent.change(enInput, { target: { value: 'Play Now' } })
+    expect(enInput.value).toBe('Play Now')
+
+    const localeSelect = screen.getByLabelText('Active Locale')
+    fireEvent.click(localeSelect)
+    fireEvent.click(screen.getByRole('option', { name: /Deutsch/i }))
+
+    const deInput = screen.getByLabelText('de hud.start') as HTMLInputElement
+    expect(deInput.value).toBe('Spiel starten')
+
+    fireEvent.click(screen.getByLabelText('Active Locale'))
+    fireEvent.click(screen.getByRole('option', { name: /English/i }))
+
+    const enInputAfter = screen.getByLabelText('en hud.start') as HTMLInputElement
+    expect(enInputAfter.value).toBe('Play Now')
+
+    // LabDraftToolbar Undo restores original string.
+    fireEvent.click(screen.getByRole('button', { name: /Undo/i }))
+    expect((screen.getByLabelText('en hud.start') as HTMLInputElement).value).toBe('Start Game')
   })
 })

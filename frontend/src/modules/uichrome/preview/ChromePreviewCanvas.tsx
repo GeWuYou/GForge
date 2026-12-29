@@ -118,8 +118,9 @@ export function ChromePreviewCanvas({
   const buttonBake = findBake(buttonState) ?? activeBake
 
   const backdropStyle = getMediaBackdropStyle(backdrop, backdropPresets)
-  const textColor = backdrop === 'light' ? '#111827' : '#F3F6FC'
-  const mutedTextColor = backdrop === 'light' ? '#4B5563' : '#CBD5E1'
+  const isLightBackdrop = backdrop === 'light' || backdrop === 'white'
+  const textColor = isLightBackdrop ? '#111827' : '#F3F6FC'
+  const mutedTextColor = isLightBackdrop ? '#4B5563' : '#CBD5E1'
 
   const startMarginDrag = (
     e: React.PointerEvent<HTMLDivElement>,

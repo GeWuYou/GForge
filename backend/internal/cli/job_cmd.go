@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -113,22 +114,33 @@ func (rt *Runtime) runJobGet(ctx context.Context, args []string) error {
 func (rt *Runtime) runJobSubmit(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("job run", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	kindFlag := fs.String("kind", "", "job kind: audio_render|ui_bake|trailer_probe|trailer_contact_sheet|plugin_exec")
+	kindFlag := fs.String("kind", "", "job kind: audio_render|ui_bake|trailer_probe|trailer_contact_sheet|plugin_exec|aseprite_export|resvg_rasterize|godot_headless|blender_render")
 	targetFlag := fs.String("target", "", "optional target asset or plugin ID")
 	timeoutFlag := fs.Int("timeout", 0, "optional job timeout in seconds")
 	paramsFlag := fs.String("params", "", "optional JSON object of job parameters")
-	waitFlag := fs.Bool("wait", false, "wait until the job reaches a terminal state")
+	waitFlag := fs.Bool("wait", false, "wait until the job reaches a terminal state (always enabled locally without --server)")
 	pos, err := splitFlagsAndPositionals(fs, args)
 	if err != nil {
 		return err
 	}
+	waitExplicit := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "wait" {
+			waitExplicit = true
+		}
+	})
 	kind := strings.TrimSpace(*kindFlag)
 	if kind == "" && len(pos) > 0 {
 		kind = strings.TrimSpace(pos[0])
 	}
 	if kind == "" {
-		return errors.New("job run requires --kind <audio_render|ui_bake|trailer_probe|trailer_contact_sheet|plugin_exec>")
+		return errors.New("job run requires --kind <audio_render|ui_bake|trailer_probe|trailer_contact_sheet|plugin_exec|aseprite_export|resvg_rasterize|godot_headless|blender_render>")
 	}
+	if rt.Remote == nil && waitExplicit && !*waitFlag {
+		return errors.New("local 'gforge job run' without --server cannot detach with --wait=false; pass --server <url> to submit to a running daemon or omit --wait=false")
+	}
+	shouldWait := *waitFlag || rt.Remote == nil
+
 	var params map[string]any
 	if strings.TrimSpace(*paramsFlag) != "" {
 		if err := json.Unmarshal([]byte(*paramsFlag), &params); err != nil {
@@ -155,7 +167,7 @@ func (rt *Runtime) runJobSubmit(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	if *waitFlag {
+	if shouldWait {
 		job, err = rt.waitForJob(ctx, job.ID, 150*time.Millisecond, false)
 		if err != nil {
 			return err

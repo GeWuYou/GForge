@@ -143,51 +143,118 @@ func addZipEntry(zw *zip.Writer, name string, data []byte, checksums map[string]
 }
 
 func readReviewPackZip(rawZip []byte) (ReviewPackBundle, map[string][]byte, error) {
-	zr, err := zip.NewReader(bytes.NewReader(rawZip), int64(len(rawZip)))
+	entries, actualHashes, err := readPackZipEntries(rawZip)
 	if err != nil {
-		return ReviewPackBundle{}, nil, domain.InvalidInputError("invalid .gforge-pack.zip archive: "+err.Error(), nil)
+		return ReviewPackBundle{}, nil, err
 	}
-	var bundle ReviewPackBundle
-	hasBundle := false
-	blobs := make(map[string][]byte)
-	var totalRead int64
-
-	for _, f := range zr.File {
-		name := filepath.ToSlash(filepath.Clean(f.Name))
-		if strings.HasPrefix(name, "/") || strings.Contains(name, "..") {
-			return ReviewPackBundle{}, nil, domain.InvalidInputError("unsafe path in review pack archive: "+f.Name, nil)
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return ReviewPackBundle{}, nil, err
-		}
-		data, rErr := io.ReadAll(io.LimitReader(rc, maxPackEntryBytes+1))
-		_ = rc.Close()
-		if rErr != nil {
-			return ReviewPackBundle{}, nil, rErr
-		}
-		if int64(len(data)) > maxPackEntryBytes {
-			return ReviewPackBundle{}, nil, domain.InvalidInputError("pack entry exceeds size limit: "+name, nil)
-		}
-		totalRead += int64(len(data))
-		if totalRead > maxPackTotalBytes {
-			return ReviewPackBundle{}, nil, domain.InvalidInputError("pack total uncompressed size exceeds limit", nil)
-		}
-		switch {
-		case name == "reviews_bundle.json":
-			if err := json.Unmarshal(data, &bundle); err != nil {
-				return ReviewPackBundle{}, nil, domain.InvalidInputError("invalid reviews_bundle.json: "+err.Error(), nil)
-			}
-			hasBundle = true
-		case strings.HasPrefix(name, "blobs/") && !strings.HasSuffix(name, ".meta.json"):
-			sha := strings.TrimPrefix(name, "blobs/")
-			if len(sha) == 64 {
-				blobs[sha] = data
-			}
-		}
+	if err := verifyPackManifest(entries, actualHashes); err != nil {
+		return ReviewPackBundle{}, nil, err
 	}
+	bundleRaw, hasBundle := entries["reviews_bundle.json"]
 	if !hasBundle {
 		return ReviewPackBundle{}, nil, domain.InvalidInputError("review pack missing reviews_bundle.json", nil)
 	}
+	var bundle ReviewPackBundle
+	if err := json.Unmarshal(bundleRaw, &bundle); err != nil {
+		return ReviewPackBundle{}, nil, domain.InvalidInputError("invalid reviews_bundle.json: "+err.Error(), nil)
+	}
+	blobs, err := extractVerifiedPackBlobs(entries, actualHashes)
+	if err != nil {
+		return ReviewPackBundle{}, nil, err
+	}
 	return bundle, blobs, nil
+}
+
+func readPackZipEntries(rawZip []byte) (map[string][]byte, map[string]string, error) {
+	zr, err := zip.NewReader(bytes.NewReader(rawZip), int64(len(rawZip)))
+	if err != nil {
+		return nil, nil, domain.InvalidInputError("invalid .gforge-pack.zip archive: "+err.Error(), nil)
+	}
+	entries := make(map[string][]byte, len(zr.File))
+	actualHashes := make(map[string]string, len(zr.File))
+	var totalRead int64
+	for _, f := range zr.File {
+		name := filepath.ToSlash(filepath.Clean(f.Name))
+		if strings.HasPrefix(name, "/") || strings.Contains(name, "..") {
+			return nil, nil, domain.InvalidInputError("unsafe path in review pack archive: "+f.Name, nil)
+		}
+		if _, dup := entries[name]; dup {
+			return nil, nil, domain.InvalidInputError("duplicate entry in review pack archive: "+name, nil)
+		}
+		data, rErr := readBoundedZipFile(f, maxPackEntryBytes)
+		if rErr != nil {
+			return nil, nil, rErr
+		}
+		totalRead += int64(len(data))
+		if totalRead > maxPackTotalBytes {
+			return nil, nil, domain.InvalidInputError("pack total uncompressed size exceeds limit", nil)
+		}
+		entries[name] = data
+		sum := sha256.Sum256(data)
+		actualHashes[name] = hex.EncodeToString(sum[:])
+	}
+	return entries, actualHashes, nil
+}
+
+func readBoundedZipFile(f *zip.File, maxBytes int64) ([]byte, error) {
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	data, rErr := io.ReadAll(io.LimitReader(rc, maxBytes+1))
+	_ = rc.Close()
+	if rErr != nil {
+		return nil, rErr
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, domain.InvalidInputError("pack entry exceeds size limit: "+f.Name, nil)
+	}
+	return data, nil
+}
+
+func verifyPackManifest(entries map[string][]byte, actualHashes map[string]string) error {
+	manifestRaw, hasManifest := entries["pack_manifest.json"]
+	if !hasManifest {
+		return domain.InvalidInputError("review pack missing pack_manifest.json", nil)
+	}
+	var manifest ReviewPackManifest
+	if err := json.Unmarshal(manifestRaw, &manifest); err != nil {
+		return domain.InvalidInputError("invalid pack_manifest.json: "+err.Error(), nil)
+	}
+	if len(manifest.Checksums) == 0 {
+		return domain.InvalidInputError("review pack manifest contains no checksums", nil)
+	}
+	for name, expectedSHA := range manifest.Checksums {
+		actualSHA, exists := actualHashes[name]
+		if !exists {
+			return domain.InvalidInputError("review pack missing manifest entry: "+name, nil)
+		}
+		if !strings.EqualFold(actualSHA, strings.TrimSpace(expectedSHA)) {
+			return domain.InvalidInputError("review pack checksum mismatch for "+name, nil)
+		}
+	}
+	for name := range entries {
+		if name == "pack_manifest.json" {
+			continue
+		}
+		if _, covered := manifest.Checksums[name]; !covered {
+			return domain.InvalidInputError("review pack contains unverified entry: "+name, nil)
+		}
+	}
+	return nil
+}
+
+func extractVerifiedPackBlobs(entries map[string][]byte, actualHashes map[string]string) (map[string][]byte, error) {
+	blobs := make(map[string][]byte)
+	for name, data := range entries {
+		if !strings.HasPrefix(name, "blobs/") || strings.HasSuffix(name, ".meta.json") {
+			continue
+		}
+		sha := strings.TrimPrefix(name, "blobs/")
+		if len(sha) != 64 || !strings.EqualFold(actualHashes[name], sha) {
+			return nil, domain.InvalidInputError("review pack blob hash mismatch for "+name, nil)
+		}
+		blobs[strings.ToLower(sha)] = data
+	}
+	return blobs, nil
 }

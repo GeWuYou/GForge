@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import {
   AppScrollArea,
   AppSkeletonSection,
@@ -11,7 +11,15 @@ import {
   Tooltip,
   useMediaQuery,
 } from '@gewuyou/gkit-ui'
-import { ChevronDown, ChevronRight, List, Maximize2, Minimize2 } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  List,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
+  PanelRight,
+} from 'lucide-react'
 import { useAppStore } from '@/app/store'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent } from '@/components/AppCard'
@@ -87,11 +95,34 @@ export function StudioLabShell({
   const zenMode = useAppStore((s) => s.zenMode)
   const setZenMode = useAppStore((s) => s.setZenMode)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [leftOpen, setLeftOpen] = useState(is2xl)
+  const [rightOpen, setRightOpen] = useState(true)
+  const prevIs2xlRef = useRef(is2xl)
   const mobileSidebarLabel = compactTabs?.[0]?.label ?? title
+
+  useEffect(() => {
+    if (prevIs2xlRef.current !== is2xl) {
+      prevIs2xlRef.current = is2xl
+      setLeftOpen(is2xl)
+    }
+  }, [is2xl])
 
   const topBar = (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2.5 sm:px-5">
       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        {!isEmpty && isLg ? (
+          <Tooltip content={t.p1.toggleLeftRail} side="bottom">
+            <AppButton
+              size="iconSm"
+              variant={leftOpen ? 'secondary' : 'ghost'}
+              onClick={() => setLeftOpen((prev) => !prev)}
+              aria-pressed={leftOpen}
+              aria-label={t.p1.toggleLeftRail}
+            >
+              <PanelLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            </AppButton>
+          </Tooltip>
+        ) : null}
         <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]">
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
@@ -103,22 +134,35 @@ export function StudioLabShell({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {headerActions}
         {!isEmpty && isLg ? (
-          <Tooltip content={t.p1.zenModeHint} side="bottom">
-            <AppButton
-              size="sm"
-              variant={zenMode ? 'primary' : 'ghost'}
-              onClick={() => setZenMode(!zenMode)}
-              aria-pressed={zenMode}
-              aria-label={t.p1.zenMode}
-            >
-              {zenMode ? (
-                <Minimize2 className="h-3.5 w-3.5" />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden xl:inline">{t.p1.zenMode}</span>
-            </AppButton>
-          </Tooltip>
+          <>
+            <Tooltip content={t.p1.zenModeHint} side="bottom">
+              <AppButton
+                size="sm"
+                variant={zenMode ? 'primary' : 'ghost'}
+                onClick={() => setZenMode(!zenMode)}
+                aria-pressed={zenMode}
+                aria-label={t.p1.zenMode}
+              >
+                {zenMode ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden xl:inline">{t.p1.zenMode}</span>
+              </AppButton>
+            </Tooltip>
+            <Tooltip content={t.p1.toggleRightRail} side="bottom">
+              <AppButton
+                size="iconSm"
+                variant={rightOpen ? 'secondary' : 'ghost'}
+                onClick={() => setRightOpen((prev) => !prev)}
+                aria-pressed={rightOpen}
+                aria-label={t.p1.toggleRightRail}
+              >
+                <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </AppButton>
+            </Tooltip>
+          </>
         ) : null}
       </div>
     </div>
@@ -278,8 +322,10 @@ export function StudioLabShell({
       defaultRightSize={320}
       minRightSize={260}
       maxRightSize={440}
-      defaultLeftOpen={is2xl}
-      defaultRightOpen
+      leftOpen={leftOpen}
+      onLeftOpenChange={setLeftOpen}
+      rightOpen={rightOpen}
+      onRightOpenChange={setRightOpen}
       leftRail={
         <AppScrollArea className="h-full min-w-0 bg-[var(--app-surface)]">
           <div className="min-w-0 p-3.5">{sidebar}</div>

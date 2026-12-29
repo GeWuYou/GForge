@@ -12,6 +12,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
 // Chroma key color identifiers.
@@ -396,8 +398,11 @@ func EncodePNG(img image.Image) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// DecodePNG decodes PNG bytes into a zero-origin *image.NRGBA.
+// DecodePNG decodes PNG bytes into a zero-origin *image.NRGBA after checking pixel dimension bounds.
 func DecodePNG(raw []byte) (*image.NRGBA, error) {
+	if _, err := domain.ValidatePNGConfigBytes(raw); err != nil {
+		return nil, err
+	}
 	img, err := png.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return nil, fmt.Errorf("decode png: %w", err)

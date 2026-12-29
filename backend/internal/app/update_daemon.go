@@ -297,6 +297,11 @@ func (a *App) handlePostUpdateRestart(ctx context.Context, res *selfupdate.Resul
 			Host:           prevState.Host,
 			Port:           prevState.Port,
 			Paths:          a.paths,
+			Security: daemon.SecurityOptions{
+				Mode:           prevState.SecurityMode,
+				AllowedOrigins: prevState.AllowedOrigins,
+				BearerToken:    strings.TrimSpace(os.Getenv("GFORGE_BEARER_TOKEN")),
+			},
 		}); err == nil {
 			res.RestartScheduled = true
 		}

@@ -276,16 +276,22 @@ func renderGodotWAVImport(resPrefix, filename string, loop bool) []byte {
 	if prefix == "" {
 		prefix = DefaultResPrefix
 	}
-	loopMode := 0
+	// Godot 4 ResourceImporterWAV edit/loop_mode: 0=Detect, 1=Disabled, 2=Forward.
+	loopMode := 1
 	if loop {
-		loopMode = 1
+		loopMode = 2
 	}
+	sourcePath := escapeGodotImportString(prefix + "/" + filename)
 	var sb strings.Builder
 	sb.WriteString("[remap]\n\nimporter=\"wav\"\ntype=\"AudioStreamWAV\"\n\n[deps]\n\n")
-	fmt.Fprintf(&sb, "source_file=\"%s/%s\"\n\n", prefix, filename)
+	fmt.Fprintf(&sb, "source_file=\"%s\"\n\n", sourcePath)
 	sb.WriteString("[params]\n\nforce/8_bit=false\nforce/mono=false\nforce/max_rate=false\n")
 	fmt.Fprintf(&sb, "edit/trim=false\nedit/normalize=false\nedit/loop_mode=%d\ncompress/mode=0\n", loopMode)
 	return []byte(sb.String())
+}
+
+func escapeGodotImportString(raw string) string {
+	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`).Replace(raw)
 }
 
 func newAudioEngineArtifact(target, relPath string, data []byte) EngineExportArtifact {

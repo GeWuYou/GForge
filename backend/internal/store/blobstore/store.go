@@ -151,14 +151,10 @@ func Open(opts OpenOptions) (BlobStore, error) {
 		}
 		return NewS3Store(cfg)
 	case strings.HasPrefix(rawURI, "http://") || strings.HasPrefix(rawURI, "https://"):
-		client := opts.HTTPClient
-		if client == nil {
-			client = &http.Client{Timeout: 30 * time.Second}
-		}
 		return &HTTPStore{
 			uri:    strings.TrimRight(rawURI, "/"),
 			token:  strings.TrimSpace(opts.BearerToken),
-			client: client,
+			client: wrapHTTPClientForRedirects(opts.HTTPClient),
 		}, nil
 	default:
 		return &DirStore{uri: "dir://" + filepath.ToSlash(rawURI), rootDir: filepath.Clean(rawURI)}, nil
@@ -406,6 +402,26 @@ func (s *DirStore) ListBlobs(ctx context.Context) ([]BlobMeta, error) {
 		}
 	}
 	return out, nil
+}
+
+// BlobModTime returns the newest filesystem modification time of a stored blob or its metadata sidecar.
+func (s *DirStore) BlobModTime(shaHex string) (time.Time, bool) {
+	clean, ok := normalizeSHA(shaHex)
+	if !ok {
+		return time.Time{}, false
+	}
+	blobPath, metaPath := s.pathsFor(clean)
+	var newest time.Time
+	found := false
+	for _, p := range []string{blobPath, metaPath} {
+		if info, err := os.Stat(p); err == nil {
+			found = true
+			if mt := info.ModTime().UTC(); mt.After(newest) {
+				newest = mt
+			}
+		}
+	}
+	return newest, found
 }
 
 // Delete removes both the blob payload and sidecar metadata for shaHex if present.

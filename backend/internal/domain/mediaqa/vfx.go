@@ -101,6 +101,11 @@ func AuditVfxManifest(manifest VfxPreviewManifest, images map[string][]byte) (Vf
 			appendSpecimenReport(&report, sr)
 			continue
 		}
+		if _, cfgErr := domain.ValidatePNGConfigBytes(raw); cfgErr != nil {
+			sr := failedDecodeSpecimen(spec, fmt.Sprintf("Rejected oversized or invalid PNG for specimen %q: %v", spec.Key, cfgErr))
+			appendSpecimenReport(&report, sr)
+			continue
+		}
 		img, err := png.Decode(bytes.NewReader(raw))
 		if err != nil {
 			sr := failedDecodeSpecimen(spec, fmt.Sprintf("Failed to decode PNG for specimen %q: %v", spec.Key, err))

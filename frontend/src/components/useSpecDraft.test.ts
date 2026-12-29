@@ -1,5 +1,7 @@
+import { createElement, StrictMode, type ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useTabStore } from '@/app/tabStore'
 import { useSpecDraft } from './useSpecDraft'
 
 interface SampleSpec {
@@ -90,5 +92,56 @@ describe('useSpecDraft', () => {
     rerender({ workspaceSlug: 'ws-b', specId: 'shared-id', sourceSpec: wsBSpec })
     expect(result.current.draftSpec?.name).toBe('WS B Spec')
     expect(result.current.hasConflict).toBe(false)
+  })
+
+  it('records history cleanly under StrictMode, keeps keydown listener stable, and scopes dirty state to tabPath', () => {
+    useTabStore.getState().resetTabs()
+    useTabStore.getState().openTab({ path: '/w/ws-a/tilesets/t1', title: 'T1' })
+    useTabStore.getState().openTab({ path: '/w/ws-a/tilesets/t2', title: 'T2' })
+
+    const addSpy = vi.spyOn(window, 'addEventListener')
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(StrictMode, null, children)
+
+    const { result } = renderHook(
+      () =>
+        useSpecDraft({
+          workspaceSlug: 'ws-a',
+          specId: 't1',
+          tabPath: '/w/ws-a/tilesets/t1',
+          sourceSpec: { id: 't1', name: 'Start' },
+        }),
+      { wrapper },
+    )
+
+    const initialKeydownAdds = addSpy.mock.calls.filter(([ev]) => ev === 'keydown').length
+
+    act(() => {
+      result.current.mutateSpec((prev) => ({ ...prev, name: 'Step 1' }), {
+        label: 'Rename 1',
+        immediate: true,
+      })
+    })
+    act(() => {
+      result.current.mutateSpec((prev) => ({ ...prev, name: 'Step 2' }), {
+        label: 'Rename 2',
+        immediate: true,
+      })
+    })
+
+    expect(result.current.historyEntries).toHaveLength(2)
+    expect(result.current.historyEntries[0]?.label).toBe('Rename 2')
+    expect(result.current.historyEntries[1]?.label).toBe('Rename 1')
+
+    // Keydown listener must not re-attach on draft mutations.
+    const afterKeydownAdds = addSpy.mock.calls.filter(([ev]) => ev === 'keydown').length
+    expect(afterKeydownAdds).toBe(initialKeydownAdds)
+
+    // Only the tab matching tabPath is marked dirty (not the currently focused T2 tab).
+    const tabs = useTabStore.getState().tabs
+    expect(tabs.find((tab) => tab.path === '/w/ws-a/tilesets/t1')?.dirty).toBe(true)
+    expect(tabs.find((tab) => tab.path === '/w/ws-a/tilesets/t2')?.dirty).toBe(false)
+
+    addSpy.mockRestore()
   })
 })

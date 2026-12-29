@@ -6,6 +6,8 @@ package app
 import (
 	"context"
 	"fmt"
+	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/domain/portrait"
@@ -64,9 +66,19 @@ func (a *App) ExportSprite(ctx context.Context, slugOrPath, id string, in Export
 	if len(targets) == 0 {
 		targets = []string{sprite.TargetGodot}
 	}
+	outBase := strings.TrimSpace(in.OutDir)
+	if outBase == "" {
+		if cfg, cfgErr := workspace.LoadConfig(ws.Path); cfgErr == nil && strings.TrimSpace(cfg.Paths.Exports) != "" {
+			outBase = filepath.Join(cfg.Paths.Exports, "sprites")
+		} else {
+			outBase = filepath.Join("exports", "gforge", "sprites")
+		}
+	}
+	wsRelTexPath := path.Join(filepath.ToSlash(outBase), id, id+".png")
 	arts, err := sprite.CompileExports(id, pngBytes, meta, targets, sprite.ExportOptions{
-		GodotResPrefix: in.GodotResPrefix,
-		TextureFile:    id + ".png",
+		GodotResPrefix:   in.GodotResPrefix,
+		TextureFile:      id + ".png",
+		WorkspaceRelPath: wsRelTexPath,
 	})
 	if err != nil {
 		return ExportSpriteResult{}, err

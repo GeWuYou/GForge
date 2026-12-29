@@ -398,7 +398,7 @@ func (a *App) syncAnnotationToReviewStore(
 	dom, tid, reviewStoreURI string,
 	mutate func([]reviewstore.ReviewAnnotation) []reviewstore.ReviewAnnotation,
 ) {
-	rs, _, err := a.OpenReviewStore(ws.Slug, ws.Path, reviewStoreURI)
+	rs, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, reviewStoreURI)
 	if err != nil {
 		return
 	}

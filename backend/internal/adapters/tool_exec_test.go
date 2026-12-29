@@ -10,9 +10,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // TestHelperProcess acts as a portable fake external binary for cross-platform unit tests.
@@ -36,6 +38,30 @@ func TestHelperProcess(_ *testing.T) {
 	case "fail":
 		_, _ = fmt.Fprintln(os.Stderr, "fake tool fatal error")
 		os.Exit(7)
+	case "env":
+		for _, kv := range os.Environ() {
+			_, _ = fmt.Fprintln(os.Stdout, kv)
+		}
+		os.Exit(0)
+	case "grandchild-sleep":
+		time.Sleep(30 * time.Second)
+		os.Exit(0)
+	case "spawn-grandchild":
+		pidFile := os.Getenv("GFORGE_GRANDCHILD_PID_FILE")
+		child := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$") //nolint:gosec,noctx // test helper spawns sibling test helper
+		child.Env = append(os.Environ(), "GO_WANT_HELPER_PROCESS=1", "GFORGE_FAKE_MODE=grandchild-sleep")
+		child.Stdout = os.Stdout
+		child.Stderr = os.Stderr
+		if err := child.Start(); err != nil {
+			_, _ = fmt.Fprintln(os.Stderr, err.Error())
+			os.Exit(2)
+		}
+		if pidFile != "" {
+			_ = os.WriteFile(pidFile, []byte(strconv.Itoa(child.Process.Pid)), 0o600)
+		}
+		_, _ = fmt.Fprintf(os.Stdout, "spawned=%d\n", child.Process.Pid)
+		time.Sleep(30 * time.Second)
+		os.Exit(0)
 	default:
 		_, _ = fmt.Fprintf(os.Stdout, "fake-ok args=%s\n", strings.Join(toolArgs, "|"))
 		_, _ = fmt.Fprintln(os.Stderr, "fake-progress 50%")
@@ -175,5 +201,59 @@ func TestPlanAndApplyDoctorFixes(t *testing.T) {
 		if err != nil || !info.IsDir() {
 			t.Fatalf("expected directory %s to be created: %v", rel, err)
 		}
+	}
+}
+
+func TestToolExecSecurityValidationScrubEnvAndGrandchildCleanup(t *testing.T) {
+	// 1. Leading '-' flag injection & unallowed ExtraArgs must be rejected before spawning.
+	if _, err := RunGodotHeadless(context.Background(), GodotHeadlessOptions{
+		ProjectPath: t.TempDir(),
+		Mode:        "script",
+		ScriptPath:  "-evil.gd",
+	}, nil); err == nil {
+		t.Fatal("expected leading '-' scriptPath to be rejected")
+	}
+	if _, err := RunGodotHeadless(context.Background(), GodotHeadlessOptions{
+		ProjectPath: t.TempDir(),
+		Mode:        "import",
+		ExtraArgs:   []string{"--script", "/tmp/evil.gd"},
+	}, nil); err == nil {
+		t.Fatal("expected unallowed godot extraArgs to be rejected")
+	}
+	if _, err := RunBlenderBackground(context.Background(), BlenderOptions{
+		BlendFile: "-evil.blend",
+	}, nil); err == nil {
+		t.Fatal("expected leading '-' blendFile to be rejected")
+	}
+	if _, err := RunBlenderBackground(context.Background(), BlenderOptions{
+		BlendFile: "scene.blend",
+		ExtraArgs: []string{"--python-expr", "import os"},
+	}, nil); err == nil {
+		t.Fatal("expected unallowed blender extraArgs to be rejected")
+	}
+
+	// 2. Scrubbed subprocess environment strips secret credentials.
+	t.Setenv("GFORGE_BEARER_TOKEN", "super-secret-bearer")
+	t.Setenv("GITHUB_TOKEN", "ghp_secret123")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "aws-secret-key")
+	t.Setenv("GFORGE_SAFE_TEST_MARKER", "visible-value")
+
+	restoreEnv := SetToolExecHookForTest(fakeCommandHook("env"))
+	res, err := RunGodotHeadless(context.Background(), GodotHeadlessOptions{
+		ProjectPath: t.TempDir(),
+		Mode:        "import",
+		ExtraArgs:   []string{"--quiet"},
+	}, nil)
+	restoreEnv()
+	if err != nil {
+		t.Fatalf("RunGodotHeadless env probe: %v", err)
+	}
+	for _, secret := range []string{"GFORGE_BEARER_TOKEN=", "GITHUB_TOKEN=", "AWS_SECRET_ACCESS_KEY=", "super-secret-bearer"} {
+		if strings.Contains(res.Stdout, secret) {
+			t.Fatalf("secret leaked to tool subprocess env: found %q", secret)
+		}
+	}
+	if !strings.Contains(res.Stdout, "GFORGE_SAFE_TEST_MARKER=visible-value") {
+		t.Fatalf("expected benign env var to survive scrubbing")
 	}
 }

@@ -32,8 +32,9 @@ type ExportArtifact struct {
 
 // ExportOptions configures engine-relative resource paths for sprite exports.
 type ExportOptions struct {
-	GodotResPrefix string
-	TextureFile    string
+	GodotResPrefix   string
+	TextureFile      string
+	WorkspaceRelPath string
 }
 
 // CompileExports compiles Godot SpriteFrames (.tres), Unity .meta, and TexturePacker JSON hash atlas
@@ -63,7 +64,7 @@ func CompileExports(spriteID string, pngBytes []byte, meta SheetMeta, targets []
 		case TargetGodot:
 			out = append(out, compileGodotSpriteFrames(spriteID, texFile, meta, opts.GodotResPrefix))
 		case TargetUnity:
-			out = append(out, compileUnitySpriteMeta(spriteID, texFile, meta)...)
+			out = append(out, compileUnitySpriteMeta(spriteID, texFile, opts.WorkspaceRelPath, meta)...)
 		case TargetTexturePacker:
 			art, err := compileTexturePackerAtlas(spriteID, texFile, meta)
 			if err != nil {
@@ -146,12 +147,12 @@ func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefi
 
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "[gd_resource type=\"SpriteFrames\" load_steps=%d format=3]\n\n", totalFrames+2)
-	fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"%s\" id=\"1_sheet\"]\n\n", resPath)
+	fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"%s\" id=\"1_sheet\"]\n\n", escapeSpriteGodotString(resPath))
 
 	for _, a := range anims {
 		for f := 0; f < a.frames; f++ {
 			subID := fmt.Sprintf("AtlasTexture_%s_%d", a.name, f)
-			fmt.Fprintf(&sb, "[sub_resource type=\"AtlasTexture\" id=\"%s\"]\n", subID)
+			fmt.Fprintf(&sb, "[sub_resource type=\"AtlasTexture\" id=\"%s\"]\n", escapeSpriteGodotString(subID))
 			sb.WriteString("atlas = ExtResource(\"1_sheet\")\n")
 			fmt.Fprintf(&sb, "region = Rect2(%d, %d, %d, %d)\n\n",
 				f*meta.CellWidth, a.row*meta.CellHeight, meta.CellWidth, meta.CellHeight)
@@ -168,10 +169,10 @@ func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefi
 			if f > 0 {
 				sb.WriteString(", ")
 			}
-			fmt.Fprintf(&sb, "{\"duration\": 1.0, \"texture\": SubResource(\"AtlasTexture_%s_%d\")}", a.name, f)
+			fmt.Fprintf(&sb, "{\"duration\": 1.0, \"texture\": SubResource(\"AtlasTexture_%s_%d\")}", escapeSpriteGodotString(a.name), f)
 		}
 		loop := a.name != "death" && a.name != "attack"
-		fmt.Fprintf(&sb, "],\n\"loop\": %t,\n\"name\": &\"%s\",\n\"speed\": %.2f\n}", loop, a.name, fps)
+		fmt.Fprintf(&sb, "],\n\"loop\": %t,\n\"name\": &\"%s\",\n\"speed\": %.2f\n}", loop, escapeSpriteGodotString(a.name), fps)
 	}
 	sb.WriteString("]\n")
 
@@ -179,7 +180,11 @@ func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefi
 	return newSpriteArtifact(TargetGodot, rel, []byte(sb.String()))
 }
 
-func compileUnitySpriteMeta(spriteID, texFile string, meta SheetMeta) []ExportArtifact {
+func escapeSpriteGodotString(raw string) string {
+	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`).Replace(raw)
+}
+
+func compileUnitySpriteMeta(spriteID, texFile, workspaceRelPath string, meta SheetMeta) []ExportArtifact {
 	anims := orderedAnimRows(meta)
 	sheetH := meta.Rows * meta.CellHeight
 	pivotX := meta.AnchorXRatio
@@ -190,13 +195,18 @@ func compileUnitySpriteMeta(spriteID, texFile string, meta SheetMeta) []ExportAr
 	if meta.AnchorMode == AnchorModeCenter {
 		pivotY = 0.5
 	}
-	guidBytes := sha256.Sum256([]byte("gforge-unity-sprite:" + spriteID))
+	guidPath := strings.TrimLeft(path.Clean(strings.ReplaceAll(strings.TrimSpace(workspaceRelPath), "\\", "/")), "/")
+	if guidPath == "" || guidPath == "." {
+		guidPath = path.Join(spriteID, texFile)
+	}
+	guidBytes := sha256.Sum256([]byte("gforge-unity-sprite:" + guidPath))
 	guid := hex.EncodeToString(guidBytes[:16])
 
 	var sb strings.Builder
 	sb.WriteString("fileFormatVersion: 2\n")
 	fmt.Fprintf(&sb, "guid: %s\n", guid)
 	sb.WriteString("TextureImporter:\n")
+	sb.WriteString("  textureType: 8\n")
 	sb.WriteString("  spriteMode: 2\n")
 	sb.WriteString("  spritePixelsToUnits: 100\n")
 	sb.WriteString("  filterMode: 0\n")

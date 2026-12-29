@@ -95,7 +95,9 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 
 	if err := daemon.SaveState(paths.StateFile, daemon.State{
 		PID: os.Getpid(), Host: host, Port: actualPort, URL: baseURL,
-		Version: build.Version, DataDir: paths.DataDir, StateDir: paths.StateDir, StartedAt: build.StartedAt,
+		Version: build.Version, DataDir: paths.DataDir, StateDir: paths.StateDir,
+		SecurityMode: string(secPolicy.Mode), AllowedOrigins: append([]string(nil), secPolicy.AllowedOrigins...),
+		StartedAt: build.StartedAt,
 	}); err != nil {
 		_ = watcher.Close()
 		broker.Close()
@@ -128,7 +130,7 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 		return serveErr
 	}
 
-	return shutdownDaemonServer(srv, watcher, broker, errCh, restarting, exePath, host, actualPort, paths)
+	return shutdownDaemonServer(srv, watcher, broker, errCh, restarting, exePath, host, actualPort, paths, secPolicy)
 }
 
 func buildDaemonHTTPServer(
@@ -223,10 +225,16 @@ func shutdownDaemonServer(
 	host string,
 	actualPort int,
 	paths daemon.Paths,
+	secPolicy router.SecurityPolicy,
 ) error {
 	var handoffErr error
 	if restarting && !daemon.IsManagedBySystemdProcess() {
-		if err := daemon.SpawnRestartHandoff(exePath, host, actualPort, paths, os.Getpid()); err != nil {
+		secOpts := daemon.SecurityOptions{
+			Mode:           string(secPolicy.Mode),
+			BearerToken:    secPolicy.BearerToken,
+			AllowedOrigins: append([]string(nil), secPolicy.AllowedOrigins...),
+		}
+		if err := daemon.SpawnRestartHandoff(exePath, host, actualPort, paths, os.Getpid(), secOpts); err != nil {
 			handoffErr = fmt.Errorf("restart handoff: %w", err)
 			_, _ = fmt.Fprintf(os.Stderr, "gforge daemon: %v\n", handoffErr)
 		}

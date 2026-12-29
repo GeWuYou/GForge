@@ -280,7 +280,7 @@ func (a *App) cleanupDeletedAssetState(ctx context.Context, ws store.WorkspaceRe
 		_ = a.store.DeleteAssetFeedback(ctx, ws.Slug, dom, id)
 		_ = a.store.DeleteAssetTags(ctx, ws.Slug, dom, id)
 	}
-	if rs, _, err := a.OpenReviewStore(ws.Slug, ws.Path, ""); err == nil {
+	if rs, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, ""); err == nil {
 		_ = rs.Delete(ctx, ws.Slug, dom, id)
 	}
 }

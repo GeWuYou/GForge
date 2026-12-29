@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppSelect, EmptyState, NumberScrubberInput } from '@gewuyou/gkit-ui'
-import { Grid3x3, Plus, Save } from 'lucide-react'
+import { Grid3x3, Plus } from 'lucide-react'
 import {
   createSampleTileset,
   getTileset,
@@ -16,7 +16,10 @@ import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
+import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
+import { useSpecDraft } from '@/components/useSpecDraft'
 import { useI18n } from '@/locales'
 import { TilesetAuditExportPanel } from './TilesetAuditExportPanel'
 import { TilesetPreviewCanvas } from './preview/TilesetPreviewCanvas'
@@ -24,12 +27,12 @@ import { TilesetPreviewCanvas } from './preview/TilesetPreviewCanvas'
 export function TilesetLabPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
   const { slug = '', tilesetId = '' } = useParams<{ slug: string; tilesetId?: string }>()
 
-  const [draft, setDraft] = useState<TilesetSpec | null>(null)
-  const [dirty, setDirty] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState('preview')
   const [compactTab, setCompactTab] = useState('seam')
 
@@ -48,12 +51,26 @@ export function TilesetLabPage() {
     enabled: Boolean(slug && activeId),
   })
 
-  useEffect(() => {
-    if (detailQuery.data?.spec) {
-      setDraft(detailQuery.data.spec)
-      setDirty(false)
-    }
-  }, [detailQuery.data?.spec])
+  const {
+    draftSpec: draft,
+    isDirty,
+    hasConflict,
+    canUndo,
+    canRedo,
+    historyEntries,
+    undo,
+    redo,
+    restoreHistoryEntry,
+    mutateSpec,
+    syncSaved,
+    keepLocal,
+    reloadDisk,
+  } = useSpecDraft<TilesetSpec>({
+    workspaceSlug: slug,
+    specId: detailQuery.data?.spec.id ?? activeId,
+    sourceSpec: detailQuery.data?.spec,
+    tabPath: location.pathname,
+  })
 
   const sampleMutation = useMutation({
     mutationFn: () => createSampleTileset(slug),
@@ -68,8 +85,7 @@ export function TilesetLabPage() {
   const saveMutation = useMutation({
     mutationFn: (nextSpec: TilesetSpec) => saveTileset(slug, activeId, nextSpec),
     onSuccess: (updated) => {
-      setDraft(updated.spec)
-      setDirty(false)
+      syncSaved(updated.spec, updated.spec.id)
       showToast('success', t.p2.tileset.savedToast)
       void queryClient.invalidateQueries({ queryKey: ['tilesets', slug] })
       void queryClient.invalidateQueries({ queryKey: ['tileset', slug, activeId] })
@@ -77,24 +93,42 @@ export function TilesetLabPage() {
     onError: (err: Error) => showToast('error', err.message),
   })
 
-  const updateDraft = (fn: (prev: TilesetSpec) => TilesetSpec) => {
-    setDraft((prev) => {
-      if (!prev) return prev
-      setDirty(true)
-      return fn(prev)
-    })
-  }
-
   const toggleSlotPresent = (bitmask: number) => {
-    updateDraft((prev) => ({
-      ...prev,
-      tiles: prev.tiles.map((slot) =>
-        slot.bitmask === bitmask ? { ...slot, present: !slot.present } : slot,
-      ),
-    }))
+    mutateSpec(
+      (prev) => ({
+        ...prev,
+        tiles: prev.tiles.map((slot) =>
+          slot.bitmask === bitmask ? { ...slot, present: !slot.present } : slot,
+        ),
+      }),
+      { label: `Slot #${bitmask}`, immediate: true },
+    )
   }
 
   const detail = detailQuery.data
+
+  const toolbar = draft ? (
+    <LabDraftToolbar
+      isDirty={isDirty}
+      hasConflict={hasConflict}
+      canUndo={canUndo}
+      canRedo={canRedo}
+      canReset={isDirty && Boolean(detail)}
+      saving={saveMutation.isPending}
+      historyCount={historyEntries.length}
+      unsavedLabel={t.p1.draftUnsaved}
+      savedLabel={t.p1.draftSaved}
+      resetLabel={t.p1.draftReset}
+      saveLabel={t.p1.draftSave}
+      savingLabel={t.p1.draftSaving}
+      onKeepLocal={keepLocal}
+      onReloadDisk={reloadDisk}
+      onUndo={undo}
+      onRedo={redo}
+      onOpenHistory={() => setHistoryOpen(true)}
+      onSave={() => saveMutation.mutate(draft)}
+    />
+  ) : null
 
   const seamInspector = draft ? (
     <AppCard>
@@ -117,7 +151,10 @@ export function TilesetLabPage() {
             layout="field"
             value={draft.autotileMode}
             onValueChange={(v) =>
-              updateDraft((p) => ({ ...p, autotileMode: v as 'blob47' | 'wang16' }))
+              mutateSpec((p) => ({ ...p, autotileMode: v as 'blob47' | 'wang16' }), {
+                label: `Mode ${v}`,
+                immediate: true,
+              })
             }
             ariaLabel={t.p2.tileset.selectLabel}
             options={[
@@ -134,7 +171,11 @@ export function TilesetLabPage() {
             step={8}
             value={draft.tileWidth}
             ariaLabel={t.p2.tileset.tileSize}
-            onChange={(v) => updateDraft((p) => ({ ...p, tileWidth: Math.max(8, Math.round(v)) }))}
+            onChange={(v) =>
+              mutateSpec((p) => ({ ...p, tileWidth: Math.max(8, Math.round(v)) }), {
+                label: 'Tile Width',
+              })
+            }
           />
           <NumberScrubberInput
             label="Tile H"
@@ -143,7 +184,11 @@ export function TilesetLabPage() {
             step={8}
             value={draft.tileHeight}
             ariaLabel={t.p2.tileset.tileSize}
-            onChange={(v) => updateDraft((p) => ({ ...p, tileHeight: Math.max(8, Math.round(v)) }))}
+            onChange={(v) =>
+              mutateSpec((p) => ({ ...p, tileHeight: Math.max(8, Math.round(v)) }), {
+                label: 'Tile Height',
+              })
+            }
           />
           <NumberScrubberInput
             label="Atlas W"
@@ -153,7 +198,9 @@ export function TilesetLabPage() {
             value={draft.atlasWidth}
             ariaLabel={t.p2.tileset.atlasSize}
             onChange={(v) =>
-              updateDraft((p) => ({ ...p, atlasWidth: Math.max(16, Math.round(v)) }))
+              mutateSpec((p) => ({ ...p, atlasWidth: Math.max(16, Math.round(v)) }), {
+                label: 'Atlas Width',
+              })
             }
           />
           <NumberScrubberInput
@@ -164,7 +211,9 @@ export function TilesetLabPage() {
             value={draft.atlasHeight}
             ariaLabel={t.p2.tileset.atlasSize}
             onChange={(v) =>
-              updateDraft((p) => ({ ...p, atlasHeight: Math.max(16, Math.round(v)) }))
+              mutateSpec((p) => ({ ...p, atlasHeight: Math.max(16, Math.round(v)) }), {
+                label: 'Atlas Height',
+              })
             }
           />
           <NumberScrubberInput
@@ -174,7 +223,11 @@ export function TilesetLabPage() {
             step={1}
             value={draft.extrudePx ?? 0}
             ariaLabel={t.p2.tileset.extrudePx}
-            onChange={(v) => updateDraft((p) => ({ ...p, extrudePx: Math.max(0, Math.round(v)) }))}
+            onChange={(v) =>
+              mutateSpec((p) => ({ ...p, extrudePx: Math.max(0, Math.round(v)) }), {
+                label: 'Extrude',
+              })
+            }
           />
           <NumberScrubberInput
             label="Spacing"
@@ -183,7 +236,11 @@ export function TilesetLabPage() {
             step={1}
             value={draft.spacingPx ?? 0}
             ariaLabel={t.p2.tileset.spacingPx}
-            onChange={(v) => updateDraft((p) => ({ ...p, spacingPx: Math.max(0, Math.round(v)) }))}
+            onChange={(v) =>
+              mutateSpec((p) => ({ ...p, spacingPx: Math.max(0, Math.round(v)) }), {
+                label: 'Spacing',
+              })
+            }
           />
         </div>
       </AppCardContent>
@@ -204,113 +261,111 @@ export function TilesetLabPage() {
   ) : null
 
   return (
-    <StudioLabShell
-      title={t.p2.tileset.title}
-      icon={Grid3x3}
-      storageKey="gforge-tileset-lab"
-      isLoading={listQuery.isLoading || (Boolean(activeId) && detailQuery.isLoading)}
-      isEmpty={!listQuery.isLoading && items.length === 0}
-      errorBanner={
-        listQuery.isError || detailQuery.isError ? (
-          <QueryErrorBanner
-            error={listQuery.error ?? detailQuery.error}
-            title={t.errorBoundary.queryFailed}
-            retryLabel={t.errorBoundary.queryRetry}
-            onRetry={() => {
-              void listQuery.refetch()
-              void detailQuery.refetch()
-            }}
-          />
-        ) : null
-      }
-      headerControls={
-        items.length > 0 ? (
-          <AppSelect
-            layout="compact"
-            value={activeId}
-            onValueChange={(id) =>
-              navigate(`/w/${encodeURIComponent(slug)}/tilesets/${encodeURIComponent(id)}`)
-            }
-            ariaLabel={t.p2.tileset.selectLabel}
-            options={items.map((it) => ({ value: it.id, label: `${it.name} (${it.id})` }))}
-          />
-        ) : null
-      }
-      headerActions={
-        <div className="flex items-center gap-1.5">
-          {draft && dirty ? (
+    <>
+      <StudioLabShell
+        title={t.p2.tileset.title}
+        icon={Grid3x3}
+        storageKey="gforge-tileset-lab"
+        isLoading={listQuery.isLoading || (Boolean(activeId) && detailQuery.isLoading)}
+        isEmpty={!listQuery.isLoading && items.length === 0}
+        errorBanner={
+          listQuery.isError || detailQuery.isError ? (
+            <QueryErrorBanner
+              error={listQuery.error ?? detailQuery.error}
+              title={t.errorBoundary.queryFailed}
+              retryLabel={t.errorBoundary.queryRetry}
+              onRetry={() => {
+                void listQuery.refetch()
+                void detailQuery.refetch()
+              }}
+            />
+          ) : null
+        }
+        headerControls={
+          items.length > 0 ? (
+            <AppSelect
+              layout="compact"
+              value={activeId}
+              onValueChange={(id) =>
+                navigate(`/w/${encodeURIComponent(slug)}/tilesets/${encodeURIComponent(id)}`)
+              }
+              ariaLabel={t.p2.tileset.selectLabel}
+              options={items.map((it) => ({ value: it.id, label: `${it.name} (${it.id})` }))}
+            />
+          ) : null
+        }
+        headerActions={
+          <div className="flex items-center gap-1.5">
+            {activeId ? (
+              <AssetCrudActions
+                workspaceSlug={slug}
+                domain="tileset"
+                assetId={activeId}
+                assetName={draft?.name}
+                invalidateKeys={[
+                  ['tilesets', slug],
+                  ['tileset', slug, activeId],
+                ]}
+                onRenamed={(newId) =>
+                  navigate(`/w/${encodeURIComponent(slug)}/tilesets/${encodeURIComponent(newId)}`)
+                }
+                onDuplicated={(newId) =>
+                  navigate(`/w/${encodeURIComponent(slug)}/tilesets/${encodeURIComponent(newId)}`)
+                }
+                onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/tilesets`)}
+              />
+            ) : null}
             <AppButton
               size="sm"
-              variant="primary"
-              disabled={saveMutation.isPending}
-              onClick={() => saveMutation.mutate(draft)}
-            >
-              <Save className="h-3.5 w-3.5" />
-              {t.app.save}
-            </AppButton>
-          ) : null}
-          {activeId ? (
-            <AssetCrudActions
-              workspaceSlug={slug}
-              domain="tileset"
-              assetId={activeId}
-              assetName={draft?.name}
-              invalidateKeys={[
-                ['tilesets', slug],
-                ['tileset', slug, activeId],
-              ]}
-              onRenamed={(newId) =>
-                navigate(`/w/${encodeURIComponent(slug)}/tilesets/${encodeURIComponent(newId)}`)
-              }
-              onDuplicated={(newId) =>
-                navigate(`/w/${encodeURIComponent(slug)}/tilesets/${encodeURIComponent(newId)}`)
-              }
-              onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/tilesets`)}
-            />
-          ) : null}
-          <AppButton
-            size="sm"
-            variant="secondary"
-            disabled={sampleMutation.isPending}
-            onClick={() => sampleMutation.mutate()}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {sampleMutation.isPending ? t.p2.tileset.creatingSample : t.p2.tileset.newSample}
-          </AppButton>
-        </div>
-      }
-      emptyState={
-        <EmptyState
-          title={t.p2.tileset.emptyTitle}
-          description={t.p2.tileset.emptyDesc}
-          action={
-            <AppButton
-              variant="primary"
+              variant="secondary"
               disabled={sampleMutation.isPending}
               onClick={() => sampleMutation.mutate()}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               {sampleMutation.isPending ? t.p2.tileset.creatingSample : t.p2.tileset.newSample}
             </AppButton>
-          }
-        />
-      }
-      sidebar={seamInspector}
-      stage={stage}
-      wideInspector={auditPanel}
-      compactTabs={[
-        { value: 'seam', label: t.p2.tileset.tabSeam, content: seamInspector },
-        { value: 'audit', label: t.p2.tileset.tabAudit, content: auditPanel },
-      ]}
-      compactTabValue={compactTab}
-      onCompactTabChange={setCompactTab}
-      mobileTabs={[
-        { value: 'preview', label: t.p2.tileset.tabPreview, content: stage },
-        { value: 'seam', label: t.p2.tileset.tabSeam, content: seamInspector },
-        { value: 'audit', label: t.p2.tileset.tabAudit, content: auditPanel },
-      ]}
-      mobileTabValue={mobileTab}
-      onMobileTabChange={setMobileTab}
-    />
+          </div>
+        }
+        emptyState={
+          <EmptyState
+            title={t.p2.tileset.emptyTitle}
+            description={t.p2.tileset.emptyDesc}
+            action={
+              <AppButton
+                variant="primary"
+                disabled={sampleMutation.isPending}
+                onClick={() => sampleMutation.mutate()}
+              >
+                <Plus className="h-4 w-4" />
+                {sampleMutation.isPending ? t.p2.tileset.creatingSample : t.p2.tileset.newSample}
+              </AppButton>
+            }
+          />
+        }
+        sidebar={seamInspector}
+        stage={stage}
+        toolbar={toolbar}
+        wideInspector={auditPanel}
+        compactTabs={[
+          { value: 'seam', label: t.p2.tileset.tabSeam, content: seamInspector },
+          { value: 'audit', label: t.p2.tileset.tabAudit, content: auditPanel },
+        ]}
+        compactTabValue={compactTab}
+        onCompactTabChange={setCompactTab}
+        mobileTabs={[
+          { value: 'preview', label: t.p2.tileset.tabPreview, content: stage },
+          { value: 'seam', label: t.p2.tileset.tabSeam, content: seamInspector },
+          { value: 'audit', label: t.p2.tileset.tabAudit, content: auditPanel },
+        ]}
+        mobileTabValue={mobileTab}
+        onMobileTabChange={setMobileTab}
+      />
+      <DraftHistoryDrawer
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        entries={historyEntries}
+        onRestore={restoreHistoryEntry}
+      />
+    </>
   )
 }
