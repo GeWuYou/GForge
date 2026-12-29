@@ -46,8 +46,9 @@ export const wave3En = {
     rawJsonInvalidObject: 'Spec root must be a valid JSON object.',
 
     packDropLabel: 'Drop .gforge-pack.zip here or click to browse',
-    packDropDesc: 'Select a review pack archive to populate the file path below.',
-    packDropSelected: 'Selected archive: {name} ({kb} KB)',
+    packDropDesc: 'Upload a review pack archive directly, or enter a server file path below.',
+    packDropSelected: 'Ready to upload: {name} ({kb} KB)',
+    packDropClear: 'Use server path instead',
     spriteDropLabel: 'Drop PNG sprite here or click to browse',
     spriteDropDesc: 'Supports PNG files (.png) or clipboard paste.',
     spriteDropBlackLabel: 'Black matte PNG',
@@ -55,6 +56,7 @@ export const wave3En = {
 
     audioScrubAria: 'Scrub waveform timeline for {file}',
     audioLoopRegion: 'Loop region active',
+    audioSampleLayerNotice: 'Sample layer "{path}" could not be loaded in browser preview.',
     audioExportFormatLabel: 'Output Format',
     audioExportFormatWav: 'WAV (Uncompressed)',
     audioExportFormatOgg: 'OGG (Compressed)',
@@ -68,12 +70,42 @@ export const wave3En = {
     trailerNoTimecodePins:
       'Add an annotation with a timecode range to pin markers on the timeline.',
     trailerPinJump: 'Jump to {time}s',
+    trailerPinAtCurrent: 'Pin at {time}s',
+    trailerPinPlaceholder: 'Note for {time}s…',
+    trailerPinSubmit: 'Add Pin',
+
+    portraitShowBg: 'Background',
+    portraitBackdropAria: 'Portrait canvas backdrop',
+
+    paletteDropScreenshot: 'Drop reference screenshot here or click to browse',
+    paletteDropScreenshotDesc: 'Supports PNG, JPEG, or WebP images.',
 
     spriteBoxHitbox: 'Hitbox',
     spriteBoxHurtbox: 'Hurtbox',
     spriteBoxCollider: 'Collider',
 
     galleryWindowedCount: 'Windowed {shown} / {total}',
+
+    statusOk: 'OK',
+    statusLoop: 'LOOP',
+    diffIdenticalSummary: 'Snapshot matches the current specification — no differences.',
+    jobStatusLabels: {
+      queued: 'Queued',
+      running: 'Running',
+      succeeded: 'Succeeded',
+      failed: 'Failed',
+      cancelled: 'Cancelled',
+    },
+    backendErrors: {
+      'error.not_found': 'Requested resource was not found.',
+      'error.invalid_input': 'Invalid request parameters.',
+      'error.path_escape': 'Path escapes the allowed workspace boundary.',
+      'error.schema_invalid': 'Specification failed schema validation.',
+      'gate.pal001': 'PAL001: Foreground-to-background contrast is below threshold.',
+      'gate.pal002': 'PAL002: Ramp lightness steps are non-monotonic.',
+      'gate.pal003': 'PAL003: Color-vision deficiency (CVD) pair separation is too low.',
+      'gate.pal004': 'PAL004: Palette anchor falls outside the target sRGB gamut.',
+    },
   },
 } as const
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AppDataTable,
   AppFloatingBatchBar,
@@ -35,6 +35,7 @@ import {
 import { useAssetAudioPreview } from './useAssetAudioPreview'
 import { useAssetTableColumns } from './useAssetTableColumns'
 import { useAssetTableKeyboard } from './useAssetTableKeyboard'
+import { useAssetTableSelection } from './useAssetTableSelection'
 import { useWorkspaceRowTags } from './useWorkspaceRowTags'
 
 const RESET_FILTER_PATCH: Partial<AssetTableQueryState> = {
@@ -64,7 +65,12 @@ export interface AssetDataTableProps {
   initialPreset?: TablePreset
   serverMode?: AssetTableServerMode
   tableId?: string
-  onUpdateRow: (row: AssetTableRow, status: FeedbackStatus, notes: string) => void
+  onUpdateRow: (
+    row: AssetTableRow,
+    status: FeedbackStatus,
+    notes: string,
+    opts?: { force?: boolean },
+  ) => Promise<void> | void
   onBatchUpdate?: (rows: readonly AssetTableRow[], status: FeedbackStatus) => void
   onOpenRow?: (row: AssetTableRow) => void
   onSelectRow?: (row: AssetTableRow) => void
@@ -102,11 +108,9 @@ export function AssetDataTable({
     },
     [serverMode],
   )
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set())
   const [activeIndex, setActiveIndex] = useState(0)
   const [compareTarget, setCompareTarget] = useState<CompareTarget | null>(null)
   const [compareRow, setCompareRow] = useState<AssetTableRow | null>(null)
-  const lastClickedIdxRef = useRef<number | null>(null)
   const { playingKey, loopAudio, setLoopAudio, stopAudio, togglePlayAudio } = useAssetAudioPreview()
   const { enrichedRows, availableKinds, availableTags } = useWorkspaceRowTags(workspaceSlug, rows)
   const hasTagFilter = Boolean(query.tagFilter && query.tagFilter !== 'all')
@@ -117,19 +121,22 @@ export function AssetDataTable({
       (r) => (r.tags ?? []).includes(query.tagFilter!) || r.collection === query.tagFilter,
     )
   }, [serverMode, enrichedRows, query, hasTagFilter])
-  const totalCount = serverMode && !hasTagFilter ? serverMode.total : filteredClientRows.length
+  const useClientPagination = !serverMode || hasTagFilter
+  const totalCount = useClientPagination ? filteredClientRows.length : serverMode.total
   const totalPages = Math.max(1, Math.ceil(totalCount / Math.max(1, query.pageSize)))
   const safePage = Math.min(Math.max(1, query.page), totalPages)
   const deferredLoading = useDeferredPending(loading)
   const pageRows = useMemo(() => {
-    if (serverMode) return filteredClientRows
+    if (!useClientPagination) return filteredClientRows
     const start = (safePage - 1) * query.pageSize
     return filteredClientRows.slice(start, start + query.pageSize)
-  }, [serverMode, filteredClientRows, safePage, query.pageSize])
+  }, [useClientPagination, filteredClientRows, safePage, query.pageSize])
   const isClientWindowedGallery =
     viewMode === 'grid' && !serverMode && filteredClientRows.length > GALLERY_VIRTUALIZE_THRESHOLD
   const galleryRows = isClientWindowedGallery ? filteredClientRows : pageRows
   const selectionSourceRows = isClientWindowedGallery ? galleryRows : pageRows
+  const { selectedKeys, selectedRows, replaceSelection, toggleRowCheck, clearSelection } =
+    useAssetTableSelection(enrichedRows, selectionSourceRows)
   const presetCounts = useMemo(
     () => serverMode?.presetCounts ?? computePresetCounts(enrichedRows, query.domainFilter),
     [serverMode?.presetCounts, enrichedRows, query.domainFilter],
@@ -150,6 +157,7 @@ export function AssetDataTable({
         previewUrl: row.previewUrl,
         headPreviewUrl: row.headPreviewUrl,
         status: row.status,
+        annotations: row.annotations,
       })
     },
     [workspaceSlug],
@@ -194,28 +202,6 @@ export function AssetDataTable({
     onPageChange: handlePageChange,
   })
 
-  const toggleRowCheck = useCallback(
-    (idx: number, rowKey: string, shiftKey: boolean) => {
-      setSelectedKeys((prev) => {
-        const next = new Set(prev)
-        if (shiftKey && lastClickedIdxRef.current !== null) {
-          const [start, end] = [
-            Math.min(lastClickedIdxRef.current, idx),
-            Math.max(lastClickedIdxRef.current, idx),
-          ]
-          for (let i = start; i <= end; i++) {
-            const item = selectionSourceRows[i]
-            if (item) next.add(item.rowKey)
-          }
-        } else if (next.has(rowKey)) next.delete(rowKey)
-        else next.add(rowKey)
-        return next
-      })
-      lastClickedIdxRef.current = idx
-    },
-    [selectionSourceRows],
-  )
-
   const handleActivate = useCallback(
     (idx: number, row: AssetTableRow) => {
       setActiveIndex(idx)
@@ -224,26 +210,30 @@ export function AssetDataTable({
     [onSelectRow],
   )
   const handleStatusChange = useCallback(
-    (row: AssetTableRow, nextStatus: FeedbackStatus) => onUpdateRow(row, nextStatus, row.notes),
+    (row: AssetTableRow, nextStatus: FeedbackStatus) => {
+      void Promise.resolve(onUpdateRow(row, nextStatus, row.notes)).catch(() => {})
+    },
     [onUpdateRow],
   )
   const handleNoteCommit = useCallback(
-    (row: AssetTableRow, nextNote: string) => onUpdateRow(row, row.status, nextNote),
+    (row: AssetTableRow, nextNote: string) => {
+      void Promise.resolve(onUpdateRow(row, row.status, nextNote)).catch(() => {})
+    },
     [onUpdateRow],
-  )
-  const selectedRows = useMemo(
-    () => enrichedRows.filter((r) => selectedKeys.has(r.rowKey)),
-    [enrichedRows, selectedKeys],
   )
 
   const applyBatch = useCallback(
     (status: FeedbackStatus) => {
       if (selectedRows.length === 0) return
       if (onBatchUpdate) onBatchUpdate(selectedRows, status)
-      else for (const row of selectedRows) onUpdateRow(row, status, row.notes)
-      setSelectedKeys(new Set())
+      else {
+        for (const row of selectedRows) {
+          void Promise.resolve(onUpdateRow(row, status, row.notes)).catch(() => {})
+        }
+      }
+      clearSelection()
     },
-    [selectedRows, onBatchUpdate, onUpdateRow],
+    [selectedRows, onBatchUpdate, onUpdateRow, clearSelection],
   )
 
   const handleCopyAiCmd = useCallback(async () => {
@@ -416,7 +406,12 @@ export function AssetDataTable({
             getRowDataAttributes={(_row, idx) => ({ active: idx === clampedIndex })}
             selection={{
               selectedKeys,
-              onSelectionChange: (keys) => setSelectedKeys(new Set(keys.map(String))),
+              onSelectionChange: (keys) => replaceSelection(keys),
+              onSelectedRowsChange: (resolved) =>
+                replaceSelection(
+                  resolved.map((r) => r.rowKey),
+                  resolved,
+                ),
               rowSelectionLabel: (row) => `${t.table.selectRow} ${row.name}`,
               selectAllLabel: t.table.selectAll,
               preserveOffPage: true,
@@ -426,10 +421,10 @@ export function AssetDataTable({
             onSortChange={handleSortChange}
             tableClassName="text-xs"
             pagination={{
-              mode: serverMode ? 'server' : 'client',
+              mode: useClientPagination ? 'client' : 'server',
               page: safePage,
               pageSize: query.pageSize,
-              total: serverMode ? totalCount : undefined,
+              total: useClientPagination ? undefined : totalCount,
               pageSizes: TABLE_PAGE_SIZES,
               disabled: Boolean(serverMode?.fetching),
               onPageChange: handlePageChange,
@@ -470,7 +465,7 @@ export function AssetDataTable({
             icon: <Copy className="h-3.5 w-3.5" />,
           },
         ]}
-        onClear={() => setSelectedKeys(new Set())}
+        onClear={clearSelection}
         clearLabel={t.table.clearSelection}
       />
 
@@ -483,8 +478,10 @@ export function AssetDataTable({
           }
         }}
         target={compareTarget}
-        onVerdict={(status) => {
-          if (compareRow) onUpdateRow(compareRow, status, compareRow.notes)
+        onVerdict={async (status, opts) => {
+          if (compareRow) {
+            await onUpdateRow(compareRow, status, compareRow.notes, opts)
+          }
           setCompareTarget(null)
           setCompareRow(null)
         }}

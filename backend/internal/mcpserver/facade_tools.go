@@ -27,102 +27,53 @@ var CoreFacadeToolNames = []string{
 func coreFacadeTools(ro, rw, rwNonIdem *toolAnnotations) []toolDefinition {
 	objOut := map[string]any{"type": "object"}
 	s := func(d string) map[string]any { return strProp(d) }
+	st := map[string]any{"type": "string"}
+	bt := map[string]any{"type": "boolean"}
+	it := map[string]any{"type": "integer"}
 	return []toolDefinition{
 		{
-			Name:        "gf_context",
-			Description: "Workspace snapshot and counts.",
-			InputSchema: objSchema(map[string]any{
-				"workspace":    s("WS"),
-				"reviewStore":  s("RevURI"),
-				"previewStore": s("PrevURI"),
-			}, []string{"workspace"}),
-			OutputSchema: objOut,
-			Annotations:  ro,
+			Name: "gf_context", Description: "Workspace snapshot and counts.",
+			InputSchema:  objSchema(map[string]any{"workspace": st, "reviewStore": st, "previewStore": st}, []string{"workspace"}),
+			OutputSchema: objOut, Annotations: ro,
 		},
 		{
-			Name:        "gf_inbox",
-			Description: "Query reviews, summary, observed, staged.",
+			Name: "gf_inbox", Description: "Query reviews, summary, observed, staged.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":   s("WS"),
-				"mode":        s("reviews|summary|observed|staged"),
-				"domain":      s("Domain"),
-				"status":      s("Status"),
-				"q":           s("Search"),
-				"kind":        s("Kind"),
-				"preset":      s("Preset"),
-				"sort":        s("Sort"),
-				"order":       s("asc|desc"),
-				"refresh":     boolProp("Fresh"),
-				"changedOnly": boolProp("Git"),
-				"failedOnly":  boolProp("Fail"),
-				"page":        intProp("Page"),
-				"limit":       intProp("Limit"),
-				"reviewStore": s("RevURI"),
+				"workspace": st, "mode": s("reviews|summary|observed|staged"), "domain": st, "status": st,
+				"q": st, "kind": st, "preset": st, "sort": st, "order": s("asc|desc"),
+				"refresh": bt, "changedOnly": bt, "failedOnly": bt, "page": it, "limit": it, "reviewStore": st,
 			}, []string{"workspace"}),
-			OutputSchema: objOut,
-			Annotations:  ro,
+			OutputSchema: objOut, Annotations: ro,
 		},
 		{
-			Name:        "gf_feedback",
-			Description: "Save single or batch verdicts.",
+			Name: "gf_feedback", Description: "Save single or batch verdicts.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":     s("WS"),
-				"domain":        s("Domain"),
-				"id":            s("ID"),
-				"status":        s("Status"),
-				"notes":         s("Notes"),
-				"contentSha256": s("SHA"),
-				"reviewStore":   s("RevURI"),
-				"items":         map[string]any{"type": "array", "items": objOut},
+				"workspace": st, "domain": st, "id": st, "status": st, "notes": st,
+				"contentSha256": st, "origin": st, "subTarget": objOut, "force": bt, "reviewStore": st,
+				"items": map[string]any{"type": "array", "items": objOut},
 			}, []string{"workspace"}),
-			OutputSchema: objOut,
-			Annotations:  rw,
+			OutputSchema: objOut, Annotations: rw,
 		},
 		{
-			Name:        "gf_audit",
-			Description: "Run asset gates or workspace CI.",
+			Name: "gf_audit", Description: "Run asset gates or workspace CI.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":        s("WS"),
-				"scope":            s("asset|workspace"),
-				"domain":           s("Domain"),
-				"id":               s("ID"),
-				"checkDarkHalo":    boolProp("S5"),
-				"walkRow":          intProp("Row"),
-				"failOnWarnings":   boolProp("Warn"),
-				"checkProvenance":  boolProp("Prov"),
-				"checkCrossDomain": boolProp("XDom"),
+				"workspace": st, "scope": s("asset|workspace"), "domain": st, "id": st,
+				"checkDarkHalo": bt, "walkRow": it, "failOnWarnings": bt, "checkProvenance": bt, "checkCrossDomain": bt,
 			}, []string{"workspace"}),
-			OutputSchema: objOut,
-			Annotations:  ro,
+			OutputSchema: objOut, Annotations: ro,
 		},
 		{
-			Name:        "gf_deliver",
-			Description: "Stage files or create delivery link.",
+			Name: "gf_deliver", Description: "Stage files or create delivery link.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":    s("WS"),
-				"action":       s("deliver|stage"),
-				"domain":       s("Domain"),
-				"targetId":     s("ID"),
-				"title":        s("Title"),
-				"summary":      s("Summary"),
-				"files":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-				"mode":         s("copy|ref"),
-				"origin":       s("Origin"),
-				"previewStore": s("PrevURI"),
+				"workspace": st, "action": s("deliver|stage"), "domain": st, "targetId": st, "title": st, "summary": st,
+				"files": map[string]any{"type": "array", "items": st}, "mode": s("copy|ref"), "origin": st, "previewStore": st,
 			}, []string{"workspace"}),
-			OutputSchema: objOut,
-			Annotations:  rwNonIdem,
+			OutputSchema: objOut, Annotations: rwNonIdem,
 		},
 		{
-			Name:        "gf_schema",
-			Description: "Inspect CLI, stores, schemas, doctor.",
-			InputSchema: objSchema(map[string]any{
-				"topic":     s("cli|stores|schemas|doctor"),
-				"name":      s("Name"),
-				"workspace": s("WS"),
-			}, nil),
-			OutputSchema: objOut,
-			Annotations:  ro,
+			Name: "gf_schema", Description: "Inspect CLI, stores, schemas, doctor.",
+			InputSchema:  objSchema(map[string]any{"topic": s("cli|stores|schemas|doctor"), "name": st, "workspace": st}, nil),
+			OutputSchema: objOut, Annotations: ro,
 		},
 	}
 }
@@ -231,6 +182,9 @@ func (s *Server) toolFacadeFeedback(ctx context.Context, rawArgs json.RawMessage
 		Notes         string                  `json:"notes"`
 		DetailJSON    string                  `json:"detailJson"`
 		ContentSHA256 string                  `json:"contentSha256"`
+		Origin        string                  `json:"origin"`
+		SubTarget     map[string]any          `json:"subTarget"`
+		Force         bool                    `json:"force"`
 		ReviewStore   string                  `json:"reviewStore"`
 		Items         []app.BatchFeedbackItem `json:"items"`
 	}
@@ -243,6 +197,9 @@ func (s *Server) toolFacadeFeedback(ctx context.Context, rawArgs json.RawMessage
 	}
 	return resultOrErr(s.app.SaveAssetFeedbackWithOptions(ctx, a.Workspace, a.Domain, a.ID, a.Status, a.Notes, a.DetailJSON, app.SaveFeedbackOptions{
 		ContentSHA256:  a.ContentSHA256,
+		Origin:         a.Origin,
+		SubTarget:      a.SubTarget,
+		ForceApprove:   a.Force,
 		ReviewStoreURI: a.ReviewStore,
 	}))
 }
@@ -336,6 +293,7 @@ func (s *Server) toolFacadeDeliver(ctx context.Context, rawArgs json.RawMessage)
 		TargetID:      a.TargetID,
 		Title:         a.Title,
 		Summary:       a.Summary,
+		ArtifactPaths: a.Files,
 	}))
 }
 
@@ -358,6 +316,11 @@ func (s *Server) toolFacadeSchema(ctx context.Context, rawArgs json.RawMessage) 
 				"gforge review inbox|summary|set|batch|annotate|reply|resolve|sync|export --json",
 				"gforge job list|get|run|cancel|watch --json",
 				"gforge ci [--workspace <slug|path>] [--format json|sarif|junit|github]",
+				"gforge build [--workspace <slug|path>] [--plan] [--target <step>] [--dry-run] [--no-cache] --json",
+				"gforge sbom export [--workspace <slug|path>] [--format cyclonedx|spdx|json] [--out <file>] --json",
+				"gforge budgets [--workspace <slug|path>] [--no-fail] --json",
+				"gforge engine-kit list|export --engine <godot|unity|unreal|all> --out <dir> --json",
+				"gforge sprite pack --atlas-id <id> [--sprites <csv>] [--inputs <csv>] --json",
 				"gforge graph [--workspace <slug|path>] [--format json|dot]",
 				"gforge gc [--workspace <slug|path>] [--dry-run|--execute] --json",
 				"gforge tag list|set --json",

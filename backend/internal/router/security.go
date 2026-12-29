@@ -120,7 +120,7 @@ func handleBearerPreflight(c *gin.Context, origin string, allowed bool) {
 	}
 	c.Header("Access-Control-Allow-Origin", origin)
 	c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-	c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+	c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, If-Match, If-None-Match, X-GForge-Client")
 	c.Header("Vary", "Origin")
 	c.AbortWithStatus(http.StatusNoContent)
 }

@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image"
-	"image/color"
 	"image/png"
 	"math"
 	"sort"
@@ -19,6 +18,7 @@ import (
 	"github.com/GeWuYou/GForge/internal/domain"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -26,7 +26,15 @@ const (
 	edtInfinity     = 1e20
 	minRasterSpread = 2
 	maxAtlasDim     = 4096
+	sdfOversample   = 4
 )
+
+// KerningPair describes a non-zero horizontal kerning adjustment between two runes in pixels.
+type KerningPair struct {
+	First  rune `json:"first"`
+	Second rune `json:"second"`
+	Amount int  `json:"amount"`
+}
 
 // GlyphMetrics describes one rasterized glyph's atlas coordinates and typographic advance metrics.
 type GlyphMetrics struct {
@@ -49,6 +57,7 @@ type RasterizedAtlas struct {
 	SpreadPx int            `json:"spreadPx"`
 	UsedFont bool           `json:"usedFont"`
 	Glyphs   []GlyphMetrics `json:"glyphs"`
+	Kernings []KerningPair  `json:"kernings,omitempty"`
 	PNGBytes []byte         `json:"-"`
 	SHA256   string         `json:"sha256"`
 }
@@ -78,36 +87,29 @@ func RasterizeGlyphAtlas(spec TypographySpec, fontBytes []byte) (RasterizedAtlas
 	}
 	runes := sortedAvailableRunes(spec)
 
-	var (
-		face     font.Face
-		usedFont bool
-		lineH    = int(math.Round(float64(size) * max(1.0, spec.LineHeight)))
-		base     = int(math.Round(float64(size) * 0.8))
-	)
-	if len(fontBytes) > 0 {
-		parsed, err := opentype.Parse(fontBytes)
-		if err != nil {
-			return RasterizedAtlas{}, domain.InvalidInputError(fmt.Sprintf("parse TTF/OTF font bytes: %v", err), nil)
-		}
-		face, err = opentype.NewFace(parsed, &opentype.FaceOptions{
-			Size:    float64(size),
-			DPI:     72,
-			Hinting: font.HintingFull,
-		})
-		if err != nil {
-			return RasterizedAtlas{}, domain.InvalidInputError(fmt.Sprintf("create opentype font face: %v", err), nil)
-		}
-		defer func() { _ = face.Close() }()
-		usedFont = true
-		fm := face.Metrics()
-		base = max(1, fm.Ascent.Ceil())
-		lineH = max(lineH, fm.Height.Ceil())
+	parsed, face, hiFace, lineH, base, err := openTypographyFaces(fontBytes, size, spec.LineHeight)
+	if err != nil {
+		return RasterizedAtlas{}, err
 	}
+	if face != nil {
+		defer func() { _ = face.Close() }()
+	}
+	if hiFace != nil {
+		defer func() { _ = hiFace.Close() }()
+	}
+	usedFont := face != nil
 
+	var idxBuf sfnt.Buffer
 	glyphs := make([]rasterizedGlyph, 0, len(runes))
 	for _, r := range runes {
-		glyphs = append(glyphs, rasterizeSingleGlyph(r, face, size, base, spread))
+		if parsed != nil && !unicode.IsSpace(r) {
+			if gi, gErr := parsed.GlyphIndex(&idxBuf, r); gErr != nil || gi == 0 {
+				continue
+			}
+		}
+		glyphs = append(glyphs, rasterizeSingleGlyph(r, face, hiFace, size, base, spread))
 	}
+	kernings := extractFontKernings(face, glyphs)
 
 	atlasW, atlasH, placements, err := shelfPackGlyphs(glyphs)
 	if err != nil {
@@ -147,42 +149,136 @@ func RasterizeGlyphAtlas(spec TypographySpec, fontBytes []byte) (RasterizedAtlas
 		SpreadPx: spread,
 		UsedFont: usedFont,
 		Glyphs:   metrics,
+		Kernings: kernings,
 		PNGBytes: pngBytes,
 		SHA256:   hex.EncodeToString(sum[:]),
 	}, nil
 }
 
-func rasterizeSingleGlyph(r rune, face font.Face, size, base, spread int) rasterizedGlyph {
-	if face != nil {
-		dr, mask, maskp, adv, ok := face.Glyph(fixed.P(0, 0), r)
-		xAdv := max(1, adv.Round())
-		if unicode.IsSpace(r) {
-			return rasterizedGlyph{r: r, w: 1, h: 1, xAdvance: xAdv, sdf: []uint8{0}}
-		}
-		if ok && !dr.Empty() && mask != nil {
-			gw, gh := dr.Dx(), dr.Dy()
-			pw, ph := gw+2*spread, gh+2*spread
-			inside := make([]bool, pw*ph)
-			for y := range gh {
-				for x := range gw {
-					_, _, _, a := mask.At(maskp.X+x, maskp.Y+y).RGBA()
-					if a >= 0x8000 {
-						inside[(y+spread)*pw+(x+spread)] = true
-					}
-				}
-			}
-			return rasterizedGlyph{
-				r:        r,
-				w:        pw,
-				h:        ph,
-				xOffset:  dr.Min.X - spread,
-				yOffset:  base + dr.Min.Y - spread,
-				xAdvance: xAdv,
-				sdf:      binaryMaskToSDF(inside, pw, ph, spread),
+func openTypographyFaces(fontBytes []byte, size int, specLineHeight float64) (*opentype.Font, font.Face, font.Face, int, int, error) {
+	lineH := int(math.Round(float64(size) * max(1.0, specLineHeight)))
+	base := int(math.Round(float64(size) * 0.8))
+	if len(fontBytes) == 0 {
+		return nil, nil, nil, lineH, base, nil
+	}
+	parsed, err := opentype.Parse(fontBytes)
+	if err != nil {
+		return nil, nil, nil, 0, 0, domain.InvalidInputError(fmt.Sprintf("parse TTF/OTF font bytes: %v", err), nil)
+	}
+	face, err := opentype.NewFace(parsed, &opentype.FaceOptions{
+		Size:    float64(size),
+		DPI:     72,
+		Hinting: font.HintingNone,
+	})
+	if err != nil {
+		return nil, nil, nil, 0, 0, domain.InvalidInputError(fmt.Sprintf("create opentype font face: %v", err), nil)
+	}
+	hiFace, err := opentype.NewFace(parsed, &opentype.FaceOptions{
+		Size:    float64(size * sdfOversample),
+		DPI:     72,
+		Hinting: font.HintingNone,
+	})
+	if err != nil {
+		_ = face.Close()
+		return nil, nil, nil, 0, 0, domain.InvalidInputError(fmt.Sprintf("create 4x opentype font face: %v", err), nil)
+	}
+	fm := face.Metrics()
+	return parsed, face, hiFace, max(lineH, fm.Height.Ceil()), max(1, fm.Ascent.Ceil()), nil
+}
+
+func rasterizeSingleGlyph(r rune, face, hiFace font.Face, size, base, spread int) rasterizedGlyph {
+	if face == nil {
+		return rasterizeProceduralGlyph(r, size, base, spread)
+	}
+	dr, _, _, adv, ok := face.Glyph(fixed.P(0, 0), r)
+	xAdv := max(1, adv.Round())
+	if unicode.IsSpace(r) {
+		return rasterizedGlyph{r: r, w: 1, h: 1, xAdvance: xAdv, sdf: []uint8{0}}
+	}
+	if !ok || hiFace == nil {
+		return rasterizeProceduralGlyph(r, size, base, spread)
+	}
+	g, ok := rasterizeOversampledGlyph(r, dr, xAdv, hiFace, base, spread)
+	if !ok {
+		return rasterizeProceduralGlyph(r, size, base, spread)
+	}
+	return g
+}
+
+func rasterizeOversampledGlyph(r rune, dr image.Rectangle, xAdv int, hiFace font.Face, base, spread int) (rasterizedGlyph, bool) {
+	hiDR, hiMask, hiMaskP, _, hiOK := hiFace.Glyph(fixed.P(0, 0), r)
+	if !hiOK || hiDR.Empty() || hiMask == nil {
+		return rasterizedGlyph{}, false
+	}
+	gw := max(1, (hiDR.Dx()+sdfOversample-1)/sdfOversample)
+	gh := max(1, (hiDR.Dy()+sdfOversample-1)/sdfOversample)
+	pw, ph := gw+2*spread, gh+2*spread
+	hiSpread := spread * sdfOversample
+	hiW, hiH := pw*sdfOversample, ph*sdfOversample
+	inside := make([]bool, hiW*hiH)
+	for y := range hiDR.Dy() {
+		for x := range hiDR.Dx() {
+			_, _, _, a := hiMask.At(hiMaskP.X+x, hiMaskP.Y+y).RGBA()
+			if a >= 0x8000 {
+				inside[(y+hiSpread)*hiW+(x+hiSpread)] = true
 			}
 		}
 	}
-	return rasterizeProceduralGlyph(r, size, base, spread)
+	hiSDF := binaryMaskToSDF(inside, hiW, hiH, hiSpread)
+	return rasterizedGlyph{
+		r:        r,
+		w:        pw,
+		h:        ph,
+		xOffset:  dr.Min.X - spread,
+		yOffset:  base + dr.Min.Y - spread,
+		xAdvance: xAdv,
+		sdf:      downsampleSDF(hiSDF, pw, ph, sdfOversample),
+	}, true
+}
+
+func downsampleSDF(hiSDF []uint8, outW, outH, factor int) []uint8 {
+	out := make([]uint8, outW*outH)
+	hiW := outW * factor
+	area := factor * factor
+	for y := range outH {
+		for x := range outW {
+			sum := 0
+			for dy := range factor {
+				row := (y*factor+dy)*hiW + x*factor
+				for dx := range factor {
+					sum += int(hiSDF[row+dx])
+				}
+			}
+			avg := min(255, max(0, (sum+area/2)/area))
+			out[y*outW+x] = uint8(avg) //nolint:gosec // G115: avg is strictly clamped to [0, 255]
+		}
+	}
+	return out
+}
+
+func extractFontKernings(face font.Face, glyphs []rasterizedGlyph) []KerningPair {
+	if face == nil || len(glyphs) < 2 {
+		return nil
+	}
+	// Limit pair enumeration to non-CJK/Latin/punctuation glyphs (or <=256 glyphs) to keep export O(1) fast.
+	var candidates []rune
+	for _, g := range glyphs {
+		if len(glyphs) <= 256 || !unicode.Is(unicode.Han, g.r) {
+			candidates = append(candidates, g.r)
+		}
+	}
+	if len(candidates) > 256 {
+		candidates = candidates[:256]
+	}
+	var pairs []KerningPair
+	for _, r1 := range candidates {
+		for _, r2 := range candidates {
+			if amt := face.Kern(r1, r2).Round(); amt != 0 {
+				pairs = append(pairs, KerningPair{First: r1, Second: r2, Amount: amt})
+			}
+		}
+	}
+	return pairs
 }
 
 func rasterizeProceduralGlyph(r rune, size, base, spread int) rasterizedGlyph {
@@ -363,67 +459,4 @@ func parabolaIntersect(f []float64, q, vk int) float64 {
 	fq := f[q] + float64(q*q)
 	fv := f[vk] + float64(vk*vk)
 	return (fq - fv) / float64(2*(q-vk))
-}
-
-func shelfPackGlyphs(glyphs []rasterizedGlyph) (int, int, []image.Point, error) {
-	order := make([]int, len(glyphs))
-	totalArea := 0
-	maxW, maxH := 1, 1
-	for i, g := range glyphs {
-		order[i] = i
-		totalArea += (g.w + 1) * (g.h + 1)
-		maxW = max(maxW, g.w+2)
-		maxH = max(maxH, g.h+2)
-	}
-	sort.Slice(order, func(i, j int) bool {
-		gi, gj := glyphs[order[i]], glyphs[order[j]]
-		if gi.h != gj.h {
-			return gi.h > gj.h
-		}
-		return gi.r < gj.r
-	})
-
-	startDim := nextPOT(max(maxW, int(math.Ceil(math.Sqrt(float64(totalArea)*1.2)))))
-	for w := startDim; w <= maxAtlasDim; w <<= 1 {
-		pts, usedH, ok := tryShelfPack(glyphs, order, w)
-		if ok {
-			h := nextPOT(max(maxH, usedH))
-			if h <= maxAtlasDim {
-				return w, h, pts, nil
-			}
-		}
-	}
-	return 0, 0, nil, domain.InvalidInputError("glyph atlas exceeds maximum 4096x4096 texture bounds", nil)
-}
-
-func tryShelfPack(glyphs []rasterizedGlyph, order []int, width int) ([]image.Point, int, bool) {
-	pts := make([]image.Point, len(glyphs))
-	curX, curY, rowH := 1, 1, 0
-	for _, idx := range order {
-		g := glyphs[idx]
-		if g.w+2 > width {
-			return nil, 0, false
-		}
-		if curX+g.w+1 > width {
-			curX = 1
-			curY += rowH + 1
-			rowH = 0
-		}
-		pts[idx] = image.Pt(curX, curY)
-		curX += g.w + 1
-		if g.h > rowH {
-			rowH = g.h
-		}
-	}
-	usedH := curY + rowH + 1
-	return pts, usedH, usedH <= maxAtlasDim
-}
-
-func blitSDFGlyph(dst *image.NRGBA, dstX, dstY, w, h int, sdf []uint8) {
-	for y := range h {
-		for x := range w {
-			v := sdf[y*w+x]
-			dst.SetNRGBA(dstX+x, dstY+y, color.NRGBA{R: v, G: v, B: v, A: v})
-		}
-	}
 }

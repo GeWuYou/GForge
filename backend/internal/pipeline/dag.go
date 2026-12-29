@@ -127,16 +127,32 @@ func DefaultWorkspaceSteps(domainsPresent map[string]bool) []StepSpec {
 }
 
 // ComputeCacheKey computes a canonical SHA-256 hex cache key over step id, domain, action,
-// targetId, sorted targets, sorted params, sorted input digests, and effective toolVersion.
+// targetId, sorted dependsOn, sorted targets, sorted params, sorted input digests, and effective toolVersion.
+// step.ToolVersion takes precedence over the fallback toolVersion parameter.
 func ComputeCacheKey(step StepSpec, inputDigests map[string]string, toolVersion string) string {
 	type kv struct {
 		K string `json:"k"`
 		V string `json:"v"`
 	}
-	effVersion := strings.TrimSpace(toolVersion)
+	effVersion := strings.TrimSpace(step.ToolVersion)
 	if effVersion == "" {
-		effVersion = strings.TrimSpace(step.ToolVersion)
+		effVersion = strings.TrimSpace(toolVersion)
 	}
+
+	seenDeps := make(map[string]struct{}, len(step.DependsOn))
+	deps := make([]string, 0, len(step.DependsOn))
+	for _, rawDep := range step.DependsOn {
+		d := strings.TrimSpace(rawDep)
+		if d == "" {
+			continue
+		}
+		if _, dup := seenDeps[d]; dup {
+			continue
+		}
+		seenDeps[d] = struct{}{}
+		deps = append(deps, d)
+	}
+	sort.Strings(deps)
 
 	targets := make([]string, len(step.Targets))
 	copy(targets, step.Targets)
@@ -159,6 +175,7 @@ func ComputeCacheKey(step StepSpec, inputDigests map[string]string, toolVersion 
 		Domain       string   `json:"domain"`
 		Action       string   `json:"action"`
 		TargetID     string   `json:"targetId"`
+		DependsOn    []string `json:"dependsOn,omitempty"`
 		Targets      []string `json:"targets"`
 		Params       []kv     `json:"params"`
 		InputDigests []kv     `json:"inputDigests"`
@@ -168,6 +185,7 @@ func ComputeCacheKey(step StepSpec, inputDigests map[string]string, toolVersion 
 		Domain:       strings.TrimSpace(step.Domain),
 		Action:       strings.TrimSpace(step.Action),
 		TargetID:     strings.TrimSpace(step.TargetID),
+		DependsOn:    deps,
 		Targets:      targets,
 		Params:       params,
 		InputDigests: digests,

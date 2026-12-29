@@ -122,7 +122,11 @@ func Open(opts OpenOptions) (BlobStore, error) {
 		if strings.TrimSpace(opts.DataDir) == "" {
 			return nil, domain.InvalidInputError("dataDir is required for cas://local blob store", nil)
 		}
-		return &DirStore{uri: DefaultURI, rootDir: filepath.Join(opts.DataDir, "blobs")}, nil
+		return &DirStore{
+			uri:           DefaultURI,
+			rootDir:       filepath.Join(opts.DataDir, "blobs"),
+			workspaceRoot: strings.TrimSpace(opts.WorkspaceRoot),
+		}, nil
 	}
 	switch {
 	case strings.HasPrefix(rawURI, "repo://"):
@@ -137,13 +141,22 @@ func Open(opts OpenOptions) (BlobStore, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &DirStore{uri: rawURI, rootDir: resolved}, nil
+		return &DirStore{
+			uri:           rawURI,
+			rootDir:       resolved,
+			workspaceRoot: strings.TrimSpace(opts.WorkspaceRoot),
+			disallowRef:   true,
+		}, nil
 	case strings.HasPrefix(rawURI, "dir://"):
 		dir := strings.TrimSpace(strings.TrimPrefix(rawURI, "dir://"))
 		if dir == "" {
 			return nil, domain.InvalidInputError("dir:// preview store requires a directory path", nil)
 		}
-		return &DirStore{uri: rawURI, rootDir: filepath.Clean(dir)}, nil
+		return &DirStore{
+			uri:           rawURI,
+			rootDir:       filepath.Clean(dir),
+			workspaceRoot: strings.TrimSpace(opts.WorkspaceRoot),
+		}, nil
 	case strings.HasPrefix(rawURI, "s3://"):
 		cfg, err := ParseS3URI(rawURI, opts.HTTPClient)
 		if err != nil {
@@ -157,14 +170,20 @@ func Open(opts OpenOptions) (BlobStore, error) {
 			client: wrapHTTPClientForRedirects(opts.HTTPClient),
 		}, nil
 	default:
-		return &DirStore{uri: "dir://" + filepath.ToSlash(rawURI), rootDir: filepath.Clean(rawURI)}, nil
+		return &DirStore{
+			uri:           "dir://" + filepath.ToSlash(rawURI),
+			rootDir:       filepath.Clean(rawURI),
+			workspaceRoot: strings.TrimSpace(opts.WorkspaceRoot),
+		}, nil
 	}
 }
 
 // DirStore stores content-addressed blobs under <rootDir>/<sha[:2]>/<sha> with sidecar .meta.json.
 type DirStore struct {
-	uri     string
-	rootDir string
+	uri           string
+	rootDir       string
+	workspaceRoot string
+	disallowRef   bool
 }
 
 var _ BlobStore = (*DirStore)(nil)
@@ -183,6 +202,7 @@ func (s *DirStore) Put(ctx context.Context, data []byte, filename, mimeType stri
 	blobPath, metaPath := s.pathsFor(shaHex)
 
 	if existing, ok := s.existingBlobWithMeta(ctx, shaHex, blobPath, metaPath); ok {
+		s.Touch(shaHex)
 		return existing, nil
 	}
 	if _, blobErr := os.Stat(blobPath); errors.Is(blobErr, os.ErrNotExist) {
@@ -218,11 +238,24 @@ func (s *DirStore) existingBlobWithMeta(ctx context.Context, shaHex, blobPath, m
 	return existing, err == nil && exists
 }
 
+// Touch refreshes the modification time of an existing blob and its sidecar so
+// re-referenced blobs stay protected by the GC grace window.
+func (s *DirStore) Touch(shaHex string) {
+	clean, ok := normalizeSHA(shaHex)
+	if !ok {
+		return
+	}
+	blobPath, metaPath := s.pathsFor(clean)
+	now := time.Now()
+	_ = os.Chtimes(blobPath, now, now)
+	_ = os.Chtimes(metaPath, now, now)
+}
+
 // PutRef records a lightweight content-addressed reference to an existing file without duplicating bytes.
 func (s *DirStore) PutRef(_ context.Context, sourcePath, filename, mimeType string) (BlobMeta, error) {
-	abs, err := filepath.Abs(strings.TrimSpace(sourcePath))
+	abs, err := s.validateRefSourcePath(sourcePath)
 	if err != nil {
-		return BlobMeta{}, domain.InvalidInputError(fmt.Sprintf("invalid ref source path: %v", err), nil)
+		return BlobMeta{}, err
 	}
 	// #nosec G304 -- explicit caller-provided file path for ref staging.
 	f, err := os.Open(abs)
@@ -315,14 +348,20 @@ func (s *DirStore) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser, 
 	}
 	target := ""
 	blobPath, _ := s.pathsFor(clean)
+	isRef := false
 	if _, statErr := os.Stat(blobPath); statErr == nil {
 		target = blobPath
 	} else if meta.Mode == "ref" && strings.TrimSpace(meta.SourcePath) != "" {
-		target = meta.SourcePath
+		safeTarget, vErr := s.validateRefSourcePath(meta.SourcePath)
+		if vErr != nil {
+			return nil, BlobMeta{}, vErr
+		}
+		target = safeTarget
+		isRef = true
 	} else {
 		return nil, BlobMeta{}, domain.NotFoundError("blob content missing: "+clean, nil)
 	}
-	// #nosec G304 -- target is validated CAS path or explicitly staged ref path.
+	// #nosec G304 -- target is validated CAS path or jailed ref path.
 	f, err := os.Open(target)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -330,7 +369,7 @@ func (s *DirStore) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser, 
 		}
 		return nil, BlobMeta{}, err
 	}
-	if meta.Mode == "ref" && target == meta.SourcePath {
+	if isRef {
 		if vErr := verifyRefBlobIntegrity(f, meta); vErr != nil {
 			_ = f.Close()
 			return nil, BlobMeta{}, vErr

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
+  AppErrorFeedback,
   AppScrollArea,
   AppSegmentedControl,
   Badge,
@@ -30,6 +31,7 @@ import type {
   WorkspaceCiReport,
   WorkspaceGcResult,
 } from '@/api/client'
+import { formatApiError } from '@/api/formatError'
 import { buildLabHrefForRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
 
@@ -93,6 +95,7 @@ export interface WorkspaceHealthCardsProps {
   ciPending: boolean
   onRunCi: () => void
   graph?: AssetGraphReport
+  graphError?: unknown
   graphFetching: boolean
   onRefreshGraph: () => void
   gcResult: WorkspaceGcResult | null
@@ -107,6 +110,7 @@ export function WorkspaceHealthCards({
   ciPending,
   onRunCi,
   graph,
+  graphError,
   graphFetching,
   onRefreshGraph,
   gcResult,
@@ -200,7 +204,9 @@ export function WorkspaceHealthCards({
                         {f.ruleId}
                       </Badge>
                       <span className="truncate font-mono text-[10px] text-[var(--app-fg-faint)]">
-                        {f.domain} {f.targetId ? `· ${f.targetId}` : ''}
+                        {(t.reviews.domains as Record<string, string | undefined>)[f.domain] ??
+                          f.domain}{' '}
+                        {f.targetId ? `· ${f.targetId}` : ''}
                       </span>
                     </div>
                     <p className="mt-1 text-[var(--app-fg)]">{f.message}</p>
@@ -343,7 +349,9 @@ export function WorkspaceHealthCards({
                               </div>
                               <div className="flex shrink-0 items-center gap-1">
                                 <Badge variant="neutral" className="font-mono text-[10px]">
-                                  {node.domain}
+                                  {(t.reviews.domains as Record<string, string | undefined>)[
+                                    node.domain
+                                  ] ?? node.domain}
                                 </Badge>
                                 {clickable ? (
                                   <ExternalLink className="h-3 w-3 text-[var(--app-primary)]" />
@@ -403,6 +411,12 @@ export function WorkspaceHealthCards({
                   </AppScrollArea>
                 </div>
               </>
+            ) : graphError ? (
+              <AppErrorFeedback
+                message={formatApiError(graphError, t.errorBoundary.queryFailed)}
+                retryLabel={t.app.retry}
+                onRetry={onRefreshGraph}
+              />
             ) : (
               <EmptyState minimal title={t.app.loading} />
             )}

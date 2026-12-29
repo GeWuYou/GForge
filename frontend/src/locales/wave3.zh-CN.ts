@@ -48,8 +48,9 @@ export const wave3ZhCN: Wave3LocaleMessages = {
     rawJsonInvalidObject: '规范根节点必须是合法的 JSON 对象。',
 
     packDropLabel: '拖拽 .gforge-pack.zip 到此处或点击选择',
-    packDropDesc: '选择评审包归档文件以自动填充下方路径。',
-    packDropSelected: '已选择归档：{name} ({kb} KB)',
+    packDropDesc: '直接上传评审包归档文件，或在下方手动输入服务端路径。',
+    packDropSelected: '待上传归档：{name} ({kb} KB)',
+    packDropClear: '改用服务端路径',
     spriteDropLabel: '拖拽 PNG 精灵图到此处或点击选择',
     spriteDropDesc: '支持 PNG 图片（.png）或剪贴板粘贴。',
     spriteDropBlackLabel: '黑底 PNG',
@@ -57,6 +58,7 @@ export const wave3ZhCN: Wave3LocaleMessages = {
 
     audioScrubAria: '拖拽或点击定位 {file} 波形时间轴',
     audioLoopRegion: '循环区间已启用',
+    audioSampleLayerNotice: '采样层“{path}”无法在浏览器预览中加载播放。',
     audioExportFormatLabel: '导出格式',
     audioExportFormatWav: 'WAV（无损未压缩）',
     audioExportFormatOgg: 'OGG（有损压缩）',
@@ -69,11 +71,41 @@ export const wave3ZhCN: Wave3LocaleMessages = {
     trailerAnnotationPins: '批注时间码图钉',
     trailerNoTimecodePins: '添加带时间码范围的评审批注后即可在时间轴上点击跳转。',
     trailerPinJump: '跳转至 {time}s',
+    trailerPinAtCurrent: '在 {time}s 标记图钉',
+    trailerPinPlaceholder: '在 {time}s 处的批注说明…',
+    trailerPinSubmit: '添加图钉',
+
+    portraitShowBg: '背景层',
+    portraitBackdropAria: '立绘画布底色',
+
+    paletteDropScreenshot: '拖拽参考截图到此处或点击选择',
+    paletteDropScreenshotDesc: '支持 PNG、JPEG 或 WebP 图片。',
 
     spriteBoxHitbox: '攻击框',
     spriteBoxHurtbox: '受击框',
     spriteBoxCollider: '碰撞体',
 
     galleryWindowedCount: '窗口化渲染 {shown} / {total}',
+
+    statusOk: '正常',
+    statusLoop: '循环',
+    diffIdenticalSummary: '该快照与当前规范完全一致，无任何差异。',
+    jobStatusLabels: {
+      queued: '排队中',
+      running: '运行中',
+      succeeded: '已完成',
+      failed: '失败',
+      cancelled: '已取消',
+    },
+    backendErrors: {
+      'error.not_found': '请求的资源不存在。',
+      'error.invalid_input': '请求参数无效。',
+      'error.path_escape': '路径超出允许的工作区边界。',
+      'error.schema_invalid': '规范未通过结构校验。',
+      'gate.pal001': 'PAL001：前景与背景对比度低于阈值。',
+      'gate.pal002': 'PAL002：色阶明度过渡不单调。',
+      'gate.pal003': 'PAL003：色觉缺陷 (CVD) 色彩区分度不足。',
+      'gate.pal004': 'PAL004：锚点色彩超出目标 sRGB 色域范围。',
+    },
   },
 }

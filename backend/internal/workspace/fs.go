@@ -4,6 +4,8 @@
 package workspace
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -122,6 +124,96 @@ type ProvenanceEntry struct {
 	Bytes   int
 }
 
+// ProvenanceBlock captures one rendered SOURCE.md provenance section and its entries.
+type ProvenanceBlock struct {
+	Section  string            `json:"section"`
+	ScopeCol string            `json:"scopeCol"`
+	Entries  []ProvenanceEntry `json:"entries"`
+}
+
+// ReadProvenanceBlocks parses all GForge-managed provenance sections currently in SOURCE.md.
+func ReadProvenanceBlocks(root string) map[string]ProvenanceBlock {
+	provRel := "SOURCE.md"
+	if cfg, cfgErr := LoadConfig(root); cfgErr == nil && strings.TrimSpace(cfg.Project.Provenance) != "" {
+		provRel = strings.TrimSpace(cfg.Project.Provenance)
+	}
+	sourcePath, err := ResolveSafePath(root, provRel)
+	if err != nil {
+		return nil
+	}
+	// #nosec G304 -- sourcePath is jailed within root via ResolveSafePath.
+	raw, err := os.ReadFile(sourcePath)
+	if err != nil {
+		return nil
+	}
+	return parseProvenanceBlocks(string(raw))
+}
+
+func parseProvenanceBlocks(content string) map[string]ProvenanceBlock {
+	const prefix = "<!-- gforge:provenance:"
+	const startSuffix = ":start -->"
+	blocks := make(map[string]ProvenanceBlock)
+	rem := content
+	for {
+		idx := strings.Index(rem, prefix)
+		if idx < 0 {
+			break
+		}
+		rem = rem[idx+len(prefix):]
+		endStart := strings.Index(rem, startSuffix)
+		if endStart < 0 {
+			break
+		}
+		section := rem[:endStart]
+		rem = rem[endStart+len(startSuffix):]
+		endMarker := fmt.Sprintf("<!-- gforge:provenance:%s:end -->", section)
+		endIdx := strings.Index(rem, endMarker)
+		if endIdx < 0 {
+			break
+		}
+		body := rem[:endIdx]
+		rem = rem[endIdx+len(endMarker):]
+		pb := parseSingleProvenanceBody(section, body)
+		if len(pb.Entries) > 0 {
+			blocks[section] = pb
+		}
+	}
+	return blocks
+}
+
+func parseSingleProvenanceBody(section, body string) ProvenanceBlock {
+	pb := ProvenanceBlock{Section: section, ScopeCol: "Scope"}
+	for _, line := range strings.Split(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "|") || !strings.HasSuffix(trimmed, "|") {
+			continue
+		}
+		parts := strings.Split(strings.Trim(trimmed, "|"), "|")
+		if len(parts) < 5 {
+			continue
+		}
+		c0 := strings.TrimSpace(parts[0])
+		c1 := strings.TrimSpace(parts[1])
+		if c0 == "Target" && c1 != "" {
+			pb.ScopeCol = c1
+			continue
+		}
+		if strings.HasPrefix(c0, "---") {
+			continue
+		}
+		var nBytes int
+		_, _ = fmt.Sscanf(strings.TrimSpace(parts[3]), "%d", &nBytes)
+		pb.Entries = append(pb.Entries, ProvenanceEntry{
+			Target:  strings.Trim(c0, "`"),
+			Scope:   strings.Trim(c1, "`"),
+			RelPath: strings.Trim(strings.TrimSpace(parts[2]), "`"),
+			Bytes:   nBytes,
+			SHA256:  strings.Trim(strings.TrimSpace(parts[4]), "`"),
+		})
+	}
+	return pb
+}
+
 // UpdateProvenance deterministically updates a marked SHA-256 provenance section in <root>/SOURCE.md.
 func UpdateProvenance(root, section string, artifacts []palette.ExportArtifact) (string, error) {
 	if strings.TrimSpace(section) == "" {
@@ -160,7 +252,7 @@ func UpdateProvenanceEntries(root, section, scopeCol string, entries []Provenanc
 
 	unlockMem := lockProvenancePath(sourcePath)
 	defer unlockMem()
-	unlockOS, lockErr := acquireFileLock(sourcePath+".lock", true)
+	unlockOS, lockErr := acquireFileLock(LockPathForFile(sourcePath), true)
 	if lockErr != nil {
 		return "", fmt.Errorf("lock SOURCE.md: %w", lockErr)
 	}
@@ -225,6 +317,49 @@ func spliceProvenanceSection(existing, section, block string) string {
 		return "# Asset Provenance\n\n" + block + "\n"
 	}
 	return trimmed + "\n\n" + block + "\n"
+}
+
+// IsValidAssetID reports whether id matches GForge's safe lowercase asset identifier pattern.
+func IsValidAssetID(id string) bool {
+	return validPaletteIDPattern.MatchString(id)
+}
+
+// ResolveExistingPath resolves symlinks on target or its nearest existing ancestor so
+// non-existent leaf paths under symlinked parents still evaluate to their real destination.
+func ResolveExistingPath(target string) (string, error) {
+	return resolveExistingPath(target)
+}
+
+// AcquireExclusiveLock acquires an out-of-repo OS exclusive flock keyed to targetPath.
+func AcquireExclusiveLock(targetPath string) (func(), error) {
+	return acquireFileLock(LockPathForFile(targetPath), true)
+}
+
+// LockPathForFile maps a target file path to an out-of-repo lock file under
+// <stateDir>/locks/<sha256>.lock so OS flock files never pollute tracked Git working trees.
+func LockPathForFile(targetPath string) string {
+	cleaned := filepath.Clean(targetPath)
+	if abs, err := filepath.Abs(cleaned); err == nil {
+		cleaned = filepath.Clean(abs)
+	}
+	if realPath, err := resolveExistingPath(cleaned); err == nil {
+		cleaned = filepath.Clean(realPath)
+	}
+	sum := sha256.Sum256([]byte(cleaned))
+	return filepath.Join(defaultLockStateDir(), "locks", hex.EncodeToString(sum[:])+".lock")
+}
+
+func defaultLockStateDir() string {
+	if v := strings.TrimSpace(os.Getenv("GFORGE_STATE_DIR")); v != "" {
+		return filepath.Clean(v)
+	}
+	if v := strings.TrimSpace(os.Getenv("XDG_STATE_HOME")); v != "" {
+		return filepath.Join(filepath.Clean(v), "gforge")
+	}
+	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+		return filepath.Join(home, ".local", "state", "gforge")
+	}
+	return filepath.Join(os.TempDir(), "gforge-state")
 }
 
 func resolveExistingPath(target string) (string, error) {

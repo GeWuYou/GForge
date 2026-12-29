@@ -11,6 +11,9 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/font/sfnt"
 )
 
 const (
@@ -52,9 +55,15 @@ func ExtractPlaceholders(s string) []string {
 	return matches
 }
 
-// AuditTypography executes TYP001-TYP004 checks on spec.
+// AuditTypography executes TYP001-TYP004 checks on spec using declared AvailableGlyphs.
 func AuditTypography(spec TypographySpec) AuditReport {
-	glyphAudit := auditGlyphCoverage(spec)
+	return AuditTypographyWithFont(spec, nil)
+}
+
+// AuditTypographyWithFont executes TYP001-TYP004 checks on spec. When fontBytes is non-empty,
+// TYP001 verifies real font cmap glyph presence via GlyphIndex != 0 instead of trusting AvailableGlyphs.
+func AuditTypographyWithFont(spec TypographySpec, fontBytes []byte) AuditReport {
+	glyphAudit := auditGlyphCoverage(spec, fontBytes)
 	locAudit := auditLocaleStrings(spec)
 	findings := buildTypographyFindings(
 		glyphAudit.coveragePct, glyphAudit.requiredCount, glyphAudit.coveredCount,
@@ -96,11 +105,31 @@ type glyphCoverageResult struct {
 	breakdown     []CharsetCoverage
 }
 
-func auditGlyphCoverage(spec TypographySpec) glyphCoverageResult {
-	availSet := make(map[rune]bool)
-	for _, r := range spec.AvailableGlyphs {
-		availSet[r] = true
+func auditGlyphCoverage(spec TypographySpec, fontBytes []byte) glyphCoverageResult {
+	var parsed *opentype.Font
+	var idxBuf sfnt.Buffer
+	if len(fontBytes) > 0 {
+		if f, err := opentype.Parse(fontBytes); err == nil {
+			parsed = f
+		}
 	}
+	availSet := make(map[rune]bool)
+	if parsed == nil {
+		for _, r := range spec.AvailableGlyphs {
+			availSet[r] = true
+		}
+	}
+	hasRune := func(r rune) bool {
+		if parsed != nil {
+			if unicode.IsSpace(r) {
+				return true
+			}
+			gi, err := parsed.GlyphIndex(&idxBuf, r)
+			return err == nil && gi != 0
+		}
+		return availSet[r]
+	}
+
 	charsets := spec.TargetCharsets
 	if len(charsets) == 0 {
 		charsets = []string{CharsetASCII}
@@ -110,7 +139,7 @@ func auditGlyphCoverage(spec TypographySpec) glyphCoverageResult {
 	breakdown := make([]CharsetCoverage, 0, len(charsets))
 	for _, cs := range charsets {
 		runes := CharsetRunes(cs, spec.CustomGlyphs)
-		covered, missing := countRuneCoverage(runes, availSet, reqTotalMap, 32)
+		covered, missing := countRuneCoverage(runes, hasRune, reqTotalMap, 32)
 		pct := 100.0
 		if len(runes) > 0 {
 			pct = round2(float64(covered) * 100.0 / float64(len(runes)))
@@ -130,7 +159,7 @@ func auditGlyphCoverage(spec TypographySpec) glyphCoverageResult {
 		allReq = append(allReq, r)
 	}
 	slices.Sort(allReq)
-	coveredTotal, missingAll := countRuneCoverage(allReq, availSet, nil, 64)
+	coveredTotal, missingAll := countRuneCoverage(allReq, hasRune, nil, 64)
 	covPct := 100.0
 	if len(allReq) > 0 {
 		covPct = round2(float64(coveredTotal) * 100.0 / float64(len(allReq)))
@@ -144,14 +173,14 @@ func auditGlyphCoverage(spec TypographySpec) glyphCoverageResult {
 	}
 }
 
-func countRuneCoverage(runes []rune, availSet, trackReq map[rune]bool, maxMissing int) (int, []string) {
+func countRuneCoverage(runes []rune, hasRune func(rune) bool, trackReq map[rune]bool, maxMissing int) (int, []string) {
 	covered := 0
 	var missing []string
 	for _, r := range runes {
 		if trackReq != nil {
 			trackReq[r] = true
 		}
-		if availSet[r] {
+		if hasRune(r) {
 			covered++
 		} else if len(missing) < maxMissing {
 			missing = append(missing, string(r))

@@ -367,6 +367,8 @@ func classifyMCPError(err error) structuredErrorPayload {
 		return structuredErrorPayload{Code: fallbackCode(errCode, "not_found"), Message: msg, HTTPStatus: http.StatusNotFound}
 	case errors.Is(err, domain.ErrConflict):
 		return structuredErrorPayload{Code: fallbackCode(errCode, "conflict"), Message: msg, HTTPStatus: http.StatusConflict}
+	case errors.Is(err, domain.ErrPreconditionFailed):
+		return structuredErrorPayload{Code: fallbackCode(errCode, "precondition_failed"), Message: msg, HTTPStatus: http.StatusPreconditionFailed}
 	case errors.Is(err, context.DeadlineExceeded):
 		return structuredErrorPayload{Code: fallbackCode(errCode, "timeout"), Message: msg, HTTPStatus: http.StatusGatewayTimeout}
 	case errors.Is(err, domain.ErrNotImplemented):

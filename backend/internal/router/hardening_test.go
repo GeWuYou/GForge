@@ -278,9 +278,20 @@ func TestMCPEndpointHardeningAndLimits(t *testing.T) {
 	}
 	_ = wsDir
 
-	// POST /api/v1/daemon/shutdown triggers graceful shutdown callback.
+	// POST /api/v1/daemon/shutdown rejects non-loopback remote addresses.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/daemon/shutdown", nil)
+	req.RemoteAddr = "203.0.113.5:5555"
+	req.Header.Set(daemon.HeaderClient, daemon.HeaderClientCLI)
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden || shutdownCalled.Load() {
+		t.Fatalf("expected non-loopback daemon shutdown to be rejected with 403, got code=%d called=%v", rec.Code, shutdownCalled.Load())
+	}
+
+	// POST /api/v1/daemon/shutdown from loopback triggers graceful shutdown callback.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/daemon/shutdown", nil)
+	req.RemoteAddr = "127.0.0.1:54321"
 	req.Header.Set(daemon.HeaderClient, daemon.HeaderClientCLI)
 	engine.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || !shutdownCalled.Load() {

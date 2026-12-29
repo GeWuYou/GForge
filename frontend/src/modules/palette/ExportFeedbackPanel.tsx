@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatApiError } from '@/api/formatError'
 import {
   AppCheckbox,
@@ -68,6 +68,10 @@ export function ExportFeedbackPanel({
   ])
   const [createDelivery, setCreateDelivery] = useState(true)
   const [exportResult, setExportResult] = useState<ExportPaletteResponse | null>(null)
+
+  useEffect(() => {
+    setExportResult(null)
+  }, [workspaceSlug, paletteId])
 
   const exportMutation = useMutation({
     mutationFn: () =>

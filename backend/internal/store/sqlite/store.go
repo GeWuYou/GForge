@@ -104,9 +104,15 @@ func (s *Store) runMigrations(ctx context.Context) error {
 
 	// Fast read-only path: when PRAGMA user_version already matches the embedded migration count,
 	// skip CREATE TABLE / write locks so read-only CLI invocations never contend with a running daemon.
+	// Refuse to downgrade a database created by a newer version of GForge.
 	var userVer int
-	if err := s.db.QueryRowContext(ctx, `PRAGMA user_version;`).Scan(&userVer); err == nil && userVer == len(names) {
-		return nil
+	if err := s.db.QueryRowContext(ctx, `PRAGMA user_version;`).Scan(&userVer); err == nil {
+		if userVer > len(names) {
+			return fmt.Errorf("database schema version %d is newer than supported version %d; upgrade gforge", userVer, len(names))
+		}
+		if userVer == len(names) {
+			return nil
+		}
 	}
 
 	const createTable = `

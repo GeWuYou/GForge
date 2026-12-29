@@ -22,8 +22,13 @@ const (
 
 // PackInputFrame pairs a unique frame name with its source RGBA image for MaxRects packing.
 type PackInputFrame struct {
-	Name string
-	Img  *image.NRGBA
+	Name     string
+	Anim     string
+	FPS      float64
+	PivotX   float64 // normalized [0, 1] top-left X (0 -> default 0.5 when !HasPivot)
+	PivotY   float64 // normalized [0, 1] top-left Y (0 -> default 0.5 when !HasPivot)
+	HasPivot bool
+	Img      *image.NRGBA
 }
 
 // PackAtlasOptions configures 2D MaxRects-BSSF bin packing, alpha trimming, padding, and extrusion.
@@ -50,16 +55,21 @@ func DefaultPackAtlasOptions() PackAtlasOptions {
 
 // PackedFrame describes one frame's final placement and trim metadata inside a PackedAtlas.
 type PackedFrame struct {
-	Name    string `json:"name"`
-	X       int    `json:"x"`
-	Y       int    `json:"y"`
-	W       int    `json:"w"`
-	H       int    `json:"h"`
-	Trimmed bool   `json:"trimmed"`
-	SourceX int    `json:"sourceX"`
-	SourceY int    `json:"sourceY"`
-	SourceW int    `json:"sourceW"`
-	SourceH int    `json:"sourceH"`
+	Name     string  `json:"name"`
+	Anim     string  `json:"anim,omitempty"`
+	FPS      float64 `json:"fps,omitempty"`
+	PivotX   float64 `json:"pivotX,omitempty"`
+	PivotY   float64 `json:"pivotY,omitempty"`
+	HasPivot bool    `json:"-"`
+	X        int     `json:"x"`
+	Y        int     `json:"y"`
+	W        int     `json:"w"`
+	H        int     `json:"h"`
+	Trimmed  bool    `json:"trimmed"`
+	SourceX  int     `json:"sourceX"`
+	SourceY  int     `json:"sourceY"`
+	SourceW  int     `json:"sourceW"`
+	SourceH  int     `json:"sourceH"`
 }
 
 // PackedAtlas holds a deterministically packed 2D sprite atlas image, metadata, and PNG bytes.
@@ -78,15 +88,20 @@ type PackedAtlas struct {
 }
 
 type packItem struct {
-	origIdx int
-	name    string
-	img     *image.NRGBA
-	crop    image.Rectangle
-	trimmed bool
-	srcW    int
-	srcH    int
-	slotW   int
-	slotH   int
+	origIdx  int
+	name     string
+	anim     string
+	fps      float64
+	pivotX   float64
+	pivotY   float64
+	hasPivot bool
+	img      *image.NRGBA
+	crop     image.Rectangle
+	trimmed  bool
+	srcW     int
+	srcH     int
+	slotW    int
+	slotH    int
 }
 
 // PackAtlasMaxRects packs frames into a deterministic 2D atlas using the MaxRects-BSSF
@@ -124,16 +139,21 @@ func PackAtlasMaxRects(atlasID string, frames []PackInputFrame, opts PackAtlasOp
 	for i, it := range items {
 		pt := placements[i]
 		pf := PackedFrame{
-			Name:    it.name,
-			X:       pt.X + opts.ExtrudePx,
-			Y:       pt.Y + opts.ExtrudePx,
-			W:       it.crop.Dx(),
-			H:       it.crop.Dy(),
-			Trimmed: it.trimmed,
-			SourceX: it.crop.Min.X,
-			SourceY: it.crop.Min.Y,
-			SourceW: it.srcW,
-			SourceH: it.srcH,
+			Name:     it.name,
+			Anim:     it.anim,
+			FPS:      it.fps,
+			PivotX:   it.pivotX,
+			PivotY:   it.pivotY,
+			HasPivot: it.hasPivot,
+			X:        pt.X + opts.ExtrudePx,
+			Y:        pt.Y + opts.ExtrudePx,
+			W:        it.crop.Dx(),
+			H:        it.crop.Dy(),
+			Trimmed:  it.trimmed,
+			SourceX:  it.crop.Min.X,
+			SourceY:  it.crop.Min.Y,
+			SourceW:  it.srcW,
+			SourceH:  it.srcH,
 		}
 		outFrames[it.origIdx] = pf
 		usedArea += pf.W * pf.H
@@ -205,15 +225,20 @@ func preparePackItems(frames []PackInputFrame, opts PackAtlasOptions) ([]packIte
 					name, crop.Dx(), crop.Dy(), opts.ExtrudePx, opts.MaxWidth, opts.MaxHeight), nil)
 		}
 		items = append(items, packItem{
-			origIdx: i,
-			name:    name,
-			img:     norm,
-			crop:    crop,
-			trimmed: trimmed,
-			srcW:    b.Dx(),
-			srcH:    b.Dy(),
-			slotW:   slotW,
-			slotH:   slotH,
+			origIdx:  i,
+			name:     name,
+			anim:     strings.TrimSpace(f.Anim),
+			fps:      f.FPS,
+			pivotX:   f.PivotX,
+			pivotY:   f.PivotY,
+			hasPivot: f.HasPivot,
+			img:      norm,
+			crop:     crop,
+			trimmed:  trimmed,
+			srcW:     b.Dx(),
+			srcH:     b.Dy(),
+			slotW:    slotW,
+			slotH:    slotH,
 		})
 	}
 	// Sort largest-side-first for better MaxRects-BSSF utilization with deterministic tie-breakers.
@@ -439,49 +464,4 @@ func splitAndPruneFreeRects(freeRects []image.Rectangle, used image.Rectangle) [
 		}
 	}
 	return pruned
-}
-
-func renderPackedAtlasImage(width, height int, items []packItem, placements []image.Point, extrudePx int) *image.NRGBA {
-	canvas := image.NewNRGBA(image.Rect(0, 0, width, height))
-	for i, it := range items {
-		blitAndExtrudeFrame(canvas, it.img, it.crop, placements[i].X+extrudePx, placements[i].Y+extrudePx, extrudePx)
-	}
-	return canvas
-}
-
-func blitAndExtrudeFrame(dst, src *image.NRGBA, crop image.Rectangle, dstX, dstY, extrudePx int) {
-	cw, ch := crop.Dx(), crop.Dy()
-	for y := range ch {
-		srcOff := src.PixOffset(crop.Min.X, crop.Min.Y+y)
-		dstOff := dst.PixOffset(dstX, dstY+y)
-		copy(dst.Pix[dstOff:dstOff+cw*4], src.Pix[srcOff:srcOff+cw*4])
-	}
-	if extrudePx <= 0 || cw == 0 || ch == 0 {
-		return
-	}
-	for e := 1; e <= extrudePx; e++ {
-		// Top and bottom extruded strips.
-		for x := range cw {
-			dst.SetNRGBA(dstX+x, dstY-e, dst.NRGBAAt(dstX+x, dstY))
-			dst.SetNRGBA(dstX+x, dstY+ch-1+e, dst.NRGBAAt(dstX+x, dstY+ch-1))
-		}
-		// Left and right extruded strips.
-		for y := range ch {
-			dst.SetNRGBA(dstX-e, dstY+y, dst.NRGBAAt(dstX, dstY+y))
-			dst.SetNRGBA(dstX+cw-1+e, dstY+y, dst.NRGBAAt(dstX+cw-1, dstY+y))
-		}
-	}
-	// Extrude the 4 corners.
-	tl := dst.NRGBAAt(dstX, dstY)
-	tr := dst.NRGBAAt(dstX+cw-1, dstY)
-	bl := dst.NRGBAAt(dstX, dstY+ch-1)
-	br := dst.NRGBAAt(dstX+cw-1, dstY+ch-1)
-	for dy := 1; dy <= extrudePx; dy++ {
-		for dx := 1; dx <= extrudePx; dx++ {
-			dst.SetNRGBA(dstX-dx, dstY-dy, tl)
-			dst.SetNRGBA(dstX+cw-1+dx, dstY-dy, tr)
-			dst.SetNRGBA(dstX-dx, dstY+ch-1+dy, bl)
-			dst.SetNRGBA(dstX+cw-1+dx, dstY+ch-1+dy, br)
-		}
-	}
 }

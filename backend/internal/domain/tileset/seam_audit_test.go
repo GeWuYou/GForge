@@ -124,3 +124,38 @@ func TestAuditTilesetWithImageDetectsExtrusionAndGutterBleed(t *testing.T) {
 		t.Fatalf("expected semi-transparent gutter fringe to fail TIL003, got passed=%v bleed=%.2f", fringeRep.Passed, fringeRep.MaxEdgeBleedPx)
 	}
 }
+
+func TestWave2TilesetBlob47DiagonalCompatibilityAndBounds(t *testing.T) {
+	// 1. Blob47 diagonal corner mismatch must NOT compare impossible neighbor placements.
+	if tilesCompatibleAcrossSeam(BitN|BitE|BitS, BitN|BitW|BitS|BitNW, ModeBlob47, true) {
+		t.Fatal("expected BitNE=0 vs BitNW=1 E-W pair to be incompatible in Blob47")
+	}
+	if !tilesCompatibleAcrossSeam(BitN|BitE|BitNE|BitS, BitN|BitW|BitNW|BitS, ModeBlob47, true) {
+		t.Fatal("expected BitNE=1 vs BitNW=1 E-W pair to be compatible in Blob47")
+	}
+
+	// 2. Out-of-bounds present tile fails TIL002, and !Present tile metrics are ignored.
+	spec := SampleTilesetSpec("bounds-check", "Bounds Check")
+	spec.Tiles = append(spec.Tiles, TileSlot{
+		Bitmask: 255, Col: 50, Row: 50, Present: false, EdgeBleedPx: 99.0, SeamDeltaE: 99.0,
+	})
+	rep := AuditTileset(spec)
+	if !rep.Passed || rep.MaxEdgeBleedPx > 0.1 {
+		t.Fatalf("expected !Present tile metrics/coords to be ignored, got %+v", rep)
+	}
+
+	spec.Tiles[0].Col = 30 // overflows 256px atlas width
+	oobRep := AuditTileset(spec)
+	if oobRep.Passed {
+		t.Fatalf("expected out-of-bounds present tile to fail TIL002, got %+v", oobRep)
+	}
+
+	// 3. ExtrudePx > 0 with insufficient SpacingPx (< 2*ExtrudePx) fails TIL002 & TIL003.
+	spec2 := SampleTilesetSpec("bad-extrude", "Bad Extrude")
+	spec2.ExtrudePx = 2
+	spec2.SpacingPx = 2 // need >= 4
+	extRep := AuditTileset(spec2)
+	if extRep.Passed {
+		t.Fatalf("expected SpacingPx < 2*ExtrudePx to fail audit, got %+v", extRep)
+	}
+}

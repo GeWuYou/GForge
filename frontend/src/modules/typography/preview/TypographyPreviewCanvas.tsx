@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
+import { AppMeter, Badge, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
 import type { TypographyAuditReport, TypographyLocaleStrings, TypographySpec } from '@/api/client'
 import { useI18n } from '@/locales'
 
@@ -75,12 +75,12 @@ export function TypographyPreviewCanvas({
   const boxHeightPx = lineHeightPx * Math.max(1, spec.boxBudgetLines) + 16
 
   const activeSims = useMemo<LiveSimRow[]>(() => {
-    if (localeObj && Object.keys(localeObj.strings).length > 0) {
-      return Object.entries(localeObj.strings).map(([key, text]) =>
+    if (localeObj && Object.keys(localeObj.strings ?? {}).length > 0) {
+      return Object.entries(localeObj.strings ?? {}).map(([key, text]) =>
         estimateStringLayout(spec, localeObj, key, text),
       )
     }
-    return audit.overflows
+    return (audit.overflows ?? [])
       .filter((sim) => sim.locale === activeLocale)
       .map((sim) => ({
         locale: sim.locale,
@@ -170,36 +170,32 @@ export function TypographyPreviewCanvas({
         </CardHeader>
         <CardContent className="space-y-2.5 text-xs">
           <div className="grid gap-2 sm:grid-cols-3">
-            {audit.charsetBreakdown.map((cs) => (
+            {(audit.charsetBreakdown ?? []).map((cs) => (
               <div
                 key={cs.charset}
                 className="space-y-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-semibold text-[var(--app-fg)]">{cs.charset}</span>
-                  <span className="font-mono text-[11px] text-[var(--app-fg-muted)]">
-                    {cs.coveragePct.toFixed(0)}%
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface)]">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, cs.coveragePct))}%`,
-                      backgroundColor:
-                        cs.coveragePct >= 100 ? 'var(--app-success)' : 'var(--app-warning)',
-                    }}
-                  />
-                </div>
+                <AppMeter
+                  size="sm"
+                  label={cs.charset}
+                  ariaLabel={`${cs.charset} ${t.p2.typography.coverageTitle}`}
+                  value={Math.min(100, Math.max(0, cs.coveragePct))}
+                  min={0}
+                  max={100}
+                  tone={cs.coveragePct >= 100 ? 'success' : 'warning'}
+                  formatValue={() => `${cs.coveragePct.toFixed(0)}%`}
+                  valueText={`${cs.coveragePct.toFixed(0)}%`}
+                />
                 <div className="font-mono text-[10px] text-[var(--app-fg-faint)]">
                   {cs.covered}/{cs.required} {t.p2.typography.glyphsUnit}
                 </div>
               </div>
             ))}
           </div>
-          {audit.missingGlyphs.length > 0 ? (
+          {(audit.missingGlyphs ?? []).length > 0 ? (
             <div className="rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2 font-mono text-[11px] text-[var(--app-danger)]">
-              {t.p2.typography.missingGlyphsLabel}: {audit.missingGlyphs.slice(0, 24).join(' ')}
+              {t.p2.typography.missingGlyphsLabel}:{' '}
+              {(audit.missingGlyphs ?? []).slice(0, 24).join(' ')}
             </div>
           ) : null}
         </CardContent>

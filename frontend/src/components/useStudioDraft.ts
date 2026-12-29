@@ -166,6 +166,9 @@ export function useStudioDraft<T>({
       if (!mod) return
       const key = event.key.toLowerCase()
       if (key === 's' && onSaveRef.current && draftRef.current != null) {
+        if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
+          return
+        }
         event.preventDefault()
         if (draftStateRef.current.isDirty) {
           onSaveRef.current(draftRef.current)

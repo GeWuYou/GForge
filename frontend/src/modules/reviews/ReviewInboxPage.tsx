@@ -78,18 +78,20 @@ export function ReviewInboxPage() {
       queryClient.getQueryState(['workspace-context', slug])?.dataUpdatedAt,
   })
 
+  const hasTagFilter = Boolean(query.tagFilter && query.tagFilter !== 'all')
   const reviewsQuery = useQuery({
     queryKey: [
       'reviews',
       slug,
       query.domainFilter,
       query.kindFilter,
+      query.tagFilter,
       query.search,
       query.preset,
       query.sortKey,
       query.sortOrder,
-      query.page,
-      query.pageSize,
+      hasTagFilter ? 1 : query.page,
+      hasTagFilter ? 500 : query.pageSize,
     ],
     queryFn: ({ signal }) =>
       listWorkspaceReviews(
@@ -97,12 +99,13 @@ export function ReviewInboxPage() {
         {
           domain: query.domainFilter === 'all' ? undefined : query.domainFilter,
           kind: query.kindFilter && query.kindFilter !== 'all' ? query.kindFilter : undefined,
+          tag: hasTagFilter ? query.tagFilter : undefined,
           q: query.search.trim() || undefined,
           preset: query.preset,
           sort: query.sortKey,
           order: query.sortOrder,
-          page: query.page,
-          pageSize: query.pageSize,
+          page: hasTagFilter ? 1 : query.page,
+          pageSize: hasTagFilter ? 500 : query.pageSize,
         },
         signal,
       ),
@@ -128,16 +131,20 @@ export function ReviewInboxPage() {
       row,
       status,
       notes,
+      force,
     }: {
       row: AssetTableRow
       status: FeedbackStatus
       notes: string
+      force?: boolean
     }) =>
       saveAssetFeedback(slug, row.domain, row.targetId, {
         status,
         notes: notes.trim() || undefined,
         contentSha256: row.contentSha256,
         origin: row.origin,
+        blockApproveOnGateFail: status === 'approved' && !force,
+        force,
       }),
     onSuccess: () => {
       showToast('success', t.reviews.statusUpdatedToast)
@@ -259,8 +266,14 @@ export function ReviewInboxPage() {
   )
 
   const handleUpdateRow = useCallback(
-    (row: AssetTableRow, status: FeedbackStatus, notes: string) =>
-      updateRowMutation.mutate({ row, status, notes }),
+    async (
+      row: AssetTableRow,
+      status: FeedbackStatus,
+      notes: string,
+      opts?: { force?: boolean },
+    ) => {
+      await updateRowMutation.mutateAsync({ row, status, notes, force: opts?.force })
+    },
     [updateRowMutation],
   )
 
@@ -370,7 +383,10 @@ export function ReviewInboxPage() {
                     <span className="truncate text-xs font-semibold text-[var(--app-fg)]">
                       {del.title}
                     </span>
-                    <Badge variant="info">{del.domain}</Badge>
+                    <Badge variant="info">
+                      {(t.reviews.domains as Record<string, string | undefined>)[del.domain] ??
+                        del.domain}
+                    </Badge>
                   </div>
                   <div className="truncate font-mono text-[11px] text-[var(--app-fg-muted)]">
                     {del.studioUrl}

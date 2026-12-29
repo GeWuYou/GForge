@@ -91,22 +91,31 @@ export interface PortraitDrawParams {
   showMesh: boolean
   showUnderlap: boolean
   showMarkers: boolean
+  showBackground?: boolean
   textures: ReadonlyMap<string, CanvasImageSource>
 }
 
 export function renderPortraitRigFrame(ctx: CanvasRenderingContext2D, params: PortraitDrawParams) {
-  const { rig, activeLayerId, phase, viewW, viewH, showMesh, showUnderlap, showMarkers, textures } =
-    params
+  const {
+    rig,
+    activeLayerId,
+    phase,
+    viewW,
+    viewH,
+    showMesh,
+    showUnderlap,
+    showMarkers,
+    showBackground = true,
+    textures,
+  } = params
   const curRigW = rig.canvasWidth > 0 ? rig.canvasWidth : 1024
   const curRigH = rig.canvasHeight > 0 ? rig.canvasHeight : 1024
   const scaleX = viewW / curRigW
   const scaleY = viewH / curRigH
 
   ctx.clearRect(0, 0, viewW, viewH)
-  ctx.fillStyle = '#181818'
-  ctx.fillRect(0, 0, viewW, viewH)
 
-  ctx.strokeStyle = 'rgba(200, 200, 200, 0.1)'
+  ctx.strokeStyle = 'rgba(200, 200, 200, 0.14)'
   ctx.lineWidth = 1
   for (let i = 1; i < 8; i++) {
     const gx = (viewW * i) / 8
@@ -126,7 +135,7 @@ export function renderPortraitRigFrame(ctx: CanvasRenderingContext2D, params: Po
   const cols = gridSteps + 1
 
   sortedLayers.forEach((layer, layerIdx) => {
-    if (layer.kind === 'background') return
+    if (!showBackground && layer.kind === 'background') return
     const [bx0, by0, bx1, by1] = getLayerBounds(layer)
     const tint =
       PORTRAIT_LAYER_TINTS[layerIdx % PORTRAIT_LAYER_TINTS.length] ?? PORTRAIT_LAYER_TINTS[0]

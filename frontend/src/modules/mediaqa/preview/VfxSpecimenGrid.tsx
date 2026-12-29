@@ -26,11 +26,17 @@ type VfxZoom = 'fit' | '1' | '2' | '4'
 
 export interface VfxSpecimenGridProps {
   workspaceSlug?: string
+  manifestId?: string
   specimens: readonly VfxSpecimenPreview[]
   audit: VfxAuditReport
 }
 
-export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimenGridProps) {
+export function VfxSpecimenGrid({
+  workspaceSlug,
+  manifestId,
+  specimens,
+  audit,
+}: VfxSpecimenGridProps) {
   const { t } = useI18n()
   const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
   const [zoom, setZoom] = useState<VfxZoom>('fit')
@@ -122,7 +128,7 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                       variant="ghost"
                       onClick={() =>
                         setCompareTarget({
-                          id: spec.key,
+                          id: manifestId || spec.key,
                           workspaceSlug,
                           domain: 'mediaqa',
                           name: spec.name,
@@ -148,7 +154,7 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                       ) : (
                         <XCircle className="h-3 w-3" />
                       )}
-                      <span>{rep.passed ? 'PASS' : 'FAIL'}</span>
+                      <span>{rep.passed ? t.p1.statusPass : t.p1.statusFail}</span>
                     </Badge>
                   ) : null}
                 </div>
@@ -158,11 +164,15 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                 <MediaViewportCanvas
                   backdrop={backdrop}
                   backdropPresets={presets}
+                  fitMode={zoom === 'fit'}
+                  onFitModeChange={(fit) => {
+                    if (fit) setZoom('fit')
+                    else if (zoom === 'fit') setZoom('1')
+                  }}
                   zoom={zoom === 'fit' ? 1 : Number(zoom)}
                   onZoomChange={(next) => {
-                    if (next <= 1) setZoom('fit')
-                    else if (next < 2) setZoom('1')
-                    else if (next < 4) setZoom('2')
+                    if (next < 1.5) setZoom('1')
+                    else if (next < 3) setZoom('2')
                     else setZoom('4')
                   }}
                   defaultPixelated
@@ -171,12 +181,7 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                   ariaLabel={spec.name}
                 >
                   {src ? (
-                    <img
-                      src={src}
-                      alt={spec.name}
-                      loading="lazy"
-                      className="max-h-full max-w-full object-contain [image-rendering:pixelated]"
-                    />
+                    <img src={src} alt={spec.name} loading="lazy" className="block" />
                   ) : (
                     <span className="font-mono text-xs text-[var(--app-fg-muted)]">
                       {spec.path}

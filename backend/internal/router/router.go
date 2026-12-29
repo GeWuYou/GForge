@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"strings"
 
@@ -37,8 +38,9 @@ type Options struct {
 }
 
 const (
-	maxAPIBodyBytes = 32 << 20
-	maxMCPBodyBytes = 4 << 20
+	maxAPIBodyBytes    = 32 << 20
+	maxPackUploadBytes = 64 << 20
+	maxMCPBodyBytes    = 4 << 20
 )
 
 // New builds the Gin engine serving OpenAPI /api/v1/*, binary blob streaming,
@@ -125,6 +127,8 @@ func bodyLimitMiddleware() gin.HandlerFunc {
 		switch {
 		case reqPath == "/mcp":
 			limit = maxMCPBodyBytes
+		case strings.HasSuffix(reqPath, "/packs/import/upload") || strings.HasSuffix(reqPath, "/packs/merge/upload"):
+			limit = maxPackUploadBytes
 		case strings.HasPrefix(reqPath, "/api/v1/"):
 			limit = maxAPIBodyBytes
 		}
@@ -144,9 +148,30 @@ func bodyLimitMiddleware() gin.HandlerFunc {
 
 func makeDaemonShutdownHandler(requestShutdown func()) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !isLoopbackRemoteAddr(c.Request.RemoteAddr) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    "forbidden_origin",
+				"message": "daemon shutdown is restricted to loopback clients",
+			})
+			return
+		}
 		requestShutdown()
 		c.JSON(http.StatusOK, gin.H{"stopping": true})
 	}
+}
+
+func isLoopbackRemoteAddr(remoteAddr string) bool {
+	trimmed := strings.TrimSpace(remoteAddr)
+	if trimmed == "" {
+		// Direct in-process httptest/Gin calls without RemoteAddr default to loopback.
+		return true
+	}
+	host := trimmed
+	if h, _, err := net.SplitHostPort(trimmed); err == nil {
+		host = h
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
 
 func makeDaemonNotifyHandler(opts Options) gin.HandlerFunc {

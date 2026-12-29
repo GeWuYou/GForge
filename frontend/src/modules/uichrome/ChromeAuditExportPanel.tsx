@@ -54,6 +54,10 @@ export function ChromeAuditExportPanel({
     setLiveAudit(audit)
   }, [audit])
 
+  useEffect(() => {
+    setExportResult(null)
+  }, [workspaceSlug, chromeId])
+
   const reAuditMutation = useMutation({
     mutationFn: () => auditUiChrome(workspaceSlug, chromeId),
     onSuccess: (report) => {
@@ -129,7 +133,7 @@ export function ChromeAuditExportPanel({
                     {pr.state ? ` · ${pr.state}` : ''}
                   </span>
                   <Badge variant={pr.passed ? 'success' : 'danger'}>
-                    {pr.passed ? 'PASS' : 'FAIL'}
+                    {pr.passed ? t.p1.statusPass : t.p1.statusFail}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 text-[11px] text-[var(--app-fg-muted)]">

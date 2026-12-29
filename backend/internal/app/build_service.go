@@ -5,11 +5,11 @@ package app
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/pipeline"
@@ -95,20 +95,28 @@ func (a *App) RunWorkspaceBuild(ctx context.Context, slugOrPath string, in RunBu
 
 	runner := pipeline.NewRunner(cache)
 	toolVer := firstNonEmpty(a.build.Version, "dev")
+	stepProv := make(map[string][]pipeline.ProvenanceBlock)
 	res, err := runner.Execute(ctx, plan, pipeline.RunOptions{
-		WorkspaceSlug: ws.Slug,
-		OutRoot:       ws.Path,
-		ToolVersion:   toolVer,
-		DryRun:        in.DryRun,
-		NoCache:       in.NoCache,
+		WorkspaceSlug:         ws.Slug,
+		OutRoot:               ws.Path,
+		ToolVersion:           toolVer,
+		DryRun:                in.DryRun,
+		NoCache:               in.NoCache,
+		OutputsAlreadyWritten: true,
 		InputDigests: func(_ context.Context, step pipeline.StepSpec) (map[string]string, error) {
 			return collectStepInputDigests(ws.Path, step), nil
 		},
+		ProvenanceForStep: func(step pipeline.StepSpec, _ map[string][]byte) []pipeline.ProvenanceBlock {
+			return stepProv[step.ID]
+		},
 	}, func(stepCtx context.Context, step pipeline.StepSpec) (map[string][]byte, error) {
+		beforeProv := workspace.ReadProvenanceBlocks(ws.Path)
 		relPaths, execErr := a.executeBuildStep(stepCtx, ws.Slug, ws.Path, step)
 		if execErr != nil {
 			return nil, execErr
 		}
+		afterProv := workspace.ReadProvenanceBlocks(ws.Path)
+		stepProv[step.ID] = diffProvenanceBlocks(beforeProv, afterProv)
 		return readProducedArtifacts(ws.Path, relPaths)
 	})
 	if err != nil {
@@ -153,11 +161,19 @@ func (a *App) prepareBuildPlan(ctx context.Context, wsPath, target string) (pipe
 	}
 
 	toolVer := firstNonEmpty(a.build.Version, "dev")
+	stepKeys := make(map[string]string, len(plan.Steps))
 	for i := range plan.Steps {
 		digests := collectStepInputDigests(wsPath, plan.Steps[i].Step)
 		plan.Steps[i].InputCount = len(digests)
-		sv := firstNonEmpty(plan.Steps[i].Step.ToolVersion, toolVer)
-		plan.Steps[i].CacheKey = pipeline.ComputeCacheKey(plan.Steps[i].Step, digests, sv)
+		for _, rawDep := range plan.Steps[i].Step.DependsOn {
+			dep := strings.TrimSpace(rawDep)
+			if key, ok := stepKeys[dep]; ok && key != "" {
+				digests["dep:"+dep] = key
+			}
+		}
+		key := pipeline.ComputeCacheKey(plan.Steps[i].Step, digests, toolVer)
+		plan.Steps[i].CacheKey = key
+		stepKeys[plan.Steps[i].Step.ID] = key
 	}
 
 	cacheRel := DefaultBuildCacheRelDir
@@ -224,98 +240,30 @@ func resolveBuildSteps(wsPath string, cfg workspace.Config) []pipeline.StepSpec 
 	return pipeline.DefaultWorkspaceSteps(present)
 }
 
-func collectStepInputDigests(wsPath string, step pipeline.StepSpec) map[string]string {
-	digests := make(map[string]string)
-	wfs := workspace.NewLocalFS(wsPath)
-	hashFile := func(fullPath string) {
-		safe, err := workspace.ResolveSafePath(wsPath, fullPath)
-		if err != nil {
-			return
+func diffProvenanceBlocks(before, after map[string]workspace.ProvenanceBlock) []pipeline.ProvenanceBlock {
+	if len(after) == 0 {
+		return nil
+	}
+	sections := make([]string, 0, len(after))
+	for sec := range after {
+		sections = append(sections, sec)
+	}
+	sort.Strings(sections)
+	var changed []pipeline.ProvenanceBlock
+	for _, sec := range sections {
+		aft := after[sec]
+		bef, existed := before[sec]
+		if !existed {
+			changed = append(changed, aft)
+			continue
 		}
-		// #nosec G304 -- safe is strictly jailed inside wsPath.
-		raw, err := os.ReadFile(safe)
-		if err != nil {
-			return
+		bRaw, _ := json.Marshal(bef)
+		aRaw, _ := json.Marshal(aft)
+		if string(bRaw) != string(aRaw) {
+			changed = append(changed, aft)
 		}
-		rel, rErr := wfs.Rel(safe)
-		if rErr != nil || rel == "" {
-			rel = filepath.ToSlash(safe)
-		}
-		sum := sha256.Sum256(raw)
-		digests[filepath.ToSlash(rel)] = hex.EncodeToString(sum[:])
 	}
-
-	if cfgPath, err := workspace.ResolveSafePath(wsPath, workspace.ConfigFileName); err == nil {
-		hashFile(cfgPath)
-	}
-	for _, inp := range step.Inputs {
-		hashFile(inp)
-	}
-	collectDomainFileDigests(wsPath, step.Domain, step.TargetID, hashFile)
-	return digests
-}
-
-func collectDomainFileDigests(wsPath, dom, targetID string, hashFile func(string)) {
-	for _, path := range domainInputFiles(wsPath, strings.ToLower(strings.TrimSpace(dom)), targetID) {
-		hashFile(path)
-	}
-}
-
-func domainInputFiles(wsPath, dom, targetID string) []string {
-	match := func(id string) bool { return targetID == "" || id == targetID }
-	switch dom {
-	case DomainPalette:
-		items, err := workspace.ListPalettes(wsPath)
-		return collectPaths(items, err, func(it workspace.PaletteFileInfo) []string { return matchFile(match(it.ID), it.FilePath) })
-	case DomainUIChrome:
-		items, err := workspace.ListUIChromes(wsPath)
-		return collectPaths(items, err, func(it workspace.UIChromeFileInfo) []string { return matchFile(match(it.ID), it.FilePath) })
-	case DomainSprite:
-		items, err := workspace.ListSprites(wsPath)
-		return collectPaths(items, err, func(it workspace.SpriteFileInfo) []string { return matchSpriteFiles(match(it.ID), it) })
-	case DomainTileset:
-		items, err := workspace.ListTilesets(wsPath)
-		return collectPaths(items, err, func(it workspace.TilesetFileInfo) []string { return matchFile(match(it.ID), it.FilePath) })
-	case DomainTypography:
-		items, err := workspace.ListTypography(wsPath)
-		return collectPaths(items, err, func(it workspace.TypographyFileInfo) []string { return matchFile(match(it.ID), it.FilePath) })
-	case DomainAudio:
-		items, err := workspace.ListAudioPacks(wsPath)
-		return collectPaths(items, err, func(it workspace.AudioPackFileInfo) []string { return matchFile(match(it.ID), it.FilePath) })
-	case DomainPortrait:
-		items, err := workspace.ListPortraits(wsPath)
-		return collectPaths(items, err, func(it workspace.PortraitFileInfo) []string { return matchFile(match(it.ID), it.FilePath) })
-	default:
-		return nil
-	}
-}
-
-func matchFile(ok bool, p string) []string {
-	if !ok {
-		return nil
-	}
-	return []string{p}
-}
-
-func matchSpriteFiles(ok bool, it workspace.SpriteFileInfo) []string {
-	if !ok {
-		return nil
-	}
-	if it.MetaPath != "" {
-		return []string{it.FilePath, it.MetaPath}
-	}
-	return []string{it.FilePath}
-}
-
-func collectPaths[T any](items []T, err error, extract func(T) []string) []string {
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, it := range items {
-		out = append(out, extract(it)...)
-	}
-	return out
+	return changed
 }
 
 type blobStoreCASAdapter struct {
@@ -341,4 +289,20 @@ func (b *blobStoreCASAdapter) Get(ctx context.Context, sha string) ([]byte, bool
 		return nil, false, err
 	}
 	return data, true, nil
+}
+
+func (b *blobStoreCASAdapter) PutEntry(ctx context.Context, cacheKey string, data []byte) error {
+	es, ok := b.bs.(blobstore.EntryStore)
+	if !ok {
+		return nil
+	}
+	return es.PutEntry(ctx, cacheKey, data)
+}
+
+func (b *blobStoreCASAdapter) GetEntry(ctx context.Context, cacheKey string) ([]byte, bool, error) {
+	es, ok := b.bs.(blobstore.EntryStore)
+	if !ok {
+		return nil, false, nil
+	}
+	return es.GetEntry(ctx, cacheKey)
 }

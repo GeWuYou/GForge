@@ -14,14 +14,39 @@ import (
 )
 
 type memoryRemoteCAS struct {
-	mu    sync.Mutex
-	blobs map[string][]byte
-	puts  int
-	gets  int
+	mu      sync.Mutex
+	blobs   map[string][]byte
+	entries map[string][]byte
+	puts    int
+	gets    int
 }
 
 func newMemoryRemoteCAS() *memoryRemoteCAS {
-	return &memoryRemoteCAS{blobs: make(map[string][]byte)}
+	return &memoryRemoteCAS{
+		blobs:   make(map[string][]byte),
+		entries: make(map[string][]byte),
+	}
+}
+
+func (m *memoryRemoteCAS) PutEntry(_ context.Context, cacheKey string, data []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cp := make([]byte, len(data))
+	copy(cp, data)
+	m.entries[cacheKey] = cp
+	return nil
+}
+
+func (m *memoryRemoteCAS) GetEntry(_ context.Context, cacheKey string) ([]byte, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b, ok := m.entries[cacheKey]
+	if !ok {
+		return nil, false, nil
+	}
+	cp := make([]byte, len(b))
+	copy(cp, b)
+	return cp, true, nil
 }
 
 func (m *memoryRemoteCAS) Put(_ context.Context, data []byte, _, _ string) (string, error) {
@@ -143,26 +168,46 @@ func TestRunnerCacheHitMissDryRunNoCacheRemoteCASAndPathTraversal(t *testing.T) 
 		t.Fatalf("unexpected cold build result: err=%v res=%+v remotePuts=%d", err, coldRes, remote.puts)
 	}
 
-	// 3. Remove outputs AND local blobs (keep entry manifests) -> warm run restores from remote CAS!
+	// 3. Remove outputs AND entire local cache dir (clean CI machine) -> warm run restores entry + blobs from remote CAS!
 	_ = os.RemoveAll(outDir)
-	_ = os.RemoveAll(filepath.Join(cacheDir, "blobs"))
+	_ = os.RemoveAll(cacheDir)
 	warmRes, err := runner.Execute(ctx, plan, RunOptions{
 		WorkspaceSlug: "ws", OutRoot: outDir, ToolVersion: "0.9.0", InputDigests: digestsFn,
 	}, execFn)
 	if err != nil || !warmRes.Passed || warmRes.CacheHits != 2 || warmRes.Executed != 0 || execCalls != 2 || remote.gets == 0 {
-		t.Fatalf("expected warm remote CAS hit: err=%v res=%+v execCalls=%d gets=%d", err, warmRes, execCalls, remote.gets)
+		t.Fatalf("expected warm remote CAS hit on clean cache dir: err=%v res=%+v execCalls=%d gets=%d", err, warmRes, execCalls, remote.gets)
 	}
 	data, err := os.ReadFile(filepath.Join(outDir, "palette", "manifest.json"))
 	if err != nil || !strings.Contains(string(data), "palette") {
 		t.Fatalf("expected materialized palette manifest, got err=%v data=%q", err, string(data))
 	}
 
+	// 3b. Changing upstream palette digest invalidates downstream sprite step even when sprite's own digest is unchanged.
+	upstreamChangedDigests := func(_ context.Context, step StepSpec) (map[string]string, error) {
+		if step.ID == "palette" {
+			return map[string]string{"palette.json": "digest-palette-v2"}, nil
+		}
+		return map[string]string{step.ID + ".json": "digest-" + step.ID}, nil
+	}
+	depRes, err := runner.Execute(ctx, plan, RunOptions{
+		WorkspaceSlug: "ws", OutRoot: outDir, ToolVersion: "0.9.0", InputDigests: upstreamChangedDigests,
+	}, execFn)
+	if err != nil || !depRes.Passed || depRes.Executed != 2 || depRes.CacheHits != 0 {
+		t.Fatalf("expected upstream change to invalidate downstream step, got err=%v res=%+v", err, depRes)
+	}
+
 	// 4. --no-cache forces re-execution.
 	noCacheRes, err := runner.Execute(ctx, plan, RunOptions{
 		WorkspaceSlug: "ws", OutRoot: outDir, ToolVersion: "0.9.0", NoCache: true, InputDigests: digestsFn,
 	}, execFn)
-	if err != nil || !noCacheRes.Passed || noCacheRes.Executed != 2 || execCalls != 4 {
+	if err != nil || !noCacheRes.Passed || noCacheRes.Executed != 2 || execCalls != 6 {
 		t.Fatalf("expected --no-cache to re-execute both steps: err=%v res=%+v calls=%d", err, noCacheRes, execCalls)
+	}
+
+	// 4b. ComputeCacheKey lets step.ToolVersion take precedence over fallback toolVersion.
+	customVerStep := StepSpec{ID: "sp", Domain: "sprite", Action: "export", ToolVersion: "custom-1.0"}
+	if ComputeCacheKey(customVerStep, nil, "app-1.0") != ComputeCacheKey(customVerStep, nil, "app-2.0") {
+		t.Fatal("step.ToolVersion must take precedence over fallback toolVersion in ComputeCacheKey")
 	}
 
 	// 5. Strict path-traversal rejection in Store and Materialize.

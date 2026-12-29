@@ -191,7 +191,8 @@ describe('Wave 3 Studio Regressions', () => {
       type: 'application/zip',
     })
     fireEvent.drop(dropzone, { dataTransfer: { files: [zipFile] } })
-    expect(screen.getByDisplayValue('team-review.gforge-pack.zip')).toBeInTheDocument()
+    expect(screen.getByText(/Ready to upload: team-review\.gforge-pack\.zip/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Import Pack/i })).not.toBeDisabled()
 
     cleanup()
     wrap(

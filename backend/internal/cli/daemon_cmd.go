@@ -118,6 +118,7 @@ func (rt *Runtime) runDaemonRun(ctx context.Context, args []string) error {
 	portFlag := fs.Int("port", daemon.DefaultPort, "bind port (0 = auto free port)")
 	dataDirFlag := fs.String("data-dir", rt.Paths.DataDir, "daemon data directory")
 	stateDirFlag := fs.String("state-dir", rt.Paths.StateDir, "daemon state directory")
+	publicURLFlag := fs.String("public-url", strings.TrimSpace(os.Getenv("GFORGE_PUBLIC_URL")), "external public base URL advertised in Studio/delivery links")
 	waitPIDFlag := fs.Int("wait-pid", 0, "optional previous daemon PID to wait for before binding")
 	secModeFlag := fs.String("security-mode", firstEnvOrDefault("GFORGE_SECURITY_MODE", "loopback"), "HTTP security policy: loopback|bearer")
 	bearerFlag := fs.String("bearer-token", strings.TrimSpace(os.Getenv("GFORGE_BEARER_TOKEN")), "Bearer token required when --security-mode bearer")
@@ -138,6 +139,7 @@ func (rt *Runtime) runDaemonRun(ctx context.Context, args []string) error {
 	return rt.RunDaemon(ctx, DaemonRunOptions{
 		Host:           *hostFlag,
 		Port:           *portFlag,
+		PublicURL:      strings.TrimRight(strings.TrimSpace(*publicURLFlag), "/"),
 		Paths:          daemon.ResolvePaths(*dataDirFlag, *stateDirFlag),
 		WaitPID:        *waitPIDFlag,
 		SecurityMode:   strings.ToLower(strings.TrimSpace(*secModeFlag)),

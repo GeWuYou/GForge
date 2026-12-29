@@ -12,6 +12,7 @@ import {
 } from '@gewuyou/gkit-ui'
 import { Clapperboard, Link2, RefreshCw, Sparkles } from 'lucide-react'
 import {
+  addReviewAnnotation,
   auditTrailerManifest,
   auditVfxManifest,
   createDelivery,
@@ -191,6 +192,23 @@ export function MediaQaPage() {
       void queryClient.invalidateQueries({
         queryKey: ['trailer-manifest', slug, selectedTrailerId],
       })
+    },
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
+  })
+
+  const createTrailerPinMutation = useMutation({
+    mutationFn: ({ rangeMs, body }: { rangeMs: [number, number]; body: string }) =>
+      addReviewAnnotation(slug, 'mediaqa', selectedTrailerId, {
+        kind: 'timecode',
+        rangeMs,
+        body,
+      }),
+    onSuccess: () => {
+      showToast('success', t.p1.reviewPinAddedToast)
+      void queryClient.invalidateQueries({
+        queryKey: ['trailer-manifest', slug, selectedTrailerId],
+      })
+      void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
     },
     onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
@@ -392,6 +410,7 @@ export function MediaQaPage() {
             {mode === 'vfx' && vfxDetailQuery.data && liveVfxAudit ? (
               <VfxSpecimenGrid
                 workspaceSlug={slug}
+                manifestId={activeTargetId}
                 specimens={vfxDetailQuery.data.specimens}
                 audit={liveVfxAudit}
               />
@@ -402,7 +421,11 @@ export function MediaQaPage() {
                 audit={liveTrailerAudit}
                 annotations={trailerDetailQuery.data.feedback?.annotations}
                 auditing={runTrailerAuditMutation.isPending}
+                creatingPin={createTrailerPinMutation.isPending}
                 onRunAudit={() => runTrailerAuditMutation.mutate()}
+                onCreatePin={async (rangeMs, body) => {
+                  await createTrailerPinMutation.mutateAsync({ rangeMs, body })
+                }}
               />
             ) : null}
           </div>

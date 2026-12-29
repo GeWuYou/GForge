@@ -81,7 +81,7 @@ func RequiredBitmasks(mode string) []int {
 func AuditTileset(spec TilesetSpec) AuditReport {
 	mode := normalizeMode(spec.AutotileMode)
 	required := RequiredBitmasks(mode)
-	stats := scanTilesetSlots(spec.Tiles, required)
+	stats := scanTilesetSlots(spec, required)
 	findings, atlasPOT := evaluateTilesetGates(spec, mode, required, stats)
 
 	passCount, failCount := 0, 0
@@ -117,18 +117,22 @@ type tilesetScanStats struct {
 	maxSeam         float64
 	dupMasks        int
 	coordCollisions int
+	outOfBounds     int
 }
 
-func scanTilesetSlots(slots []TileSlot, required []int) tilesetScanStats {
+func scanTilesetSlots(spec TilesetSpec, required []int) tilesetScanStats {
+	slots := spec.Tiles
 	presentMap := make(map[int]int, len(slots))
 	coordMap := make(map[string]int, len(slots))
+	stepX := spec.TileWidth + spec.SpacingPx
+	stepY := spec.TileHeight + spec.SpacingPx
 	var st tilesetScanStats
 	for _, slot := range slots {
-		st.maxBleed = math.Max(st.maxBleed, slot.EdgeBleedPx)
-		st.maxSeam = math.Max(st.maxSeam, slot.SeamDeltaE)
 		if !slot.Present {
 			continue
 		}
+		st.maxBleed = math.Max(st.maxBleed, slot.EdgeBleedPx)
+		st.maxSeam = math.Max(st.maxSeam, slot.SeamDeltaE)
 		presentMap[slot.Bitmask]++
 		if presentMap[slot.Bitmask] > 1 {
 			st.dupMasks++
@@ -137,6 +141,12 @@ func scanTilesetSlots(slots []TileSlot, required []int) tilesetScanStats {
 		coordMap[key]++
 		if coordMap[key] > 1 {
 			st.coordCollisions++
+		}
+		x := spec.MarginPx + slot.Col*stepX
+		y := spec.MarginPx + slot.Row*stepY
+		if slot.Col < 0 || slot.Row < 0 || x < 0 || y < 0 ||
+			x+spec.TileWidth > spec.AtlasWidth || y+spec.TileHeight > spec.AtlasHeight {
+			st.outOfBounds++
 		}
 	}
 	st.missing = make([]int, 0)
@@ -164,21 +174,23 @@ func evaluateTilesetGates(spec TilesetSpec, mode string, required []int, st tile
 	validTileDims := spec.TileWidth >= 8 && spec.TileHeight >= 8
 	colsFit := spec.TileWidth > 0 && (spec.AtlasWidth-2*spec.MarginPx+spec.SpacingPx)/(spec.TileWidth+spec.SpacingPx) > 0
 	rowsFit := spec.TileHeight > 0 && (spec.AtlasHeight-2*spec.MarginPx+spec.SpacingPx)/(spec.TileHeight+spec.SpacingPx) > 0
-	til002Pass := validTileDims && atlasPOT && colsFit && rowsFit
+	extrudeLayoutOK := spec.ExtrudePx <= 0 || (spec.SpacingPx >= 2*spec.ExtrudePx && spec.MarginPx >= spec.ExtrudePx)
+	til002Pass := validTileDims && atlasPOT && colsFit && rowsFit && st.outOfBounds == 0 && extrudeLayoutOK
 	til002Msg := fmt.Sprintf("atlas %dx%d (POT=%v), tile %dx%d", spec.AtlasWidth, spec.AtlasHeight, atlasPOT, spec.TileWidth, spec.TileHeight)
 	if !til002Pass {
-		til002Msg = fmt.Sprintf("atlas %dx%d must be power-of-two and fit >=8px tiles (tile=%dx%d)", spec.AtlasWidth, spec.AtlasHeight, spec.TileWidth, spec.TileHeight)
+		til002Msg = fmt.Sprintf("atlas %dx%d bounds/layout invalid (POT=%v, tile=%dx%d, outOfBounds=%d, extrudeLayoutOK=%v)",
+			spec.AtlasWidth, spec.AtlasHeight, atlasPOT, spec.TileWidth, spec.TileHeight, st.outOfBounds, extrudeLayoutOK)
 	}
 
 	const maxAllowedBleed = 0.5
 	const maxAllowedSeamDeltaE = 6.0
-	hasExtrudeGuard := spec.ExtrudePx >= 1 || spec.SpacingPx >= 2
+	hasExtrudeGuard := (spec.ExtrudePx >= 1 && extrudeLayoutOK) || spec.SpacingPx >= 2
 	til003Pass := hasExtrudeGuard && st.maxBleed <= maxAllowedBleed && st.maxSeam <= maxAllowedSeamDeltaE
-	til003Msg := fmt.Sprintf("extrude=%dpx spacing=%dpx maxBleed=%.2fpx maxSeamDeltaE=%.2f",
-		spec.ExtrudePx, spec.SpacingPx, st.maxBleed, st.maxSeam)
+	til003Msg := fmt.Sprintf("extrude=%dpx spacing=%dpx margin=%dpx maxBleed=%.2fpx maxSeamDeltaE=%.2f",
+		spec.ExtrudePx, spec.SpacingPx, spec.MarginPx, st.maxBleed, st.maxSeam)
 	if !til003Pass {
-		til003Msg = fmt.Sprintf("edge-bleed/seam risk: extrude=%dpx (need >=1 or spacing>=2), maxBleed=%.2fpx (<=%.1f), maxSeamDeltaE=%.2f (<=%.1f)",
-			spec.ExtrudePx, st.maxBleed, maxAllowedBleed, st.maxSeam, maxAllowedSeamDeltaE)
+		til003Msg = fmt.Sprintf("edge-bleed/seam risk: extrude=%dpx spacing=%dpx margin=%dpx (need spacing>=2*extrude & margin>=extrude), maxBleed=%.2fpx (<=%.1f), maxSeamDeltaE=%.2f (<=%.1f)",
+			spec.ExtrudePx, spec.SpacingPx, spec.MarginPx, st.maxBleed, maxAllowedBleed, st.maxSeam, maxAllowedSeamDeltaE)
 	}
 
 	collisions := st.dupMasks + st.coordCollisions

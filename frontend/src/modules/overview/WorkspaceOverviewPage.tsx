@@ -302,6 +302,7 @@ export function WorkspaceOverviewPage() {
         ciPending={ciMutation.isPending}
         onRunCi={() => ciMutation.mutate()}
         graph={graph}
+        graphError={graphQuery.isError ? graphQuery.error : undefined}
         graphFetching={graphQuery.isFetching}
         onRefreshGraph={() => void graphQuery.refetch()}
         gcResult={gcResult}
@@ -345,7 +346,9 @@ export function WorkspaceOverviewPage() {
                         {item.name}
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <Badge variant="info">{item.domain}</Badge>
+                        <Badge variant="info">
+                          {t.reviews.domains[item.domain] ?? item.domain}
+                        </Badge>
                         <Badge variant={item.auditPassed ? 'success' : 'danger'}>
                           {item.auditPassed ? t.p1.statusPass : t.p1.statusFail}
                         </Badge>
@@ -404,7 +407,9 @@ export function WorkspaceOverviewPage() {
                         {item.name}
                       </div>
                       <div className="flex items-center justify-between gap-1.5">
-                        <Badge variant="neutral">{item.domain}</Badge>
+                        <Badge variant="neutral">
+                          {t.reviews.domains[item.domain] ?? item.domain}
+                        </Badge>
                         <Badge variant={item.auditPassed ? 'success' : 'danger'}>
                           {item.auditPassed ? t.p1.statusPass : t.p1.statusFail}
                         </Badge>

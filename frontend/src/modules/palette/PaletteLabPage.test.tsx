@@ -189,6 +189,11 @@ describe('PaletteLabPage', () => {
     renderPaletteLab()
     await screen.findByText('Sunlit Highland')
 
+    // Make a draft edit on the active biome so AppDraftToolbar enables Save to Disk
+    fireEvent.change(screen.getByLabelText(/Biome Name/i), {
+      target: { value: 'Sunlit Highland v2' },
+    })
+
     fireEvent.click(screen.getByRole('button', { name: /Save to Disk/i }))
     await waitFor(() => {
       expect(apiClient.savePalette).toHaveBeenCalledWith(

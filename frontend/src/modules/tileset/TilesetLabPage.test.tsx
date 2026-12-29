@@ -124,11 +124,18 @@ describe('TilesetLabPage', () => {
     expect(screen.getByText('Saved to disk')).toBeInTheDocument()
 
     // Mutate autotile mode -> LabDraftToolbar marks dirty and enables Undo.
-    const modeSelect = screen.getAllByLabelText('Tileset')[1]!
+    const modeSelect = screen.getByLabelText('Autotile Mode')
     fireEvent.click(modeSelect)
     fireEvent.click(screen.getByRole('option', { name: /16-Tile Wang/i }))
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
 
+    // Live POT badge reflects draft atlasWidth immediately (without waiting for save/re-audit).
+    const atlasInputs = screen.getAllByLabelText('Atlas Size')
+    fireEvent.change(atlasInputs[0]!, { target: { value: '300' } })
+    fireEvent.keyDown(atlasInputs[0]!, { key: 'Enter' })
+    expect(screen.getByText('Non-POT')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Undo/i }))
     fireEvent.click(screen.getByRole('button', { name: /Undo/i }))
     expect(screen.getByText('Saved to disk')).toBeInTheDocument()
   })

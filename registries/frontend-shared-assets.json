@@ -3,7 +3,7 @@
   "description": "Shared UI primitives, workbench shells, media comparison, realtime, testing, and calibrated design tokens reused across GForge Studio",
   "upstreamPackage": {
     "name": "@gewuyou/gkit-ui",
-    "version": "0.8.0",
+    "version": "0.9.3",
     "exports": [
       "WorkbenchProviders",
       "WorkbenchUiProvider",
@@ -22,6 +22,9 @@
       "createToastChannel",
       "AppToaster",
       "AppDrawer",
+      "AppDraftToolbar",
+      "AppDropzone",
+      "AppMeter",
       "AppReleaseUpdateDialog",
       "useReleaseUpdateController",
       "useVersionArrivalPoll",
@@ -95,6 +98,8 @@
     ],
     "subpaths": [
       "@gewuyou/gkit-ui/media",
+      "@gewuyou/gkit-ui/editor",
+      "@gewuyou/gkit-ui/format",
       "@gewuyou/gkit-ui/realtime",
       "@gewuyou/gkit-ui/vite",
       "@gewuyou/gkit-ui/testing",
@@ -136,7 +141,12 @@
     {
       "name": "StudioDrawers",
       "path": "frontend/src/components/layout/StudioDrawers.tsx",
-      "role": "ActivityQueueDrawer jobs panel, AppDrawer Style Bible/Provenance/Warnings drawers, and AppHistoryList draft history drawer"
+      "role": "GKit v0.9.3 ActivityQueueDrawer jobs panel (with topSlot launcher, loading/error states, localized status/kind labels), AppDrawer Style Bible/Provenance/Warnings drawers, and AppHistoryList draft history drawer"
+    },
+    {
+      "name": "LabDraftToolbar",
+      "path": "frontend/src/components/layout/LabDraftToolbar.tsx",
+      "role": "GKit v0.9.3 AppDraftToolbar adapter with AppConflictBanner and History trailing trigger shared across Studio labs"
     },
     {
       "name": "WorkbenchTabBar",

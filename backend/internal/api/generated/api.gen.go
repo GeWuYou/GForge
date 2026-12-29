@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for AddReviewAnnotationRequestKind.
@@ -946,19 +948,19 @@ func (e JobItemStatus) Valid() bool {
 
 // Defines values for MergeReviewPackRequestStrategy.
 const (
-	Incoming  MergeReviewPackRequestStrategy = "incoming"
-	Local     MergeReviewPackRequestStrategy = "local"
-	Strictest MergeReviewPackRequestStrategy = "strictest"
+	MergeReviewPackRequestStrategyIncoming  MergeReviewPackRequestStrategy = "incoming"
+	MergeReviewPackRequestStrategyLocal     MergeReviewPackRequestStrategy = "local"
+	MergeReviewPackRequestStrategyStrictest MergeReviewPackRequestStrategy = "strictest"
 )
 
 // Valid indicates whether the value is a known member of the MergeReviewPackRequestStrategy enum.
 func (e MergeReviewPackRequestStrategy) Valid() bool {
 	switch e {
-	case Incoming:
+	case MergeReviewPackRequestStrategyIncoming:
 		return true
-	case Local:
+	case MergeReviewPackRequestStrategyLocal:
 		return true
-	case Strictest:
+	case MergeReviewPackRequestStrategyStrictest:
 		return true
 	default:
 		return false
@@ -2015,6 +2017,27 @@ func (e ListObservedAssetsParamsOrder) Valid() bool {
 	case ListObservedAssetsParamsOrderAsc:
 		return true
 	case ListObservedAssetsParamsOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UploadMergeReviewPackMultipartBodyStrategy.
+const (
+	UploadMergeReviewPackMultipartBodyStrategyIncoming  UploadMergeReviewPackMultipartBodyStrategy = "incoming"
+	UploadMergeReviewPackMultipartBodyStrategyLocal     UploadMergeReviewPackMultipartBodyStrategy = "local"
+	UploadMergeReviewPackMultipartBodyStrategyStrictest UploadMergeReviewPackMultipartBodyStrategy = "strictest"
+)
+
+// Valid indicates whether the value is a known member of the UploadMergeReviewPackMultipartBodyStrategy enum.
+func (e UploadMergeReviewPackMultipartBodyStrategy) Valid() bool {
+	switch e {
+	case UploadMergeReviewPackMultipartBodyStrategyIncoming:
+		return true
+	case UploadMergeReviewPackMultipartBodyStrategyLocal:
+		return true
+	case UploadMergeReviewPackMultipartBodyStrategyStrictest:
 		return true
 	default:
 		return false
@@ -5239,6 +5262,24 @@ type ListObservedAssetsParamsSort string
 // ListObservedAssetsParamsOrder defines parameters for ListObservedAssets.
 type ListObservedAssetsParamsOrder string
 
+// UploadImportReviewPackMultipartBody defines body for UploadImportReviewPack for multipart/form-data ContentType.
+type UploadImportReviewPackMultipartBody struct {
+	// File Uploaded .gforge-pack.zip archive binary
+	File openapi_types.File `json:"file"`
+}
+
+// UploadMergeReviewPackMultipartBody defines body for UploadMergeReviewPack for multipart/form-data ContentType.
+type UploadMergeReviewPackMultipartBody struct {
+	// File Uploaded .gforge-pack.zip archive binary
+	File openapi_types.File `json:"file"`
+
+	// Strategy Deterministic 3-way conflict resolution strategy
+	Strategy *UploadMergeReviewPackMultipartBodyStrategy `json:"strategy,omitempty"`
+}
+
+// UploadMergeReviewPackMultipartBodyStrategy defines model for UploadMergeReviewPackMultipartBody.Strategy.
+type UploadMergeReviewPackMultipartBodyStrategy string
+
 // SavePaletteParams defines parameters for SavePalette.
 type SavePaletteParams struct {
 	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
@@ -5414,8 +5455,14 @@ type ExportReviewPackJSONRequestBody = ExportReviewPackRequest
 // ImportReviewPackJSONRequestBody defines body for ImportReviewPack for application/json ContentType.
 type ImportReviewPackJSONRequestBody = MergeReviewPackRequest
 
+// UploadImportReviewPackMultipartRequestBody defines body for UploadImportReviewPack for multipart/form-data ContentType.
+type UploadImportReviewPackMultipartRequestBody UploadImportReviewPackMultipartBody
+
 // MergeReviewPackJSONRequestBody defines body for MergeReviewPack for application/json ContentType.
 type MergeReviewPackJSONRequestBody = MergeReviewPackRequest
+
+// UploadMergeReviewPackMultipartRequestBody defines body for UploadMergeReviewPack for multipart/form-data ContentType.
+type UploadMergeReviewPackMultipartRequestBody UploadMergeReviewPackMultipartBody
 
 // ExtractPaletteJSONRequestBody defines body for ExtractPalette for application/json ContentType.
 type ExtractPaletteJSONRequestBody = ExtractPaletteRequest
@@ -5647,9 +5694,15 @@ type ServerInterface interface {
 	// ImportReviewPack Import an offline .gforge-pack.zip review archive into the workspace
 	// (POST /api/v1/workspaces/{slug}/packs/import)
 	ImportReviewPack(c *gin.Context, slug WorkspaceSlug)
+	// UploadImportReviewPack Upload and import a .gforge-pack.zip review archive via multipart/form-data
+	// (POST /api/v1/workspaces/{slug}/packs/import/upload)
+	UploadImportReviewPack(c *gin.Context, slug WorkspaceSlug)
 	// MergeReviewPack Deterministically 3-way merge an offline .gforge-pack.zip review archive
 	// (POST /api/v1/workspaces/{slug}/packs/merge)
 	MergeReviewPack(c *gin.Context, slug WorkspaceSlug)
+	// UploadMergeReviewPack Upload and 3-way merge a .gforge-pack.zip review archive via multipart/form-data
+	// (POST /api/v1/workspaces/{slug}/packs/merge/upload)
+	UploadMergeReviewPack(c *gin.Context, slug WorkspaceSlug)
 	// ListPalettes List biome color theme specs in a workspace
 	// (GET /api/v1/workspaces/{slug}/palettes)
 	ListPalettes(c *gin.Context, slug WorkspaceSlug)
@@ -7249,6 +7302,31 @@ func (siw *ServerInterfaceWrapper) ImportReviewPack(c *gin.Context) {
 	siw.Handler.ImportReviewPack(c, slug)
 }
 
+// UploadImportReviewPack operation middleware
+func (siw *ServerInterfaceWrapper) UploadImportReviewPack(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UploadImportReviewPack(c, slug)
+}
+
 // MergeReviewPack operation middleware
 func (siw *ServerInterfaceWrapper) MergeReviewPack(c *gin.Context) {
 
@@ -7272,6 +7350,31 @@ func (siw *ServerInterfaceWrapper) MergeReviewPack(c *gin.Context) {
 	}
 
 	siw.Handler.MergeReviewPack(c, slug)
+}
+
+// UploadMergeReviewPack operation middleware
+func (siw *ServerInterfaceWrapper) UploadMergeReviewPack(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UploadMergeReviewPack(c, slug)
 }
 
 // ListPalettes operation middleware
@@ -9601,7 +9704,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/snapshots/:id/rollback", wrapper.RollbackSpecSnapshot)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/packs/export", wrapper.ExportReviewPack)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/packs/import", wrapper.ImportReviewPack)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/packs/import/upload", wrapper.UploadImportReviewPack)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/packs/merge", wrapper.MergeReviewPack)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/packs/merge/upload", wrapper.UploadMergeReviewPack)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/tilesets", wrapper.ListTilesets)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/tilesets/sample", wrapper.CreateSampleTileset)
 	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/tilesets/:id", wrapper.DeleteTileset)
@@ -11538,6 +11643,57 @@ func (response ImportReviewPack404JSONResponse) VisitImportReviewPackResponse(w 
 	return err
 }
 
+type UploadImportReviewPackRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *multipart.Reader
+}
+
+type UploadImportReviewPackResponseObject interface {
+	VisitUploadImportReviewPackResponse(w http.ResponseWriter) error
+}
+
+type UploadImportReviewPack200JSONResponse MergeReviewPackResponse
+
+func (response UploadImportReviewPack200JSONResponse) VisitUploadImportReviewPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImportReviewPack400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UploadImportReviewPack400JSONResponse) VisitUploadImportReviewPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImportReviewPack404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UploadImportReviewPack404JSONResponse) VisitUploadImportReviewPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MergeReviewPackRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 	Body *MergeReviewPackJSONRequestBody
@@ -11578,6 +11734,57 @@ func (response MergeReviewPack400JSONResponse) VisitMergeReviewPackResponse(w ht
 type MergeReviewPack404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response MergeReviewPack404JSONResponse) VisitMergeReviewPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadMergeReviewPackRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *multipart.Reader
+}
+
+type UploadMergeReviewPackResponseObject interface {
+	VisitUploadMergeReviewPackResponse(w http.ResponseWriter) error
+}
+
+type UploadMergeReviewPack200JSONResponse MergeReviewPackResponse
+
+func (response UploadMergeReviewPack200JSONResponse) VisitUploadMergeReviewPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadMergeReviewPack400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UploadMergeReviewPack400JSONResponse) VisitUploadMergeReviewPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadMergeReviewPack404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UploadMergeReviewPack404JSONResponse) VisitUploadMergeReviewPackResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -14474,9 +14681,15 @@ type StrictServerInterface interface {
 	// ImportReviewPack Import an offline .gforge-pack.zip review archive into the workspace
 	// (POST /api/v1/workspaces/{slug}/packs/import)
 	ImportReviewPack(ctx context.Context, request ImportReviewPackRequestObject) (ImportReviewPackResponseObject, error)
+	// UploadImportReviewPack Upload and import a .gforge-pack.zip review archive via multipart/form-data
+	// (POST /api/v1/workspaces/{slug}/packs/import/upload)
+	UploadImportReviewPack(ctx context.Context, request UploadImportReviewPackRequestObject) (UploadImportReviewPackResponseObject, error)
 	// MergeReviewPack Deterministically 3-way merge an offline .gforge-pack.zip review archive
 	// (POST /api/v1/workspaces/{slug}/packs/merge)
 	MergeReviewPack(ctx context.Context, request MergeReviewPackRequestObject) (MergeReviewPackResponseObject, error)
+	// UploadMergeReviewPack Upload and 3-way merge a .gforge-pack.zip review archive via multipart/form-data
+	// (POST /api/v1/workspaces/{slug}/packs/merge/upload)
+	UploadMergeReviewPack(ctx context.Context, request UploadMergeReviewPackRequestObject) (UploadMergeReviewPackResponseObject, error)
 	// ListPalettes List biome color theme specs in a workspace
 	// (GET /api/v1/workspaces/{slug}/palettes)
 	ListPalettes(ctx context.Context, request ListPalettesRequestObject) (ListPalettesResponseObject, error)
@@ -16315,6 +16528,39 @@ func (sh *strictHandler) ImportReviewPack(ctx *gin.Context, slug WorkspaceSlug) 
 	}
 }
 
+// UploadImportReviewPack operation middleware
+func (sh *strictHandler) UploadImportReviewPack(ctx *gin.Context, slug WorkspaceSlug) {
+	var request UploadImportReviewPackRequestObject
+
+	request.Slug = slug
+
+	if reader, err := ctx.Request.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.UploadImportReviewPack(ctx, request.(UploadImportReviewPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadImportReviewPack")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(UploadImportReviewPackResponseObject); ok {
+		if err := validResponse.VisitUploadImportReviewPackResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // MergeReviewPack operation middleware
 func (sh *strictHandler) MergeReviewPack(ctx *gin.Context, slug WorkspaceSlug) {
 	var request MergeReviewPackRequestObject
@@ -16352,6 +16598,39 @@ func (sh *strictHandler) MergeReviewPack(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(MergeReviewPackResponseObject); ok {
 		if err := validResponse.VisitMergeReviewPackResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadMergeReviewPack operation middleware
+func (sh *strictHandler) UploadMergeReviewPack(ctx *gin.Context, slug WorkspaceSlug) {
+	var request UploadMergeReviewPackRequestObject
+
+	request.Slug = slug
+
+	if reader, err := ctx.Request.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.UploadMergeReviewPack(ctx, request.(UploadMergeReviewPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadMergeReviewPack")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(UploadMergeReviewPackResponseObject); ok {
+		if err := validResponse.VisitUploadMergeReviewPackResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

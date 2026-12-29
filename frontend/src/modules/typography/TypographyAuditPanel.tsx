@@ -51,6 +51,10 @@ export function TypographyAuditPanel({
     setLiveAudit(audit)
   }, [audit])
 
+  useEffect(() => {
+    setExportRes(null)
+  }, [workspaceSlug, typographyId])
+
   const reAuditMutation = useMutation({
     mutationFn: () => auditTypography(workspaceSlug, typographyId),
     onSuccess: (report) => {
@@ -86,7 +90,9 @@ export function TypographyAuditPanel({
     return t.p2.exportEngineCss
   }
 
-  const missingKeyEntries = Object.entries(liveAudit.missingKeys)
+  const missingKeyEntries = Object.entries(liveAudit.missingKeys ?? {})
+  const placeholderMismatches = liveAudit.placeholderMismatches ?? []
+  const findings = liveAudit.findings ?? []
 
   return (
     <div className="space-y-4">
@@ -112,7 +118,7 @@ export function TypographyAuditPanel({
           </div>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
-          {liveAudit.findings.map((f) => (
+          {findings.map((f) => (
             <div
               key={f.gate}
               className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2"
@@ -141,7 +147,7 @@ export function TypographyAuditPanel({
           <CardTitle>{t.p2.typography.placeholderTitle}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
-          {missingKeyEntries.length === 0 && liveAudit.placeholderMismatches.length === 0 ? (
+          {missingKeyEntries.length === 0 && placeholderMismatches.length === 0 ? (
             <p className="text-[11px] text-[var(--app-fg-muted)]">
               {t.p2.typography.noParityIssues}
             </p>
@@ -154,17 +160,17 @@ export function TypographyAuditPanel({
                   </div>
                   {missingKeyEntries.map(([loc, keys]) => (
                     <div key={loc} className="font-mono text-[11px]">
-                      {loc}: {keys.join(', ')}
+                      {loc}: {(keys ?? []).join(', ')}
                     </div>
                   ))}
                 </div>
               ) : null}
-              {liveAudit.placeholderMismatches.length > 0 ? (
+              {placeholderMismatches.length > 0 ? (
                 <div className="space-y-1">
                   <div className="font-semibold text-[var(--app-danger)]">
                     {t.p2.typography.placeholderHeading}
                   </div>
-                  {liveAudit.placeholderMismatches.map((m) => (
+                  {placeholderMismatches.map((m) => (
                     <div key={`${m.locale}-${m.key}`} className="font-mono text-[11px]">
                       {m.locale}/{m.key}: {t.p2.typography.expectedLabel} [{m.expected.join(', ')}]{' '}
                       {t.p2.typography.gotLabel} [{m.actual.join(', ')}]

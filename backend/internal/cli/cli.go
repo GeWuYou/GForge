@@ -36,6 +36,7 @@ type GlobalOptions struct {
 type DaemonRunOptions struct {
 	Host           string
 	Port           int
+	PublicURL      string
 	Paths          daemon.Paths
 	WaitPID        int
 	SecurityMode   string

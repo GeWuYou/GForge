@@ -18,11 +18,13 @@ import {
   DialogTitle,
   Input,
 } from '@gewuyou/gkit-ui'
-import { CheckCircle2, Download, GitMerge, Package, Upload } from 'lucide-react'
+import { CheckCircle2, Download, GitMerge, Package, Upload, X } from 'lucide-react'
 import {
   exportReviewPack,
   importReviewPack,
   mergeReviewPack,
+  uploadImportReviewPack,
+  uploadMergeReviewPack,
   type AssetDomain,
   type ExportReviewPackResponse,
   type MergeReviewPackResponse,
@@ -62,7 +64,7 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
   const [domain, setDomain] = useState<'all' | AssetDomain>('all')
   const [includeBlobs, setIncludeBlobs] = useState(true)
   const [packFile, setPackFile] = useState('')
-  const [droppedFileInfo, setDroppedFileInfo] = useState<{ name: string; kb: string } | null>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [strategy, setStrategy] = useState<MergeStrategy>('strictest')
   const [exportResult, setExportResult] = useState<ExportReviewPackResponse | null>(null)
   const [mergeResult, setMergeResult] = useState<MergeReviewPackResponse | null>(null)
@@ -89,7 +91,10 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
   })
 
   const importMutation = useMutation({
-    mutationFn: () => importReviewPack(workspaceSlug, { file: packFile.trim() }),
+    mutationFn: () =>
+      selectedFile
+        ? uploadImportReviewPack(workspaceSlug, selectedFile)
+        : importReviewPack(workspaceSlug, { file: packFile.trim() }),
     onSuccess: (res) => {
       setMergeResult(res)
       invalidateReviews()
@@ -99,7 +104,10 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
   })
 
   const mergeMutation = useMutation({
-    mutationFn: () => mergeReviewPack(workspaceSlug, { file: packFile.trim(), strategy }),
+    mutationFn: () =>
+      selectedFile
+        ? uploadMergeReviewPack(workspaceSlug, selectedFile, strategy)
+        : mergeReviewPack(workspaceSlug, { file: packFile.trim(), strategy }),
     onSuccess: (res) => {
       setMergeResult(res)
       invalidateReviews()
@@ -115,16 +123,17 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
         ? importMutation.error
         : mergeMutation.error
   const isBusy = exportMutation.isPending || importMutation.isPending || mergeMutation.isPending
+  const hasPackInput = Boolean(selectedFile || packFile.trim())
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (mode === 'export') {
       exportMutation.mutate()
     } else if (mode === 'import') {
-      if (!packFile.trim()) return
+      if (!hasPackInput) return
       importMutation.mutate()
     } else {
-      if (!packFile.trim()) return
+      if (!hasPackInput) return
       mergeMutation.mutate()
     }
   }
@@ -230,23 +239,36 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
                 multiple={false}
                 label={t.wave3.packDropLabel}
                 description={
-                  droppedFileInfo
+                  selectedFile
                     ? t.wave3.packDropSelected
-                        .replace('{name}', droppedFileInfo.name)
-                        .replace('{kb}', droppedFileInfo.kb)
+                        .replace('{name}', selectedFile.name)
+                        .replace('{kb}', Math.max(0.1, selectedFile.size / 1024).toFixed(1))
                     : t.wave3.packDropDesc
                 }
                 onFiles={(files) => {
                   const picked = files[0]
                   if (!picked) return
-                  const fileWithPath = picked as File & { path?: string }
-                  setPackFile(fileWithPath.path || picked.name)
-                  setDroppedFileInfo({
-                    name: picked.name,
-                    kb: Math.max(0.1, picked.size / 1024).toFixed(1),
-                  })
+                  setSelectedFile(picked)
+                  setPackFile('')
                 }}
               />
+              {selectedFile ? (
+                <div className="flex items-center justify-between gap-2 rounded-[var(--app-radius-control)] border border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] px-2.5 py-1.5 text-[11px]">
+                  <span className="truncate font-mono text-[var(--app-primary-text)]">
+                    {selectedFile.name} ({Math.max(0.1, selectedFile.size / 1024).toFixed(1)} KB)
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[11px]"
+                    onClick={() => setSelectedFile(null)}
+                  >
+                    <X className="h-3 w-3" />
+                    {t.wave3.packDropClear}
+                  </Button>
+                </div>
+              ) : null}
               <div className="space-y-1">
                 <label
                   htmlFor="pack-file-path"
@@ -256,11 +278,13 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
                 </label>
                 <Input
                   id="pack-file-path"
-                  required
+                  required={!selectedFile}
                   value={packFile}
                   onChange={(e) => {
                     setPackFile(e.target.value)
-                    setDroppedFileInfo(null)
+                    if (e.target.value.trim()) {
+                      setSelectedFile(null)
+                    }
                   }}
                   placeholder={t.p2.packFilePathPlaceholder}
                   className="font-mono text-xs"
@@ -349,7 +373,7 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
             <Button
               type="submit"
               variant="default"
-              disabled={isBusy || (mode !== 'export' && !packFile.trim())}
+              disabled={isBusy || (mode !== 'export' && !hasPackInput)}
             >
               {mode === 'export' ? (
                 <>

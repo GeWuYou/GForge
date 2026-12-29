@@ -1,4 +1,4 @@
-import { buildQuery, requestJson, type DeleteResponse } from './http'
+import { buildQuery, requestFormData, requestJson, type DeleteResponse } from './http'
 import type { components } from './generated/schema'
 
 export type DoctorFixRequest = components['schemas']['DoctorFixRequest']
@@ -140,6 +140,15 @@ export function importReviewPack(
   )
 }
 
+export function uploadImportReviewPack(slug: string, file: File): Promise<MergeReviewPackResponse> {
+  const formData = new FormData()
+  formData.append('file', file, file.name)
+  return requestFormData<MergeReviewPackResponse>(
+    `/api/v1/workspaces/${encodeURIComponent(slug)}/packs/import/upload`,
+    formData,
+  )
+}
+
 export function mergeReviewPack(
   slug: string,
   body: MergeReviewPackRequest,
@@ -147,6 +156,22 @@ export function mergeReviewPack(
   return requestJson<MergeReviewPackResponse>(
     `/api/v1/workspaces/${encodeURIComponent(slug)}/packs/merge`,
     { method: 'POST', body },
+  )
+}
+
+export function uploadMergeReviewPack(
+  slug: string,
+  file: File,
+  strategy?: MergeReviewPackRequest['strategy'],
+): Promise<MergeReviewPackResponse> {
+  const formData = new FormData()
+  formData.append('file', file, file.name)
+  if (strategy) {
+    formData.append('strategy', strategy)
+  }
+  return requestFormData<MergeReviewPackResponse>(
+    `/api/v1/workspaces/${encodeURIComponent(slug)}/packs/merge/upload`,
+    formData,
   )
 }
 

@@ -5,6 +5,7 @@ package app
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -43,7 +44,20 @@ func auditVfxManifestInWorkspace(wsPath string, manifest mediaqa.VfxPreviewManif
 		}
 		actualImg := decodeBoundedPNGImage(rawActual)
 		goldenImg := loadWorkspaceGoldenImage(wsPath, manifest.ID, gPath)
-		if actualImg == nil || goldenImg == nil {
+		if goldenImg == nil {
+			f := mediaqa.VfxGateFinding{
+				Gate:        mediaqa.GateVFXPerceptual,
+				SpecimenKey: sp.Key,
+				Severity:    mediaqa.StatusFail,
+				Passed:      false,
+				Message:     fmt.Sprintf("declared goldenPath %q is missing or unreadable", gPath),
+			}
+			report.Specimens[i].Passed = false
+			report.Specimens[i].Findings = append(report.Specimens[i].Findings, f)
+			report.Specimens[i].Failures = append(report.Specimens[i].Failures, f)
+			continue
+		}
+		if actualImg == nil {
 			continue
 		}
 		sr := mediaqa.AuditSpecimenPNGWithGolden(actualImg, goldenImg, sp, manifest.BackgroundRGB, rawActual)

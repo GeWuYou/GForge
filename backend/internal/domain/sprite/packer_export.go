@@ -29,6 +29,14 @@ func ExtractSheetFrames(img *image.NRGBA, meta SheetMeta, prefix string) []PackI
 	}
 	cleanPrefix := strings.TrimSpace(prefix)
 	anims := orderedAnimRows(meta)
+	pivotX := meta.AnchorXRatio
+	if pivotX <= 0 || pivotX >= 1 {
+		pivotX = 0.5
+	}
+	pivotYTopLeft := 1.0 - meta.BottomPadRatio
+	if meta.AnchorMode == AnchorModeCenter {
+		pivotYTopLeft = 0.5
+	}
 	b := img.Bounds()
 	var out []PackInputFrame
 
@@ -49,10 +57,20 @@ func ExtractSheetFrames(img *image.NRGBA, meta SheetMeta, prefix string) []PackI
 				copy(cell.Pix[dstOff:dstOff+meta.CellWidth*4], img.Pix[srcOff:srcOff+meta.CellWidth*4])
 			}
 			name := fmt.Sprintf("%s_%02d", a.name, f)
+			animGroup := a.name
 			if cleanPrefix != "" {
 				name = fmt.Sprintf("%s_%s_%02d", cleanPrefix, a.name, f)
+				animGroup = fmt.Sprintf("%s_%s", cleanPrefix, a.name)
 			}
-			out = append(out, PackInputFrame{Name: name, Img: cell})
+			out = append(out, PackInputFrame{
+				Name:     name,
+				Anim:     animGroup,
+				FPS:      meta.FPS,
+				PivotX:   pivotX,
+				PivotY:   pivotYTopLeft,
+				HasPivot: true,
+				Img:      cell,
+			})
 		}
 	}
 	return out
@@ -126,13 +144,14 @@ func normalizePackedAtlasTargets(targets []string) ([]string, error) {
 func compilePackedAtlasJSON(atlas PackedAtlas, texFile string) (ExportArtifact, error) {
 	frames := make(map[string]tpFrame, len(atlas.Frames))
 	for _, f := range atlas.Frames {
+		px, py := packedFrameTopLeftPivot(f)
 		frames[f.Name] = tpFrame{
 			Frame:            tpRect{X: f.X, Y: f.Y, W: f.W, H: f.H},
 			Rotated:          false,
 			Trimmed:          f.Trimmed,
 			SpriteSourceSize: tpRect{X: f.SourceX, Y: f.SourceY, W: f.W, H: f.H},
 			SourceSize:       tpSize{W: f.SourceW, H: f.SourceH},
-			Pivot:            tpPivot{X: 0.5, Y: 0.5},
+			Pivot:            tpPivot{X: roundTo(px, 4), Y: roundTo(py, 4)},
 		}
 	}
 	doc := map[string]any{
@@ -156,6 +175,28 @@ func compilePackedAtlasJSON(atlas PackedAtlas, texFile string) (ExportArtifact, 
 	return newSpriteArtifact(atlasTargetJSON, path.Join(atlas.AtlasID, atlas.AtlasID+"_atlas.json"), append(raw, '\n')), nil
 }
 
+func packedFrameTopLeftPivot(f PackedFrame) (float64, float64) {
+	if f.HasPivot {
+		return f.PivotX, f.PivotY
+	}
+	return 0.5, 0.5
+}
+
+func packedFrameTrimCompensatedUnityPivot(f PackedFrame) (float64, float64) {
+	srcPX, srcPY := packedFrameTopLeftPivot(f)
+	srcW := float64(max(1, f.SourceW))
+	srcH := float64(max(1, f.SourceH))
+	w := float64(max(1, f.W))
+	h := float64(max(1, f.H))
+
+	px := srcPX * srcW
+	py := srcPY * srcH
+	unityX := (px - float64(f.SourceX)) / w
+	// Unity pivot Y is bottom-up inside the trimmed rect [SourceY, SourceY+H].
+	unityY := (float64(f.SourceY+f.H) - py) / h
+	return unityX, unityY
+}
+
 func compilePackedAtlasGodot(atlas PackedAtlas, texFile, resPrefix string) ExportArtifact {
 	texRel := path.Join(atlas.AtlasID, texFile)
 	resPath := spriteGodotResPath(resPrefix, texRel)
@@ -173,25 +214,65 @@ func compilePackedAtlasGodot(atlas PackedAtlas, texFile, resPrefix string) Expor
 		}
 		sb.WriteByte('\n')
 	}
-	sb.WriteString("[resource]\nanimations = [{\n\"frames\": [")
-	for i := range atlas.Frames {
-		if i > 0 {
+
+	type animGroup struct {
+		name    string
+		fps     float64
+		indices []int
+	}
+	var groups []animGroup
+	groupIdx := make(map[string]int)
+	for i, f := range atlas.Frames {
+		gName := strings.TrimSpace(f.Anim)
+		if gName == "" {
+			gName = atlas.AtlasID
+		}
+		idx, ok := groupIdx[gName]
+		if !ok {
+			fps := f.FPS
+			if fps <= 0 {
+				fps = 8.0
+			}
+			idx = len(groups)
+			groupIdx[gName] = idx
+			groups = append(groups, animGroup{name: gName, fps: fps})
+		}
+		groups[idx].indices = append(groups[idx].indices, i)
+	}
+
+	sb.WriteString("[resource]\nanimations = [")
+	for gi, g := range groups {
+		if gi > 0 {
 			sb.WriteString(", ")
 		}
-		fmt.Fprintf(&sb, "{\"duration\": 1.0, \"texture\": SubResource(\"AtlasTexture_%d\")}", i)
+		sb.WriteString("{\n\"frames\": [")
+		for fi, frameIdx := range g.indices {
+			if fi > 0 {
+				sb.WriteString(", ")
+			}
+			fmt.Fprintf(&sb, "{\"duration\": 1.0, \"texture\": SubResource(\"AtlasTexture_%d\")}", frameIdx)
+		}
+		lower := strings.ToLower(g.name)
+		loop := !strings.HasSuffix(lower, "death") && !strings.HasSuffix(lower, "attack")
+		fmt.Fprintf(&sb, "],\n\"loop\": %t,\n\"name\": &\"%s\",\n\"speed\": %.2f\n}", loop, escapeSpriteGodotString(g.name), g.fps)
 	}
-	fmt.Fprintf(&sb, "],\n\"loop\": true,\n\"name\": &\"%s\",\n\"speed\": 8.0\n}]\n", escapeSpriteGodotString(atlas.AtlasID))
+	sb.WriteString("]\n")
 	return newSpriteArtifact(TargetGodot, path.Join(atlas.AtlasID, atlas.AtlasID+"_atlas.tres"), []byte(sb.String()))
 }
 
 func compilePackedAtlasUnity(atlas PackedAtlas, texFile string) ExportArtifact {
-	guidBytes := sha256.Sum256([]byte("gforge-unity-packed-atlas:" + path.Join(atlas.AtlasID, texFile)))
+	seedKey := "gforge-unity-packed-atlas:" + path.Join(atlas.AtlasID, texFile)
+	guidBytes := sha256.Sum256([]byte(seedKey))
 	guid := hex.EncodeToString(guidBytes[:16])
 
 	var sb strings.Builder
 	sb.WriteString("fileFormatVersion: 2\n")
 	fmt.Fprintf(&sb, "guid: %s\n", guid)
 	sb.WriteString("TextureImporter:\n")
+	sb.WriteString("  internalIDToNameTable:\n")
+	for _, f := range atlas.Frames {
+		fmt.Fprintf(&sb, "  - first:\n      213: %d\n    second: %s\n", deterministicUnityInternalID(seedKey, f.Name), f.Name)
+	}
 	sb.WriteString("  textureType: 8\n")
 	sb.WriteString("  spriteMode: 2\n")
 	sb.WriteString("  spritePixelsToUnits: 100\n")
@@ -201,11 +282,60 @@ func compilePackedAtlasUnity(atlas PackedAtlas, texFile string) ExportArtifact {
 	sb.WriteString("    sprites:\n")
 	for _, f := range atlas.Frames {
 		unityY := max(0, atlas.Height-(f.Y+f.H))
-		fmt.Fprintf(&sb, "    - name: %s\n", f.Name)
+		pivX, pivY := packedFrameTrimCompensatedUnityPivot(f)
+		fmt.Fprintf(&sb, "    - serializedVersion: 2\n")
+		fmt.Fprintf(&sb, "      name: %s\n", f.Name)
 		sb.WriteString("      rect:\n")
 		fmt.Fprintf(&sb, "        x: %d\n        y: %d\n        width: %d\n        height: %d\n", f.X, unityY, f.W, f.H)
 		sb.WriteString("      alignment: 9\n")
-		sb.WriteString("      pivot: {x: 0.5000, y: 0.5000}\n")
+		fmt.Fprintf(&sb, "      pivot: {x: %.4f, y: %.4f}\n", pivX, pivY)
+		fmt.Fprintf(&sb, "      spriteID: %s\n", deterministicUnitySpriteID(seedKey, f.Name))
+		fmt.Fprintf(&sb, "      internalID: %d\n", deterministicUnityInternalID(seedKey, f.Name))
 	}
 	return newSpriteArtifact(TargetUnity, path.Join(atlas.AtlasID, texFile+".meta"), []byte(sb.String()))
+}
+
+func renderPackedAtlasImage(width, height int, items []packItem, placements []image.Point, extrudePx int) *image.NRGBA {
+	canvas := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for i, it := range items {
+		blitAndExtrudeFrame(canvas, it.img, it.crop, placements[i].X+extrudePx, placements[i].Y+extrudePx, extrudePx)
+	}
+	return canvas
+}
+
+func blitAndExtrudeFrame(dst, src *image.NRGBA, crop image.Rectangle, dstX, dstY, extrudePx int) {
+	cw, ch := crop.Dx(), crop.Dy()
+	for y := range ch {
+		srcOff := src.PixOffset(crop.Min.X, crop.Min.Y+y)
+		dstOff := dst.PixOffset(dstX, dstY+y)
+		copy(dst.Pix[dstOff:dstOff+cw*4], src.Pix[srcOff:srcOff+cw*4])
+	}
+	if extrudePx <= 0 || cw == 0 || ch == 0 {
+		return
+	}
+	for e := 1; e <= extrudePx; e++ {
+		// Top and bottom extruded strips.
+		for x := range cw {
+			dst.SetNRGBA(dstX+x, dstY-e, dst.NRGBAAt(dstX+x, dstY))
+			dst.SetNRGBA(dstX+x, dstY+ch-1+e, dst.NRGBAAt(dstX+x, dstY+ch-1))
+		}
+		// Left and right extruded strips.
+		for y := range ch {
+			dst.SetNRGBA(dstX-e, dstY+y, dst.NRGBAAt(dstX, dstY+y))
+			dst.SetNRGBA(dstX+cw-1+e, dstY+y, dst.NRGBAAt(dstX+cw-1, dstY+y))
+		}
+	}
+	// Extrude the 4 corners.
+	tl := dst.NRGBAAt(dstX, dstY)
+	tr := dst.NRGBAAt(dstX+cw-1, dstY)
+	bl := dst.NRGBAAt(dstX, dstY+ch-1)
+	br := dst.NRGBAAt(dstX+cw-1, dstY+ch-1)
+	for dy := 1; dy <= extrudePx; dy++ {
+		for dx := 1; dx <= extrudePx; dx++ {
+			dst.SetNRGBA(dstX-dx, dstY-dy, tl)
+			dst.SetNRGBA(dstX+cw-1+dx, dstY-dy, tr)
+			dst.SetNRGBA(dstX-dx, dstY+ch-1+dy, bl)
+			dst.SetNRGBA(dstX+cw-1+dx, dstY+ch-1+dy, br)
+		}
+	}
 }

@@ -33,8 +33,8 @@ import { useSpriteSandboxPlayback } from './useSpriteSandboxPlayback'
 
 const SANDBOX_MODES: readonly SpriteSandboxMode[] = ['inspect', 'scroll', 'wasd_side', 'wasd_top']
 const ZOOM_LEVELS = [1, 2, 3, 4, 6, 8, 12, 16] as const
-const CANVAS_CSS_W = 640
-const CANVAS_CSS_H = 340
+const DEFAULT_CANVAS_W = 640
+const DEFAULT_CANVAS_H = 340
 
 export interface SpriteSandboxCanvasProps {
   detail: SpriteDetailResponse
@@ -69,9 +69,11 @@ export function SpriteSandboxCanvas({
   onSaveAdjustments,
 }: SpriteSandboxCanvasProps) {
   const { t } = useI18n()
+  const containerRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const dragNudgeRef = useRef({ active: false, lastX: 0, lastY: 0, accumX: 0, accumY: 0 })
 
+  const [canvasSize, setCanvasSize] = useState({ w: DEFAULT_CANVAS_W, h: DEFAULT_CANVAS_H })
   const [zoom, setZoom] = useState<(typeof ZOOM_LEVELS)[number]>(2)
   const [onionSkin, setOnionSkin] = useState(false)
   const [showCrosshair, setShowCrosshair] = useState(true)
@@ -131,6 +133,39 @@ export function SpriteSandboxCanvas({
   }, [detail.meta.animations, detail.meta.rows])
 
   useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const updateSize = () => {
+      const nextW = Math.max(240, Math.round(container.clientWidth || DEFAULT_CANVAS_W))
+      const nextH = Math.max(220, Math.round(container.clientHeight || DEFAULT_CANVAS_H))
+      setCanvasSize((prev) =>
+        prev.w === nextW && prev.h === nextH ? prev : { w: nextW, h: nextH },
+      )
+    }
+    updateSize()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      setZoom((prev) => {
+        const idx = ZOOM_LEVELS.indexOf(prev)
+        if (e.deltaY < 0 && idx < ZOOM_LEVELS.length - 1) return ZOOM_LEVELS[idx + 1]!
+        if (e.deltaY > 0 && idx > 0) return ZOOM_LEVELS[idx - 1]!
+        return prev
+      })
+    }
+    canvas.addEventListener('wheel', onWheel, { passive: false })
+    return () => canvas.removeEventListener('wheel', onWheel)
+  }, [])
+
+  useEffect(() => {
     let rafId = 0
     let lastTs = performance.now()
     const canvas = canvasRef.current
@@ -138,9 +173,11 @@ export function SpriteSandboxCanvas({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
+    const cssW = canvasSize.w
+    const cssH = canvasSize.h
     const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1))
-    const backingW = CANVAS_CSS_W * dpr
-    const backingH = CANVAS_CSS_H * dpr
+    const backingW = Math.round(cssW * dpr)
+    const backingH = Math.round(cssH * dpr)
     if (canvas.width !== backingW || canvas.height !== backingH) {
       canvas.width = backingW
       canvas.height = backingH
@@ -165,19 +202,19 @@ export function SpriteSandboxCanvas({
         playerRef.current.moving = vx !== 0 || vy !== 0
         if (vx !== 0) playerRef.current.facing = vx > 0 ? 1 : -1
         playerRef.current.x = Math.max(
-          -CANVAS_CSS_W * 0.38,
-          Math.min(CANVAS_CSS_W * 0.38, playerRef.current.x + vx * 135 * dt),
+          -cssW * 0.38,
+          Math.min(cssW * 0.38, playerRef.current.x + vx * 135 * dt),
         )
         playerRef.current.y = Math.max(
-          -CANVAS_CSS_H * 0.32,
-          Math.min(CANVAS_CSS_H * 0.16, playerRef.current.y + vy * 135 * dt),
+          -cssH * 0.32,
+          Math.min(cssH * 0.16, playerRef.current.y + vy * 135 * dt),
         )
       }
 
       ctx.save()
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.imageSmoothingEnabled = false
-      renderSpriteCanvasFrame(ctx, CANVAS_CSS_W, CANVAS_CSS_H, {
+      renderSpriteCanvasFrame(ctx, cssW, cssH, {
         detail,
         img: imageRef.current,
         activeRow,
@@ -206,6 +243,8 @@ export function SpriteSandboxCanvas({
     detail,
     activeRow,
     activeFrame,
+    canvasSize.w,
+    canvasSize.h,
     zoom,
     onionSkin,
     showCrosshair,
@@ -222,12 +261,6 @@ export function SpriteSandboxCanvas({
     playerRef,
     scrollOffsetRef,
   ])
-
-  const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    const idx = ZOOM_LEVELS.indexOf(zoom)
-    if (e.deltaY < 0 && idx < ZOOM_LEVELS.length - 1) setZoom(ZOOM_LEVELS[idx + 1]!)
-    else if (e.deltaY > 0 && idx > 0) setZoom(ZOOM_LEVELS[idx - 1]!)
-  }
 
   const endDragNudge = (e: React.PointerEvent<HTMLCanvasElement>) => {
     dragNudgeRef.current.active = false
@@ -312,7 +345,7 @@ export function SpriteSandboxCanvas({
                 <AppSlider
                   value={fps}
                   min={1}
-                  max={24}
+                  max={60}
                   step={1}
                   ariaLabel={t.sprite.fpsLabel}
                   onValueChange={setFps}
@@ -386,16 +419,18 @@ export function SpriteSandboxCanvas({
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-[var(--app-radius-control)] border border-[var(--app-border)]">
+          <div
+            ref={containerRef}
+            className="h-[340px] w-full overflow-hidden rounded-[var(--app-radius-control)] border border-[var(--app-border)]"
+          >
             <canvas
               ref={canvasRef}
-              width={CANVAS_CSS_W}
-              height={CANVAS_CSS_H}
+              width={canvasSize.w}
+              height={canvasSize.h}
               data-testid="sprite-sandbox-canvas"
               data-integer-zoom={zoom}
               data-hitbox-overlay={showHitbox ? 'on' : 'off'}
               aria-label={`Sprite sandbox canvas ${detail.id}`}
-              onWheel={handleCanvasWheel}
               onPointerDown={(e) => {
                 if (sandboxMode !== 'inspect') return
                 setPlaying(false)
@@ -411,8 +446,11 @@ export function SpriteSandboxCanvas({
               onPointerMove={(e) => {
                 const st = dragNudgeRef.current
                 if (!st.active) return
-                st.accumX += (e.clientX - st.lastX) / zoom
-                st.accumY += (e.clientY - st.lastY) / zoom
+                const rect = e.currentTarget.getBoundingClientRect()
+                const scaleX = rect.width > 0 ? canvasSize.w / rect.width : 1
+                const scaleY = rect.height > 0 ? canvasSize.h / rect.height : 1
+                st.accumX += ((e.clientX - st.lastX) * scaleX) / zoom
+                st.accumY += ((e.clientY - st.lastY) * scaleY) / zoom
                 st.lastX = e.clientX
                 st.lastY = e.clientY
                 const stepX = Math.trunc(st.accumX)
@@ -425,7 +463,7 @@ export function SpriteSandboxCanvas({
               }}
               onPointerUp={endDragNudge}
               onPointerCancel={endDragNudge}
-              className="block h-[340px] w-full cursor-grab object-contain active:cursor-grabbing"
+              className="block h-full w-full cursor-grab active:cursor-grabbing"
               style={{ imageRendering: 'pixelated' }}
             />
           </div>

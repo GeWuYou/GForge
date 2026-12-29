@@ -143,7 +143,7 @@ func TestToolAdaptersExecAndStreaming(t *testing.T) {
 		RenderOutput: "out_####.png",
 		RenderFrame:  3,
 	}, nil)
-	if err != nil || !strings.Contains(res.Stdout, "--background|prop.blend") || !strings.Contains(res.Stdout, "--render-frame|3") {
+	if err != nil || !strings.Contains(res.Stdout, "--background|--disable-autoexec|prop.blend") || !strings.Contains(res.Stdout, "--render-frame|3") {
 		t.Fatalf("RunBlenderBackground unexpected: res=%+v err=%v", res, err)
 	}
 }

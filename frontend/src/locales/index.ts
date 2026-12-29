@@ -93,7 +93,9 @@ export const useLocaleStore = create<LocaleState>((set, get) => ({
       return
     }
     set({ locale })
-    void ensureLocaleLoaded(locale)
+    void ensureLocaleLoaded(locale).catch(() => {
+      // Fallback to already-loaded messages if the async locale bundle fails to load.
+    })
   },
   toggleLocale: () => {
     const next: Locale = get().locale === 'zh-CN' ? 'en' : 'zh-CN'

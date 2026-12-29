@@ -222,11 +222,12 @@ func TestWave3BudgetsAndBinaryPipelines(t *testing.T) {
 	}
 
 	// 1. Sprite MaxRects atlas pack.
+	trueVal := true
 	packed, err := application.PackSpriteAtlas(ctx, slug, PackSpriteAtlasInput{
 		AtlasID:    "hero-atlas",
 		SpriteIDs:  []string{"hero-w3"},
-		TrimAlpha:  true,
-		PowerOfTwo: true,
+		TrimAlpha:  &trueVal,
+		PowerOfTwo: &trueVal,
 		Targets:    []string{"json", "godot", "unity"},
 	})
 	if err != nil {

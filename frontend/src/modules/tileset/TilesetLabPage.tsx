@@ -33,6 +33,10 @@ import { useI18n } from '@/locales'
 import { TilesetAuditExportPanel } from './TilesetAuditExportPanel'
 import { TilesetPreviewCanvas } from './preview/TilesetPreviewCanvas'
 
+function isPowerOfTwo(n: number): boolean {
+  return Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0
+}
+
 export function TilesetLabPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -43,7 +47,7 @@ export function TilesetLabPage() {
 
   const [historyOpen, setHistoryOpen] = useState(false)
   const [rawJsonOpen, setRawJsonOpen] = useState(false)
-  const [mobileTab, setMobileTab] = useState('preview')
+  const [mobileTab, setMobileTab] = useState('seam')
   const [compactTab, setCompactTab] = useState('seam')
 
   const listQuery = useQuery({
@@ -141,11 +145,15 @@ export function TilesetLabPage() {
     />
   ) : null
 
+  const liveAtlasIsPot = draft
+    ? isPowerOfTwo(draft.atlasWidth) && isPowerOfTwo(draft.atlasHeight)
+    : Boolean(detail?.audit.atlasIsPot)
+
   const seamInspector = draft ? (
     <Card>
       <CardHeader>
         <CardTitle>{t.p2.tileset.seamInspectorTitle}</CardTitle>
-        {detail?.audit.atlasIsPot ? (
+        {liveAtlasIsPot ? (
           <Badge variant="success" className="font-mono">
             {t.p2.tileset.potBadge}
           </Badge>
@@ -169,7 +177,7 @@ export function TilesetLabPage() {
                 immediate: true,
               })
             }
-            ariaLabel={t.p2.tileset.selectLabel}
+            ariaLabel={t.p2.tileset.modeLabel}
             options={[
               { value: 'blob47', label: t.p2.tileset.modeBlob47 },
               { value: 'wang16', label: t.p2.tileset.modeWang16 },
@@ -380,7 +388,6 @@ export function TilesetLabPage() {
         compactTabValue={compactTab}
         onCompactTabChange={setCompactTab}
         mobileTabs={[
-          { value: 'preview', label: t.p2.tileset.tabPreview, content: stage },
           { value: 'seam', label: t.p2.tileset.tabSeam, content: seamInspector },
           { value: 'audit', label: t.p2.tileset.tabAudit, content: auditPanel },
         ]}

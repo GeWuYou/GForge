@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -82,7 +83,7 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 	if err != nil {
 		return err
 	}
-	baseURL := fmt.Sprintf("http://%s:%d", host, actualPort)
+	baseURL := resolveDaemonPublicURL(host, actualPort, opts.PublicURL)
 
 	broker, watcher, err := startRealtimeDeps()
 	if err != nil {
@@ -296,9 +297,24 @@ func waitForPreviousPID(ctx context.Context, prevPID int) {
 	}
 }
 
+func resolveDaemonPublicURL(host string, port int, publicURL string) string {
+	if trimmed := strings.TrimRight(strings.TrimSpace(publicURL), "/"); trimmed != "" {
+		return trimmed
+	}
+	displayHost := strings.Trim(strings.TrimSpace(host), "[]")
+	switch displayHost {
+	case "", "0.0.0.0":
+		displayHost = "127.0.0.1"
+	case "::":
+		displayHost = "::1"
+	}
+	return "http://" + net.JoinHostPort(displayHost, strconv.Itoa(port))
+}
+
 func listenLoopback(ctx context.Context, host string, port int, retryBind bool) (net.Listener, int, error) {
 	lc := net.ListenConfig{}
-	addr := fmt.Sprintf("%s:%d", host, port)
+	cleanHost := strings.Trim(strings.TrimSpace(host), "[]")
+	addr := net.JoinHostPort(cleanHost, strconv.Itoa(port))
 	ln, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil && retryBind && port > 0 {
 		deadline := time.Now().Add(3 * time.Second)
@@ -313,7 +329,7 @@ func listenLoopback(ctx context.Context, host string, port int, retryBind bool) 
 	}
 	if err != nil && port == daemon.DefaultPort {
 		// Automatically fall back to an ephemeral port if the default Studio port is occupied.
-		ln, err = lc.Listen(ctx, "tcp", fmt.Sprintf("%s:0", host))
+		ln, err = lc.Listen(ctx, "tcp", net.JoinHostPort(cleanHost, "0"))
 	}
 	if err != nil {
 		return nil, 0, fmt.Errorf("listen %s: %w", addr, err)

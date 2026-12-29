@@ -93,8 +93,11 @@ export function TilesetPreviewCanvas({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     const size = GRID_SIZE * tilePx
-    canvas.width = size
-    canvas.height = size
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1))
+    canvas.width = Math.round(size * dpr)
+    canvas.height = Math.round(size * dpr)
+    ctx.save()
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, size, size)
     ctx.imageSmoothingEnabled = false
 
@@ -145,6 +148,7 @@ export function TilesetPreviewCanvas({
         }
       }
     }
+    ctx.restore()
   }, [
     terrain,
     spec.autotileMode,

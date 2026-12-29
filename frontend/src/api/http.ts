@@ -45,6 +45,37 @@ export function buildQuery(params: Record<string, string | number | undefined>):
   return encoded ? `?${encoded}` : ''
 }
 
+async function throwApiError(response: Response): Promise<never> {
+  let parsed: ErrorResponse = {
+    code: `HTTP_${response.status}`,
+    message: response.statusText || `Request failed (${response.status})`,
+  }
+  try {
+    const json = (await response.json()) as Partial<ErrorResponse> & { msg?: unknown }
+    if (json && typeof json === 'object') {
+      const message =
+        typeof json.message === 'string' && json.message
+          ? json.message
+          : typeof json.msg === 'string' && json.msg
+            ? json.msg
+            : parsed.message
+      parsed = {
+        code: typeof json.code === 'string' ? json.code : parsed.code,
+        message,
+        messageKey: typeof json.messageKey === 'string' ? json.messageKey : undefined,
+        messageParams:
+          json.messageParams && typeof json.messageParams === 'object'
+            ? json.messageParams
+            : undefined,
+        requestId: typeof json.requestId === 'string' ? json.requestId : undefined,
+      }
+    }
+  } catch {
+    // Fall back to HTTP status error.
+  }
+  throw new ApiError(response.status, parsed)
+}
+
 export async function requestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method: HttpMethod = options.method ?? 'GET'
   const headers: Record<string, string> = {
@@ -75,35 +106,40 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
   })
 
   if (!response.ok) {
-    let parsed: ErrorResponse = {
-      code: `HTTP_${response.status}`,
-      message: response.statusText || `Request failed (${response.status})`,
-    }
-    try {
-      const json = (await response.json()) as Partial<ErrorResponse> & { msg?: unknown }
-      if (json && typeof json === 'object') {
-        const message =
-          typeof json.message === 'string' && json.message
-            ? json.message
-            : typeof json.msg === 'string' && json.msg
-              ? json.msg
-              : parsed.message
-        parsed = {
-          code: typeof json.code === 'string' ? json.code : parsed.code,
-          message,
-          messageKey: typeof json.messageKey === 'string' ? json.messageKey : undefined,
-          messageParams:
-            json.messageParams && typeof json.messageParams === 'object'
-              ? json.messageParams
-              : undefined,
-          requestId: typeof json.requestId === 'string' ? json.requestId : undefined,
-        }
-      }
-    } catch {
-      // Fall back to HTTP status error.
-    }
-    throw new ApiError(response.status, parsed)
+    await throwApiError(response)
   }
 
   return (await response.json()) as T
+}
+
+export async function requestFormData<T>(
+  path: string,
+  formData: FormData,
+  options: { signal?: AbortSignal; headers?: Record<string, string> } = {},
+): Promise<T> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'X-GForge-Client': 'studio',
+      ...options.headers,
+    },
+    body: formData,
+    signal: options.signal,
+    cache: 'no-store',
+  })
+
+  if (!response.ok) {
+    await throwApiError(response)
+  }
+
+  return (await response.json()) as T
+}
+
+export async function fetchArrayBuffer(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const response = await fetch(url, { signal, cache: 'no-store' })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return response.arrayBuffer()
 }

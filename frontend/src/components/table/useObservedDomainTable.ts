@@ -55,6 +55,7 @@ export function useObservedDomainTable(
   const contextObservedCount = contextQuery.data?.countsByDomain?.[domain] ?? 0
 
   const isStagedPreset = query.preset === 'staged'
+  const hasTagFilter = Boolean(query.tagFilter && query.tagFilter !== 'all')
 
   const observedQuery = useQuery({
     queryKey: [
@@ -62,12 +63,13 @@ export function useObservedDomainTable(
       slug,
       domain,
       query.kindFilter,
+      query.tagFilter,
       query.search,
       query.preset,
       query.sortKey,
       query.sortOrder,
-      query.page,
-      query.pageSize,
+      hasTagFilter ? 1 : query.page,
+      hasTagFilter ? 500 : query.pageSize,
     ],
     queryFn: ({ signal }) =>
       listObservedAssets(
@@ -75,12 +77,13 @@ export function useObservedDomainTable(
         {
           domain,
           kind: query.kindFilter && query.kindFilter !== 'all' ? query.kindFilter : undefined,
+          tag: hasTagFilter ? query.tagFilter : undefined,
           q: query.search.trim() || undefined,
           preset: query.preset,
           sort: query.sortKey,
           order: query.sortOrder,
-          page: query.page,
-          pageSize: query.pageSize,
+          page: hasTagFilter ? 1 : query.page,
+          pageSize: hasTagFilter ? 500 : query.pageSize,
         },
         signal,
       ),
@@ -116,16 +119,20 @@ export function useObservedDomainTable(
       row,
       status,
       notes,
+      force,
     }: {
       row: AssetTableRow
       status: FeedbackStatus
       notes: string
+      force?: boolean
     }) =>
       saveAssetFeedback(slug, row.domain, row.targetId, {
         status,
         notes: notes.trim() || undefined,
         contentSha256: row.contentSha256,
         origin: row.origin,
+        blockApproveOnGateFail: status === 'approved' && !force,
+        force,
       }),
     onSuccess: () => {
       showToast('success', t.reviews.statusUpdatedToast)
@@ -231,8 +238,14 @@ export function useObservedDomainTable(
   )
 
   const onUpdateRow = useCallback(
-    (row: AssetTableRow, status: FeedbackStatus, notes: string) =>
-      updateRowMutation.mutate({ row, status, notes }),
+    async (
+      row: AssetTableRow,
+      status: FeedbackStatus,
+      notes: string,
+      opts?: { force?: boolean },
+    ) => {
+      await updateRowMutation.mutateAsync({ row, status, notes, force: opts?.force })
+    },
     [updateRowMutation],
   )
 

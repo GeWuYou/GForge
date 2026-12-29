@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/domain/typography"
 	"github.com/GeWuYou/GForge/internal/realtime"
 	"github.com/GeWuYou/GForge/internal/store"
@@ -70,7 +71,7 @@ func (a *App) ListTypography(ctx context.Context, slugOrPath string) ([]Typograp
 	base := a.StudioBaseURL(ctx)
 	out := make([]TypographySummary, 0, len(files))
 	for _, f := range files {
-		rep := typography.AuditTypography(f.Spec)
+		rep := auditTypographyInWorkspace(ws.Path, f.Spec)
 		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainTypography, f.ID)
 		out = append(out, TypographySummary{
 			ID:               f.ID,
@@ -155,7 +156,11 @@ func (a *App) AuditTypography(ctx context.Context, slugOrPath, id string) (typog
 	if err != nil {
 		return typography.AuditReport{}, err
 	}
-	rep := typography.AuditTypography(spec)
+	fontBytes, fontErr := loadTypographyFontBytes(ws.Path, spec)
+	if fontErr != nil {
+		return typography.AuditReport{}, fontErr
+	}
+	rep := typography.AuditTypographyWithFont(spec, fontBytes)
 	a.recordTypographyAudit(ctx, ws.Slug, rep)
 	return rep, nil
 }
@@ -174,7 +179,10 @@ func (a *App) ExportTypography(ctx context.Context, slugOrPath, id string, in Ex
 	if len(targets) == 0 {
 		targets = []string{typography.TargetBMFont, typography.TargetGodot}
 	}
-	fontBytes := loadTypographyFontBytes(ws.Path, spec)
+	fontBytes, err := loadTypographyFontBytes(ws.Path, spec)
+	if err != nil {
+		return ExportTypographyResult{}, err
+	}
 	arts, err := typography.CompileExportsWithFont(spec, targets, fontBytes)
 	if err != nil {
 		return ExportTypographyResult{}, err
@@ -210,10 +218,10 @@ func (a *App) ExportTypography(ctx context.Context, slugOrPath, id string, in Ex
 	return res, nil
 }
 
-func loadTypographyFontBytes(wsRoot string, spec typography.TypographySpec) []byte {
+func loadTypographyFontBytes(wsRoot string, spec typography.TypographySpec) ([]byte, error) {
 	rawPath := strings.TrimSpace(spec.FontPath)
 	if rawPath == "" {
-		return nil
+		return nil, nil
 	}
 	const maxFontBytes = 32 << 20
 	candidates := []string{rawPath}
@@ -231,14 +239,33 @@ func loadTypographyFontBytes(wsRoot string, spec typography.TypographySpec) []by
 		}
 		// #nosec G304 -- safe is strictly jailed inside wsRoot.
 		if data, rErr := os.ReadFile(safe); rErr == nil && len(data) > 0 {
-			return data
+			return data, nil
 		}
 	}
-	return nil
+	return nil, domain.InvalidInputError(fmt.Sprintf("typography fontPath %q could not be loaded", rawPath), nil)
+}
+
+func auditTypographyInWorkspace(wsRoot string, spec typography.TypographySpec) typography.AuditReport {
+	fontBytes, err := loadTypographyFontBytes(wsRoot, spec)
+	if err != nil {
+		rep := typography.AuditTypography(spec)
+		rep.Passed = false
+		rep.FailCount++
+		rep.Findings = append(rep.Findings, typography.GateFinding{
+			Gate:      typography.GateTYP001,
+			Passed:    false,
+			Severity:  "error",
+			Metric:    0,
+			Threshold: 100.0,
+			Message:   err.Error(),
+		})
+		return rep
+	}
+	return typography.AuditTypographyWithFont(spec, fontBytes)
 }
 
 func (a *App) buildTypographyDetail(ctx context.Context, ws store.WorkspaceRecord, spec typography.TypographySpec, filePath string) TypographyDetail {
-	audit := typography.AuditTypography(spec)
+	audit := auditTypographyInWorkspace(ws.Path, spec)
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainTypography, spec.ID)
 	return TypographyDetail{
 		Spec:      spec,

@@ -35,7 +35,7 @@ func AuditTilesetWithImage(spec TilesetSpec, img image.Image) AuditReport {
 	}
 	mode := normalizeMode(spec.AutotileMode)
 	required := RequiredBitmasks(mode)
-	stats := scanTilesetSlots(spec.Tiles, required)
+	stats := scanTilesetSlots(spec, required)
 
 	measuredSeam, measuredBleed := measureImageSeamsAndBleed(spec, mode, img)
 	stats.maxSeam = roundTo2(math.Max(stats.maxSeam, measuredSeam))
@@ -127,24 +127,48 @@ func measureAutotileSeams(cells []placedTileCell, mode string, img image.Image) 
 		}
 	}
 
-	maxHoriz := measureDirectionalSeam(hasEast, hasWest, bitN, bitS, true, img)
-	maxVert := measureDirectionalSeam(hasSouth, hasNorth, bitW, bitE, false, img)
+	maxHoriz := measureDirectionalSeam(hasEast, hasWest, mode, true, img)
+	maxVert := measureDirectionalSeam(hasSouth, hasNorth, mode, false, img)
 	return math.Max(maxHoriz, maxVert)
 }
 
-func measureDirectionalSeam(first, second []placedTileCell, orthoA, orthoB int, horizontal bool, img image.Image) float64 {
+func tilesCompatibleAcrossSeam(aMask, bMask int, mode string, horizontal bool) bool {
+	if mode == ModeWang16 {
+		if horizontal {
+			return (aMask&WangBitN != 0) == (bMask&WangBitN != 0) &&
+				(aMask&WangBitS != 0) == (bMask&WangBitS != 0)
+		}
+		return (aMask&WangBitW != 0) == (bMask&WangBitW != 0) &&
+			(aMask&WangBitE != 0) == (bMask&WangBitE != 0)
+	}
+	if horizontal {
+		// E-W seam: cardinal N/S AND diagonal corner bits NE<->NW, SE<->SW must agree.
+		return (aMask&BitN != 0) == (bMask&BitN != 0) &&
+			(aMask&BitS != 0) == (bMask&BitS != 0) &&
+			(aMask&BitNE != 0) == (bMask&BitNW != 0) &&
+			(aMask&BitSE != 0) == (bMask&BitSW != 0)
+	}
+	// S-N seam: cardinal W/E AND diagonal corner bits SW<->NW, SE<->NE must agree.
+	return (aMask&BitW != 0) == (bMask&BitW != 0) &&
+		(aMask&BitE != 0) == (bMask&BitE != 0) &&
+		(aMask&BitSW != 0) == (bMask&BitNW != 0) &&
+		(aMask&BitSE != 0) == (bMask&BitNE != 0)
+}
+
+func measureDirectionalSeam(first, second []placedTileCell, mode string, horizontal bool, img image.Image) float64 {
 	if len(first) == 0 || len(second) == 0 {
 		return 0
 	}
-	// Prefer exact orthogonal-edge-compatible autotile pairs; fall back to all directional pairs if none exist.
 	maxCompat := 0.0
 	compatFound := false
 	maxAny := 0.0
 
 	for _, a := range first {
-		aOrthoA := a.slot.Bitmask&orthoA != 0
-		aOrthoB := a.slot.Bitmask&orthoB != 0
 		for _, b := range second {
+			compat := tilesCompatibleAcrossSeam(a.slot.Bitmask, b.slot.Bitmask, mode, horizontal)
+			if mode == ModeBlob47 && !compat {
+				continue
+			}
 			var de float64
 			if horizontal {
 				de = compareVerticalEdge(a, b, img)
@@ -154,7 +178,7 @@ func measureDirectionalSeam(first, second []placedTileCell, orthoA, orthoB int, 
 			if de > maxAny {
 				maxAny = de
 			}
-			if (b.slot.Bitmask&orthoA != 0) == aOrthoA && (b.slot.Bitmask&orthoB != 0) == aOrthoB {
+			if compat {
 				compatFound = true
 				if de > maxCompat {
 					maxCompat = de
@@ -199,11 +223,14 @@ func compareHorizontalEdge(top, bottom placedTileCell, img image.Image) float64 
 func measureExtrusionAndGutterBleed(cells []placedTileCell, spec TilesetSpec, img image.Image) float64 {
 	b := img.Bounds()
 	maxBleed := 0.0
+	// Avoid comparing adjacent tile pixels when ExtrudePx is declared without room in SpacingPx/MarginPx.
+	hasOuterMargin := spec.MarginPx >= max(1, spec.ExtrudePx)
+	hasInnerSpace := spec.SpacingPx >= max(1, 2*spec.ExtrudePx)
 	for _, c := range cells {
-		topHasStrip := spec.ExtrudePx > 0 || (c.slot.Row > 0 && spec.SpacingPx > 0) || (c.slot.Row == 0 && spec.MarginPx > 0)
-		bottomHasStrip := spec.ExtrudePx > 0 || spec.SpacingPx > 0 || spec.MarginPx > 0
-		leftHasStrip := spec.ExtrudePx > 0 || (c.slot.Col > 0 && spec.SpacingPx > 0) || (c.slot.Col == 0 && spec.MarginPx > 0)
-		rightHasStrip := spec.ExtrudePx > 0 || spec.SpacingPx > 0 || spec.MarginPx > 0
+		topHasStrip := (c.slot.Row == 0 && hasOuterMargin) || (c.slot.Row > 0 && hasInnerSpace)
+		bottomHasStrip := hasInnerSpace || hasOuterMargin
+		leftHasStrip := (c.slot.Col == 0 && hasOuterMargin) || (c.slot.Col > 0 && hasInnerSpace)
+		rightHasStrip := hasInnerSpace || hasOuterMargin
 
 		if topHasStrip && c.y-1 >= b.Min.Y {
 			maxBleed = math.Max(maxBleed, measureHorizontalStripBleed(c.x, c.y, c.y-1, c.w, spec.ExtrudePx > 0, img))

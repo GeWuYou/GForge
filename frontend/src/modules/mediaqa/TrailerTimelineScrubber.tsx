@@ -1,6 +1,13 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { AppSlider, Button } from '@gewuyou/gkit-ui'
-import { MapPin } from 'lucide-react'
+import {
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
+import { Button, Input } from '@gewuyou/gkit-ui'
+import { MapPin, Plus } from 'lucide-react'
 import type { ReviewAnnotation } from '@/api/client'
 import { useI18n } from '@/locales'
 
@@ -17,7 +24,9 @@ export interface TrailerTimelineScrubberProps {
   effectiveDuration: number
   fps: number
   annotations: readonly ReviewAnnotation[]
+  creatingPin?: boolean
   onSeek: (sec: number) => void
+  onCreatePin?: (rangeMs: [number, number], body: string) => Promise<void> | void
 }
 
 export function TrailerTimelineScrubber({
@@ -25,11 +34,15 @@ export function TrailerTimelineScrubber({
   effectiveDuration,
   fps,
   annotations,
+  creatingPin = false,
   onSeek,
+  onCreatePin,
 }: TrailerTimelineScrubberProps) {
   const { t } = useI18n()
   const draggingRef = useRef(false)
   const [activePinId, setActivePinId] = useState<string | null>(null)
+  const [composingPin, setComposingPin] = useState(false)
+  const [pinBody, setPinBody] = useState('')
 
   const timelinePins = useMemo<TimelinePin[]>(() => {
     const out: TimelinePin[] = []
@@ -50,7 +63,8 @@ export function TrailerTimelineScrubber({
   }
 
   const handleScrubKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = Math.max(0.25, effectiveDuration * 0.05)
+    const frameStep = 1 / Math.max(1, fps)
+    const step = e.shiftKey ? frameStep : Math.max(0.25, effectiveDuration * 0.05)
     if (e.key === 'ArrowRight') {
       e.preventDefault()
       onSeek(currentTimeSec + step)
@@ -66,73 +80,92 @@ export function TrailerTimelineScrubber({
     }
   }
 
+  const handleSubmitPin = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!onCreatePin || !pinBody.trim()) return
+    const startMs = Math.max(0, Math.round(currentTimeSec * 1000))
+    const endMs = Math.min(
+      Math.max(startMs, Math.round(effectiveDuration * 1000)),
+      startMs + Math.max(500, Math.round(1000 / Math.max(1, fps))),
+    )
+    await onCreatePin([startMs, endMs], pinBody.trim())
+    setPinBody('')
+    setComposingPin(false)
+  }
+
   const progressPct = Math.max(0, Math.min(100, (currentTimeSec / effectiveDuration) * 100))
   const activePin = timelinePins.find((p) => p.id === activePinId) ?? null
 
   return (
     <div className="space-y-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={t.wave3.trailerScrubAria}
-        aria-valuemin={0}
-        aria-valuemax={Number(effectiveDuration.toFixed(2))}
-        aria-valuenow={Number(currentTimeSec.toFixed(2))}
-        data-testid="trailer-timeline-scrubber"
-        onPointerDown={(e) => {
-          draggingRef.current = true
-          e.currentTarget.setPointerCapture?.(e.pointerId)
-          scrubFromPointer(e)
-        }}
-        onPointerMove={(e) => {
-          if (!draggingRef.current) return
-          scrubFromPointer(e)
-        }}
-        onPointerUp={(e) => {
-          draggingRef.current = false
-          e.currentTarget.releasePointerCapture?.(e.pointerId)
-        }}
-        onPointerCancel={(e) => {
-          draggingRef.current = false
-          e.currentTarget.releasePointerCapture?.(e.pointerId)
-        }}
-        onKeyDown={handleScrubKeyDown}
-        className="relative h-6 w-full cursor-pointer rounded bg-[var(--app-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-ring)]"
-      >
+      {/* Slider track + sibling pin overlay (avoids nested interactive controls inside role="slider") */}
+      <div className="relative h-6 w-full">
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 rounded-l bg-[var(--app-primary-soft-strong)]"
-          style={{ width: `${progressPct.toFixed(2)}%` }}
-        />
-        <div
-          className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[var(--app-primary)]"
-          style={{ left: `${progressPct.toFixed(2)}%` }}
-        />
-        {timelinePins.map((pin) => {
-          const pct = Math.max(0, Math.min(100, (pin.startSec / effectiveDuration) * 100))
-          const isSelected = activePinId === pin.id
-          return (
-            <button
-              key={pin.id}
-              type="button"
-              aria-label={t.wave3.trailerPinJump.replace('{time}', pin.startSec.toFixed(1))}
-              aria-pressed={isSelected}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation()
-                setActivePinId(pin.id)
-                onSeek(pin.startSec)
-              }}
-              style={{ left: `${pct.toFixed(2)}%` }}
-              className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border transition-transform ${
-                isSelected
-                  ? 'scale-125 border-[var(--app-fg)] bg-[var(--app-primary)]'
-                  : pin.resolved
-                    ? 'border-[var(--app-surface)] bg-[var(--app-success)]'
-                    : 'border-[var(--app-surface)] bg-[var(--app-warning)]'
-              }`}
-            />
-          )
-        })}
+          role="slider"
+          tabIndex={0}
+          aria-label={t.wave3.trailerScrubAria}
+          aria-valuemin={0}
+          aria-valuemax={Number(effectiveDuration.toFixed(2))}
+          aria-valuenow={Number(currentTimeSec.toFixed(2))}
+          data-testid="trailer-timeline-scrubber"
+          onPointerDown={(e) => {
+            draggingRef.current = true
+            e.currentTarget.setPointerCapture?.(e.pointerId)
+            scrubFromPointer(e)
+          }}
+          onPointerMove={(e) => {
+            if (!draggingRef.current) return
+            scrubFromPointer(e)
+          }}
+          onPointerUp={(e) => {
+            draggingRef.current = false
+            e.currentTarget.releasePointerCapture?.(e.pointerId)
+          }}
+          onPointerCancel={(e) => {
+            draggingRef.current = false
+            e.currentTarget.releasePointerCapture?.(e.pointerId)
+          }}
+          onKeyDown={handleScrubKeyDown}
+          className="relative h-full w-full cursor-pointer rounded bg-[var(--app-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-ring)]"
+        >
+          <div
+            className="pointer-events-none absolute inset-y-0 left-0 rounded-l bg-[var(--app-primary-soft-strong)]"
+            style={{ width: `${progressPct.toFixed(2)}%` }}
+          />
+          <div
+            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[var(--app-primary)]"
+            style={{ left: `${progressPct.toFixed(2)}%` }}
+          />
+        </div>
+
+        {timelinePins.length > 0 ? (
+          <div className="pointer-events-none absolute inset-0" data-testid="trailer-pin-overlay">
+            {timelinePins.map((pin) => {
+              const pct = Math.max(0, Math.min(100, (pin.startSec / effectiveDuration) * 100))
+              const isSelected = activePinId === pin.id
+              return (
+                <button
+                  key={pin.id}
+                  type="button"
+                  aria-label={t.wave3.trailerPinJump.replace('{time}', pin.startSec.toFixed(1))}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setActivePinId(pin.id)
+                    onSeek(pin.startSec)
+                  }}
+                  style={{ left: `${pct.toFixed(2)}%` }}
+                  className={`pointer-events-auto absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border transition-transform ${
+                    isSelected
+                      ? 'scale-125 border-[var(--app-fg)] bg-[var(--app-primary)]'
+                      : pin.resolved
+                        ? 'border-[var(--app-surface)] bg-[var(--app-success)]'
+                        : 'border-[var(--app-surface)] bg-[var(--app-warning)]'
+                  }`}
+                />
+              )
+            })}
+          </div>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-8 gap-1">
@@ -156,23 +189,49 @@ export function TrailerTimelineScrubber({
         })}
       </div>
 
-      <AppSlider
-        min={0}
-        max={effectiveDuration}
-        step={Number((1 / Math.max(1, fps)).toFixed(3))}
-        value={currentTimeSec}
-        onValueChange={onSeek}
-        ariaLabel={t.p1.mediaVideoPlayer}
-      />
-
       <div className="space-y-1.5 border-t border-[var(--app-border)] pt-2">
-        <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--app-fg-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--app-fg-muted)]">
           <span className="inline-flex items-center gap-1 font-medium">
             <MapPin className="h-3 w-3 text-[var(--app-primary)]" />
-            {t.wave3.trailerAnnotationPins}
+            {t.wave3.trailerAnnotationPins} ({timelinePins.length})
           </span>
-          <span className="font-mono">{timelinePins.length}</span>
+          {onCreatePin ? (
+            <Button
+              type="button"
+              size="sm"
+              variant={composingPin ? 'soft' : 'secondary'}
+              className="h-6 px-2 text-[11px]"
+              onClick={() => setComposingPin((prev) => !prev)}
+            >
+              <Plus className="h-3 w-3" />
+              {t.wave3.trailerPinAtCurrent.replace('{time}', currentTimeSec.toFixed(1))}
+            </Button>
+          ) : null}
         </div>
+
+        {composingPin && onCreatePin ? (
+          <form onSubmit={(e) => void handleSubmitPin(e)} className="flex items-center gap-1.5">
+            <Input
+              value={pinBody}
+              onChange={(e) => setPinBody(e.target.value)}
+              placeholder={t.wave3.trailerPinPlaceholder.replace(
+                '{time}',
+                currentTimeSec.toFixed(1),
+              )}
+              aria-label={t.wave3.trailerPinAtCurrent.replace('{time}', currentTimeSec.toFixed(1))}
+              className="h-7 flex-1 text-xs"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              variant="default"
+              disabled={!pinBody.trim() || creatingPin}
+            >
+              {t.wave3.trailerPinSubmit}
+            </Button>
+          </form>
+        ) : null}
+
         {timelinePins.length === 0 ? (
           <p className="text-[10px] text-[var(--app-fg-faint)]">{t.wave3.trailerNoTimecodePins}</p>
         ) : (

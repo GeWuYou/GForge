@@ -1195,6 +1195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/packs/import/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload and import a .gforge-pack.zip review archive via multipart/form-data */
+        post: operations["uploadImportReviewPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{slug}/packs/merge": {
         parameters: {
             query?: never;
@@ -1206,6 +1223,23 @@ export interface paths {
         put?: never;
         /** Deterministically 3-way merge an offline .gforge-pack.zip review archive */
         post: operations["mergeReviewPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/packs/merge/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload and 3-way merge a .gforge-pack.zip review archive via multipart/form-data */
+        post: operations["uploadMergeReviewPack"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6208,6 +6242,40 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    uploadImportReviewPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Uploaded .gforge-pack.zip archive binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Imported review pack result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeReviewPackResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     mergeReviewPack: {
         parameters: {
             query?: never;
@@ -6220,6 +6288,45 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MergeReviewPackRequest"];
+            };
+        };
+        responses: {
+            /** @description 3-way merge result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeReviewPackResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadMergeReviewPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Uploaded .gforge-pack.zip archive binary
+                     */
+                    file: string;
+                    /**
+                     * @description Deterministic 3-way conflict resolution strategy
+                     * @enum {string}
+                     */
+                    strategy?: "strictest" | "incoming" | "local";
+                };
             };
         };
         responses: {

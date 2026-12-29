@@ -171,8 +171,12 @@ func (s *FileStore) BatchUpsert(_ context.Context, recs []ReviewRecord) ([]Revie
 		if r.UpdatedAt.IsZero() {
 			r.UpdatedAt = now
 		}
+		k := recordKey(r.ProjectID, r.Domain, r.RelAssetID)
+		if prev, ok := index[k]; ok && r.Annotations == nil && len(prev.Annotations) > 0 {
+			r.Annotations = prev.Annotations
+		}
 		r.StoreURI = s.uri
-		index[recordKey(r.ProjectID, r.Domain, r.RelAssetID)] = r
+		index[k] = r
 		saved = append(saved, r)
 		projectID = r.ProjectID
 	}
@@ -273,7 +277,7 @@ func (s *FileStore) lockOS(exclusive bool) (func(), error) {
 			return func() {}, nil
 		}
 	}
-	return acquireFileLock(s.filePath+".lock", exclusive)
+	return acquireFileLock(workspace.LockPathForFile(s.filePath), exclusive)
 }
 
 func (s *FileStore) readAllLocked() ([]ReviewRecord, error) {
