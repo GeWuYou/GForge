@@ -155,22 +155,25 @@ func TestWave0StrictContextPropagatesToAudioRenderJob(t *testing.T) {
 		t.Fatalf("CreateSampleAudioPack: %v", err)
 	}
 
+	outsideDir := t.TempDir()
 	strictCtx := WithStrictSlugLookup(ctx)
-	for _, exportFlag := range []bool{false, true} {
-		j, err := application.SubmitJob(strictCtx, slug, jobs.SubmitRequest{
-			Kind:     jobs.KindAudioRender,
-			TargetID: "sfx-jail",
-			Params: map[string]any{
-				"sourcesDir": "/etc",
-				"export":     exportFlag,
-			},
-		})
-		if err != nil {
-			t.Fatalf("SubmitJob(export=%v): %v", exportFlag, err)
-		}
-		done := waitForJobTerminal(t, application, j.ID)
-		if done.Status != jobs.StatusFailed || !strings.Contains(done.Error, "escapes workspace root") {
-			t.Fatalf("audio_render export=%v with /etc sourcesDir: got status=%s err=%q, want path escape error", exportFlag, done.Status, done.Error)
+	for _, badSource := range []string{outsideDir, "../outside", "/etc"} {
+		for _, exportFlag := range []bool{false, true} {
+			j, err := application.SubmitJob(strictCtx, slug, jobs.SubmitRequest{
+				Kind:     jobs.KindAudioRender,
+				TargetID: "sfx-jail",
+				Params: map[string]any{
+					"sourcesDir": badSource,
+					"export":     exportFlag,
+				},
+			})
+			if err != nil {
+				t.Fatalf("SubmitJob(source=%q export=%v): %v", badSource, exportFlag, err)
+			}
+			done := waitForJobTerminal(t, application, j.ID)
+			if done.Status != jobs.StatusFailed || !strings.Contains(done.Error, "escapes workspace root") {
+				t.Fatalf("audio_render export=%v with sourcesDir=%q: got status=%s err=%q, want path escape error", exportFlag, badSource, done.Status, done.Error)
+			}
 		}
 	}
 }

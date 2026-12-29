@@ -89,10 +89,27 @@ func TestResolveSafePathRejectsTraversalAndSymlinkEscape(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
 
-	// Reject classic dot-dot traversal and absolute outside paths.
-	for _, bad := range []string{"../escape.txt", "sub/../../escape.txt", outside, filepath.Join(outside, "a.txt")} {
+	// Reject classic dot-dot traversal, root-relative, drive-relative, and absolute outside paths.
+	for _, bad := range []string{
+		"../escape.txt",
+		"sub/../../escape.txt",
+		outside,
+		filepath.Join(outside, "a.txt"),
+		"/etc",
+		`\Windows\System32`,
+		`\\server\share\file`,
+		`C:relative.txt`,
+		`C:\Windows\System32`,
+	} {
 		if _, err := ResolveSafePath(root, bad); !errors.Is(err, domain.ErrPathEscape) {
 			t.Fatalf("expected ErrPathEscape for %q, got %v", bad, err)
+		}
+	}
+
+	// Valid relative and in-root absolute paths must still resolve inside root.
+	for _, okPath := range []string{"sub/ok.txt", filepath.Join(root, "sub", "ok.txt")} {
+		if _, err := ResolveSafePath(root, okPath); err != nil {
+			t.Fatalf("expected safe path %q to succeed, got %v", okPath, err)
 		}
 	}
 
