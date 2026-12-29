@@ -176,7 +176,19 @@ func coreTools(ro, rw, del *toolAnnotations) []toolDefinition {
 	}
 }
 
+func (s *Server) isToolAllowed(ctx context.Context, name string) bool {
+	for _, t := range s.allTools(ctx) {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.RawMessage) toolCallResult {
+	if !s.isToolAllowed(ctx, name) {
+		return errResult(fmt.Errorf("tool %q is not enabled by the active MCP profile", name))
+	}
 	if res, handled := s.dispatchFacadeTool(ctx, name, rawArgs); handled {
 		return res
 	}

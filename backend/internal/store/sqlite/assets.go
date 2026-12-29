@@ -77,9 +77,26 @@ WHERE workspace_slug = ? AND domain = ? AND target_id = ?;`
 }
 
 // ListAssetFeedback lists review feedback records for a workspace, optionally filtered by domain.
+// When limit <= 0, all matching records are returned without truncation.
 func (s *Store) ListAssetFeedback(ctx context.Context, workspaceSlug, domainName string, limit int) ([]store.AssetFeedbackRecord, error) {
-	limit = clampQueryLimit(limit)
-	if strings.TrimSpace(domainName) != "" {
+	hasDomain := strings.TrimSpace(domainName) != ""
+	if limit <= 0 {
+		if hasDomain {
+			const query = `
+SELECT workspace_slug, domain, target_id, status, notes, detail_json, updated_at
+FROM asset_feedback
+WHERE workspace_slug = ? AND domain = ?
+ORDER BY updated_at DESC, target_id ASC;`
+			return s.queryAssetFeedback(ctx, query, workspaceSlug, domainName)
+		}
+		const query = `
+SELECT workspace_slug, domain, target_id, status, notes, detail_json, updated_at
+FROM asset_feedback
+WHERE workspace_slug = ?
+ORDER BY updated_at DESC, domain ASC, target_id ASC;`
+		return s.queryAssetFeedback(ctx, query, workspaceSlug)
+	}
+	if hasDomain {
 		const query = `
 SELECT workspace_slug, domain, target_id, status, notes, detail_json, updated_at
 FROM asset_feedback
@@ -95,6 +112,19 @@ WHERE workspace_slug = ?
 ORDER BY updated_at DESC, domain ASC, target_id ASC
 LIMIT ?;`
 	return s.queryAssetFeedback(ctx, query, workspaceSlug, limit)
+}
+
+// DeleteAssetFeedback removes one asset feedback record if present.
+func (s *Store) DeleteAssetFeedback(ctx context.Context, workspaceSlug, domainName, targetID string) error {
+	_, err := s.db.ExecContext(
+		ctx,
+		`DELETE FROM asset_feedback WHERE workspace_slug = ? AND domain = ? AND target_id = ?;`,
+		workspaceSlug, domainName, targetID,
+	)
+	if err != nil {
+		return fmt.Errorf("delete asset feedback: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) queryAssetFeedback(ctx context.Context, query string, args ...any) ([]store.AssetFeedbackRecord, error) {

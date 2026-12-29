@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/plugin"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
@@ -57,8 +58,12 @@ func (rt *Runtime) runInit(ctx context.Context, args []string) error {
 func (rt *Runtime) runDoctor(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("doctor", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "optional workspace slug or path")
+	trustWSFlag := fs.Bool("trust-workspace-plugins", false, "opt in to probing workspace-local .gforge/plugins binaries")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
+	}
+	if *trustWSFlag {
+		ctx = app.WithTrustWorkspacePlugins(ctx)
 	}
 	report := rt.App.Doctor(ctx, *wsFlag)
 	if *jsonFlag {
@@ -79,13 +84,37 @@ func (rt *Runtime) runPlugins(ctx context.Context, args []string) error {
 		sub = args[0]
 		rest = args[1:]
 	}
+	if sub == "trust" {
+		fs, jsonFlag := newFlagSet("plugins trust", rt.JSONOut)
+		pos, err := splitFlagsAndPositionals(fs, rest)
+		if err != nil {
+			return err
+		}
+		if len(pos) == 0 {
+			return errors.New("plugins trust requires <executable-path>")
+		}
+		regPath := plugin.DefaultTrustRegistryPath(rt.Paths.StateDir)
+		entry, err := plugin.TrustFile(regPath, pos[0])
+		if err != nil {
+			return err
+		}
+		if *jsonFlag {
+			return writeJSON(rt.Stdout, entry)
+		}
+		_, err = fmt.Fprintf(rt.Stdout, "Trusted plugin %s (sha256=%s)\n", entry.Path, entry.SHA256)
+		return err
+	}
 	if sub != "list" {
-		return fmt.Errorf("unknown plugins subcommand %q (expected: list)", sub)
+		return fmt.Errorf("unknown plugins subcommand %q (expected: list|trust)", sub)
 	}
 	fs, jsonFlag := newFlagSet("plugins list", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "optional workspace slug or path")
+	trustWSFlag := fs.Bool("trust-workspace-plugins", false, "opt in to probing workspace-local .gforge/plugins binaries")
 	if _, err := splitFlagsAndPositionals(fs, rest); err != nil {
 		return err
+	}
+	if *trustWSFlag {
+		ctx = app.WithTrustWorkspacePlugins(ctx)
 	}
 	items := rt.App.ListPlugins(ctx, *wsFlag)
 	if *jsonFlag {
@@ -96,7 +125,7 @@ func (rt *Runtime) runPlugins(ctx context.Context, args []string) error {
 		return err
 	}
 	for _, p := range items {
-		_, _ = fmt.Fprintf(rt.Stdout, "  %-16s %-10s (%s) %s\n", p.Name, p.Version, p.License, p.Executable)
+		_, _ = fmt.Fprintf(rt.Stdout, "  %-16s %-10s %-10s (%s) %s\n", p.Name, p.Version, p.Status, p.License, p.Executable)
 	}
 	return nil
 }
@@ -154,9 +183,9 @@ func (rt *Runtime) runWorkspaceCheckouts(ctx context.Context, args []string) err
 func (rt *Runtime) runWorkspaceSwitchCheckout(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("workspace switch-checkout", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("workspace switch-checkout requires <checkoutId>")
+	pos, err := requirePositionals(fs, args, 1, "workspace switch-checkout requires <checkoutId>")
+	if err != nil {
+		return err
 	}
 	rec, err := rt.App.ActivateProjectCheckout(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -217,9 +246,9 @@ func (rt *Runtime) runWorkspaceRegister(ctx context.Context, args []string) erro
 
 func (rt *Runtime) runWorkspaceShow(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("workspace show", rt.JSONOut)
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("workspace show requires <slug>")
+	pos, err := requirePositionals(fs, args, 1, "workspace show requires <slug>")
+	if err != nil {
+		return err
 	}
 	res, err := rt.App.GetWorkspace(ctx, pos[0])
 	if err != nil {
@@ -234,9 +263,9 @@ func (rt *Runtime) runWorkspaceShow(ctx context.Context, args []string) error {
 
 func (rt *Runtime) runWorkspaceRemove(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("workspace remove", rt.JSONOut)
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("workspace remove requires <slug>")
+	pos, err := requirePositionals(fs, args, 1, "workspace remove requires <slug>")
+	if err != nil {
+		return err
 	}
 	if err := rt.App.DeleteWorkspace(ctx, pos[0]); err != nil {
 		return err

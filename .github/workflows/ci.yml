@@ -131,6 +131,28 @@ jobs:
           version: v2.16.0
           working-directory: backend
 
+  backend-cross-os:
+    name: Backend Tests (${{ matrix.os }})
+    needs: [governance]
+    if: needs.governance.outputs.docs_only != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: backend/go.sum
+      - name: Run Go unit tests
+        working-directory: backend
+        env:
+          CGO_ENABLED: '0'
+        run: go test -count=1 ./...
+
   frontend:
     name: Frontend (OpenAPI check, typecheck, tests, build)
     needs: [governance]
@@ -227,7 +249,7 @@ jobs:
   required-checks:
     name: CI Result
     if: always()
-    needs: [governance, backend, frontend, build]
+    needs: [governance, backend, backend-cross-os, frontend, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -241,7 +263,7 @@ jobs:
           needs = json.loads(os.environ["CI_NEEDS"])
           governance_ok = needs.get("governance", {}).get("result") == "success"
           allow_docs_skip = governance_ok and os.environ.get("DOCS_ONLY") == "true"
-          skippable = {"backend", "frontend", "build"}
+          skippable = {"backend", "backend-cross-os", "frontend", "build"}
           failed = []
           for name, info in sorted(needs.items()):
               result = info.get("result")

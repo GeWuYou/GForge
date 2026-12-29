@@ -30,6 +30,7 @@ const (
 	GateUIB001 = "UIB001"
 	GateUIB002 = "UIB002"
 	GateUIB003 = "UIB003"
+	GateUIB004 = "UIB004"
 	GateUIB005 = "UIB005"
 )
 

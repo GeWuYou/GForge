@@ -46,23 +46,30 @@ func ResolvePortraitsDir(root string) (string, error) {
 
 // ListPortraits scans the workspace portraits directory for valid portrait-rig.v1 JSON files.
 func ListPortraits(root string) ([]PortraitFileInfo, error) {
+	items, _, err := ListPortraitsWithWarnings(root)
+	return items, err
+}
+
+// ListPortraitsWithWarnings scans the workspace portraits directory and returns warnings for invalid files.
+func ListPortraitsWithWarnings(root string) ([]PortraitFileInfo, []string, error) {
 	dir, err := ResolvePortraitsDir(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return []PortraitFileInfo{}, nil
+			return []PortraitFileInfo{}, nil, nil
 		}
-		return nil, fmt.Errorf("read portraits dir: %w", err)
+		return nil, nil, fmt.Errorf("read portraits dir: %w", err)
 	}
 
 	validator, err := NewValidator()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]PortraitFileInfo, 0, len(entries))
+	var warnings []string
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -73,11 +80,13 @@ func ListPortraits(root string) ([]PortraitFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("portrait %s: %v", name, err))
 			continue
 		}
 		stem := strings.TrimSuffix(name, ".json")
 		spec, err := readAndValidatePortrait(fullPath, stem, validator)
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("portrait %s: %v", name, err))
 			continue
 		}
 		out = append(out, PortraitFileInfo{
@@ -93,7 +102,7 @@ func ListPortraits(root string) ([]PortraitFileInfo, error) {
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ID < out[j].ID
 	})
-	return out, nil
+	return out, warnings, nil
 }
 
 // LoadPortrait reads and schema-validates a single portrait rig spec by ID.

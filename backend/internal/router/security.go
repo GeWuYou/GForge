@@ -64,6 +64,13 @@ func SecurityMiddleware(policy SecurityPolicy) gin.HandlerFunc {
 			})
 			return
 		}
+		if c.Request.Method == http.MethodGet && isSensitiveReadPath(c.Request.URL.Path) && !isAllowedSensitiveReadFetchSite(c.Request) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    "forbidden_origin",
+				"message": "cross-site read of sensitive endpoint rejected by local security policy",
+			})
+			return
+		}
 		if isMutatingMethod(c.Request.Method) && !isAllowedMutationOrigin(c.Request) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"code":    "forbidden_origin",
@@ -119,14 +126,11 @@ func handleBearerPreflight(c *gin.Context, origin string, allowed bool) {
 }
 
 func authorizeBearerRequest(r *http.Request, policy SecurityPolicy) bool {
-	if isAllowedLocalHost(r.Host) && strings.TrimSpace(policy.BearerToken) == "" {
-		return true
-	}
 	expected := strings.TrimSpace(policy.BearerToken)
 	if expected == "" {
 		return false
 	}
-	// Allow health probe without token for process supervision.
+	// Allow health probe without token for process supervision once Bearer mode is validly configured.
 	if r.Method == http.MethodGet && r.URL.Path == "/api/v1/health" {
 		return true
 	}
@@ -141,9 +145,6 @@ func authorizeBearerRequest(r *http.Request, policy SecurityPolicy) bool {
 func isAllowedRemoteOrigin(r *http.Request, allowed []string) bool {
 	origin := strings.TrimSpace(r.Header.Get("Origin"))
 	if origin == "" {
-		return true
-	}
-	if u, err := url.Parse(origin); err == nil && isAllowedLocalHost(u.Host) {
 		return true
 	}
 	for _, a := range allowed {
@@ -181,17 +182,28 @@ func isMutatingMethod(method string) bool {
 	}
 }
 
+func isSensitiveReadPath(reqPath string) bool {
+	return reqPath == "/api/v1/doctor" ||
+		reqPath == "/api/v1/plugins" ||
+		strings.Contains(reqPath, "/blobs/")
+}
+
+func isAllowedSensitiveReadFetchSite(r *http.Request) bool {
+	secFetch := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")))
+	return secFetch == "" || secFetch == "same-origin" || secFetch == "none"
+}
+
 func isAllowedMutationOrigin(r *http.Request) bool {
 	origin := strings.TrimSpace(r.Header.Get("Origin"))
 	if origin != "" {
 		u, err := url.Parse(origin)
-		if err != nil || !isAllowedLocalHost(u.Host) {
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !isAllowedLocalHost(u.Host) {
 			return false
 		}
-		return true
+		return strings.EqualFold(u.Host, strings.TrimSpace(r.Host))
 	}
 	secFetch := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")))
-	if secFetch != "" && secFetch != "same-origin" && secFetch != "same-site" && secFetch != "none" {
+	if secFetch != "" && secFetch != "same-origin" && secFetch != "none" {
 		return false
 	}
 	// Allow explicit non-browser local clients (CLI/MCP/curl) and same-origin requests.

@@ -242,6 +242,7 @@ type LayerAuditReport struct {
 	S3StraightCuts     []StraightCut `json:"s3_straight_cuts"`
 	S3StraightCutCount int           `json:"s3_straight_cut_count"`
 	S3MaxStraightCutPx int           `json:"s3_max_straight_cut_px"`
+	S4OpaquePx         int           `json:"s4_opaque_px"`
 	S5DarkHaloPx       int           `json:"s5_dark_halo_px"`
 	S5Strict           bool          `json:"s5_strict"`
 	Passed             bool          `json:"passed"`

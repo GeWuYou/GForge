@@ -2207,6 +2207,7 @@ type PluginInfo struct {
 	License     string           `json:"license"`
 	McpTools    *[]PluginMcpTool `json:"mcpTools,omitempty"`
 	Name        string           `json:"name"`
+	Status      *string          `json:"status,omitempty"`
 	Version     string           `json:"version"`
 }
 

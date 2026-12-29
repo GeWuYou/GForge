@@ -71,8 +71,8 @@ func TestAudioPackPersistenceAndExports(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read SOURCE.md: %v", err)
 	}
-	if !strings.Contains(string(provRaw), "gforge:provenance:audio-exports:start") {
-		t.Fatalf("SOURCE.md missing audio-exports provenance marker")
+	if !strings.Contains(string(provRaw), "gforge:provenance:audio-exports:"+pack.ID+":start") {
+		t.Fatalf("SOURCE.md missing per-pack audio-exports provenance marker: %s", string(provRaw))
 	}
 }
 

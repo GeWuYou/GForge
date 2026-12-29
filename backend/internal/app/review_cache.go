@@ -71,7 +71,7 @@ func (a *App) loadReviewMap(ctx context.Context, ws store.WorkspaceRecord, expli
 	out := make(map[string]reviewstore.ReviewRecord)
 	// First seed from legacy SQLite asset_feedback so existing verdicts remain visible.
 	if a.store != nil {
-		if legacy, err := a.store.ListAssetFeedback(ctx, ws.Slug, "", 5000); err == nil {
+		if legacy, err := a.store.ListAssetFeedback(ctx, ws.Slug, "", 0); err == nil {
 			for _, rec := range legacy {
 				out[rec.Domain+"\x00"+rec.TargetID] = reviewstore.ReviewRecord{
 					ProjectID:  ws.Slug,
@@ -97,10 +97,10 @@ func (a *App) loadReviewMap(ctx context.Context, ws store.WorkspaceRecord, expli
 	return out
 }
 
-func (a *App) collectPaletteReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) []ReviewItem {
-	files, err := workspace.ListPalettes(ws.Path)
+func (a *App) collectPaletteReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) ([]ReviewItem, []string) {
+	files, warnings, err := workspace.ListPalettesWithWarnings(ws.Path)
 	if err != nil {
-		return nil
+		return nil, warnings
 	}
 	out := make([]ReviewItem, 0, len(files))
 	for _, f := range files {
@@ -141,17 +141,17 @@ func (a *App) collectPaletteReviewsCached(ctx context.Context, ws store.Workspac
 			UpdatedAt:     updatedAt,
 		})
 	}
-	return out
+	return out, warnings
 }
 
-func (a *App) collectUIChromeReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) []ReviewItem {
-	files, err := workspace.ListUIChromes(ws.Path)
+func (a *App) collectUIChromeReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) ([]ReviewItem, []string) {
+	files, warnings, err := workspace.ListUIChromesWithWarnings(ws.Path)
 	if err != nil {
-		return nil
+		return nil, warnings
 	}
 	out := make([]ReviewItem, 0, len(files))
 	for _, f := range files {
-		sha := jsonSHA256(f.Spec)
+		sha := uiChromeCompositeSHA(ws.Path, f.Spec)
 		passed, failCount := a.cachedAuditOutcome(ctx, ws.Slug, DomainUIChrome, f.ID, sha, func() (bool, int, int) {
 			ramp := resolveChromeRamp(ws.Path, f.Spec)
 			rep := uichrome.AuditChromeSpec(f.Spec, ramp)
@@ -159,17 +159,17 @@ func (a *App) collectUIChromeReviewsCached(ctx context.Context, ws store.Workspa
 		})
 		out = append(out, buildManagedReviewItem(ws.Slug, base, DomainUIChrome, f.ID, f.Name, sha, passed, failCount, "", revMap, storeURI))
 	}
-	return out
+	return out, warnings
 }
 
-func (a *App) collectSpriteReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) []ReviewItem {
-	files, err := workspace.ListSprites(ws.Path)
+func (a *App) collectSpriteReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) ([]ReviewItem, []string) {
+	files, warnings, err := workspace.ListSpritesWithWarnings(ws.Path)
 	if err != nil {
-		return nil
+		return nil, warnings
 	}
 	out := make([]ReviewItem, 0, len(files))
 	for _, f := range files {
-		sha := fileSHA256(f.FilePath)
+		sha := spriteCompositeSHA(f)
 		passed, failCount := a.cachedAuditOutcome(ctx, ws.Slug, DomainSprite, f.ID, sha, func() (bool, int, int) {
 			p, fc := spriteReviewAuditCounts(ws.Path, f.ID)
 			pc := 0
@@ -184,17 +184,18 @@ func (a *App) collectSpriteReviewsCached(ctx context.Context, ws store.Workspace
 		}
 		out = append(out, buildManagedReviewItem(ws.Slug, base, DomainSprite, f.ID, f.ID, sha, passed, failCount, prevURL, revMap, storeURI))
 	}
-	return out
+	return out, warnings
 }
 
-func (a *App) collectAudioReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) []ReviewItem {
-	files, err := workspace.ListAudioPacks(ws.Path)
+func (a *App) collectAudioReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) ([]ReviewItem, []string) {
+	files, warnings, err := workspace.ListAudioPacksWithWarnings(ws.Path)
 	if err != nil {
-		return nil
+		return nil, warnings
 	}
+	sourcesDir := a.defaultAudioSourcesDir(ws.Path)
 	out := make([]ReviewItem, 0, len(files))
 	for _, f := range files {
-		sha := jsonSHA256(f.Spec)
+		sha := audioCompositeSHA(sourcesDir, f.Spec)
 		passed, failCount := a.cachedAuditOutcome(ctx, ws.Slug, DomainAudio, f.ID, sha, func() (bool, int, int) {
 			loader := a.workspaceAudioLoader(ctx, ws.Path)
 			variants, _, rErr := audio.RenderPack(f.Spec, loader)
@@ -206,13 +207,13 @@ func (a *App) collectAudioReviewsCached(ctx context.Context, ws store.WorkspaceR
 		})
 		out = append(out, buildManagedReviewItem(ws.Slug, base, DomainAudio, f.ID, f.Name, sha, passed, failCount, "", revMap, storeURI))
 	}
-	return out
+	return out, warnings
 }
 
-func (a *App) collectPortraitReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) []ReviewItem {
-	files, err := workspace.ListPortraits(ws.Path)
+func (a *App) collectPortraitReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) ([]ReviewItem, []string) {
+	files, warnings, err := workspace.ListPortraitsWithWarnings(ws.Path)
 	if err != nil {
-		return nil
+		return nil, warnings
 	}
 	out := make([]ReviewItem, 0, len(files))
 	for _, f := range files {
@@ -227,14 +228,16 @@ func (a *App) collectPortraitReviewsCached(ctx context.Context, ws store.Workspa
 		})
 		out = append(out, buildManagedReviewItem(ws.Slug, base, DomainPortrait, f.ID, f.Name, sha, passed, failCount, "", revMap, storeURI))
 	}
-	return out
+	return out, warnings
 }
 
-func (a *App) collectMediaQAReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) []ReviewItem {
+func (a *App) collectMediaQAReviewsCached(ctx context.Context, ws store.WorkspaceRecord, base string, revMap map[string]reviewstore.ReviewRecord, storeURI string) ([]ReviewItem, []string) {
 	out := make([]ReviewItem, 0)
-	if vfxFiles, err := workspace.ListVfxManifests(ws.Path); err == nil {
+	var warnings []string
+	if vfxFiles, vfxWarn, err := workspace.ListVfxManifestsWithWarnings(ws.Path); err == nil {
+		warnings = append(warnings, vfxWarn...)
 		for _, f := range vfxFiles {
-			sha := fileSHA256(f.FilePath)
+			sha := vfxCompositeSHA(ws.Path, f)
 			passed, failCount := a.cachedAuditOutcome(ctx, ws.Slug, DomainMediaQA, f.ID, sha, func() (bool, int, int) {
 				manifest, imgs, _, lErr := workspace.LoadVfxManifest(ws.Path, f.ID)
 				if lErr != nil {
@@ -249,14 +252,15 @@ func (a *App) collectMediaQAReviewsCached(ctx context.Context, ws store.Workspac
 			out = append(out, buildManagedReviewItem(ws.Slug, base, DomainMediaQA, f.ID, f.Name, sha, passed, failCount, "", revMap, storeURI))
 		}
 	}
-	if trlFiles, err := workspace.ListTrailerManifests(ws.Path); err == nil {
+	if trlFiles, trlWarn, err := workspace.ListTrailerManifestsWithWarnings(ws.Path); err == nil {
+		warnings = append(warnings, trlWarn...)
 		for _, f := range trlFiles {
 			passed, failCount := a.latestTrailerAuditSummary(ctx, ws.Slug, f.ID)
 			sha := fileSHA256(f.FilePath)
 			out = append(out, buildManagedReviewItem(ws.Slug, base, DomainMediaQA, f.ID, f.Name, sha, passed, failCount, "", revMap, storeURI))
 		}
 	}
-	return out
+	return out, warnings
 }
 
 func buildManagedReviewItem(

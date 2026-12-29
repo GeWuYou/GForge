@@ -196,6 +196,12 @@ func (a *App) ExportAudioPack(ctx context.Context, slugOrPath, id string, in Exp
 	sourcesDir := strings.TrimSpace(in.SourcesDir)
 	if sourcesDir == "" {
 		sourcesDir = a.defaultAudioSourcesDir(ws.Path)
+	} else {
+		safeSrc, pErr := jailPathForContext(ctx, ws.Path, sourcesDir)
+		if pErr != nil {
+			return ExportAudioPackResult{}, pErr
+		}
+		sourcesDir = safeSrc
 	}
 	variants, manifest, err := audio.RenderPack(spec, NewSampleLoaderWithFFmpegFallback(ctx, sourcesDir))
 	if err != nil {
@@ -341,7 +347,19 @@ func readAudioSourceBytes(cleanRoot, sourceSpec string) ([]byte, error) {
 		return nil, err
 	}
 	// #nosec G304 -- filePath is strictly jailed within cleanRoot via ResolveSafePath.
-	return os.ReadFile(filePath)
+	f, err := os.Open(filePath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxFallbackSampleBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxFallbackSampleBytes {
+		return nil, fmt.Errorf("sample %q exceeds %d byte cap", sourceSpec, maxFallbackSampleBytes)
+	}
+	return data, nil
 }
 
 func readAudioZipEntry(archivePath, innerName string) ([]byte, error) {

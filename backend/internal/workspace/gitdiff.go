@@ -7,13 +7,18 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 )
 
-const gitCmdTimeout = 3 * time.Second
+const (
+	gitCmdTimeout       = 3 * time.Second
+	maxGitHeadBlobBytes = 32 << 20
+)
 
 // GitStatusMap returns a map of workspace-relative POSIX path -> status
 // ("modified" | "added" | "untracked") for files changed relative to git HEAD.
@@ -27,21 +32,23 @@ func GitStatusMap(ctx context.Context, root string) map[string]string {
 	defer cancel()
 
 	// #nosec G204 -- fixed git binary with bounded read-only porcelain flags.
-	cmd := exec.CommandContext(tctx, "git", "-C", root, "status", "--porcelain=v1", "-uall")
+	cmd := exec.CommandContext(tctx, "git", "-C", root, "-c", "core.quotePath=false", "status", "--porcelain=v1", "-z", "-uall")
 	raw, err := cmd.Output()
 	if err != nil {
 		return out
 	}
-	for _, line := range strings.Split(string(raw), "\n") {
-		if len(line) < 4 {
+	parts := bytes.Split(raw, []byte{0})
+	for i := 0; i < len(parts); i++ {
+		entry := string(parts[i])
+		if len(entry) < 4 {
 			continue
 		}
-		code := line[:2]
-		pathPart := strings.TrimSpace(line[3:])
-		if idx := strings.LastIndex(pathPart, " -> "); idx >= 0 {
-			pathPart = strings.TrimSpace(pathPart[idx+4:])
+		code := entry[:2]
+		pathPart := entry[3:]
+		// In porcelain v1 -z mode, rename ('R') or copy ('C') entries are followed by an extra NUL-terminated orig path.
+		if code[0] == 'R' || code[0] == 'C' || code[1] == 'R' || code[1] == 'C' {
+			i++
 		}
-		pathPart = strings.Trim(pathPart, `"`)
 		rel := filepath.ToSlash(pathPart)
 		if rel == "" {
 			continue
@@ -97,11 +104,29 @@ func ReadGitHeadBlob(ctx context.Context, root, relPath string) ([]byte, error) 
 
 	// #nosec G204 -- fixed git binary with validated workspace-relative object spec.
 	cmd := exec.CommandContext(tctx, "git", "-C", root, "show", "HEAD:"+cleanRel)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	stdoutPipe, err := cmd.StdoutPipe()
+	if err != nil {
 		return nil, err
 	}
-	return stdout.Bytes(), nil
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	data, readErr := io.ReadAll(io.LimitReader(stdoutPipe, maxGitHeadBlobBytes+1))
+	if int64(len(data)) > maxGitHeadBlobBytes {
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+		_ = cmd.Wait()
+		return nil, fmt.Errorf("git HEAD blob %q exceeds %d byte limit", cleanRel, maxGitHeadBlobBytes)
+	}
+	waitErr := cmd.Wait()
+	if readErr != nil {
+		return nil, readErr
+	}
+	if waitErr != nil {
+		return nil, waitErr
+	}
+	return data, nil
 }

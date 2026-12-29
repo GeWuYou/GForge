@@ -71,23 +71,30 @@ func ResolveTrailersDir(root string) (string, error) {
 
 // ListVfxManifests scans the workspace VFX directory for valid vfx-preview.v1 JSON files.
 func ListVfxManifests(root string) ([]VfxManifestFileInfo, error) {
+	items, _, err := ListVfxManifestsWithWarnings(root)
+	return items, err
+}
+
+// ListVfxManifestsWithWarnings scans the VFX directory and returns warnings for skipped/invalid manifests.
+func ListVfxManifestsWithWarnings(root string) ([]VfxManifestFileInfo, []string, error) {
 	dir, err := ResolveVfxDir(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return []VfxManifestFileInfo{}, nil
+			return []VfxManifestFileInfo{}, nil, nil
 		}
-		return nil, fmt.Errorf("read vfx dir: %w", err)
+		return nil, nil, fmt.Errorf("read vfx dir: %w", err)
 	}
 
 	validator, err := NewValidator()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]VfxManifestFileInfo, 0, len(entries))
+	var warnings []string
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -98,10 +105,12 @@ func ListVfxManifests(root string) ([]VfxManifestFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("vfx %s: %v", name, err))
 			continue
 		}
 		manifest, err := readAndValidateVfxManifest(fullPath, validator)
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("vfx %s: %v", name, err))
 			continue
 		}
 		out = append(out, VfxManifestFileInfo{
@@ -115,7 +124,7 @@ func ListVfxManifests(root string) ([]VfxManifestFileInfo, error) {
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ID < out[j].ID
 	})
-	return out, nil
+	return out, warnings, nil
 }
 
 // LoadVfxManifest reads a VFX preview manifest and loads any companion specimen PNGs on disk.
@@ -203,23 +212,30 @@ func SaveVfxManifest(root string, manifest mediaqa.VfxPreviewManifest, images ma
 
 // ListTrailerManifests scans the workspace trailers directory for valid trailer-manifest.v1 JSON files.
 func ListTrailerManifests(root string) ([]TrailerManifestFileInfo, error) {
+	items, _, err := ListTrailerManifestsWithWarnings(root)
+	return items, err
+}
+
+// ListTrailerManifestsWithWarnings scans the trailers directory and returns warnings for skipped/invalid manifests.
+func ListTrailerManifestsWithWarnings(root string) ([]TrailerManifestFileInfo, []string, error) {
 	dir, err := ResolveTrailersDir(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return []TrailerManifestFileInfo{}, nil
+			return []TrailerManifestFileInfo{}, nil, nil
 		}
-		return nil, fmt.Errorf("read trailers dir: %w", err)
+		return nil, nil, fmt.Errorf("read trailers dir: %w", err)
 	}
 
 	validator, err := NewValidator()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]TrailerManifestFileInfo, 0, len(entries))
+	var warnings []string
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -230,10 +246,12 @@ func ListTrailerManifests(root string) ([]TrailerManifestFileInfo, error) {
 		}
 		fullPath, err := ResolveSafePath(root, filepath.Join(dir, name))
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("trailer %s: %v", name, err))
 			continue
 		}
 		manifest, err := readAndValidateTrailerManifest(fullPath, validator)
 		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("trailer %s: %v", name, err))
 			continue
 		}
 		out = append(out, TrailerManifestFileInfo{
@@ -247,7 +265,7 @@ func ListTrailerManifests(root string) ([]TrailerManifestFileInfo, error) {
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].ID < out[j].ID
 	})
-	return out, nil
+	return out, warnings, nil
 }
 
 // LoadTrailerManifest reads and schema-validates a single trailer deliverable manifest by ID.

@@ -10,7 +10,7 @@ import {
   getWorkspaceContext,
   listWorkspaces,
 } from '@/api/client'
-import { useRealtimeStream } from '@/api/useRealtimeStream'
+import { useRealtimeStream, WORKSPACE_SCOPED_QUERY_PREFIXES } from '@/api/useRealtimeStream'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ToastBanner } from '@/components/ToastBanner'
 import { UpdateDialog } from '@/components/UpdateDialog'
@@ -113,10 +113,9 @@ export function AppShell() {
     onSuccess: () => {
       showToast('success', t.contextMeta.switchedCheckout)
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
-      void queryClient.invalidateQueries({ queryKey: ['workspace-context', effectiveSlug] })
-      void queryClient.invalidateQueries({ queryKey: ['observed', effectiveSlug] })
-      void queryClient.invalidateQueries({ queryKey: ['reviews', effectiveSlug] })
-      void queryClient.invalidateQueries({ queryKey: ['review-summary', effectiveSlug] })
+      for (const prefix of WORKSPACE_SCOPED_QUERY_PREFIXES) {
+        void queryClient.invalidateQueries({ queryKey: [prefix, effectiveSlug] })
+      }
     },
     onError: (err: Error) => showToast('error', err.message),
   })

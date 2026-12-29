@@ -185,7 +185,7 @@ func (a *App) freshCachedUpdateResult(ch string, cached store.UpdateCacheRecord)
 		Action:           selfupdate.ActionCheckOnly,
 		Message:          msg,
 		CheckError:       "",
-		FromCache:        false,
+		FromCache:        true,
 	}
 }
 
@@ -290,9 +290,12 @@ func (a *App) handlePostUpdateRestart(ctx context.Context, res *selfupdate.Resul
 	}
 	st := daemon.InspectStatus(ctx, a.paths)
 	if st.Running {
+		prevState, _ := daemon.LoadState(a.paths.StateFile)
 		_, _ = daemon.Stop(ctx, a.paths)
 		if _, err := daemon.Start(ctx, daemon.StartOptions{
 			ExecutablePath: res.ExecutablePath,
+			Host:           prevState.Host,
+			Port:           prevState.Port,
 			Paths:          a.paths,
 		}); err == nil {
 			res.RestartScheduled = true

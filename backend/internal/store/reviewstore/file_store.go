@@ -80,6 +80,11 @@ func (s *FileStore) FilePath() string { return s.filePath }
 func (s *FileStore) Get(_ context.Context, projectID, domainName, relAssetID string) (ReviewRecord, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	unlock, err := s.lockOS(false)
+	if err != nil {
+		return ReviewRecord{}, false, err
+	}
+	defer unlock()
 	recs, err := s.readAllLocked()
 	if err != nil {
 		return ReviewRecord{}, false, err
@@ -98,6 +103,11 @@ func (s *FileStore) Get(_ context.Context, projectID, domainName, relAssetID str
 func (s *FileStore) List(_ context.Context, filter ListFilter) ([]ReviewRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	unlock, err := s.lockOS(false)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	recs, err := s.readAllLocked()
 	if err != nil {
 		return nil, err
@@ -136,6 +146,11 @@ func (s *FileStore) BatchUpsert(_ context.Context, recs []ReviewRecord) ([]Revie
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	unlock, err := s.lockOS(true)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 
 	existing, err := s.readAllLocked()
 	if err != nil {
@@ -177,6 +192,11 @@ func (s *FileStore) BatchUpsert(_ context.Context, recs []ReviewRecord) ([]Revie
 func (s *FileStore) Delete(_ context.Context, projectID, domainName, relAssetID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	unlock, err := s.lockOS(true)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	existing, err := s.readAllLocked()
 	if err != nil {
 		return err
@@ -209,6 +229,11 @@ func (s *FileStore) ImportAll(_ context.Context, recs []ReviewRecord) (int, erro
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	unlock, err := s.lockOS(true)
+	if err != nil {
+		return 0, err
+	}
+	defer unlock()
 	existing, err := s.readAllLocked()
 	if err != nil {
 		return 0, err
@@ -240,6 +265,15 @@ func (s *FileStore) ImportAll(_ context.Context, recs []ReviewRecord) (int, erro
 		return 0, err
 	}
 	return imported, nil
+}
+
+func (s *FileStore) lockOS(exclusive bool) (func(), error) {
+	if !exclusive {
+		if _, err := os.Stat(s.filePath); errors.Is(err, os.ErrNotExist) {
+			return func() {}, nil
+		}
+	}
+	return acquireFileLock(s.filePath+".lock", exclusive)
 }
 
 func (s *FileStore) readAllLocked() ([]ReviewRecord, error) {

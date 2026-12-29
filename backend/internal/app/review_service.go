@@ -128,6 +128,9 @@ func (a *App) ListWorkspaceReviewsWithOptions(ctx context.Context, slugOrPath st
 
 // ListWorkspaceReviewsPage lists workspace reviews with additive search, preset, sort, pagination, and preset counts.
 func (a *App) ListWorkspaceReviewsPage(ctx context.Context, slugOrPath string, opts ReviewListOptions) (ReviewListPage, error) {
+	if err := validateStoreURIForContext(ctx, opts.ReviewStoreURI); err != nil {
+		return ReviewListPage{}, err
+	}
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return ReviewListPage{}, err
@@ -153,6 +156,9 @@ func (a *App) ListWorkspaceReviewsPage(ctx context.Context, slugOrPath string, o
 
 // GetWorkspaceReviewSummary returns lightweight aggregate review counts for sidebar badges and context digests.
 func (a *App) GetWorkspaceReviewSummary(ctx context.Context, slugOrPath, reviewStoreURI string) (ReviewSummary, error) {
+	if err := validateStoreURIForContext(ctx, reviewStoreURI); err != nil {
+		return ReviewSummary{}, err
+	}
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
 		return ReviewSummary{}, err
@@ -209,27 +215,41 @@ func (a *App) collectAllWorkspaceReviewItems(ctx context.Context, ws store.Works
 		}
 	}
 
+	var warnings []string
 	if domFilter == "" || domFilter == DomainPalette {
-		appendUnique(a.collectPaletteReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+		batch, w := a.collectPaletteReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
+		appendUnique(batch)
+		warnings = append(warnings, w...)
 	}
 	if domFilter == "" || domFilter == DomainUIChrome {
-		appendUnique(a.collectUIChromeReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+		batch, w := a.collectUIChromeReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
+		appendUnique(batch)
+		warnings = append(warnings, w...)
 	}
 	if domFilter == "" || domFilter == DomainSprite {
-		appendUnique(a.collectSpriteReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+		batch, w := a.collectSpriteReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
+		appendUnique(batch)
+		warnings = append(warnings, w...)
 	}
 	if domFilter == "" || domFilter == DomainAudio {
-		appendUnique(a.collectAudioReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+		batch, w := a.collectAudioReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
+		appendUnique(batch)
+		warnings = append(warnings, w...)
 	}
 	if domFilter == "" || domFilter == DomainPortrait {
-		appendUnique(a.collectPortraitReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+		batch, w := a.collectPortraitReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
+		appendUnique(batch)
+		warnings = append(warnings, w...)
 	}
 	if domFilter == "" || domFilter == DomainMediaQA {
-		appendUnique(a.collectMediaQAReviewsCached(ctx, ws, base, revMap, resolvedStoreURI))
+		batch, w := a.collectMediaQAReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
+		appendUnique(batch)
+		warnings = append(warnings, w...)
 	}
 
-	obsItems, warnings := a.collectObservedAndStagedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap, forceRefresh)
+	obsItems, obsWarnings := a.collectObservedAndStagedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap, forceRefresh)
 	appendUnique(obsItems)
+	warnings = append(warnings, obsWarnings...)
 	return resolvedStoreURI, items, warnings, nil
 }
 
@@ -254,6 +274,9 @@ func (a *App) SaveAssetFeedbackWithOptions(ctx context.Context, slugOrPath, doma
 	}
 	if !isValidReviewStatus(st) {
 		return AssetFeedback{}, domain.InvalidInputError("unsupported review status: "+st, nil)
+	}
+	if err := validateStoreURIForContext(ctx, opts.ReviewStoreURI); err != nil {
+		return AssetFeedback{}, err
 	}
 
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
@@ -331,6 +354,9 @@ func (a *App) SaveAssetFeedbackWithOptions(ctx context.Context, slugOrPath, doma
 
 // BatchSaveAssetFeedback persists multiple review verdicts in one atomic store operation.
 func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, items []BatchFeedbackItem, reviewStoreURI string) ([]AssetFeedback, error) {
+	if err := validateStoreURIForContext(ctx, reviewStoreURI); err != nil {
+		return nil, err
+	}
 	if len(items) == 0 {
 		return []AssetFeedback{}, nil
 	}
@@ -380,6 +406,7 @@ func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, ite
 	if err != nil {
 		return nil, err
 	}
+	a.mirrorSavedFeedbackRecords(ctx, ws, storeURI, saved)
 	out := make([]AssetFeedback, 0, len(saved))
 	for _, r := range saved {
 		out = append(out, AssetFeedback{
@@ -404,76 +431,4 @@ func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, ite
 		ProjectID:     ws.Slug,
 	}, topics...)
 	return out, nil
-}
-
-// SyncWorkspaceReviews copies review records from fromURI to toURI for a workspace.
-func (a *App) SyncWorkspaceReviews(ctx context.Context, slugOrPath, fromURI, toURI string) (int, error) {
-	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
-	if err != nil {
-		return 0, err
-	}
-	src, _, err := a.OpenReviewStore(ws.Slug, ws.Path, fromURI)
-	if err != nil {
-		return 0, err
-	}
-	dst, _, err := a.OpenReviewStore(ws.Slug, ws.Path, toURI)
-	if err != nil {
-		return 0, err
-	}
-	return reviewstore.Sync(ctx, ws.Slug, src, dst)
-}
-
-func (a *App) getStoredAssetFeedback(ctx context.Context, slug, domainName, targetID string) AssetFeedback {
-	if fb, ok := a.getReviewStoreFeedback(ctx, slug, domainName, targetID); ok {
-		return fb
-	}
-	if a.store != nil {
-		if rec, err := a.store.GetAssetFeedback(ctx, slug, domainName, targetID); err == nil {
-			return AssetFeedback{
-				Domain:     domainName,
-				TargetID:   targetID,
-				Status:     rec.Status,
-				Notes:      rec.Notes,
-				DetailJSON: rec.DetailJSON,
-				StoreURI:   "sqlite://",
-				UpdatedAt:  rec.UpdatedAt.UTC().Format(time.RFC3339),
-			}
-		}
-	}
-	return AssetFeedback{
-		Domain:    domainName,
-		TargetID:  targetID,
-		Status:    palette.FeedbackPending,
-		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
-	}
-}
-
-func (a *App) getReviewStoreFeedback(ctx context.Context, slug, domainName, targetID string) (AssetFeedback, bool) {
-	if a.store == nil {
-		return AssetFeedback{}, false
-	}
-	ws, err := a.store.GetWorkspace(ctx, slug)
-	if err != nil {
-		return AssetFeedback{}, false
-	}
-	rs, uri, err := a.OpenReviewStore(ws.Slug, ws.Path, "")
-	if err != nil {
-		return AssetFeedback{}, false
-	}
-	rec, ok, err := rs.Get(ctx, ws.Slug, domainName, targetID)
-	if err != nil || !ok {
-		return AssetFeedback{}, false
-	}
-	return AssetFeedback{
-		Domain:        domainName,
-		TargetID:      targetID,
-		Status:        rec.Status,
-		Notes:         rec.Notes,
-		DetailJSON:    rec.DetailJSON,
-		ContentSHA256: rec.ContentSHA256,
-		Origin:        rec.Origin,
-		SubTarget:     rec.SubTarget,
-		StoreURI:      uri,
-		UpdatedAt:     rec.UpdatedAt.UTC().Format(time.RFC3339),
-	}, true
 }

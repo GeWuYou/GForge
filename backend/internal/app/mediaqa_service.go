@@ -49,6 +49,7 @@ type TrailerManifestSummary struct {
 type MediaQAList struct {
 	VfxManifests     []VfxManifestSummary     `json:"vfxManifests"`
 	TrailerManifests []TrailerManifestSummary `json:"trailerManifests"`
+	Warnings         []string                 `json:"warnings,omitempty"`
 }
 
 // VfxSpecimenPreview bundles one specimen's metadata and blob preview URL.
@@ -100,14 +101,15 @@ func (a *App) ListMediaQA(ctx context.Context, slugOrPath string) (MediaQAList, 
 	if err != nil {
 		return MediaQAList{}, err
 	}
-	vfxFiles, err := workspace.ListVfxManifests(ws.Path)
+	vfxFiles, vfxWarnings, err := workspace.ListVfxManifestsWithWarnings(ws.Path)
 	if err != nil {
 		return MediaQAList{}, err
 	}
-	trlFiles, err := workspace.ListTrailerManifests(ws.Path)
+	trlFiles, trlWarnings, err := workspace.ListTrailerManifestsWithWarnings(ws.Path)
 	if err != nil {
 		return MediaQAList{}, err
 	}
+	warnings := append(vfxWarnings, trlWarnings...)
 	base := a.StudioBaseURL(ctx)
 
 	vfxOut := make([]VfxManifestSummary, 0, len(vfxFiles))
@@ -160,6 +162,7 @@ func (a *App) ListMediaQA(ctx context.Context, slugOrPath string) (MediaQAList, 
 	return MediaQAList{
 		VfxManifests:     vfxOut,
 		TrailerManifests: trlOut,
+		Warnings:         warnings,
 	}, nil
 }
 
@@ -278,9 +281,11 @@ func (a *App) AuditTrailerManifest(ctx context.Context, slugOrPath, id string, i
 		if !ok {
 			continue
 		}
-		if pm, pErr := adapters.ProbeMedia(ctx, resolved, opts.CheckVolume); pErr == nil {
-			probed[variant] = pm
+		pm, pErr := adapters.ProbeMedia(ctx, resolved, opts.CheckVolume)
+		if pErr != nil {
+			return mediaqa.TrailerAuditReport{}, fmt.Errorf("probe trailer deliverable %q (%s): %w", variant, spec.Path, pErr)
 		}
+		probed[variant] = pm
 	}
 
 	var shots []mediaqa.RawShotMeta

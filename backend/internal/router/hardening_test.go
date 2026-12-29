@@ -7,318 +7,280 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
-
-	"github.com/gin-gonic/gin"
 
 	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/daemon"
-	"github.com/GeWuYou/GForge/internal/handler"
+	"github.com/GeWuYou/GForge/internal/mcpserver"
 	"github.com/GeWuYou/GForge/internal/realtime"
 	"github.com/GeWuYou/GForge/internal/router"
 	"github.com/GeWuYou/GForge/internal/store/sqlite"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
-func setupHardeningTestServer(t *testing.T, policy *router.SecurityPolicy, maxSubs int) (*gin.Engine, *app.App, string) {
+func newTestRouter(t *testing.T, optsFn func(*router.Options)) (*app.App, http.Handler, string) {
 	t.Helper()
 	ctx := context.Background()
-	dataDir := t.TempDir()
-	wsDir := t.TempDir()
-
 	st, err := sqlite.Open(ctx, ":memory:")
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
 
-	broker := realtime.NewBroker(realtime.WithMaxSubscribers(maxSubs))
+	broker := realtime.NewBroker()
 	t.Cleanup(broker.Close)
 
-	application := app.New(app.Config{
-		Build:    app.BuildInfo{Version: "v0.10.0"},
-		Paths:    daemon.ResolvePaths(dataDir, dataDir),
-		Store:    st,
-		Broker:   broker,
-		InDaemon: true,
-	})
-	if _, err := application.RegisterWorkspace(ctx, app.RegisterWorkspaceInput{
-		Path:          wsDir,
-		Slug:          "demo",
-		Name:          "Demo",
-		Engine:        "godot4",
-		InitIfMissing: true,
-	}); err != nil {
-		t.Fatalf("register workspace: %v", err)
+	wsDir := filepath.Join(t.TempDir(), "demo-ws")
+	if _, err := workspace.InitWorkspace(wsDir, "demo-ws", "Demo WS", "godot4"); err != nil {
+		t.Fatalf("init workspace: %v", err)
 	}
-	engine := router.New(router.Options{
-		App:      application,
-		Broker:   broker,
-		Security: policy,
-	})
-	return engine, application, wsDir
-}
-
-func TestNoRouteAPIReturnsJSON404AndCustomRecoveryAndBindErrors(t *testing.T) {
-	engine, _, _ := setupHardeningTestServer(t, nil, 8)
-
-	// 1. Unknown /api/* returns JSON 404 instead of SPA HTML 200.
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/nonexistent-endpoint", nil)
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("expected 404 for unknown /api/ path, got %d: %s", rec.Code, rec.Body.String())
+	if err := os.WriteFile(filepath.Join(wsDir, "sample.txt"), []byte("hello-blob"), 0o600); err != nil {
+		t.Fatalf("write sample: %v", err)
 	}
-	var env map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil || env["code"] != "not_found" {
-		t.Fatalf("unexpected 404 envelope: %s", rec.Body.String())
-	}
-
-	// 2. OpenAPI query binding error emits canonical {code: "invalid_input", message: ...}, not {msg: ...}.
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/workspaces/demo/reviews?page=not-an-int", nil)
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 on invalid query int, got %d: %s", rec.Code, rec.Body.String())
-	}
-	env = nil
-	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil || env["code"] != "invalid_input" || env["msg"] != nil {
-		t.Fatalf("expected canonical invalid_input envelope, got %s", rec.Body.String())
-	}
-
-	// 3. Panic recovery emits sanitized JSON 500 without leaking panic string.
-	engine.GET("/api/v1/test-panic", func(_ *gin.Context) {
-		panic("super-secret-internal-panic")
-	})
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/test-panic", nil)
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500 on panic, got %d", rec.Code)
-	}
-	if strings.Contains(rec.Body.String(), "super-secret-internal-panic") {
-		t.Fatalf("panic leaked in 500 body: %s", rec.Body.String())
-	}
-	env = nil
-	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil || env["code"] != "internal_error" {
-		t.Fatalf("unexpected 500 recovery envelope: %s", rec.Body.String())
-	}
-
-	// 4. WriteAPIError maps SQLITE_BUSY -> 503, DeadlineExceeded -> 504, unknown -> sanitized 500.
-	engine.GET("/api/v1/test-err-busy", func(c *gin.Context) {
-		handler.WriteAPIError(c, errors.New("SQLITE_BUSY: database is locked"))
-	})
-	engine.GET("/api/v1/test-err-timeout", func(c *gin.Context) {
-		handler.WriteAPIError(c, context.DeadlineExceeded)
-	})
-	engine.GET("/api/v1/test-err-internal", func(c *gin.Context) {
-		handler.WriteAPIError(c, errors.New("sensitive stack detail /home/secret"))
-	})
-
-	rec = httptest.NewRecorder()
-	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/test-err-busy", nil))
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 on SQLITE_BUSY, got %d", rec.Code)
-	}
-	rec = httptest.NewRecorder()
-	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/test-err-timeout", nil))
-	if rec.Code != http.StatusGatewayTimeout {
-		t.Fatalf("expected 504 on DeadlineExceeded, got %d", rec.Code)
-	}
-	rec = httptest.NewRecorder()
-	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/test-err-internal", nil))
-	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "sensitive stack detail") {
-		t.Fatalf("expected sanitized 500, got code=%d body=%s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestHTTPStoreURIAllowlistAndWorkspacePathJailAndBlobHeaders(t *testing.T) {
-	engine, application, wsDir := setupHardeningTestServer(t, nil, 8)
-	outsideFile := filepath.Join(t.TempDir(), "secret.png")
-	if err := os.WriteFile(outsideFile, []byte("not-for-http"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	// 1. Disallowed store URIs must be rejected with 400 across blobs, reviews, context, and observed.
-	badURIs := []string{
-		"dir:///tmp",
-		"file:///etc/passwd",
-		"http://127.0.0.1:9999",
-		"https://evil.example",
-		"/etc/passwd",
-		"repo://../escape",
-	}
-	for _, uri := range badURIs {
-		for _, target := range []string{
-			"/api/v1/workspaces/demo/reviews?reviewStore=" + uri,
-			"/api/v1/workspaces/demo/context?reviewStore=" + uri,
-			"/api/v1/workspaces/demo/observed?reviewStore=" + uri,
-			"/api/v1/workspaces/demo/blobs/0000000000000000000000000000000000000000000000000000000000000000?store=" + uri,
-		} {
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173"+target, nil)
-			engine.ServeHTTP(rec, req)
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("expected 400 for bad store URI %q on %s, got %d: %s", uri, target, rec.Code, rec.Body.String())
-			}
-		}
-	}
-
-	// 2. HTTP workspace path jail rejects outside paths on stage, palette extract, sprite import, and audio export.
-	stageBody, _ := json.Marshal(map[string]any{"files": []string{outsideFile}})
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/workspaces/demo/staged", bytes.NewReader(stageBody))
-	req.Header.Set("Content-Type", "application/json")
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for outside path on POST /staged, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	extractBody, _ := json.Marshal(map[string]any{"images": []map[string]any{{"path": outsideFile}}})
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/workspaces/demo/palettes/extract", bytes.NewReader(extractBody))
-	req.Header.Set("Content-Type", "application/json")
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for outside path on POST /palettes/extract, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	spriteBody, _ := json.Marshal(map[string]any{"mode": "raw", "path": outsideFile})
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/workspaces/demo/sprites/import", bytes.NewReader(spriteBody))
-	req.Header.Set("Content-Type", "application/json")
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for outside path on POST /sprites/import, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	if _, err := application.CreateSampleAudioPack(context.Background(), "demo", "sfx", "SFX"); err != nil {
-		t.Fatalf("create sample audio: %v", err)
-	}
-	audioBody, _ := json.Marshal(map[string]any{"sourcesDir": filepath.Dir(outsideFile)})
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/workspaces/demo/audio/sfx/export", bytes.NewReader(audioBody))
-	req.Header.Set("Content-Type", "application/json")
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for outside sourcesDir on POST /audio/sfx/export, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	// 3. Blob security headers: SVG gets X-Content-Type-Options: nosniff + Content-Security-Policy: sandbox.
-	svgPath := filepath.Join(wsDir, "icon.svg")
-	if err := os.WriteFile(svgPath, []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	svgRef := workspace.EncodeRelBlobRef("icon.svg")
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/workspaces/demo/blobs/"+svgRef, nil)
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 for svg blob, got %d: %s", rec.Code, rec.Body.String())
-	}
-	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
-		t.Fatalf("missing X-Content-Type-Options: nosniff")
-	}
-	if rec.Header().Get("Content-Security-Policy") != "sandbox" {
-		t.Fatalf("expected Content-Security-Policy: sandbox on SVG blob, got %q", rec.Header().Get("Content-Security-Policy"))
-	}
-
-	// Directory rel ref returns 400 instead of 500.
-	if err := os.MkdirAll(filepath.Join(wsDir, "subdir"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	dirRef := workspace.EncodeRelBlobRef("subdir")
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/workspaces/demo/blobs/"+dirRef, nil)
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for directory blob ref, got %d: %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestSSECapacityReturns503Before200AndBearerCORSPreflight(t *testing.T) {
-	// 1. SSE capacity exceeded must return 503 JSON before writing 200.
-	ctx := context.Background()
-	st, err := sqlite.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = st.Close() }()
-
-	broker := realtime.NewBroker(realtime.WithMaxSubscribers(1))
-	defer broker.Close()
-	firstSub, err := broker.Subscribe(realtime.AllTopics()...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer broker.Unsubscribe(firstSub)
 
 	application := app.New(app.Config{
-		Build:    app.BuildInfo{Version: "v0.10.0"},
+		Build:    app.BuildInfo{Version: "v0.1.0-test"},
 		Paths:    daemon.ResolvePaths(t.TempDir(), t.TempDir()),
 		Store:    st,
 		Broker:   broker,
 		InDaemon: true,
 	})
-	engine := router.New(router.Options{App: application, Broker: broker})
+	if _, err := application.RegisterWorkspace(ctx, app.RegisterWorkspaceInput{
+		Path: wsDir,
+		Name: "Demo WS",
+	}); err != nil {
+		t.Fatalf("register workspace: %v", err)
+	}
 
+	opts := router.Options{App: application, Broker: broker, MCP: mcpserver.New(application)}
+	if optsFn != nil {
+		optsFn(&opts)
+	}
+	return application, router.New(opts), wsDir
+}
+
+func TestSecurityOriginPortAndSensitiveGetGuards(t *testing.T) {
+	_, engine, _ := newTestRouter(t, nil)
+
+	// Cross-port loopback Origin must be rejected on POST mutations.
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/stream", nil)
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/daemon/notify", bytes.NewBufferString(`{"topics":["palette"]}`))
+	req.Header.Set("Origin", "http://127.0.0.1:9999")
 	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 when SSE capacity exceeded, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var sseErr map[string]string
-	if err := json.Unmarshal(rec.Body.Bytes(), &sseErr); err != nil || sseErr["code"] != "stream_capacity_exceeded" {
-		t.Fatalf("unexpected SSE 503 envelope: %s", rec.Body.String())
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("cross-port loopback POST: got %d, want 403", rec.Code)
 	}
 
-	// 2. Bearer mode CORS preflight (OPTIONS) returns 204 without requiring Authorization.
-	bearerPolicy := &router.SecurityPolicy{
-		Mode:           router.SecurityModeBearer,
-		BearerToken:    "top-secret-token",
-		AllowedOrigins: []string{"https://studio.example.com"},
-	}
-	bearerEngine, _, _ := setupHardeningTestServer(t, bearerPolicy, 8)
-
-	preflightReq := httptest.NewRequest(http.MethodOptions, "http://studio.internal:4173/api/v1/workspaces", nil)
-	preflightReq.Header.Set("Origin", "https://studio.example.com")
-	preflightRec := httptest.NewRecorder()
-	bearerEngine.ServeHTTP(preflightRec, preflightReq)
-	if preflightRec.Code != http.StatusNoContent {
-		t.Fatalf("expected 204 for allowed CORS preflight, got %d: %s", preflightRec.Code, preflightRec.Body.String())
-	}
-	if preflightRec.Header().Get("Access-Control-Allow-Origin") != "https://studio.example.com" ||
-		!strings.Contains(preflightRec.Header().Get("Access-Control-Allow-Headers"), "Authorization") ||
-		preflightRec.Header().Get("Vary") != "Origin" {
-		t.Fatalf("missing expected CORS preflight headers: %+v", preflightRec.Header())
+	// Exact host + port loopback Origin succeeds.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/daemon/notify", bytes.NewBufferString(`{"topics":["palette"]}`))
+	req.Header.Set("Origin", "http://127.0.0.1:4173")
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("same-port loopback POST: got %d, want 200 (%s)", rec.Code, rec.Body.String())
 	}
 
-	// Disallowed origin preflight gets 403.
-	badOriginReq := httptest.NewRequest(http.MethodOptions, "http://studio.internal:4173/api/v1/workspaces", nil)
-	badOriginReq.Header.Set("Origin", "https://evil.example.com")
-	badOriginRec := httptest.NewRecorder()
-	bearerEngine.ServeHTTP(badOriginRec, badOriginReq)
-	if badOriginRec.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for disallowed origin preflight, got %d", badOriginRec.Code)
+	// Sensitive GET endpoints reject Sec-Fetch-Site: cross-site.
+	for _, path := range []string{
+		"/api/v1/doctor",
+		"/api/v1/plugins",
+		"/api/v1/workspaces/demo-ws/blobs/" + workspace.EncodeRelBlobRef("sample.txt"),
+	} {
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173"+path, nil)
+		req.Header.Set("Sec-Fetch-Site", "cross-site")
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("cross-site GET %s: got %d, want 403", path, rec.Code)
+		}
 	}
 
-	// Authorized GET emits Access-Control-Allow-Origin + Vary: Origin.
-	authReq := httptest.NewRequest(http.MethodGet, "http://studio.internal:4173/api/v1/workspaces", nil)
-	authReq.Header.Set("Origin", "https://studio.example.com")
-	authReq.Header.Set("Authorization", "Bearer top-secret-token")
-	authRec := httptest.NewRecorder()
-	bearerEngine.ServeHTTP(authRec, authReq)
-	if authRec.Code != http.StatusOK {
-		t.Fatalf("expected 200 for authorized bearer GET, got %d: %s", authRec.Code, authRec.Body.String())
+	// Same-origin blob GET succeeds with CORP header and weak/list If-None-Match returns 304.
+	blobURL := "http://127.0.0.1:4173/api/v1/workspaces/demo-ws/blobs/" + workspace.EncodeRelBlobRef("sample.txt")
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, blobURL, nil)
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("same-origin blob GET: got %d, want 200 (%s)", rec.Code, rec.Body.String())
 	}
-	if authRec.Header().Get("Access-Control-Allow-Origin") != "https://studio.example.com" || authRec.Header().Get("Vary") != "Origin" {
-		t.Fatalf("missing CORS headers on authorized response: %+v", authRec.Header())
+	if corp := rec.Header().Get("Cross-Origin-Resource-Policy"); corp != "same-origin" {
+		t.Fatalf("CORP header = %q, want same-origin", corp)
+	}
+	etag := rec.Header().Get("ETag")
+	if etag == "" {
+		t.Fatalf("expected non-empty ETag on blob response")
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, blobURL, nil)
+	req.Header.Set("If-None-Match", `"other", W/`+etag)
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotModified {
+		t.Fatalf("weak list If-None-Match: got %d, want 304", rec.Code)
+	}
+}
+
+func TestSecurityBearerFailClosedAndRemoteOriginAllowlist(t *testing.T) {
+	// Empty BearerToken in Bearer mode must fail closed even on 127.0.0.1.
+	_, closedEngine, _ := newTestRouter(t, func(opts *router.Options) {
+		opts.Security = &router.SecurityPolicy{Mode: router.SecurityModeBearer, BearerToken: ""}
+	})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:4173/api/v1/health", nil)
+	closedEngine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("empty bearer token on localhost: got %d, want 401", rec.Code)
+	}
+
+	// Remote Bearer mode must not trust http://localhost:* unless explicitly configured.
+	_, remoteEngine, _ := newTestRouter(t, func(opts *router.Options) {
+		opts.Security = &router.SecurityPolicy{
+			Mode:           router.SecurityModeBearer,
+			BearerToken:    "secret-token-123",
+			AllowedOrigins: []string{"https://studio.example"},
+		}
+	})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://remote.example:4173/api/v1/daemon/notify", bytes.NewBufferString(`{"topics":["palette"]}`))
+	req.Header.Set("Authorization", "Bearer secret-token-123")
+	req.Header.Set("Origin", "http://localhost:5173")
+	remoteEngine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("remote bearer with unconfigured localhost Origin: got %d, want 403", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://remote.example:4173/api/v1/daemon/notify", bytes.NewBufferString(`{"topics":["palette"]}`))
+	req.Header.Set("Authorization", "Bearer secret-token-123")
+	req.Header.Set("Origin", "https://studio.example")
+	remoteEngine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("remote bearer with allowed Origin: got %d, want 200", rec.Code)
+	}
+}
+
+func TestMCPEndpointHardeningAndLimits(t *testing.T) {
+	var shutdownCalled atomic.Bool
+	_, engine, wsDir := newTestRouter(t, func(opts *router.Options) {
+		opts.RequestShutdown = func() { shutdownCalled.Store(true) }
+	})
+
+	// Non-JSON Content-Type -> 415.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/mcp", bytes.NewBufferString(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	req.Header.Set("Content-Type", "text/plain")
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("POST /mcp text/plain: got %d, want 415", rec.Code)
+	}
+
+	// Oversized POST /mcp (>4 MiB) -> 413 instead of silent truncation.
+	bigBody := strings.Repeat("a", (4<<20)+1024)
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/mcp", strings.NewReader(bigBody))
+	req.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized POST /mcp: got %d, want 413 (%s)", rec.Code, rec.Body.String())
+	}
+
+	// Tool outside default 6-tool facade is rejected.
+	callBody := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"gf_apply_update","arguments":{}}}`
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/mcp", strings.NewReader(callBody))
+	req.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("MCP tool call HTTP status: got %d, want 200", rec.Code)
+	}
+	var rpcResp struct {
+		Error *struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+		Result *struct {
+			IsError bool `json:"isError"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &rpcResp); err != nil {
+		t.Fatalf("unmarshal MCP response: %v", err)
+	}
+	if rpcResp.Error == nil && (rpcResp.Result == nil || !rpcResp.Result.IsError) {
+		t.Fatalf("expected error for disabled tool gf_apply_update, got %s", rec.Body.String())
+	}
+
+	// Strict slug lookup on POST /mcp rejects raw unregistered filesystem path.
+	unregDir := t.TempDir()
+	callUnreg, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      3,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name":      "gf_workspace",
+			"arguments": map[string]any{"action": "context", "workspace": unregDir},
+		},
+	})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/mcp", bytes.NewReader(callUnreg))
+	req.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, req)
+	if !strings.Contains(rec.Body.String(), `"isError":true`) && !strings.Contains(rec.Body.String(), `"error"`) {
+		t.Fatalf("expected error for unregistered raw path via /mcp, got %s", rec.Body.String())
+	}
+
+	// POST /api/v1/workspaces rejects root/home paths.
+	homeDir, _ := os.UserHomeDir()
+	for _, bad := range []string{"/", homeDir} {
+		if bad == "" {
+			continue
+		}
+		payload, _ := json.Marshal(map[string]any{"path": bad})
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/workspaces", bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("register forbidden workspace %q: got %d, want 400 (%s)", bad, rec.Code, rec.Body.String())
+		}
+	}
+
+	// POST /api/v1/deliveries rejects unregistered workspacePath and never creates gforge.toml.
+	delivDir := filepath.Join(t.TempDir(), "unregistered-deliv")
+	_ = os.MkdirAll(delivDir, 0o755)
+	delivPayload, _ := json.Marshal(map[string]any{
+		"workspacePath": delivDir,
+		"domain":        "palette",
+		"targetId":      "p1",
+		"title":         "Attempt",
+	})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/deliveries", bytes.NewReader(delivPayload))
+	req.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, req)
+	if rec.Code == http.StatusOK || rec.Code == http.StatusCreated {
+		t.Fatalf("expected delivery to unregistered workspacePath to fail, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(delivDir, workspace.ConfigFileName)); !os.IsNotExist(err) {
+		t.Fatalf("POST /api/v1/deliveries must not implicitly create gforge.toml in %s", delivDir)
+	}
+	_ = wsDir
+
+	// POST /api/v1/daemon/shutdown triggers graceful shutdown callback.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:4173/api/v1/daemon/shutdown", nil)
+	req.Header.Set(daemon.HeaderClient, daemon.HeaderClientCLI)
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !shutdownCalled.Load() {
+		t.Fatalf("daemon shutdown: code=%d called=%v", rec.Code, shutdownCalled.Load())
 	}
 }

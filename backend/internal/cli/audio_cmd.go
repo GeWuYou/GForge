@@ -66,9 +66,9 @@ func (rt *Runtime) runAudioList(ctx context.Context, args []string) error {
 func (rt *Runtime) runAudioShow(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("audio show", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("audio show requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "audio show requires <id>")
+	if err != nil {
+		return err
 	}
 	detail, err := rt.App.GetAudioPack(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -106,9 +106,9 @@ func (rt *Runtime) runAudioSave(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("audio save", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	idFlag := fs.String("id", "", "optional audio pack ID override")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("audio save requires <recipes.json>")
+	pos, err := requirePositionals(fs, args, 1, "audio save requires <recipes.json>")
+	if err != nil {
+		return err
 	}
 	raw, err := os.ReadFile(pos[0]) //nolint:gosec // G304: explicit CLI file path argument
 	if err != nil {
@@ -139,9 +139,10 @@ func (rt *Runtime) runAudioAudit(ctx context.Context, args []string) error {
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	manifestFlag := fs.String("manifest", "", "optional audio_manifest.json path for standalone WAV audit")
 	beatsFlag := fs.String("vfx-beats", "", "optional JSON mapping cueId -> beat peak timestamp (ms)")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("audio audit requires <id-or-audio-dir>")
+	noFailFlag := fs.Bool("no-fail", false, "exit 0 even when audit gates fail")
+	pos, err := requirePositionals(fs, args, 1, "audio audit requires <id-or-audio-dir>")
+	if err != nil {
+		return err
 	}
 	beats, err := loadOptionalVfxBeats(*beatsFlag)
 	if err != nil {
@@ -150,7 +151,7 @@ func (rt *Runtime) runAudioAudit(ctx context.Context, args []string) error {
 
 	target := pos[0]
 	if info, statErr := os.Stat(target); statErr == nil {
-		return rt.runStandaloneAudioAudit(target, info.IsDir(), *manifestFlag, beats, *jsonFlag)
+		return rt.runStandaloneAudioAudit(target, info.IsDir(), *manifestFlag, beats, *jsonFlag, *noFailFlag)
 	}
 
 	report, err := rt.App.AuditAudioPack(ctx, defaultWorkspaceArg(*wsFlag), target, beats)
@@ -158,11 +159,16 @@ func (rt *Runtime) runAudioAudit(ctx context.Context, args []string) error {
 		return err
 	}
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "Audio Audit %s: passed=%v (pass=%d, fail=%d)\n",
+			report.PackID, report.Passed, report.PassCount, report.FailCount); err != nil {
+			return err
+		}
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Audio Audit %s: passed=%v (pass=%d, fail=%d)\n",
-		report.PackID, report.Passed, report.PassCount, report.FailCount)
-	return err
+	return auditExitError(report.Passed, *noFailFlag, "audio")
 }
 
 func (rt *Runtime) runStandaloneAudioAudit(
@@ -171,6 +177,7 @@ func (rt *Runtime) runStandaloneAudioAudit(
 	manifestPath string,
 	vfxBeats map[string]float64,
 	jsonOut bool,
+	noFail bool,
 ) error {
 	wavPaths, err := collectWAVTargets(target, isDir)
 	if err != nil {
@@ -209,11 +216,16 @@ func (rt *Runtime) runStandaloneAudioAudit(
 		Results:   results,
 	}
 	if jsonOut {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "Standalone Audio Audit: passed=%v (pass=%d, fail=%d)\n",
+			report.Passed, report.PassCount, report.FailCount); err != nil {
+			return err
+		}
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Standalone Audio Audit: passed=%v (pass=%d, fail=%d)\n",
-		report.Passed, report.PassCount, report.FailCount)
-	return err
+	return auditExitError(report.Passed, noFail, "audio")
 }
 
 func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
@@ -222,9 +234,9 @@ func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
 	outFlag := fs.String("out", "", "optional relative export output directory")
 	sourcesFlag := fs.String("sources-dir", "", "optional sample sources directory")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link after export")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("audio export requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "audio export requires <id>")
+	if err != nil {
+		return err
 	}
 	res, err := rt.App.ExportAudioPack(ctx, defaultWorkspaceArg(*wsFlag), pos[0], app.ExportAudioPackInput{
 		OutDir:         *outFlag,
@@ -248,9 +260,9 @@ func (rt *Runtime) runAudioRender(ctx context.Context, args []string) error {
 	manifestFlag := fs.String("manifest", "", "optional path for audio_manifest.json (default <out>/audio_manifest.json)")
 	resPrefixFlag := fs.String("res-prefix", "", "optional override for engine resource prefix")
 	shaFlag := fs.String("sha256", "", "optional path to write SHA-256 checksum manifest")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("audio render requires <recipes.json> --out <dir>")
+	pos, err := requirePositionals(fs, args, 1, "audio render requires <recipes.json> --out <dir>")
+	if err != nil {
+		return err
 	}
 	if strings.TrimSpace(*outFlag) == "" {
 		return errors.New("audio render requires --out <dir>")

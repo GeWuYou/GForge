@@ -43,8 +43,9 @@ func SimulateProtanopia(rgb RGB) RGB {
 // SimulateTritanopia simulates tritanopia using Brettel 1997 two-half-plane linear-sRGB projection.
 func SimulateTritanopia(rgb RGB) RGB {
 	lin := toLinear(rgb)
-	// Separating plane normal in linear sRGB for Brettel 1997 D65 tritanopia.
-	sep := 0.34478*lin.R - 0.65518*lin.G
+	// Separating plane normal in linear sRGB for Brettel 1997 D65 tritanopia
+	// (continuous across sep == 0 where both half-plane matrices agree).
+	sep := 0.45630*lin.R - 0.32617*lin.G - 0.13013*lin.B
 	var out LinearRGB
 	if sep >= 0 {
 		out = LinearRGB{

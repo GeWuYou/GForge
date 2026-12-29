@@ -227,7 +227,7 @@ func measureSpecimenMetrics(img image.Image, bgRGB [3]uint8) VfxSpecimenMetrics 
 	metrics.P10FgLuma = roundTo(p10, 6)
 	metrics.P85FgLuma = roundTo(p85, 6)
 	metrics.P90FgLuma = roundTo(p90, 6)
-	metrics.BgContrastDelta = roundTo(p85-bgLuma, 6)
+	metrics.BgContrastDelta = roundTo(math.Max(math.Abs(p85-bgLuma), math.Abs(p10-bgLuma)), 6)
 	metrics.LumaSpread = roundTo(p90-p10, 6)
 	metrics.BrightAccentRate = roundTo(float64(brightCount)/float64(fgCount), 6)
 	return metrics

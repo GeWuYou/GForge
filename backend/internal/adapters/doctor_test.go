@@ -43,6 +43,7 @@ func TestProbeToolsReturnsExpectedMetadata(t *testing.T) {
 		{"aseprite", "EULA/Source-Available"},
 		{"blender", "GPL-3.0"},
 		{"ffmpeg", "LGPL/GPL"},
+		{"ffprobe", "LGPL/GPL"},
 		{"resvg", "MPL-2.0"},
 		{"python3", "PSF"},
 		{"dotnet", "MIT"},

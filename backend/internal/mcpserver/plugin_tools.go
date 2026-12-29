@@ -44,6 +44,9 @@ func (s *Server) pluginTools(ctx context.Context, builtIn []toolDefinition) []to
 	plugins := s.cachedPlugins(ctx)
 	var out []toolDefinition
 	for _, p := range plugins {
+		if p.Status == plugin.TrustStatusUntrusted {
+			continue
+		}
 		for _, spec := range p.MCPTools {
 			toolName := strings.TrimSpace(spec.Name)
 			if toolName == "" {
@@ -122,6 +125,9 @@ func (s *Server) dispatchPluginTool(ctx context.Context, name string, rawArgs js
 
 func findPluginForMCPTool(plugins []plugin.Info, toolName string) (plugin.Info, bool) {
 	for _, p := range plugins {
+		if p.Status == plugin.TrustStatusUntrusted {
+			continue
+		}
 		for _, spec := range p.MCPTools {
 			if spec.Name == toolName {
 				return p, true

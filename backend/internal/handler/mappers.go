@@ -73,6 +73,7 @@ func mapPlugins(items []plugin.Info) []generated.PluginInfo {
 			License:     p.License,
 			Description: p.Description,
 			Executable:  p.Executable,
+			Status:      ptrString(p.Status),
 			Commands:    cmds,
 			McpTools:    tools,
 		})

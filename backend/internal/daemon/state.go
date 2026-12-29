@@ -36,6 +36,7 @@ type Paths struct {
 	StateDir  string `json:"stateDir"`
 	DBPath    string `json:"dbPath"`
 	StateFile string `json:"stateFile"`
+	LockFile  string `json:"lockFile,omitempty"`
 	LogFile   string `json:"logFile"`
 }
 
@@ -106,6 +107,7 @@ func buildPaths(dataDir, stateDir string) Paths {
 		StateDir:  cleanState,
 		DBPath:    filepath.Join(cleanData, "gforge.db"),
 		StateFile: filepath.Join(cleanState, "daemon.json"),
+		LockFile:  filepath.Join(cleanState, "daemon.lock"),
 		LogFile:   filepath.Join(cleanState, "daemon.log"),
 	}
 }
@@ -187,4 +189,23 @@ func RemoveState(path string) error {
 		return nil
 	}
 	return err
+}
+
+// RemoveStateIfPID deletes daemon.json only when it currently records expectedPID,
+// preventing an exiting daemon from clobbering a newly started replacement's state file.
+func RemoveStateIfPID(path string, expectedPID int) error {
+	if expectedPID <= 0 {
+		return RemoveState(path)
+	}
+	st, err := LoadState(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return nil
+	}
+	if st.PID != expectedPID {
+		return nil
+	}
+	return RemoveState(path)
 }

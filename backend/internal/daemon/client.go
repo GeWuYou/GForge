@@ -140,6 +140,16 @@ func (c *Client) NotifyTopics(ctx context.Context, baseURL string, topics []stri
 	return err
 }
 
+// Shutdown requests graceful daemon termination via POST /api/v1/daemon/shutdown (cross-platform including Windows).
+func (c *Client) Shutdown(ctx context.Context, baseURL string) error {
+	endpoint, err := buildEndpoint(baseURL, "/api/v1/daemon/shutdown")
+	if err != nil {
+		return err
+	}
+	_, err = c.doJSON(ctx, http.MethodPost, endpoint, map[string]any{})
+	return err
+}
+
 // RegisterWorkspace registers or refreshes a local workspace via POST /api/v1/workspaces.
 func (c *Client) RegisterWorkspace(ctx context.Context, baseURL string, req RegisterWorkspaceRequest) error {
 	if strings.TrimSpace(req.Path) == "" {

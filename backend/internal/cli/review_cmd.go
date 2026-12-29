@@ -167,9 +167,9 @@ func (rt *Runtime) runReviewSet(ctx context.Context, args []string) error {
 	originFlag := fs.String("origin", "", "optional origin tag")
 	subTargetFlag := fs.String("sub-target", "", "optional JSON subTarget object (e.g. '{\"frame\":2}')")
 	storeFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) < 2 {
-		return errors.New("review set requires <domain> <id>")
+	pos, err := requirePositionals(fs, args, 2, "review set requires <domain> <id>")
+	if err != nil {
+		return err
 	}
 	var subTarget map[string]any
 	if *subTargetFlag != "" {

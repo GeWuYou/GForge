@@ -1371,6 +1371,7 @@ components:
         license: { type: string }
         description: { type: string }
         executable: { type: string }
+        status: { type: string }
         commands:
           type: array
           items: { $ref: '#/components/schemas/PluginCommand' }

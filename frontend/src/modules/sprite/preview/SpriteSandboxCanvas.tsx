@@ -125,8 +125,19 @@ export function SpriteSandboxCanvas({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        Boolean(document.querySelector('[role="dialog"]'))
+      ) {
+        return
+      }
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return
+      }
       const key = e.key.toLowerCase()
       if (sandboxMode === 'wasd_side' || sandboxMode === 'wasd_top') {
         if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
@@ -148,11 +159,16 @@ export function SpriteSandboxCanvas({
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.key.toLowerCase())
     }
+    const onBlur = () => {
+      keysRef.current.clear()
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
     }
   }, [sandboxMode, rowFrameCount])
 

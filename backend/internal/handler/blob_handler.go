@@ -75,9 +75,28 @@ func writeETagAndCheckNotModified(c *gin.Context, sha string) bool {
 	}
 	etag := fmt.Sprintf(`"%s"`, sha)
 	c.Header("ETag", etag)
-	if strings.TrimSpace(c.GetHeader("If-None-Match")) == etag {
+	if ifNoneMatchMatches(c.GetHeader("If-None-Match"), etag) {
 		c.Status(http.StatusNotModified)
 		return true
+	}
+	return false
+}
+
+func ifNoneMatchMatches(headerVal, etag string) bool {
+	raw := strings.TrimSpace(headerVal)
+	if raw == "" {
+		return false
+	}
+	if raw == "*" {
+		return true
+	}
+	target := strings.TrimPrefix(etag, "W/")
+	for _, part := range strings.Split(raw, ",") {
+		cand := strings.TrimSpace(part)
+		cand = strings.TrimPrefix(cand, "W/")
+		if cand == target {
+			return true
+		}
 	}
 	return false
 }
@@ -91,7 +110,7 @@ func MakeGitHeadBlobHandler(application *app.App) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": "workspace slug and relative path are required"})
 			return
 		}
-		ctx := c.Request.Context()
+		ctx := app.WithStrictSlugLookup(c.Request.Context())
 		ws, err := application.ResolveWorkspaceBySlug(ctx, slug)
 		if err != nil {
 			WriteAPIError(c, err)

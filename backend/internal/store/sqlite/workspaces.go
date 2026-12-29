@@ -114,9 +114,25 @@ ORDER BY updated_at DESC, slug ASC;`
 	return out, nil
 }
 
-// DeleteWorkspace removes a workspace registration by slug.
+// DeleteWorkspace removes a workspace registration and cleans up dependent workspace-scoped rows.
 func (s *Store) DeleteWorkspace(ctx context.Context, slug string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM workspaces WHERE slug = ?;`, slug)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin delete workspace %q: %w", slug, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	for _, stmt := range []string{
+		`DELETE FROM project_checkouts WHERE project_id = ?;`,
+		`DELETE FROM audit_cache WHERE project_id = ?;`,
+		`DELETE FROM staged_batches WHERE project_id = ?;`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt, slug); err != nil {
+			return fmt.Errorf("cleanup workspace %q dependents: %w", slug, err)
+		}
+	}
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM workspaces WHERE slug = ?;`, slug)
 	if err != nil {
 		return fmt.Errorf("delete workspace %q: %w", slug, err)
 	}
@@ -126,6 +142,9 @@ func (s *Store) DeleteWorkspace(ctx context.Context, slug string) error {
 	}
 	if affected == 0 {
 		return domain.NotFoundError("workspace not found", map[string]string{"slug": slug})
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delete workspace %q: %w", slug, err)
 	}
 	return nil
 }

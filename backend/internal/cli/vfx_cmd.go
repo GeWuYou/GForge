@@ -64,9 +64,9 @@ func (rt *Runtime) runVfxList(ctx context.Context, args []string) error {
 func (rt *Runtime) runVfxShow(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("vfx show", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("vfx show requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "vfx show requires <id>")
+	if err != nil {
+		return err
 	}
 	detail, err := rt.App.GetVfxManifest(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -105,14 +105,15 @@ func (rt *Runtime) runVfxAudit(ctx context.Context, args []string) error {
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	bgRGBFlag := fs.String("bg-rgb", "18,22,30", "standalone specimen backdrop RGB (R,G,B)")
 	catFlag := fs.String("category", mediaqa.CategoryUnit, "standalone specimen category: unit|structure|vfx|icon")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("vfx audit requires <id|preview_manifest.json|specimen.png>")
+	noFailFlag := fs.Bool("no-fail", false, "exit 0 even when audit gates fail")
+	pos, err := requirePositionals(fs, args, 1, "vfx audit requires <id|preview_manifest.json|specimen.png>")
+	if err != nil {
+		return err
 	}
 
 	target := pos[0]
 	if info, statErr := os.Stat(target); statErr == nil && !info.IsDir() {
-		return rt.runStandaloneVfxAudit(target, *bgRGBFlag, *catFlag, *jsonFlag)
+		return rt.runStandaloneVfxAudit(target, *bgRGBFlag, *catFlag, *jsonFlag, *noFailFlag)
 	}
 
 	report, err := rt.App.AuditVfxManifest(ctx, defaultWorkspaceArg(*wsFlag), target)
@@ -120,44 +121,22 @@ func (rt *Runtime) runVfxAudit(ctx context.Context, args []string) error {
 		return err
 	}
 	if *jsonFlag {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "VFX Audit %s: passed=%v (pass=%d, fail=%d, advisory=%d)\n",
+			report.ManifestID, report.Passed, report.PassCount, report.FailCount, report.AdvisoryCount); err != nil {
+			return err
+		}
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "VFX Audit %s: passed=%v (pass=%d, fail=%d, advisory=%d)\n",
-		report.ManifestID, report.Passed, report.PassCount, report.FailCount, report.AdvisoryCount)
-	return err
+	return auditExitError(report.Passed, *noFailFlag, "vfx")
 }
 
-func (rt *Runtime) runStandaloneVfxAudit(target, bgStr, category string, jsonOut bool) error {
-	lower := strings.ToLower(target)
-	if strings.HasSuffix(lower, ".png") {
-		bgRGB, err := parseRGBTriplet(bgStr)
-		if err != nil {
-			return err
-		}
-		raw, err := os.ReadFile(target) //nolint:gosec // G304: explicit standalone CLI PNG path
-		if err != nil {
-			return err
-		}
-		img, err := png.Decode(bytes.NewReader(raw))
-		if err != nil {
-			return fmt.Errorf("decode %s: %w", target, err)
-		}
-		base := filepath.Base(target)
-		key := strings.TrimSuffix(base, filepath.Ext(base))
-		rep := mediaqa.AuditSpecimenPNG(img, mediaqa.VfxSpecimenSpec{
-			Key:      key,
-			Name:     key,
-			Category: category,
-			Path:     target,
-		}, bgRGB, raw)
-		if jsonOut {
-			return writeJSON(rt.Stdout, rep)
-		}
-		_, err = fmt.Fprintf(rt.Stdout, "VFX Specimen %s: passed=%v (failures=%d, advisories=%d)\n",
-			rep.Key, rep.Passed, len(rep.Failures), len(rep.Advisories))
-		return err
+func (rt *Runtime) runStandaloneVfxAudit(target, bgStr, category string, jsonOut, noFail bool) error {
+	if strings.HasSuffix(strings.ToLower(target), ".png") {
+		return rt.runStandaloneVfxPNGAudit(target, bgStr, category, jsonOut, noFail)
 	}
-
 	raw, err := os.ReadFile(target) //nolint:gosec // G304: explicit standalone CLI manifest path
 	if err != nil {
 		return err
@@ -166,7 +145,59 @@ func (rt *Runtime) runStandaloneVfxAudit(target, bgStr, category string, jsonOut
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return fmt.Errorf("parse vfx preview manifest: %w", err)
 	}
-	baseDir := filepath.Dir(target)
+	images := loadStandaloneVfxImages(filepath.Dir(target), manifest)
+	report, err := mediaqa.AuditVfxManifest(manifest, images)
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+		return auditExitError(report.Passed, noFail, "vfx")
+	}
+	if _, err := fmt.Fprintf(rt.Stdout, "VFX Manifest Audit %s: passed=%v (pass=%d, fail=%d, advisory=%d)\n",
+		report.ManifestID, report.Passed, report.PassCount, report.FailCount, report.AdvisoryCount); err != nil {
+		return err
+	}
+	return auditExitError(report.Passed, noFail, "vfx")
+}
+
+func (rt *Runtime) runStandaloneVfxPNGAudit(target, bgStr, category string, jsonOut, noFail bool) error {
+	bgRGB, err := parseRGBTriplet(bgStr)
+	if err != nil {
+		return err
+	}
+	raw, err := os.ReadFile(target) //nolint:gosec // G304: explicit standalone CLI PNG path
+	if err != nil {
+		return err
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return fmt.Errorf("decode %s: %w", target, err)
+	}
+	base := filepath.Base(target)
+	key := strings.TrimSuffix(base, filepath.Ext(base))
+	rep := mediaqa.AuditSpecimenPNG(img, mediaqa.VfxSpecimenSpec{
+		Key:      key,
+		Name:     key,
+		Category: category,
+		Path:     target,
+	}, bgRGB, raw)
+	if jsonOut {
+		if err := writeJSON(rt.Stdout, rep); err != nil {
+			return err
+		}
+		return auditExitError(rep.Passed, noFail, "vfx")
+	}
+	if _, err := fmt.Fprintf(rt.Stdout, "VFX Specimen %s: passed=%v (failures=%d, advisories=%d)\n",
+		rep.Key, rep.Passed, len(rep.Failures), len(rep.Advisories)); err != nil {
+		return err
+	}
+	return auditExitError(rep.Passed, noFail, "vfx")
+}
+
+func loadStandaloneVfxImages(baseDir string, manifest mediaqa.VfxPreviewManifest) map[string][]byte {
 	images := make(map[string][]byte, len(manifest.Specimens))
 	for _, spec := range manifest.Specimens {
 		candidates := []string{
@@ -175,20 +206,11 @@ func (rt *Runtime) runStandaloneVfxAudit(target, bgStr, category string, jsonOut
 		}
 		for _, cand := range candidates {
 			// #nosec G304 -- cand resolves companion specimen referenced by explicit CLI manifest.
-			if b, rErr := os.ReadFile(cand); rErr == nil && len(b) > 0 {
+			if b, err := os.ReadFile(cand); err == nil && len(b) > 0 {
 				images[spec.Key] = b
 				break
 			}
 		}
 	}
-	report, err := mediaqa.AuditVfxManifest(manifest, images)
-	if err != nil {
-		return err
-	}
-	if jsonOut {
-		return writeJSON(rt.Stdout, report)
-	}
-	_, err = fmt.Fprintf(rt.Stdout, "VFX Manifest Audit %s: passed=%v (pass=%d, fail=%d, advisory=%d)\n",
-		report.ManifestID, report.Passed, report.PassCount, report.FailCount, report.AdvisoryCount)
-	return err
+	return images
 }

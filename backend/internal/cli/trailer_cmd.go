@@ -62,9 +62,9 @@ func (rt *Runtime) runTrailerList(ctx context.Context, args []string) error {
 func (rt *Runtime) runTrailerShow(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("trailer show", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("trailer show requires <id>")
+	pos, err := requirePositionals(fs, args, 1, "trailer show requires <id>")
+	if err != nil {
+		return err
 	}
 	detail, err := rt.App.GetTrailerManifest(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
 	if err != nil {
@@ -115,6 +115,7 @@ type trailerAuditFlags struct {
 	maxPeakDB   float64
 	minWavPeak  float64
 	jsonOut     bool
+	noFail      bool
 }
 
 func (rt *Runtime) runTrailerAudit(ctx context.Context, args []string) error {
@@ -135,6 +136,7 @@ func (rt *Runtime) runTrailerAudit(ctx context.Context, args []string) error {
 	fs.Float64Var(&fl.maxMeanDB, "max-mean-db", -10.0, "maximum mean audio volume dB")
 	fs.Float64Var(&fl.maxPeakDB, "max-peak-db", -0.1, "maximum audio peak ceiling dB")
 	fs.Float64Var(&fl.minWavPeak, "min-wav-peak", mediaqa.DefaultMinWavPeak, "minimum TRL005 raw WAV peak")
+	fs.BoolVar(&fl.noFail, "no-fail", false, "exit 0 even when audit gates fail")
 
 	pos, err := splitFlagsAndPositionals(fs, args)
 	if err != nil {
@@ -162,7 +164,7 @@ func (rt *Runtime) runTrailerAudit(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return rt.writeTrailerAuditOutput(report, fl.jsonOut)
+	return rt.writeTrailerAuditOutput(report, fl.jsonOut, fl.noFail)
 }
 
 func (rt *Runtime) runStandaloneTrailerAudit(ctx context.Context, fl trailerAuditFlags) error {
@@ -189,11 +191,11 @@ func (rt *Runtime) runStandaloneTrailerAudit(ctx context.Context, fl trailerAudi
 		if err != nil {
 			return err
 		}
-		return rt.writeTrailerAuditOutput(report, fl.jsonOut)
+		return rt.writeTrailerAuditOutput(report, fl.jsonOut, fl.noFail)
 	}
 	if fl.file != "" {
 		report := auditStandaloneTrailerFile(ctx, fl, shots, opts)
-		return rt.writeTrailerAuditOutput(report, fl.jsonOut)
+		return rt.writeTrailerAuditOutput(report, fl.jsonOut, fl.noFail)
 	}
 
 	findings := mediaqa.AuditRawShotMeta(shots, fl.minWavPeak)
@@ -209,7 +211,7 @@ func (rt *Runtime) runStandaloneTrailerAudit(ctx context.Context, fl trailerAudi
 		Deliverables:    map[string]mediaqa.ProbedMedia{},
 		Findings:        findings,
 	}
-	return rt.writeTrailerAuditOutput(report, fl.jsonOut)
+	return rt.writeTrailerAuditOutput(report, fl.jsonOut, fl.noFail)
 }
 
 func auditStandaloneTrailerManifest(
@@ -309,13 +311,18 @@ func auditStandaloneTrailerFile(
 	}
 }
 
-func (rt *Runtime) writeTrailerAuditOutput(report mediaqa.TrailerAuditReport, jsonOut bool) error {
+func (rt *Runtime) writeTrailerAuditOutput(report mediaqa.TrailerAuditReport, jsonOut, noFail bool) error {
 	if jsonOut {
-		return writeJSON(rt.Stdout, report)
+		if err := writeJSON(rt.Stdout, report); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(rt.Stdout, "Trailer Audit: status=%s deliverables=%d rawShots=%d failures=%d\n",
+			report.Status, report.DeliverablesChecked, report.RawShotsChecked, report.FailureCount); err != nil {
+			return err
+		}
 	}
-	_, err := fmt.Fprintf(rt.Stdout, "Trailer Audit: status=%s deliverables=%d rawShots=%d failures=%d\n",
-		report.Status, report.DeliverablesChecked, report.RawShotsChecked, report.FailureCount)
-	return err
+	return auditExitError(report.Passed, noFail, "trailer")
 }
 
 func (rt *Runtime) runTrailerContactSheet(ctx context.Context, args []string) error {
@@ -323,9 +330,9 @@ func (rt *Runtime) runTrailerContactSheet(ctx context.Context, args []string) er
 	outFlag := fs.String("out", "", "output PNG path")
 	colsFlag := fs.Int("cols", 4, "tile grid columns")
 	rowsFlag := fs.Int("rows", 3, "tile grid rows")
-	pos, err := splitFlagsAndPositionals(fs, args)
-	if err != nil || len(pos) == 0 {
-		return errors.New("trailer contact-sheet requires <video.mp4> --out <sheet.png>")
+	pos, err := requirePositionals(fs, args, 1, "trailer contact-sheet requires <video.mp4> --out <sheet.png>")
+	if err != nil {
+		return err
 	}
 	if strings.TrimSpace(*outFlag) == "" {
 		return errors.New("trailer contact-sheet requires --out <sheet.png>")

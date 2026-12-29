@@ -5,9 +5,11 @@ package router
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -27,13 +29,17 @@ type MCPMessageHandler interface {
 
 // Options configures the GForge Studio Gin router.
 type Options struct {
-	App      *app.App
-	Broker   *realtime.Broker
-	MCP      MCPMessageHandler
-	Security *SecurityPolicy
+	App             *app.App
+	Broker          *realtime.Broker
+	MCP             MCPMessageHandler
+	Security        *SecurityPolicy
+	RequestShutdown func()
 }
 
-const maxMCPBodyBytes = 4 << 20
+const (
+	maxAPIBodyBytes = 32 << 20
+	maxMCPBodyBytes = 4 << 20
+)
 
 // New builds the Gin engine serving OpenAPI /api/v1/*, binary blob streaming,
 // loopback /api/v1/daemon/notify, Streamable HTTP /mcp, and the embedded React SPA.
@@ -45,7 +51,7 @@ func New(opts Options) *gin.Engine {
 	if opts.Security != nil {
 		policy = *opts.Security
 	}
-	r.Use(jsonRecoveryMiddleware(), SecurityMiddleware(policy))
+	r.Use(jsonRecoveryMiddleware(), SecurityMiddleware(policy), bodyLimitMiddleware())
 
 	if opts.App != nil {
 		strict := handler.New(opts.App, opts.Broker)
@@ -71,8 +77,11 @@ func New(opts Options) *gin.Engine {
 		r.GET("/api/v1/workspaces/:slug/blobs/:ref", handler.MakeBlobHandler(opts.App))
 	}
 
-	// Internal loopback IPC endpoint used by CLI invocations to wake Studio SSE clients.
+	// Internal loopback IPC endpoints used by CLI invocations to wake Studio SSE clients or stop the daemon gracefully.
 	r.POST("/api/v1/daemon/notify", makeDaemonNotifyHandler(opts))
+	if opts.RequestShutdown != nil {
+		r.POST("/api/v1/daemon/shutdown", makeDaemonShutdownHandler(opts.RequestShutdown))
+	}
 
 	if opts.MCP != nil {
 		r.POST("/mcp", makeMCPHandler(opts.MCP))
@@ -109,12 +118,51 @@ func jsonRecoveryMiddleware() gin.HandlerFunc {
 	})
 }
 
+func bodyLimitMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var limit int64
+		reqPath := c.Request.URL.Path
+		switch {
+		case reqPath == "/mcp":
+			limit = maxMCPBodyBytes
+		case strings.HasPrefix(reqPath, "/api/v1/"):
+			limit = maxAPIBodyBytes
+		}
+		if limit > 0 && c.Request.Body != nil {
+			if c.Request.ContentLength > limit {
+				c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, gin.H{
+					"code":    "payload_too_large",
+					"message": fmt.Sprintf("request body exceeds %d byte limit", limit),
+				})
+				return
+			}
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+		}
+		c.Next()
+	}
+}
+
+func makeDaemonShutdownHandler(requestShutdown func()) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		requestShutdown()
+		c.JSON(http.StatusOK, gin.H{"stopping": true})
+	}
+}
+
 func makeDaemonNotifyHandler(opts Options) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body struct {
 			Topics []string `json:"topics"`
 		}
 		if err := c.ShouldBindJSON(&body); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				c.JSON(http.StatusRequestEntityTooLarge, gin.H{
+					"code":    "payload_too_large",
+					"message": "request body exceeds maximum allowed size",
+				})
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": "invalid notify payload"})
 			return
 		}
@@ -141,12 +189,29 @@ func makeDaemonNotifyHandler(opts Options) gin.HandlerFunc {
 
 func makeMCPHandler(mcp MCPMessageHandler) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		raw, err := io.ReadAll(io.LimitReader(c.Request.Body, maxMCPBodyBytes))
+		mediaType, _, mediaErr := mime.ParseMediaType(c.GetHeader("Content-Type"))
+		if mediaErr != nil || !strings.EqualFold(mediaType, "application/json") {
+			c.JSON(http.StatusUnsupportedMediaType, gin.H{
+				"code":    "unsupported_media_type",
+				"message": "Content-Type must be application/json",
+			})
+			return
+		}
+		raw, err := io.ReadAll(c.Request.Body)
 		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				c.JSON(http.StatusRequestEntityTooLarge, gin.H{
+					"code":    "payload_too_large",
+					"message": fmt.Sprintf("MCP request body exceeds %d byte limit", maxMCPBodyBytes),
+				})
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"code": "invalid_input", "message": err.Error()})
 			return
 		}
-		respJSON, isNotif, _, negotiated, _ := mcp.HandleMessage(c.Request.Context(), raw)
+		ctx := app.WithStrictSlugLookup(c.Request.Context())
+		respJSON, isNotif, _, negotiated, _ := mcp.HandleMessage(ctx, raw)
 		if negotiated != "" {
 			c.Header("MCP-Protocol-Version", negotiated)
 		}
