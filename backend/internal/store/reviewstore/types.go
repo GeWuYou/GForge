@@ -20,19 +20,51 @@ import (
 // or global user config specifies a custom store.
 const DefaultURI = "local://project"
 
+// AnnotationCoords represents normalized or pixel spatial coordinates for pin/rect annotations.
+type AnnotationCoords struct {
+	X float64  `json:"x"`
+	Y float64  `json:"y"`
+	W *float64 `json:"w,omitempty"`
+	H *float64 `json:"h,omitempty"`
+}
+
+// ReviewReply represents one threaded reply on a review annotation.
+type ReviewReply struct {
+	ID        string    `json:"id"`
+	Author    string    `json:"author"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// ReviewAnnotation represents a typed spatial, timecode, frame, or biome review annotation.
+type ReviewAnnotation struct {
+	ID        string            `json:"id"`
+	Author    string            `json:"author"`
+	Kind      string            `json:"kind"` // pin | rect | timecode | frame | biome
+	Coords    *AnnotationCoords `json:"coords,omitempty"`
+	RangeMs   []float64         `json:"rangeMs,omitempty"`
+	Frame     *int              `json:"frame,omitempty"`
+	Biome     string            `json:"biome,omitempty"`
+	Body      string            `json:"body"`
+	Resolved  bool              `json:"resolved"`
+	CreatedAt time.Time         `json:"createdAt"`
+	Replies   []ReviewReply     `json:"replies,omitempty"`
+}
+
 // ReviewRecord represents a portable, content-addressed human or AI review verdict.
 type ReviewRecord struct {
-	ProjectID     string         `json:"projectId"`
-	Domain        string         `json:"domain"`
-	RelAssetID    string         `json:"relAssetId"`
-	ContentSHA256 string         `json:"contentSha256,omitempty"`
-	Status        string         `json:"status"`
-	Notes         string         `json:"notes,omitempty"`
-	Origin        string         `json:"origin,omitempty"`
-	SubTarget     map[string]any `json:"subTarget,omitempty"`
-	DetailJSON    string         `json:"detailJson,omitempty"`
-	StoreURI      string         `json:"storeUri,omitempty"`
-	UpdatedAt     time.Time      `json:"updatedAt"`
+	ProjectID     string             `json:"projectId"`
+	Domain        string             `json:"domain"`
+	RelAssetID    string             `json:"relAssetId"`
+	ContentSHA256 string             `json:"contentSha256,omitempty"`
+	Status        string             `json:"status"`
+	Notes         string             `json:"notes,omitempty"`
+	Origin        string             `json:"origin,omitempty"`
+	SubTarget     map[string]any     `json:"subTarget,omitempty"`
+	Annotations   []ReviewAnnotation `json:"annotations,omitempty"`
+	DetailJSON    string             `json:"detailJson,omitempty"`
+	StoreURI      string             `json:"storeUri,omitempty"`
+	UpdatedAt     time.Time          `json:"updatedAt"`
 }
 
 // ListFilter scopes review queries.

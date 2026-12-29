@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 
@@ -17,7 +18,7 @@ import (
 
 func (rt *Runtime) runReview(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("review requires a subcommand: inbox|list|summary|set|batch|sync|export")
+		return errors.New("review requires a subcommand: inbox|list|summary|set|batch|annotate|reply|resolve|sync|export")
 	}
 	sub := args[0]
 	rest := args[1:]
@@ -30,6 +31,12 @@ func (rt *Runtime) runReview(ctx context.Context, args []string) error {
 		return rt.runReviewSet(ctx, rest)
 	case "batch":
 		return rt.runReviewBatch(ctx, rest)
+	case "annotate":
+		return rt.runReviewAnnotate(ctx, rest)
+	case "reply":
+		return rt.runReviewReply(ctx, rest)
+	case "resolve":
+		return rt.runReviewResolve(ctx, rest)
 	case "sync":
 		return rt.runReviewSync(ctx, rest)
 	case "export":
@@ -145,7 +152,18 @@ func (rt *Runtime) runReviewSummary(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	sum, err := rt.App.GetWorkspaceReviewSummary(ctx, defaultWorkspaceArg(*wsFlag), *storeFlag)
+	targetWS := defaultWorkspaceArg(*wsFlag)
+	var sum app.ReviewSummary
+	var err error
+	if rt.Remote != nil {
+		ep := fmt.Sprintf("/api/v1/workspaces/%s/reviews/summary", url.PathEscape(targetWS))
+		if *storeFlag != "" {
+			ep += "?reviewStore=" + url.QueryEscape(*storeFlag)
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, ep, nil, &sum)
+	} else {
+		sum, err = rt.App.GetWorkspaceReviewSummary(ctx, targetWS, *storeFlag)
+	}
 	if err != nil {
 		return err
 	}
@@ -167,6 +185,8 @@ func (rt *Runtime) runReviewSet(ctx context.Context, args []string) error {
 	originFlag := fs.String("origin", "", "optional origin tag")
 	subTargetFlag := fs.String("sub-target", "", "optional JSON subTarget object (e.g. '{\"frame\":2}')")
 	storeFlag := fs.String("review-store", rt.ReviewStore, "override review store URI")
+	forceFlag := fs.Bool("force", false, "force approval even when audit gates fail")
+	blockFlag := fs.Bool("block-on-gate-fail", false, "enforce blockApproveOnGateFail policy gate")
 	pos, err := requirePositionals(fs, args, 2, "review set requires <domain> <id>")
 	if err != nil {
 		return err
@@ -177,12 +197,40 @@ func (rt *Runtime) runReviewSet(ctx context.Context, args []string) error {
 			return fmt.Errorf("parse --sub-target JSON: %w", uErr)
 		}
 	}
-	saved, err := rt.App.SaveAssetFeedbackWithOptions(ctx, defaultWorkspaceArg(*wsFlag), pos[0], pos[1], *statusFlag, *notesFlag, *detailFlag, app.SaveFeedbackOptions{
-		ContentSHA256:  *shaFlag,
-		Origin:         *originFlag,
-		SubTarget:      subTarget,
-		ReviewStoreURI: *storeFlag,
-	})
+	targetWS := defaultWorkspaceArg(*wsFlag)
+	var saved app.AssetFeedback
+	if rt.Remote != nil {
+		ep := fmt.Sprintf("/api/v1/workspaces/%s/reviews/%s/%s",
+			url.PathEscape(targetWS), url.PathEscape(pos[0]), url.PathEscape(pos[1]))
+		body := map[string]any{
+			"status":        *statusFlag,
+			"notes":         *notesFlag,
+			"detailJson":    *detailFlag,
+			"contentSha256": *shaFlag,
+			"origin":        *originFlag,
+			"subTarget":     subTarget,
+			"reviewStore":   *storeFlag,
+			"force":         *forceFlag,
+		}
+		if *blockFlag {
+			body["blockApproveOnGateFail"] = true
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPut, ep, body, &saved)
+	} else {
+		var blockPtr *bool
+		if *blockFlag {
+			v := true
+			blockPtr = &v
+		}
+		saved, err = rt.App.SaveAssetFeedbackWithOptions(ctx, targetWS, pos[0], pos[1], *statusFlag, *notesFlag, *detailFlag, app.SaveFeedbackOptions{
+			ContentSHA256:          *shaFlag,
+			Origin:                 *originFlag,
+			SubTarget:              subTarget,
+			ReviewStoreURI:         *storeFlag,
+			ForceApprove:           *forceFlag,
+			BlockApproveOnGateFail: blockPtr,
+		})
+	}
 	if err != nil {
 		return err
 	}
@@ -218,7 +266,21 @@ func (rt *Runtime) runReviewBatch(ctx context.Context, args []string) error {
 	} else if err := json.Unmarshal(raw, &items); err != nil {
 		return fmt.Errorf("parse batch file: %w", err)
 	}
-	saved, err := rt.App.BatchSaveAssetFeedback(ctx, defaultWorkspaceArg(*wsFlag), items, *storeFlag)
+	targetWS := defaultWorkspaceArg(*wsFlag)
+	var saved []app.AssetFeedback
+	if rt.Remote != nil {
+		ep := fmt.Sprintf("/api/v1/workspaces/%s/reviews/batch", url.PathEscape(targetWS))
+		var resp struct {
+			Saved []app.AssetFeedback `json:"saved"`
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, ep, map[string]any{
+			"reviewStore": *storeFlag,
+			"items":       items,
+		}, &resp)
+		saved = resp.Saved
+	} else {
+		saved, err = rt.App.BatchSaveAssetFeedback(ctx, targetWS, items, *storeFlag)
+	}
 	if err != nil {
 		return err
 	}

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GForge Studio API
-  version: 0.4.0
+  version: 0.11.0
   description: Local AI-native offline game development toolchain API for Studio, CLI, and MCP parity.
 servers:
   - url: http://127.0.0.1:4173
@@ -248,6 +248,21 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deletePalette
+      summary: Delete a managed palette spec and optional feedback sidecar from disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/PaletteId'
+      responses:
+        '200':
+          description: Deleted palette
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/workspaces/{slug}/palettes/{id}/audit:
     post:
@@ -386,6 +401,21 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteUiChrome
+      summary: Delete a managed UI chrome 9-slice specification from disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted UI chrome
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/workspaces/{slug}/ui-chrome/{id}/audit:
     post:
@@ -483,6 +513,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SpriteDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteSprite
+      summary: Delete a managed sprite PNG and companion metadata from disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted sprite
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -616,6 +661,21 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteAudioPack
+      summary: Delete a managed audio recipe pack from disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted audio pack
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/workspaces/{slug}/audio/{id}/audit:
     post:
@@ -722,6 +782,21 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deletePortrait
+      summary: Delete a managed portrait rig specification from disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted portrait rig
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/workspaces/{slug}/portraits/{id}/audit:
     post:
@@ -804,6 +879,21 @@ paths:
                 $ref: '#/components/schemas/VfxManifestDetailResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteVfxManifest
+      summary: Delete a managed VFX preview manifest and companion specimen folder from disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted VFX manifest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/workspaces/{slug}/media-qa/vfx/{id}/audit:
     post:
@@ -836,6 +926,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TrailerManifestDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteTrailerManifest
+      summary: Delete a managed trailer deliverable manifest from disk
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted trailer manifest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -1204,6 +1309,371 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations:
+    post:
+      operationId: addReviewAnnotation
+      summary: Add a typed spatial, timecode, frame, or biome annotation to an asset review
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/ReviewDomain'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddReviewAnnotationRequest'
+      responses:
+        '200':
+          description: Created review annotation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewAnnotation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}:
+    patch:
+      operationId: resolveReviewAnnotation
+      summary: Mark a review annotation resolved or unresolved
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/ReviewDomain'
+        - $ref: '#/components/parameters/AssetId'
+        - name: annotationId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveReviewAnnotationRequest'
+      responses:
+        '200':
+          description: Updated review annotation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewAnnotation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}/replies:
+    post:
+      operationId: replyReviewAnnotation
+      summary: Append a threaded reply to a review annotation
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/ReviewDomain'
+        - $ref: '#/components/parameters/AssetId'
+        - name: annotationId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyReviewAnnotationRequest'
+      responses:
+        '200':
+          description: Created review reply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewReply'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/assets/{domain}/{id}/rename:
+    post:
+      operationId: renameAsset
+      summary: Rename a managed asset across any of the 6 studio lab domains
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetActionDomain'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetMutationRequest'
+      responses:
+        '200':
+          description: Renamed asset result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMutationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/workspaces/{slug}/assets/{domain}/{id}/duplicate:
+    post:
+      operationId: duplicateAsset
+      summary: Duplicate a managed asset under a new ID across any of the 6 studio lab domains
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetActionDomain'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetMutationRequest'
+      responses:
+        '200':
+          description: Duplicated asset result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMutationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/workspaces/{slug}/tags:
+    get:
+      operationId: listAssetTags
+      summary: List asset tags and collections across a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: domain
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        - name: tag
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: collection
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workspace asset tags list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetTagListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/assets/{domain}/{id}/tags:
+    put:
+      operationId: setAssetTags
+      summary: Assign tags and optional collection membership to an asset
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetActionDomain'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAssetTagsRequest'
+      responses:
+        '200':
+          description: Saved asset tags
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetTagsItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/jobs:
+    get:
+      operationId: listJobs
+      summary: List persistent async jobs optionally filtered by workspace and status
+      parameters:
+        - name: workspace
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [queued, running, succeeded, failed, cancelled]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+      responses:
+        '200':
+          description: Job list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobListResponse'
+
+  /api/v1/jobs/{id}:
+    get:
+      operationId: getJob
+      summary: Fetch status, progress, logs, and result of an async job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Job detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: cancelJob
+      summary: Cancel a queued or running async job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cancelled job detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/jobs:
+    post:
+      operationId: submitWorkspaceJob
+      summary: Enqueue a persistent async background job for a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitJobRequest'
+      responses:
+        '202':
+          description: Queued async job
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/workspaces/{slug}/ci:
+    post:
+      operationId: runWorkspaceCi
+      summary: Run unified workspace asset CI across managed, observed, cross-domain, and provenance checks
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunWorkspaceCiRequest'
+      responses:
+        '200':
+          description: Unified CI validation report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceCiReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/graph:
+    get:
+      operationId: getWorkspaceGraph
+      summary: Build cross-domain asset dependency graph with broken refs, stale exports, and orphan files
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Cross-domain asset dependency graph
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetGraphReport'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/gc:
+    post:
+      operationId: runWorkspaceGc
+      summary: Inspect or prune unreferenced CAS preview blobs and report orphan files
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunWorkspaceGcRequest'
+      responses:
+        '200':
+          description: Garbage collection result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceGcResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/daemon/status:
     get:
@@ -1292,6 +1762,13 @@ components:
       schema:
         type: string
         enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+    AssetActionDomain:
+      name: domain
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [palette, uichrome, sprite, audio, portrait, mediaqa, vfx, trailer]
 
   responses:
     BadRequest:
@@ -1302,6 +1779,12 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     NotFound:
       description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Policy or resource conflict
       content:
         application/json:
           schema:
@@ -1838,6 +2321,78 @@ components:
         checkError: { type: string }
         fromCache: { type: boolean }
 
+    AnnotationCoords:
+      type: object
+      required: [x, y]
+      properties:
+        x: { type: number }
+        y: { type: number }
+        w: { type: number }
+        h: { type: number }
+
+    ReviewReply:
+      type: object
+      required: [id, author, body, createdAt]
+      properties:
+        id: { type: string }
+        author: { type: string }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ReviewAnnotation:
+      type: object
+      required: [id, author, kind, body, resolved, createdAt]
+      properties:
+        id: { type: string }
+        author: { type: string }
+        kind:
+          type: string
+          enum: [pin, rect, timecode, frame, biome]
+        coords: { $ref: '#/components/schemas/AnnotationCoords' }
+        rangeMs:
+          type: array
+          items: { type: number }
+        frame: { type: integer }
+        biome: { type: string }
+        body: { type: string }
+        resolved: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        replies:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewReply' }
+
+    AddReviewAnnotationRequest:
+      type: object
+      required: [kind, body]
+      properties:
+        author: { type: string }
+        kind:
+          type: string
+          enum: [pin, rect, timecode, frame, biome]
+        coords: { $ref: '#/components/schemas/AnnotationCoords' }
+        rangeMs:
+          type: array
+          items: { type: number }
+        frame: { type: integer }
+        biome: { type: string }
+        body: { type: string, minLength: 1 }
+        reviewStore: { type: string }
+
+    ReplyReviewAnnotationRequest:
+      type: object
+      required: [body]
+      properties:
+        author: { type: string }
+        body: { type: string, minLength: 1 }
+        reviewStore: { type: string }
+
+    ResolveReviewAnnotationRequest:
+      type: object
+      required: [resolved]
+      properties:
+        resolved: { type: boolean }
+        reviewStore: { type: string }
+
     AssetFeedback:
       type: object
       required: [domain, targetId, status, updatedAt]
@@ -1856,6 +2411,9 @@ components:
         subTarget:
           type: object
           additionalProperties: true
+        annotations:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewAnnotation' }
         storeUri: { type: string }
         updatedAt: { type: string, format: date-time }
 
@@ -1874,6 +2432,8 @@ components:
           type: object
           additionalProperties: true
         reviewStore: { type: string }
+        force: { type: boolean }
+        blockApproveOnGateFail: { type: boolean }
 
     BatchFeedbackItem:
       type: object
@@ -1893,6 +2453,7 @@ components:
         subTarget:
           type: object
           additionalProperties: true
+        force: { type: boolean }
 
     BatchSaveAssetFeedbackRequest:
       type: object
@@ -1952,6 +2513,9 @@ components:
         subTarget:
           type: object
           additionalProperties: true
+        annotations:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewAnnotation' }
         storeUri: { type: string }
         studioPath: { type: string }
         studioUrl: { type: string }
@@ -3357,3 +3921,229 @@ components:
           type: array
           minItems: 1
           items: { type: string }
+
+    JobItem:
+      type: object
+      required: [id, workspaceSlug, kind, status, progressPct, logs, createdAt]
+      properties:
+        id: { type: string }
+        workspaceSlug: { type: string }
+        kind:
+          type: string
+          enum: [audio_render, ui_bake, trailer_probe, trailer_contact_sheet, plugin_exec]
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, cancelled]
+        progressPct: { type: integer }
+        message: { type: string }
+        result:
+          nullable: true
+        error: { type: string }
+        logs:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+
+    JobListResponse:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items: { $ref: '#/components/schemas/JobItem' }
+
+    SubmitJobRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [audio_render, ui_bake, trailer_probe, trailer_contact_sheet, plugin_exec]
+        targetId: { type: string }
+        timeoutSec: { type: integer, minimum: 1, maximum: 1800 }
+        params:
+          type: object
+          additionalProperties: true
+
+    RunWorkspaceCiRequest:
+      type: object
+      properties:
+        domains:
+          type: array
+          items:
+            type: string
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        failOnWarnings: { type: boolean }
+        checkProvenance: { type: boolean }
+        checkCrossDomain: { type: boolean }
+
+    CiFinding:
+      type: object
+      required: [ruleId, severity, domain, message]
+      properties:
+        ruleId: { type: string }
+        severity:
+          type: string
+          enum: [error, warning]
+        domain: { type: string }
+        targetId: { type: string }
+        path: { type: string }
+        message: { type: string }
+
+    WorkspaceCiReport:
+      type: object
+      required: [workspaceSlug, passed, errorCount, warningCount, assetsChecked, findings, durationMs, checkedAt]
+      properties:
+        workspaceSlug: { type: string }
+        passed: { type: boolean }
+        errorCount: { type: integer }
+        warningCount: { type: integer }
+        assetsChecked: { type: integer }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/CiFinding' }
+        durationMs: { type: integer, format: int64 }
+        checkedAt: { type: string, format: date-time }
+
+    AssetGraphNode:
+      type: object
+      required: [id, kind, domain, name]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        domain: { type: string }
+        name: { type: string }
+        path: { type: string }
+        sha256: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+
+    AssetGraphEdge:
+      type: object
+      required: [from, to, relation]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        relation: { type: string }
+        broken: { type: boolean }
+        stale: { type: boolean }
+        reason: { type: string }
+
+    AssetGraphIssue:
+      type: object
+      required: [code, severity, domain, message]
+      properties:
+        code: { type: string }
+        severity: { type: string }
+        domain: { type: string }
+        sourceId: { type: string }
+        targetId: { type: string }
+        path: { type: string }
+        message: { type: string }
+
+    AssetGraphStats:
+      type: object
+      required: [nodeCount, edgeCount, brokenCount, staleCount, orphanCount]
+      properties:
+        nodeCount: { type: integer }
+        edgeCount: { type: integer }
+        brokenCount: { type: integer }
+        staleCount: { type: integer }
+        orphanCount: { type: integer }
+
+    AssetGraphReport:
+      type: object
+      required: [workspaceSlug, nodes, edges, brokenRefs, staleExports, orphanFiles, stats]
+      properties:
+        workspaceSlug: { type: string }
+        nodes:
+          type: array
+          items: { $ref: '#/components/schemas/AssetGraphNode' }
+        edges:
+          type: array
+          items: { $ref: '#/components/schemas/AssetGraphEdge' }
+        brokenRefs:
+          type: array
+          items: { $ref: '#/components/schemas/AssetGraphIssue' }
+        staleExports:
+          type: array
+          items: { $ref: '#/components/schemas/AssetGraphIssue' }
+        orphanFiles:
+          type: array
+          items: { type: string }
+        stats: { $ref: '#/components/schemas/AssetGraphStats' }
+
+    RunWorkspaceGcRequest:
+      type: object
+      properties:
+        dryRun: { type: boolean }
+        previewStore: { type: string }
+
+    WorkspaceGcResult:
+      type: object
+      required: [workspaceSlug, storeUri, dryRun, totalBlobs, referencedBlobs, orphanBlobs, reclaimedBytes, deletedBlobs, orphanFiles]
+      properties:
+        workspaceSlug: { type: string }
+        storeUri: { type: string }
+        dryRun: { type: boolean }
+        totalBlobs: { type: integer }
+        referencedBlobs: { type: integer }
+        orphanBlobs: { type: integer }
+        reclaimedBytes: { type: integer, format: int64 }
+        deletedBlobs:
+          type: array
+          items: { type: string }
+        orphanFiles:
+          type: array
+          items: { type: string }
+
+    AssetMutationRequest:
+      type: object
+      required: [newId]
+      properties:
+        newId: { type: string, minLength: 1 }
+        newName: { type: string }
+
+    AssetMutationResponse:
+      type: object
+      required: [domain, newId, filePath, studioUrl]
+      properties:
+        domain: { type: string }
+        oldId: { type: string }
+        newId: { type: string }
+        name: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    SetAssetTagsRequest:
+      type: object
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          items: { type: string }
+        collection: { type: string }
+
+    AssetTagsItem:
+      type: object
+      required: [workspaceSlug, domain, targetId, tags, updatedAt]
+      properties:
+        workspaceSlug: { type: string }
+        domain: { type: string }
+        targetId: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        collection: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    AssetTagListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AssetTagsItem' }

@@ -27,6 +27,7 @@ const (
 	TopicDoctor    Topic = "doctor"
 	TopicPlugins   Topic = "plugins"
 	TopicUpdate    Topic = "update"
+	TopicJob       Topic = "job"
 )
 
 // ScopedScope identifies an optional workspace/project/checkout/domain/target invalidation scope.
@@ -68,6 +69,7 @@ var allTopics = []Topic{
 	TopicDoctor,
 	TopicPlugins,
 	TopicUpdate,
+	TopicJob,
 }
 
 // AllTopics returns all valid SSE invalidation topics in deterministic order.
@@ -209,12 +211,47 @@ func (s *Subscriber) flushBatchLocked() {
 		for sc := range s.scopes {
 			scopes = append(scopes, sc)
 		}
+		slices.SortFunc(scopes, compareScopedScopes)
 		clear(s.scopes)
 	}
 	select {
 	case s.batchCh <- InvalidationBatch{Topics: topics, Scopes: scopes}:
 	default:
 	}
+}
+
+func compareScopedScopes(a, b ScopedScope) int {
+	if a.WorkspaceSlug != b.WorkspaceSlug {
+		if a.WorkspaceSlug < b.WorkspaceSlug {
+			return -1
+		}
+		return 1
+	}
+	if a.ProjectID != b.ProjectID {
+		if a.ProjectID < b.ProjectID {
+			return -1
+		}
+		return 1
+	}
+	if a.CheckoutID != b.CheckoutID {
+		if a.CheckoutID < b.CheckoutID {
+			return -1
+		}
+		return 1
+	}
+	if a.Domain != b.Domain {
+		if a.Domain < b.Domain {
+			return -1
+		}
+		return 1
+	}
+	if a.TargetID != b.TargetID {
+		if a.TargetID < b.TargetID {
+			return -1
+		}
+		return 1
+	}
+	return 0
 }
 
 func sortedDirtyTopics(dirty map[Topic]bool) []Topic {

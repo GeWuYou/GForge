@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/review-thread.v1.schema.json",
+  "title": "GForge Review Thread & Spatial/Timecode Annotations (v1)",
+  "type": "object",
+  "required": ["schemaVersion", "annotations"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "domain": {
+      "type": "string",
+      "enum": ["palette", "uichrome", "sprite", "audio", "portrait", "mediaqa"]
+    },
+    "targetId": { "type": "string", "minLength": 1 },
+    "annotations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ReviewAnnotation" }
+    }
+  },
+  "$defs": {
+    "AnnotationCoords": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number", "minimum": 0 },
+        "h": { "type": "number", "minimum": 0 }
+      }
+    },
+    "ReviewReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "author", "body", "createdAt"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ReviewAnnotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "author", "kind", "body", "resolved", "createdAt"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kind": {
+          "type": "string",
+          "enum": ["pin", "rect", "timecode", "frame", "biome"]
+        },
+        "coords": { "$ref": "#/$defs/AnnotationCoords" },
+        "rangeMs": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number", "minimum": 0 }
+        },
+        "frame": { "type": "integer", "minimum": 0 },
+        "biome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "replies": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ReviewReply" }
+        }
+      }
+    }
+  }
+}

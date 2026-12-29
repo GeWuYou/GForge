@@ -34,10 +34,13 @@ type GlobalOptions struct {
 
 // DaemonRunOptions configures foreground Studio daemon execution.
 type DaemonRunOptions struct {
-	Host    string
-	Port    int
-	Paths   daemon.Paths
-	WaitPID int
+	Host           string
+	Port           int
+	Paths          daemon.Paths
+	WaitPID        int
+	SecurityMode   string
+	BearerToken    string
+	AllowedOrigins []string
 }
 
 // Runtime bundles dependencies needed by CLI subcommands.
@@ -112,6 +115,16 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runTrailer(ctx, rest)
 	case "review":
 		return rt.runReview(ctx, rest)
+	case "job":
+		return rt.runJob(ctx, rest)
+	case "ci":
+		return rt.runCI(ctx, rest)
+	case "graph":
+		return rt.runGraph(ctx, rest)
+	case "gc":
+		return rt.runGC(ctx, rest)
+	case "tag":
+		return rt.runTag(ctx, rest)
 	case "daemon":
 		return rt.runDaemon(ctx, rest)
 	case "studio":
@@ -280,14 +293,19 @@ Commands:
   plugins      List discovered external gforge-<name> plugins
   workspace    Manage registered workspaces and checkouts (list|register|show|remove|checkouts|switch-checkout)
   delivery     Manage clickable Studio delivery links (list|create)
-  palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|feedback-get|feedback-set)
-  ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export)
-  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
-  audio        Procedural & sample audio pipeline (list|show|sample|save|audit|export|render)
-  portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit)
-  vfx          2D VFX craft preview QA pipeline (list|show|sample|audit)
-  trailer      Game trailer deliverable QA & contact-sheet pipeline (list|show|sample|audit|contact-sheet)
-  review       Unified cross-domain asset review queue (inbox|list|summary|set|batch|sync|export)
+  palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|delete|rename|duplicate|tag|feedback-get|feedback-set)
+  ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
+  sprite       2D sprite & spritesheet pipeline (list|show|sample|import|adjust|mirror-row|audit|delete|rename|duplicate|tag|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
+  audio        Procedural & sample audio pipeline (list|show|sample|save|audit|export|render|delete|rename|duplicate|tag)
+  portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit|delete|rename|duplicate|tag)
+  vfx          2D VFX craft preview QA pipeline (list|show|sample|audit|delete|rename|duplicate|tag)
+  trailer      Game trailer deliverable QA & contact-sheet pipeline (list|show|sample|audit|contact-sheet|delete|rename|duplicate|tag)
+  review       Unified cross-domain asset review queue (inbox|list|summary|set|batch|annotate|reply|resolve|sync|export)
+  job          Persistent async background jobs (list|get|run|cancel|watch)
+  ci           Unified workspace asset CI runner (json|sarif|junit|github, exit 2 on failure)
+  graph        Cross-domain asset dependency graph and broken/stale/orphan diagnostics
+  gc           Prune unreferenced CAS preview blobs (--dry-run default, --execute to prune)
+  tag          Manage cross-domain asset tags and collections (list|set)
   daemon       Manage local Studio background daemon (start|stop|status|restart|run|logs|install-service|uninstall-service)
   studio       Ensure daemon is running and print/open a clickable Studio URL
   mcp          Run JSON-RPC 2.0 MCP server over stdio or emit client config (install-config)

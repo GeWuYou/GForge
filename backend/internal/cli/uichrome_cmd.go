@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -39,6 +41,14 @@ func (rt *Runtime) runUIChrome(ctx context.Context, args []string) error {
 		return rt.runUIAudit(ctx, rest)
 	case "export":
 		return rt.runUIExport(ctx, rest)
+	case "delete":
+		return rt.runLabDelete(ctx, "uichrome", rest)
+	case "rename":
+		return rt.runLabRename(ctx, "uichrome", rest)
+	case "duplicate":
+		return rt.runLabDuplicate(ctx, "uichrome", rest)
+	case "tag":
+		return rt.runLabTag(ctx, "uichrome", rest)
 	default:
 		return fmt.Errorf("unknown ui subcommand %q", sub)
 	}
@@ -50,7 +60,18 @@ func (rt *Runtime) runUIList(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	items, err := rt.App.ListUIChromes(ctx, defaultWorkspaceArg(*wsFlag))
+	ws := defaultWorkspaceArg(*wsFlag)
+	var items []app.UIChromeSummary
+	var err error
+	if rt.Remote != nil {
+		var resp struct {
+			UIChromes []app.UIChromeSummary `json:"uiChromes"`
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/ui-chrome", url.PathEscape(ws)), nil, &resp)
+		items = resp.UIChromes
+	} else {
+		items, err = rt.App.ListUIChromes(ctx, ws)
+	}
 	if err != nil {
 		return err
 	}
@@ -70,7 +91,13 @@ func (rt *Runtime) runUIShow(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	detail, err := rt.App.GetUIChrome(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.UIChromeDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/ui-chrome/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &detail)
+	} else {
+		detail, err = rt.App.GetUIChrome(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -124,7 +151,13 @@ func (rt *Runtime) runUISave(ctx context.Context, args []string) error {
 	if id == "" {
 		id = spec.ID
 	}
-	detail, err := rt.App.SaveUIChrome(ctx, defaultWorkspaceArg(*wsFlag), id, spec)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.UIChromeDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/workspaces/%s/ui-chrome/%s", url.PathEscape(ws), url.PathEscape(id)), spec, &detail)
+	} else {
+		detail, err = rt.App.SaveUIChrome(ctx, ws, id, spec)
+	}
 	if err != nil {
 		return err
 	}
@@ -154,7 +187,13 @@ func (rt *Runtime) runUIAudit(ctx context.Context, args []string) error {
 		return rt.runStandaloneUIAudit(target, info.IsDir(), *bgRGBFlag, *symTolFlag, *minDeltaFlag, *marginsFlag, *jsonFlag, *noFailFlag)
 	}
 
-	report, err := rt.App.AuditUIChrome(ctx, defaultWorkspaceArg(*wsFlag), target)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var report uichrome.ChromeAuditReport
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/ui-chrome/%s/audit", url.PathEscape(ws), url.PathEscape(target)), nil, &report)
+	} else {
+		report, err = rt.App.AuditUIChrome(ctx, ws, target)
+	}
 	if err != nil {
 		return err
 	}
@@ -245,11 +284,21 @@ func (rt *Runtime) runUIExport(ctx context.Context, args []string) error {
 			targets = append(targets, trimmed)
 		}
 	}
-	res, err := rt.App.ExportUIChrome(ctx, defaultWorkspaceArg(*wsFlag), pos[0], app.ExportUIChromeInput{
-		Targets:        targets,
-		OutDir:         *outDirFlag,
-		CreateDelivery: *deliverFlag,
-	})
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.ExportUIChromeResult
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/ui-chrome/%s/export", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
+			"targets":        targets,
+			"outDir":         *outDirFlag,
+			"createDelivery": *deliverFlag,
+		}, &res)
+	} else {
+		res, err = rt.App.ExportUIChrome(ctx, ws, pos[0], app.ExportUIChromeInput{
+			Targets:        targets,
+			OutDir:         *outDirFlag,
+			CreateDelivery: *deliverFlag,
+		})
+	}
 	if err != nil {
 		return err
 	}

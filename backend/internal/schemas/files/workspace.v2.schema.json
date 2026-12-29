@@ -25,7 +25,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "store": { "type": "string", "minLength": 1 }
+        "store": { "type": "string", "minLength": 1 },
+        "blockApproveOnGateFail": { "type": "boolean" }
       }
     },
     "preview": {

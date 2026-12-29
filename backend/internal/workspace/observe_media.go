@@ -309,7 +309,7 @@ func buildTrailerAsset(
 		return ObservedAsset{}, false
 	}
 	used[rel] = struct{}{}
-	info, err := wfs.Stat(rel)
+	inspected, err := inspectObservedFile(wfs, rel, statInspectOpts{})
 	if err != nil {
 		return ObservedAsset{}, false
 	}
@@ -317,12 +317,6 @@ func buildTrailerAsset(
 	for _, k := range []string{"duration_sec", "durationSec", "size_mb", "video_codec", "audio_codec", "fps", "width", "height"} {
 		if v, ok := m[k]; ok {
 			meta[k] = v
-		}
-	}
-	sha := ""
-	if info.Size() <= 8<<20 {
-		if inspected, rErr := inspectObservedFile(wfs, rel, statInspectOpts{}); rErr == nil {
-			sha = inspected.sha256
 		}
 	}
 	return ObservedAsset{
@@ -333,8 +327,8 @@ func buildTrailerAsset(
 		Name:        variantKey,
 		RelPath:     rel,
 		MIMEType:    inferMIME(rel),
-		ByteSize:    info.Size(),
-		SHA256:      sha,
+		ByteSize:    inspected.size,
+		SHA256:      inspected.sha256,
 		GitStatus:   fileGitStatus(gitMap, rel),
 		Metadata:    meta,
 	}, true

@@ -29,48 +29,49 @@ func coreFacadeTools(ro, rw *toolAnnotations) []toolDefinition {
 	return []toolDefinition{
 		{
 			Name:        "gf_context",
-			Description: "Workspace snapshot, checkouts, stores, counts.",
+			Description: "Workspace snapshot and counts.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":    s("Slug/path"),
-				"reviewStore":  s("Review URI"),
-				"previewStore": s("Preview URI"),
+				"workspace":    s("WS"),
+				"reviewStore":  s("RevURI"),
+				"previewStore": s("PrevURI"),
 			}, []string{"workspace"}),
 			OutputSchema: objOut,
 			Annotations:  ro,
 		},
 		{
 			Name:        "gf_inbox",
-			Description: "Query reviews, summary, observed, or staged.",
+			Description: "Query reviews, summary, observed, staged.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":   s("Slug/path"),
+				"workspace":   s("WS"),
 				"mode":        s("reviews|summary|observed|staged"),
 				"domain":      s("Domain"),
-				"status":      s("pending|revise|approved|dropped"),
+				"status":      s("Status"),
 				"q":           s("Search"),
 				"kind":        s("Kind"),
-				"preset":      s("all|changed|unreviewed|revise|failed|staged"),
-				"sort":        s("name|status|gate|updated|kind|domain"),
+				"preset":      s("Preset"),
+				"sort":        s("Sort"),
 				"order":       s("asc|desc"),
-				"refresh":     boolProp("Refresh"),
-				"changedOnly": boolProp("Changed"),
-				"failedOnly":  boolProp("Failed"),
+				"refresh":     boolProp("Fresh"),
+				"changedOnly": boolProp("Git"),
+				"failedOnly":  boolProp("Fail"),
+				"page":        intProp("Page"),
 				"limit":       intProp("Limit"),
-				"reviewStore": s("Review URI"),
+				"reviewStore": s("RevURI"),
 			}, []string{"workspace"}),
 			OutputSchema: objOut,
 			Annotations:  ro,
 		},
 		{
 			Name:        "gf_feedback",
-			Description: "Save single or batch review verdicts.",
+			Description: "Save single or batch verdicts.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":     s("Slug/path"),
+				"workspace":     s("WS"),
 				"domain":        s("Domain"),
 				"id":            s("ID"),
-				"status":        s("pending|approved|revise|dropped"),
+				"status":        s("Status"),
 				"notes":         s("Notes"),
 				"contentSha256": s("SHA"),
-				"reviewStore":   s("Review URI"),
+				"reviewStore":   s("RevURI"),
 				"items":         map[string]any{"type": "array", "items": objOut},
 			}, []string{"workspace"}),
 			OutputSchema: objOut,
@@ -78,42 +79,43 @@ func coreFacadeTools(ro, rw *toolAnnotations) []toolDefinition {
 		},
 		{
 			Name:        "gf_audit",
-			Description: "Run quantitative gates for a domain asset.",
+			Description: "Run asset gates or workspace CI.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":     s("Slug/path"),
-				"domain":        s("palette|uichrome|sprite|audio|portrait|vfx|trailer"),
+				"workspace":     s("WS"),
+				"scope":         s("asset|workspace"),
+				"domain":        s("Domain"),
 				"id":            s("ID"),
 				"checkDarkHalo": boolProp("S5"),
 				"walkRow":       intProp("Row"),
-			}, []string{"workspace", "domain", "id"}),
+			}, []string{"workspace"}),
 			OutputSchema: objOut,
 			Annotations:  ro,
 		},
 		{
 			Name:        "gf_deliver",
-			Description: "Stage files or create Studio delivery link.",
+			Description: "Stage files or create delivery link.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":    s("Slug/path"),
+				"workspace":    s("WS"),
 				"action":       s("deliver|stage"),
 				"domain":       s("Domain"),
-				"targetId":     s("Target"),
+				"targetId":     s("ID"),
 				"title":        s("Title"),
 				"summary":      s("Summary"),
 				"files":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 				"mode":         s("copy|ref"),
 				"origin":       s("Origin"),
-				"previewStore": s("Preview URI"),
+				"previewStore": s("PrevURI"),
 			}, []string{"workspace"}),
 			OutputSchema: objOut,
 			Annotations:  rw,
 		},
 		{
 			Name:        "gf_schema",
-			Description: "Inspect CLI, stores, schemas, or doctor.",
+			Description: "Inspect CLI, stores, schemas, doctor.",
 			InputSchema: objSchema(map[string]any{
 				"topic":     s("cli|stores|schemas|doctor"),
-				"name":      s("Schema"),
-				"workspace": s("Workspace"),
+				"name":      s("Name"),
+				"workspace": s("WS"),
 			}, nil),
 			OutputSchema: objOut,
 			Annotations:  ro,
@@ -154,6 +156,7 @@ func (s *Server) toolFacadeInbox(ctx context.Context, rawArgs json.RawMessage) t
 		Refresh     bool   `json:"refresh"`
 		ChangedOnly bool   `json:"changedOnly"`
 		FailedOnly  bool   `json:"failedOnly"`
+		Page        int    `json:"page"`
 		Limit       int    `json:"limit"`
 		ReviewStore string `json:"reviewStore"`
 	}
@@ -163,6 +166,10 @@ func (s *Server) toolFacadeInbox(ctx context.Context, rawArgs json.RawMessage) t
 	mode := strings.ToLower(strings.TrimSpace(a.Mode))
 	if mode == "" {
 		mode = "reviews"
+	}
+	page := a.Page
+	if page <= 0 {
+		page = 1
 	}
 	pageSize := a.Limit
 	if pageSize <= 0 {
@@ -177,7 +184,7 @@ func (s *Server) toolFacadeInbox(ctx context.Context, rawArgs json.RawMessage) t
 		Preset:   a.Preset,
 		Sort:     a.Sort,
 		Order:    a.Order,
-		Page:     1,
+		Page:     page,
 		PageSize: pageSize,
 		Refresh:  a.Refresh,
 	}
@@ -239,6 +246,7 @@ func (s *Server) toolFacadeFeedback(ctx context.Context, rawArgs json.RawMessage
 func (s *Server) toolFacadeAudit(ctx context.Context, rawArgs json.RawMessage) toolCallResult {
 	var a struct {
 		Workspace     string `json:"workspace"`
+		Scope         string `json:"scope"`
 		Domain        string `json:"domain"`
 		ID            string `json:"id"`
 		CheckDarkHalo bool   `json:"checkDarkHalo"`
@@ -247,7 +255,16 @@ func (s *Server) toolFacadeAudit(ctx context.Context, rawArgs json.RawMessage) t
 	if err := unmarshalOptional(rawArgs, &a); err != nil {
 		return errResult(err)
 	}
-	switch strings.ToLower(strings.TrimSpace(a.Domain)) {
+	scope := strings.ToLower(strings.TrimSpace(a.Scope))
+	dom := strings.ToLower(strings.TrimSpace(a.Domain))
+	if scope == "workspace" || dom == "workspace" {
+		var domains []string
+		if dom != "" && dom != "workspace" {
+			domains = []string{dom}
+		}
+		return resultOrErr(s.app.RunWorkspaceCI(ctx, a.Workspace, app.CIOptions{Domains: domains}))
+	}
+	switch dom {
 	case "palette":
 		return resultOrErr(s.app.AuditPalette(ctx, a.Workspace, a.ID))
 	case "uichrome":
@@ -266,7 +283,7 @@ func (s *Server) toolFacadeAudit(ctx context.Context, rawArgs json.RawMessage) t
 	case "trailer":
 		return resultOrErr(s.app.AuditTrailerManifest(ctx, a.Workspace, a.ID, app.AuditTrailerInput{}))
 	default:
-		return errResult(fmt.Errorf("unsupported gf_audit domain %q (expected: palette|uichrome|sprite|audio|portrait|vfx|trailer)", a.Domain))
+		return errResult(fmt.Errorf("unsupported gf_audit domain %q (expected: palette|uichrome|sprite|audio|portrait|vfx|trailer or scope=workspace)", a.Domain))
 	}
 }
 
@@ -322,7 +339,12 @@ func (s *Server) toolFacadeSchema(ctx context.Context, rawArgs json.RawMessage) 
 			"commands": []string{
 				"gforge context [--workspace <slug|path>] --json",
 				"gforge observe [--domain <d>] --json",
-				"gforge review inbox|summary|set|batch|sync|export --json",
+				"gforge review inbox|summary|set|batch|annotate|reply|resolve|sync|export --json",
+				"gforge job list|get|run|cancel|watch --json",
+				"gforge ci [--workspace <slug|path>] [--format json|sarif|junit|github]",
+				"gforge graph [--workspace <slug|path>] [--format json|dot]",
+				"gforge gc [--workspace <slug|path>] [--dry-run|--execute] --json",
+				"gforge tag list|set --json",
 				"gforge stage <files...> [--domain <d>] [--preview-store <uri>] [--mode copy|ref] --json",
 				"gforge staged list --json",
 				"gforge palette|ui|sprite|audio|portrait|vfx|trailer <action> --json",
@@ -330,7 +352,7 @@ func (s *Server) toolFacadeSchema(ctx context.Context, rawArgs json.RawMessage) 
 				"gforge mcp [--profile <csv>] [--all-tools]",
 			},
 			"globalFlags": []string{"--json", "--server <url>", "--token <tok>", "--review-store <uri>", "--preview-store <uri>"},
-			"profiles":    []string{"core", "system", "palette", "uichrome", "sprite", "audio", "portrait", "mediaqa", "review"},
+			"profiles":    []string{"core", "system", "palette", "uichrome", "sprite", "audio", "portrait", "mediaqa", "review", "jobs"},
 		})
 	case "stores":
 		return okResult(map[string]any{

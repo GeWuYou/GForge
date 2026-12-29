@@ -1,17 +1,19 @@
 // Copyright (c) 2026 GeWuYou
 // SPDX-License-Identifier: Apache-2.0
 
-//go:build !linux
+//go:build !linux && !darwin && !windows
 
 package daemon
 
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 )
 
-// ErrUnsupportedServicePlatform indicates systemd user services are Linux-only.
-var ErrUnsupportedServicePlatform = errors.New("systemd user service installation is only supported on Linux")
+// ErrUnsupportedServicePlatform indicates OS user service installation is unsupported on this host.
+var ErrUnsupportedServicePlatform = errors.New("user service installation is only supported on Linux, macOS, and Windows")
 
 // UserServiceUnitPath returns ErrUnsupportedServicePlatform on non-Linux hosts.
 func UserServiceUnitPath() (string, error) {
@@ -42,7 +44,16 @@ func EnableAndStartUserService(_ context.Context, _ string, _ Paths, _ int) (str
 	return "", ErrUnsupportedServicePlatform
 }
 
-// DisableAndStopUserService returns ErrUnsupportedServicePlatform on non-Linux hosts.
+// DisableAndStopUserService returns ErrUnsupportedServicePlatform on unsupported hosts.
 func DisableAndStopUserService(_ context.Context) (string, error) {
 	return "", ErrUnsupportedServicePlatform
+}
+
+// ReadServiceLogs reads the daemon log file on unsupported service platforms.
+func ReadServiceLogs(_ context.Context, paths Paths, _ int) ([]byte, string, error) {
+	raw, err := os.ReadFile(paths.LogFile)
+	if err != nil {
+		return nil, paths.LogFile, fmt.Errorf("read daemon log %s: %w", paths.LogFile, err)
+	}
+	return raw, paths.LogFile, nil
 }

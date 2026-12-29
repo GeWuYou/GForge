@@ -50,11 +50,15 @@ func (a *App) ListPortraits(ctx context.Context, slugOrPath string) ([]PortraitS
 	base := a.StudioBaseURL(ctx)
 	out := make([]PortraitSummary, 0, len(files))
 	for _, f := range files {
-		passed, failCount := false, 1
-		if rep, aErr := portrait.AuditRig(f.Spec, portrait.DefaultPhases, portrait.DefaultGrid); aErr == nil {
-			passed = rep.Passed
-			_, failCount = countPortraitAuditStats(rep)
-		}
+		sha := jsonSHA256(f.Spec)
+		passed, failCount := a.cachedAuditOutcome(ctx, ws.Slug, DomainPortrait, f.ID, sha, func() (bool, int, int) {
+			rep, aErr := portrait.AuditRig(f.Spec, portrait.DefaultPhases, portrait.DefaultGrid)
+			if aErr != nil {
+				return false, 0, 1
+			}
+			pc, fc := countPortraitAuditStats(rep)
+			return rep.Passed, pc, fc
+		})
 		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainPortrait, f.ID)
 		out = append(out, PortraitSummary{
 			ID:             f.ID,

@@ -36,7 +36,12 @@ flowchart LR
 - **Palette -> UI Chrome**: `ChromeSpec.paletteRef` (`paletteId` + `biomeId`) resolves a biome's `uiSurface` anchor directly into a balanced 7-stop Hue-Shifted Ramp for deterministic 4× 9-slice baking.
 - **Palette -> Sprite / VFX**: Workspace palettes provide consistent material ramps, backdrop anchors, and LUT references alongside sprite sheets and VFX specimen previews.
 - **VFX -> Audio**: Audio acoustic QA optionally verifies transient peak alignment against declared VFX beat markers (`<= 25 ms`).
-- **Unified Review & Delivery Layer**: Every lab emits clickable Studio delivery deep-links (`/w/<slug>/<lab>/<id>`) and shares the workspace **Review Inbox** (`/w/<slug>/reviews`) and **Doctor** (`/doctor`).
+- **Unified Review & Delivery Layer**: Every lab emits clickable Studio delivery deep-links (`/w/<slug>/<lab>/<id>`), supports threaded spatial/timecode annotations (`review-thread.v1.schema.json`) with optional `blockApproveOnGateFail` policy gates, and shares the workspace **Review Inbox** (`/w/<slug>/reviews`) and **Doctor** (`/doctor`).
+- **Async Job Runner, Asset Graph, CAS GC & Unified CI**:
+  - `internal/jobs`: persistent SQLite-backed worker pool (`audio_render`, `ui_bake`, `trailer_probe`, `trailer_contact_sheet`, `plugin_exec`) with per-job timeouts, cancellation (`DELETE /api/v1/jobs/{id}`), and live `TopicJob` SSE streaming.
+  - `internal/graph`: cross-domain dependency graph indexing `palette -> uichrome`, `aseprite -> sprite`, `sample -> audio_cue`, `vfx -> audio_beat`, `spec -> export -> SOURCE.md`, and `manifest -> media` with broken-ref, stale-export, and orphan detection, paired with `gforge gc` CAS blob pruning.
+  - `gforge ci`: single-command workspace asset gate runner emitting JSON, SARIF 2.1, JUnit XML, or GitHub Actions annotations with deterministic exit code `2` on gate failure.
+  - `internal/realtime`: `HybridWatcher` v2 parsing `gforge.toml` `[[sources]]`, caching `watchSpec`, watching recursive subdirectories with `ENOSPC` polling fallback, adaptive DrvFS/9p polling, and debounced per-slug scoped SSE invalidations.
 
 ## Pure-Go `internal/domain/` vs `internal/adapters/` Boundary
 
@@ -57,5 +62,5 @@ GForge enforces a strict hexagonal boundary inside `backend/internal/`:
 - **Single In-Process Service Core**: HTTP handlers (`internal/handler`), CLI commands (`internal/cli`), and MCP tools (`internal/mcpserver`, over both `gforge mcp` stdio and `POST /mcp` Streamable HTTP) all invoke `internal/app` directly in-process with identical validation, domain gates, and error semantics.
 - **Automated Parity Gate**: `checks/backend/check_ai_native_parity.py` verifies against `checks/backend/ai-native-parity.json` that every non-exempt OpenAPI operation has a registered CLI command and MCP tool (`gf_*`).
 - **External Plugin Extension**: Heavy ML or third-party workflows extend both CLI and MCP dynamically via the [External Plugin Protocol](plugin-protocol.md) without adding CGO or runtime bloat to the static binary.
-- **Local Loopback Security**: The managed Studio daemon ([Self-Update & Daemon](self-update.md)) binds strictly to `127.0.0.1` with `Host` anti-DNS-rebinding checks, same-origin mutation validation, and symlink-aware workspace root confinement.
+- **Local Loopback & Remote Bearer Security**: The managed Studio daemon ([Self-Update & Daemon](self-update.md)) defaults to strict `127.0.0.1` loopback security (`Host` anti-DNS-rebinding + same-origin checks) and supports fail-closed remote `--security-mode bearer` (`--bearer-token`, `--allowed-origins`), cross-platform OS user services (`systemd`, macOS `launchd`, Windows Scheduled Task), and unified `--server --token` CLI transport.
 - **Color Science Details**: See [Palette Pipeline & Color Science](palette-pipeline.md) for OKLCH/OKLab math and `PAL001–PAL004` derivations.

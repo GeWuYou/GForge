@@ -11,6 +11,7 @@ import (
 	"github.com/GeWuYou/GForge/internal/api/generated"
 	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/domain"
+	"github.com/GeWuYou/GForge/internal/store/reviewstore"
 )
 
 // ListWorkspaceReviews handles GET /api/v1/workspaces/{slug}/reviews.
@@ -121,6 +122,10 @@ func mapReviewItem(it app.ReviewItem) generated.ReviewItem {
 		sub := it.SubTarget
 		item.SubTarget = &sub
 	}
+	if len(it.Annotations) > 0 {
+		anns := mapReviewAnnotations(it.Annotations)
+		item.Annotations = &anns
+	}
 	return item
 }
 
@@ -164,6 +169,7 @@ func (s *Server) BatchSaveAssetFeedback(ctx context.Context, req generated.Batch
 			ContentSHA256: derefString(raw.ContentSha256),
 			Origin:        derefString(raw.Origin),
 			SubTarget:     sub,
+			Force:         derefBool(raw.Force),
 		})
 	}
 	saved, err := s.app.BatchSaveAssetFeedback(requestContext(ctx), req.Slug, items, reviewStore)
@@ -205,15 +211,20 @@ func (s *Server) SaveAssetFeedback(ctx context.Context, req generated.SaveAssetF
 		derefString(req.Body.Notes),
 		derefString(req.Body.DetailJSON),
 		app.SaveFeedbackOptions{
-			ContentSHA256:  derefString(req.Body.ContentSha256),
-			Origin:         derefString(req.Body.Origin),
-			SubTarget:      sub,
-			ReviewStoreURI: reviewStore,
+			ContentSHA256:          derefString(req.Body.ContentSha256),
+			Origin:                 derefString(req.Body.Origin),
+			SubTarget:              sub,
+			ReviewStoreURI:         reviewStore,
+			ForceApprove:           derefBool(req.Body.Force),
+			BlockApproveOnGateFail: req.Body.BlockApproveOnGateFail,
 		},
 	)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.SaveAssetFeedback404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if errors.Is(err, domain.ErrConflict) {
+			return generated.SaveAssetFeedback409JSONResponse{ConflictJSONResponse: conflictResp(err)}, nil
 		}
 		if isBadRequest(err) {
 			return generated.SaveAssetFeedback400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
@@ -221,6 +232,169 @@ func (s *Server) SaveAssetFeedback(ctx context.Context, req generated.SaveAssetF
 		return nil, err
 	}
 	return generated.SaveAssetFeedback200JSONResponse(mapAssetFeedback(saved)), nil
+}
+
+// AddReviewAnnotation handles POST /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations.
+func (s *Server) AddReviewAnnotation(ctx context.Context, req generated.AddReviewAnnotationRequestObject) (generated.AddReviewAnnotationResponseObject, error) {
+	if req.Body == nil {
+		return generated.AddReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("annotation body is required", nil))}, nil
+	}
+	reviewStore := derefString(req.Body.ReviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return generated.AddReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+	}
+	var coords *reviewstore.AnnotationCoords
+	if req.Body.Coords != nil {
+		c := reviewstore.AnnotationCoords{
+			X: float64(req.Body.Coords.X),
+			Y: float64(req.Body.Coords.Y),
+		}
+		if req.Body.Coords.W != nil {
+			w := float64(*req.Body.Coords.W)
+			c.W = &w
+		}
+		if req.Body.Coords.H != nil {
+			h := float64(*req.Body.Coords.H)
+			c.H = &h
+		}
+		coords = &c
+	}
+	var rangeMs []float64
+	if req.Body.RangeMs != nil {
+		rangeMs = make([]float64, len(*req.Body.RangeMs))
+		for i, v := range *req.Body.RangeMs {
+			rangeMs[i] = float64(v)
+		}
+	}
+	ann, err := s.app.AddReviewAnnotation(requestContext(ctx), req.Slug, string(req.Domain), req.ID, app.AddAnnotationInput{
+		Author:         derefString(req.Body.Author),
+		Kind:           string(req.Body.Kind),
+		Coords:         coords,
+		RangeMs:        rangeMs,
+		Frame:          req.Body.Frame,
+		Biome:          derefString(req.Body.Biome),
+		Body:           req.Body.Body,
+		ReviewStoreURI: reviewStore,
+	})
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return generated.AddReviewAnnotation404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if isBadRequest(err) {
+			return generated.AddReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		}
+		return nil, err
+	}
+	return generated.AddReviewAnnotation200JSONResponse(mapReviewAnnotation(ann)), nil
+}
+
+// ResolveReviewAnnotation handles PATCH /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}.
+func (s *Server) ResolveReviewAnnotation(ctx context.Context, req generated.ResolveReviewAnnotationRequestObject) (generated.ResolveReviewAnnotationResponseObject, error) {
+	if req.Body == nil {
+		return generated.ResolveReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("request body is required", nil))}, nil
+	}
+	reviewStore := derefString(req.Body.ReviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return generated.ResolveReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+	}
+	ann, err := s.app.ResolveReviewAnnotation(requestContext(ctx), req.Slug, string(req.Domain), req.ID, req.AnnotationID, req.Body.Resolved, reviewStore)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return generated.ResolveReviewAnnotation404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if isBadRequest(err) {
+			return generated.ResolveReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		}
+		return nil, err
+	}
+	return generated.ResolveReviewAnnotation200JSONResponse(mapReviewAnnotation(ann)), nil
+}
+
+// ReplyReviewAnnotation handles POST /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}/replies.
+func (s *Server) ReplyReviewAnnotation(ctx context.Context, req generated.ReplyReviewAnnotationRequestObject) (generated.ReplyReviewAnnotationResponseObject, error) {
+	if req.Body == nil {
+		return generated.ReplyReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("reply body is required", nil))}, nil
+	}
+	reviewStore := derefString(req.Body.ReviewStore)
+	if err := validateHTTPStoreURI(reviewStore); err != nil {
+		return generated.ReplyReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+	}
+	reply, err := s.app.ReplyReviewAnnotation(requestContext(ctx), req.Slug, string(req.Domain), req.ID, req.AnnotationID, app.ReplyAnnotationInput{
+		Author:         derefString(req.Body.Author),
+		Body:           req.Body.Body,
+		ReviewStoreURI: reviewStore,
+	})
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return generated.ReplyReviewAnnotation404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
+		}
+		if isBadRequest(err) {
+			return generated.ReplyReviewAnnotation400JSONResponse{BadRequestJSONResponse: badReq(err)}, nil
+		}
+		return nil, err
+	}
+	return generated.ReplyReviewAnnotation200JSONResponse(generated.ReviewReply{
+		ID:        reply.ID,
+		Author:    reply.Author,
+		Body:      reply.Body,
+		CreatedAt: reply.CreatedAt,
+	}), nil
+}
+
+func mapReviewAnnotations(src []reviewstore.ReviewAnnotation) []generated.ReviewAnnotation {
+	out := make([]generated.ReviewAnnotation, 0, len(src))
+	for _, ann := range src {
+		out = append(out, mapReviewAnnotation(ann))
+	}
+	return out
+}
+
+func mapReviewAnnotation(ann reviewstore.ReviewAnnotation) generated.ReviewAnnotation {
+	out := generated.ReviewAnnotation{
+		ID:        ann.ID,
+		Author:    ann.Author,
+		Kind:      generated.ReviewAnnotationKind(ann.Kind),
+		Frame:     ann.Frame,
+		Biome:     ptrString(ann.Biome),
+		Body:      ann.Body,
+		Resolved:  ann.Resolved,
+		CreatedAt: ann.CreatedAt,
+	}
+	if ann.Coords != nil {
+		c := &generated.AnnotationCoords{
+			X: float32(ann.Coords.X),
+			Y: float32(ann.Coords.Y),
+		}
+		if ann.Coords.W != nil {
+			w := float32(*ann.Coords.W)
+			c.W = &w
+		}
+		if ann.Coords.H != nil {
+			h := float32(*ann.Coords.H)
+			c.H = &h
+		}
+		out.Coords = c
+	}
+	if len(ann.RangeMs) > 0 {
+		rm := make([]float32, len(ann.RangeMs))
+		for i, v := range ann.RangeMs {
+			rm[i] = float32(v)
+		}
+		out.RangeMs = &rm
+	}
+	if len(ann.Replies) > 0 {
+		reps := make([]generated.ReviewReply, 0, len(ann.Replies))
+		for _, r := range ann.Replies {
+			reps = append(reps, generated.ReviewReply{
+				ID:        r.ID,
+				Author:    r.Author,
+				Body:      r.Body,
+				CreatedAt: r.CreatedAt,
+			})
+		}
+		out.Replies = &reps
+	}
+	return out
 }
 
 func mapAssetFeedback(fb app.AssetFeedback) generated.AssetFeedback {
@@ -242,6 +416,10 @@ func mapAssetFeedback(fb app.AssetFeedback) generated.AssetFeedback {
 	if len(fb.SubTarget) > 0 {
 		sub := fb.SubTarget
 		out.SubTarget = &sub
+	}
+	if len(fb.Annotations) > 0 {
+		anns := mapReviewAnnotations(fb.Annotations)
+		out.Annotations = &anns
 	}
 	return out
 }

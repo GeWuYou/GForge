@@ -28,7 +28,7 @@ func (rt *Runtime) runMCP(ctx context.Context, args []string) error {
 	}
 
 	fs, _ := newFlagSet("mcp", rt.JSONOut)
-	profileFlag := fs.String("profile", "", "optional comma-separated MCP tool profiles (core,system,palette,uichrome,sprite,audio,portrait,mediaqa,review)")
+	profileFlag := fs.String("profile", "", "optional comma-separated MCP tool profiles (core,system,palette,uichrome,sprite,audio,portrait,mediaqa,review,jobs)")
 	allToolsFlag := fs.Bool("all-tools", false, "expose the full legacy tool catalog instead of the 6-tool Core Facade")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err

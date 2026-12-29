@@ -4,6 +4,7 @@
 package app
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,8 +16,54 @@ import (
 
 	"github.com/GeWuYou/GForge/internal/domain/audio"
 	"github.com/GeWuYou/GForge/internal/domain/uichrome"
+	"github.com/GeWuYou/GForge/internal/store"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
+
+func (a *App) cachedAuditOutcomeWithSummary(
+	ctx context.Context,
+	projectID, domainName, relAssetID, contentSHA string,
+	compute func() (passed bool, passCount int, failCount int, summary map[string]any),
+) (bool, int, map[string]any) {
+	if passed, failCount, summary, ok := a.lookupCachedAuditSummary(ctx, projectID, domainName, relAssetID, contentSHA); ok {
+		return passed, failCount, summary
+	}
+	passed, passCount, failCount, summary := compute()
+	summaryJSON := "{}"
+	if len(summary) > 0 {
+		if raw, err := json.Marshal(summary); err == nil {
+			summaryJSON = string(raw)
+		}
+	}
+	if a.store != nil && contentSHA != "" {
+		_ = a.store.PutAuditCache(ctx, store.AuditCacheRecord{
+			ProjectID:     projectID,
+			Domain:        domainName,
+			RelAssetID:    relAssetID,
+			ContentSHA256: contentSHA,
+			Passed:        passed,
+			PassCount:     passCount,
+			FailCount:     failCount,
+			SummaryJSON:   summaryJSON,
+		})
+	}
+	return passed, failCount, summary
+}
+
+func (a *App) lookupCachedAuditSummary(ctx context.Context, projectID, domainName, relAssetID, contentSHA string) (bool, int, map[string]any, bool) {
+	if a.store == nil || contentSHA == "" {
+		return false, 0, nil, false
+	}
+	hit, ok, err := a.store.GetAuditCache(ctx, projectID, domainName, relAssetID, contentSHA)
+	if err != nil || !ok || strings.TrimSpace(hit.SummaryJSON) == "" || hit.SummaryJSON == "{}" {
+		return false, 0, nil, false
+	}
+	var summary map[string]any
+	if json.Unmarshal([]byte(hit.SummaryJSON), &summary) != nil || summary == nil {
+		return false, 0, nil, false
+	}
+	return hit.Passed, hit.FailCount, summary, true
+}
 
 func uiChromeCompositeSHA(wsPath string, spec uichrome.ChromeSpec) string {
 	ramp := resolveChromeRamp(wsPath, spec)

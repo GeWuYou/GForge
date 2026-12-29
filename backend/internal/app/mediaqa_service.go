@@ -114,13 +114,24 @@ func (a *App) ListMediaQA(ctx context.Context, slugOrPath string) (MediaQAList, 
 
 	vfxOut := make([]VfxManifestSummary, 0, len(vfxFiles))
 	for _, f := range vfxFiles {
-		passed, failCount, advCount := false, 1, 0
-		if manifest, imgs, _, lErr := workspace.LoadVfxManifest(ws.Path, f.ID); lErr == nil {
-			if rep, aErr := mediaqa.AuditVfxManifest(manifest, imgs); aErr == nil {
-				passed = rep.Passed
-				failCount = rep.FailCount
-				advCount = rep.AdvisoryCount
+		sha := vfxCompositeSHA(ws.Path, f)
+		passed, failCount, summary := a.cachedAuditOutcomeWithSummary(ctx, ws.Slug, DomainMediaQA, f.ID, sha, func() (bool, int, int, map[string]any) {
+			manifest, imgs, _, lErr := workspace.LoadVfxManifest(ws.Path, f.ID)
+			if lErr != nil {
+				return false, 0, 1, map[string]any{"advisoryCount": 0}
 			}
+			rep, aErr := mediaqa.AuditVfxManifest(manifest, imgs)
+			if aErr != nil {
+				return false, 0, 1, map[string]any{"advisoryCount": 0}
+			}
+			return rep.Passed, rep.PassCount, rep.FailCount, map[string]any{"advisoryCount": rep.AdvisoryCount}
+		})
+		advCount := 0
+		switch v := summary["advisoryCount"].(type) {
+		case float64:
+			advCount = int(v)
+		case int:
+			advCount = v
 		}
 		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainMediaQA, f.ID)
 		vfxOut = append(vfxOut, VfxManifestSummary{

@@ -148,8 +148,25 @@ func TestMCPProfilesAndAllToolsCatalog(t *testing.T) {
 	if err := json.Unmarshal(rawAll, &allResp); err != nil {
 		t.Fatalf("decode all tools/list: %v", err)
 	}
-	if len(allResp.Result.Tools) != 60 {
-		t.Fatalf("expected 60 deduplicated tools in --all-tools mode, got %d", len(allResp.Result.Tools))
+	if len(allResp.Result.Tools) != 63 {
+		t.Fatalf("expected 63 deduplicated tools in --all-tools mode, got %d", len(allResp.Result.Tools))
+	}
+
+	// Verify --profile jobs exposes gf_jobs / gf_job_status / gf_job_cancel and gf_audit(scope="workspace") works.
+	wsDir := t.TempDir()
+	if _, err := application.RegisterWorkspace(ctx, app.RegisterWorkspaceInput{
+		Path: wsDir, Slug: "mcp-p1", Name: "MCP P1", Engine: "godot4", InitIfMissing: true,
+	}); err != nil {
+		t.Fatalf("register workspace: %v", err)
+	}
+	jobsSrv := mcpserver.NewWithOptions(application, mcpserver.Options{Profiles: []string{"jobs"}})
+	rawJobsList, _, _, _, _ := jobsSrv.HandleMessage(ctx, []byte(`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`))
+	if !strings.Contains(string(rawJobsList), `"gf_jobs"`) || !strings.Contains(string(rawJobsList), `"gf_job_status"`) || !strings.Contains(string(rawJobsList), `"gf_job_cancel"`) {
+		t.Fatalf("expected jobs profile tools, got: %s", string(rawJobsList))
+	}
+	rawCI, _, _, _, _ := jobsSrv.HandleMessage(ctx, []byte(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"gf_audit","arguments":{"workspace":"mcp-p1","scope":"workspace"}}}`))
+	if !strings.Contains(string(rawCI), `"workspaceSlug":"mcp-p1"`) {
+		t.Fatalf("expected gf_audit(scope=workspace) CI report, got: %s", string(rawCI))
 	}
 }
 

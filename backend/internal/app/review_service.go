@@ -29,41 +29,43 @@ const (
 
 // AssetFeedback represents unified human review feedback for any asset domain.
 type AssetFeedback struct {
-	Domain        string         `json:"domain"`
-	TargetID      string         `json:"targetId"`
-	Status        string         `json:"status"`
-	Notes         string         `json:"notes,omitempty"`
-	DetailJSON    string         `json:"detailJson,omitempty"`
-	ContentSHA256 string         `json:"contentSha256,omitempty"`
-	Origin        string         `json:"origin,omitempty"`
-	SubTarget     map[string]any `json:"subTarget,omitempty"`
-	StoreURI      string         `json:"storeUri,omitempty"`
-	UpdatedAt     string         `json:"updatedAt"`
+	Domain        string                         `json:"domain"`
+	TargetID      string                         `json:"targetId"`
+	Status        string                         `json:"status"`
+	Notes         string                         `json:"notes,omitempty"`
+	DetailJSON    string                         `json:"detailJson,omitempty"`
+	ContentSHA256 string                         `json:"contentSha256,omitempty"`
+	Origin        string                         `json:"origin,omitempty"`
+	SubTarget     map[string]any                 `json:"subTarget,omitempty"`
+	Annotations   []reviewstore.ReviewAnnotation `json:"annotations,omitempty"`
+	StoreURI      string                         `json:"storeUri,omitempty"`
+	UpdatedAt     string                         `json:"updatedAt"`
 }
 
 // ReviewItem aggregates status, audit outcome, preview URL, git diff status, and deep-link for any asset.
 type ReviewItem struct {
-	Domain         string         `json:"domain"`
-	TargetID       string         `json:"targetId"`
-	Name           string         `json:"name"`
-	RelPath        string         `json:"relPath,omitempty"`
-	Kind           string         `json:"kind,omitempty"`
-	Status         string         `json:"status"`
-	Notes          string         `json:"notes,omitempty"`
-	AuditPassed    bool           `json:"auditPassed"`
-	FailCount      int            `json:"failCount"`
-	ContentSHA256  string         `json:"contentSha256,omitempty"`
-	Stale          bool           `json:"stale,omitempty"`
-	GitStatus      string         `json:"gitStatus,omitempty"`
-	Origin         string         `json:"origin,omitempty"`
-	PreviewURL     string         `json:"previewUrl,omitempty"`
-	HeadPreviewURL string         `json:"headPreviewUrl,omitempty"`
-	MIMEType       string         `json:"mimeType,omitempty"`
-	SubTarget      map[string]any `json:"subTarget,omitempty"`
-	StoreURI       string         `json:"storeUri,omitempty"`
-	StudioPath     string         `json:"studioPath,omitempty"`
-	StudioURL      string         `json:"studioUrl"`
-	UpdatedAt      string         `json:"updatedAt"`
+	Domain         string                         `json:"domain"`
+	TargetID       string                         `json:"targetId"`
+	Name           string                         `json:"name"`
+	RelPath        string                         `json:"relPath,omitempty"`
+	Kind           string                         `json:"kind,omitempty"`
+	Status         string                         `json:"status"`
+	Notes          string                         `json:"notes,omitempty"`
+	AuditPassed    bool                           `json:"auditPassed"`
+	FailCount      int                            `json:"failCount"`
+	ContentSHA256  string                         `json:"contentSha256,omitempty"`
+	Stale          bool                           `json:"stale,omitempty"`
+	GitStatus      string                         `json:"gitStatus,omitempty"`
+	Origin         string                         `json:"origin,omitempty"`
+	PreviewURL     string                         `json:"previewUrl,omitempty"`
+	HeadPreviewURL string                         `json:"headPreviewUrl,omitempty"`
+	MIMEType       string                         `json:"mimeType,omitempty"`
+	SubTarget      map[string]any                 `json:"subTarget,omitempty"`
+	Annotations    []reviewstore.ReviewAnnotation `json:"annotations,omitempty"`
+	StoreURI       string                         `json:"storeUri,omitempty"`
+	StudioPath     string                         `json:"studioPath,omitempty"`
+	StudioURL      string                         `json:"studioUrl"`
+	UpdatedAt      string                         `json:"updatedAt"`
 }
 
 // ReviewSummary provides fast aggregate review counts for sidebar badges and AI context snapshots.
@@ -89,12 +91,14 @@ type ReviewListOptions struct {
 	ListQueryOptions
 }
 
-// SaveFeedbackOptions configures optional structured anchors and pluggable review store target.
+// SaveFeedbackOptions configures optional structured anchors, policy override, and pluggable review store target.
 type SaveFeedbackOptions struct {
-	ContentSHA256  string
-	Origin         string
-	SubTarget      map[string]any
-	ReviewStoreURI string
+	ContentSHA256          string
+	Origin                 string
+	SubTarget              map[string]any
+	ReviewStoreURI         string
+	ForceApprove           bool
+	BlockApproveOnGateFail *bool
 }
 
 // BatchFeedbackItem describes one verdict inside a batch update request.
@@ -107,6 +111,7 @@ type BatchFeedbackItem struct {
 	ContentSHA256 string         `json:"contentSha256,omitempty"`
 	Origin        string         `json:"origin,omitempty"`
 	SubTarget     map[string]any `json:"subTarget,omitempty"`
+	Force         bool           `json:"force,omitempty"`
 }
 
 // ListWorkspaceReviews aggregates managed, observed, and staged assets into a fast cached review queue.
@@ -250,6 +255,15 @@ func (a *App) collectAllWorkspaceReviewItems(ctx context.Context, ws store.Works
 	obsItems, obsWarnings := a.collectObservedAndStagedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap, forceRefresh)
 	appendUnique(obsItems)
 	warnings = append(warnings, obsWarnings...)
+	annByTarget := a.loadAnnotationsByTarget(ctx, ws.Slug, domFilter)
+	for i := range items {
+		k := items[i].Domain + "\x00" + items[i].TargetID
+		if anns := annByTarget[k]; len(anns) > 0 {
+			items[i].Annotations = anns
+		} else if rev, ok := revMap[k]; ok && len(rev.Annotations) > 0 {
+			items[i].Annotations = rev.Annotations
+		}
+	}
 	return resolvedStoreURI, items, warnings, nil
 }
 
@@ -283,6 +297,9 @@ func (a *App) SaveAssetFeedbackWithOptions(ctx context.Context, slugOrPath, doma
 	if err != nil {
 		return AssetFeedback{}, err
 	}
+	if err := a.enforceApprovalPolicyGate(ctx, ws, dom, tid, st, opts.ForceApprove, opts.BlockApproveOnGateFail); err != nil {
+		return AssetFeedback{}, err
+	}
 
 	// Keep palette feedback disk JSON in sync when saving a managed palette.
 	if dom == DomainPalette {
@@ -303,6 +320,10 @@ func (a *App) SaveAssetFeedbackWithOptions(ctx context.Context, slugOrPath, doma
 	if err != nil {
 		return AssetFeedback{}, err
 	}
+	var existingAnns []reviewstore.ReviewAnnotation
+	if prev, hasPrev, _ := rs.Get(ctx, ws.Slug, dom, tid); hasPrev {
+		existingAnns = prev.Annotations
+	}
 	rec, err := rs.Upsert(ctx, reviewstore.ReviewRecord{
 		ProjectID:     ws.Slug,
 		Domain:        dom,
@@ -312,6 +333,7 @@ func (a *App) SaveAssetFeedbackWithOptions(ctx context.Context, slugOrPath, doma
 		Notes:         notes,
 		Origin:        strings.TrimSpace(opts.Origin),
 		SubTarget:     opts.SubTarget,
+		Annotations:   existingAnns,
 		DetailJSON:    detailJSON,
 		UpdatedAt:     time.Now().UTC(),
 	})
@@ -347,6 +369,7 @@ func (a *App) SaveAssetFeedbackWithOptions(ctx context.Context, slugOrPath, doma
 		ContentSHA256: rec.ContentSHA256,
 		Origin:        rec.Origin,
 		SubTarget:     rec.SubTarget,
+		Annotations:   rec.Annotations,
 		StoreURI:      storeURI,
 		UpdatedAt:     rec.UpdatedAt.UTC().Format(time.RFC3339),
 	}, nil
@@ -386,6 +409,9 @@ func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, ite
 		}
 		if !isValidReviewStatus(st) {
 			return nil, domain.InvalidInputError("unsupported review status: "+st, nil)
+		}
+		if err := a.enforceApprovalPolicyGate(ctx, ws, dom, tid, st, it.Force, nil); err != nil {
+			return nil, err
 		}
 		recs = append(recs, reviewstore.ReviewRecord{
 			ProjectID:     ws.Slug,

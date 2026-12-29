@@ -83,16 +83,20 @@ func (a *App) ListUIChromes(ctx context.Context, slugOrPath string) ([]UIChromeS
 	base := a.StudioBaseURL(ctx)
 	out := make([]UIChromeSummary, 0, len(files))
 	for _, f := range files {
-		ramp := resolveChromeRamp(ws.Path, f.Spec)
-		audit := uichrome.AuditChromeSpec(f.Spec, ramp)
+		sha := uiChromeCompositeSHA(ws.Path, f.Spec)
+		passed, failCount := a.cachedAuditOutcome(ctx, ws.Slug, DomainUIChrome, f.ID, sha, func() (bool, int, int) {
+			ramp := resolveChromeRamp(ws.Path, f.Spec)
+			audit := uichrome.AuditChromeSpec(f.Spec, ramp)
+			return audit.Passed, audit.PassCount, audit.FailCount
+		})
 		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainUIChrome, f.ID)
 		out = append(out, UIChromeSummary{
 			ID:             f.ID,
 			Name:           f.Name,
 			PlateCount:     f.PlateCount,
 			PaletteRef:     f.PaletteRef,
-			AuditPassed:    audit.Passed,
-			FailCount:      audit.FailCount,
+			AuditPassed:    passed,
+			FailCount:      failCount,
 			FeedbackStatus: fb.Status,
 			FilePath:       f.FilePath,
 			StudioURL:      uiChromeStudioURL(base, ws.Slug, f.ID, ""),

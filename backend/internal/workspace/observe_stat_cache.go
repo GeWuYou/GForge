@@ -4,13 +4,17 @@
 package workspace
 
 import (
-	"bytes"
+	"container/list"
+	"crypto/sha256"
+	"encoding/hex"
 	"image"
+	"io"
 	"sync"
 	"sync/atomic"
 )
 
-const maxObserveStatCacheEntries = 4096
+// MaxObserveStatCacheEntries caps the process-wide observe file stat LRU cache.
+const MaxObserveStatCacheEntries = 16384
 
 type statCacheKey struct {
 	absPath     string
@@ -28,6 +32,11 @@ type statCacheEntry struct {
 	wavChecked  bool
 }
 
+type lruStatItem struct {
+	key   statCacheKey
+	entry statCacheEntry
+}
+
 type statInspectOpts struct {
 	wantDims bool
 	wantWAV  bool
@@ -43,17 +52,32 @@ type statInspectResult struct {
 }
 
 type observeStatCacheStore struct {
-	mu      sync.RWMutex
-	entries map[statCacheKey]statCacheEntry
+	mu      sync.Mutex
+	maxSize int
+	order   *list.List
+	entries map[statCacheKey]*list.Element
 	hits    atomic.Int64
 	misses  atomic.Int64
 }
 
-var defaultObserveStatCache = newObserveStatCacheStore()
+var (
+	defaultObserveStatCache = newObserveStatCacheStore(MaxObserveStatCacheEntries)
+	hashBufPool             = sync.Pool{
+		New: func() any {
+			buf := make([]byte, 32*1024)
+			return &buf
+		},
+	}
+)
 
-func newObserveStatCacheStore() *observeStatCacheStore {
+func newObserveStatCacheStore(maxSize int) *observeStatCacheStore {
+	if maxSize <= 0 {
+		maxSize = MaxObserveStatCacheEntries
+	}
 	return &observeStatCacheStore{
-		entries: make(map[statCacheKey]statCacheEntry),
+		maxSize: maxSize,
+		order:   list.New(),
+		entries: make(map[statCacheKey]*list.Element),
 	}
 }
 
@@ -67,8 +91,16 @@ func ObserveStatCacheStats() (hits, misses int64) {
 	return defaultObserveStatCache.hits.Load(), defaultObserveStatCache.misses.Load()
 }
 
+// ObserveStatCacheLen returns the current number of entries stored in the bounded LRU stat cache.
+func ObserveStatCacheLen() int {
+	defaultObserveStatCache.mu.Lock()
+	defer defaultObserveStatCache.mu.Unlock()
+	return len(defaultObserveStatCache.entries)
+}
+
 func (c *observeStatCacheStore) reset() {
 	c.mu.Lock()
+	c.order.Init()
 	clear(c.entries)
 	c.mu.Unlock()
 	c.hits.Store(0)
@@ -76,39 +108,66 @@ func (c *observeStatCacheStore) reset() {
 }
 
 func (c *observeStatCacheStore) lookup(key statCacheKey, opts statInspectOpts) (statCacheEntry, bool) {
-	c.mu.RLock()
-	entry, ok := c.entries[key]
-	c.mu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	elem, ok := c.entries[key]
 	if !ok {
 		return statCacheEntry{}, false
 	}
-	if opts.wantDims && !entry.dimsChecked {
+	item, _ := elem.Value.(*lruStatItem)
+	if item == nil {
 		return statCacheEntry{}, false
 	}
-	if opts.wantWAV && !entry.wavChecked {
+	if opts.wantDims && !item.entry.dimsChecked {
 		return statCacheEntry{}, false
 	}
-	return entry, true
+	if opts.wantWAV && !item.entry.wavChecked {
+		return statCacheEntry{}, false
+	}
+	c.order.MoveToFront(elem)
+	return item.entry, true
 }
 
 func (c *observeStatCacheStore) store(key statCacheKey, update statCacheEntry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if existing, ok := c.entries[key]; ok {
-		if !update.dimsChecked && existing.dimsChecked {
-			update.dimsChecked = true
-			update.hasDims = existing.hasDims
-			update.width = existing.width
-			update.height = existing.height
+	if elem, ok := c.entries[key]; ok {
+		if item, ok := elem.Value.(*lruStatItem); ok && item != nil {
+			item.entry = mergeStatCacheEntry(item.entry, update)
+			c.order.MoveToFront(elem)
+			return
 		}
-		if !update.wavChecked && existing.wavChecked {
-			update.wavChecked = true
-			update.wavMetrics = existing.wavMetrics
-		}
-	} else if len(c.entries) >= maxObserveStatCacheEntries {
-		clear(c.entries)
 	}
-	c.entries[key] = update
+	elem := c.order.PushFront(&lruStatItem{key: key, entry: update})
+	c.entries[key] = elem
+	c.evictOverflowLocked()
+}
+
+func mergeStatCacheEntry(existing, update statCacheEntry) statCacheEntry {
+	if !update.dimsChecked && existing.dimsChecked {
+		update.dimsChecked = true
+		update.hasDims = existing.hasDims
+		update.width = existing.width
+		update.height = existing.height
+	}
+	if !update.wavChecked && existing.wavChecked {
+		update.wavChecked = true
+		update.wavMetrics = existing.wavMetrics
+	}
+	return update
+}
+
+func (c *observeStatCacheStore) evictOverflowLocked() {
+	for len(c.entries) > c.maxSize {
+		oldest := c.order.Back()
+		if oldest == nil {
+			return
+		}
+		c.order.Remove(oldest)
+		if oldItem, ok := oldest.Value.(*lruStatItem); ok {
+			delete(c.entries, oldItem.key)
+		}
+	}
 }
 
 func inspectObservedFile(wfs FS, rel string, opts statInspectOpts) (statInspectResult, error) {
@@ -138,38 +197,58 @@ func inspectObservedFile(wfs FS, rel string, opts statInspectOpts) (statInspectR
 	}
 
 	defaultObserveStatCache.misses.Add(1)
-	raw, err := wfs.ReadFile(rel)
+	f, err := wfs.Open(rel)
 	if err != nil {
 		return statInspectResult{}, err
 	}
-	entry := statCacheEntry{
-		sha256: hashBytesHex(raw),
+	defer func() { _ = f.Close() }()
+
+	shaHex, byteSize, err := streamSHA256(f)
+	if err != nil {
+		return statInspectResult{}, err
 	}
+	entry := statCacheEntry{sha256: shaHex}
+
 	if opts.wantDims {
 		entry.dimsChecked = true
-		if imgCfg, _, decErr := image.DecodeConfig(bytes.NewReader(raw)); decErr == nil {
-			entry.hasDims = true
-			entry.width = imgCfg.Width
-			entry.height = imgCfg.Height
+		if _, seekErr := f.Seek(0, io.SeekStart); seekErr == nil {
+			if imgCfg, _, decErr := image.DecodeConfig(f); decErr == nil {
+				entry.hasDims = true
+				entry.width = imgCfg.Width
+				entry.height = imgCfg.Height
+			}
 		}
 	}
 	if opts.wantWAV {
 		entry.wavChecked = true
-		if m, ok := analyzeWAVMetrics(raw); ok {
-			entry.wavMetrics = cloneMetricsMap(m)
+		if _, seekErr := f.Seek(0, io.SeekStart); seekErr == nil {
+			if m, ok := analyzeWAVMetricsReader(f); ok {
+				entry.wavMetrics = cloneMetricsMap(m)
+			}
 		}
 	}
-	if int64(len(raw)) == info.Size() {
+	if byteSize == info.Size() {
 		defaultObserveStatCache.store(key, entry)
 	}
 	return statInspectResult{
-		size:       int64(len(raw)),
+		size:       byteSize,
 		sha256:     entry.sha256,
 		width:      entry.width,
 		height:     entry.height,
 		hasDims:    entry.hasDims,
 		wavMetrics: cloneMetricsMap(entry.wavMetrics),
 	}, nil
+}
+
+func streamSHA256(r io.Reader) (string, int64, error) {
+	h := sha256.New()
+	bufPtr, _ := hashBufPool.Get().(*[]byte)
+	defer hashBufPool.Put(bufPtr)
+	n, err := io.CopyBuffer(h, r, *bufPtr)
+	if err != nil {
+		return "", 0, err
+	}
+	return hex.EncodeToString(h.Sum(nil)), n, nil
 }
 
 func cloneMetricsMap(src map[string]any) map[string]any {

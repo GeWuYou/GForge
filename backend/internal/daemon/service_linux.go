@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -150,6 +151,29 @@ func DisableAndStopUserService(ctx context.Context) (string, error) {
 		_, _ = runSystemctl(ctx, "daemon-reload")
 	}
 	return unitPath, nil
+}
+
+// ReadServiceLogs reads paths.LogFile when non-empty, falling back to `journalctl --user -u gforge.service`.
+func ReadServiceLogs(ctx context.Context, paths Paths, lines int) ([]byte, string, error) {
+	if lines <= 0 {
+		lines = 200
+	}
+	if raw, err := os.ReadFile(paths.LogFile); err == nil && len(strings.TrimSpace(string(raw))) > 0 {
+		return raw, paths.LogFile, nil
+	}
+	if _, err := exec.LookPath("journalctl"); err == nil {
+		cmdCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		out, jErr := exec.CommandContext(cmdCtx, "journalctl", "--user", "-u", userServiceName, "-n", strconv.Itoa(lines), "--no-pager").CombinedOutput() //nolint:gosec // G204: fixed journalctl binary with validated unit and numeric line count
+		if jErr == nil {
+			return out, "journalctl:" + userServiceName, nil
+		}
+	}
+	raw, err := os.ReadFile(paths.LogFile)
+	if err != nil {
+		return nil, paths.LogFile, fmt.Errorf("read daemon log %s (and journalctl unavailable): %w", paths.LogFile, err)
+	}
+	return raw, paths.LogFile, nil
 }
 
 func runSystemctl(ctx context.Context, args ...string) (string, error) {

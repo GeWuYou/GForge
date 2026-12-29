@@ -29,6 +29,7 @@ type Validator struct {
 	portraitRig     *jsonschema.Schema
 	vfxPreview      *jsonschema.Schema
 	trailerManifest *jsonschema.Schema
+	reviewThread    *jsonschema.Schema
 }
 
 var (
@@ -61,6 +62,7 @@ func compileEmbeddedSchemas() (*Validator, error) {
 		"files/portrait-rig.v1.schema.json",
 		"files/vfx-preview.v1.schema.json",
 		"files/trailer-manifest.v1.schema.json",
+		"files/review-thread.v1.schema.json",
 	}
 	compiled := make(map[string]*jsonschema.Schema, len(schemaFiles))
 	urls := make(map[string]string, len(schemaFiles))
@@ -99,6 +101,7 @@ func compileEmbeddedSchemas() (*Validator, error) {
 		portraitRig:     compiled["files/portrait-rig.v1.schema.json"],
 		vfxPreview:      compiled["files/vfx-preview.v1.schema.json"],
 		trailerManifest: compiled["files/trailer-manifest.v1.schema.json"],
+		reviewThread:    compiled["files/review-thread.v1.schema.json"],
 	}, nil
 }
 
@@ -175,6 +178,11 @@ func (v *Validator) ValidateTrailerManifest(val any) error {
 	return validateWithSchema(v.trailerManifest, "trailer-manifest.v1", val)
 }
 
+// ValidateReviewThread validates a review thread payload against review-thread.v1.schema.json.
+func (v *Validator) ValidateReviewThread(val any) error {
+	return validateWithSchema(v.reviewThread, "review-thread.v1", val)
+}
+
 func validateWithSchema(sch *jsonschema.Schema, label string, val any) error {
 	var raw []byte
 	switch typed := val.(type) {
@@ -211,6 +219,7 @@ func ListEmbeddedSchemas() []string {
 		"portrait-rig.v1",
 		"vfx-preview.v1",
 		"trailer-manifest.v1",
+		"review-thread.v1",
 	}
 }
 

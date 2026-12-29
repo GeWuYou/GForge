@@ -10,10 +10,13 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/domain/mediaqa"
 )
 
@@ -32,6 +35,14 @@ func (rt *Runtime) runVfx(ctx context.Context, args []string) error {
 		return rt.runVfxSample(ctx, rest)
 	case "audit":
 		return rt.runVfxAudit(ctx, rest)
+	case "delete":
+		return rt.runLabDelete(ctx, "vfx", rest)
+	case "rename":
+		return rt.runLabRename(ctx, "vfx", rest)
+	case "duplicate":
+		return rt.runLabDuplicate(ctx, "vfx", rest)
+	case "tag":
+		return rt.runLabTag(ctx, "vfx", rest)
 	default:
 		return fmt.Errorf("unknown vfx subcommand %q", sub)
 	}
@@ -43,7 +54,14 @@ func (rt *Runtime) runVfxList(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	list, err := rt.App.ListMediaQA(ctx, defaultWorkspaceArg(*wsFlag))
+	ws := defaultWorkspaceArg(*wsFlag)
+	var list app.MediaQAList
+	var err error
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/media-qa", url.PathEscape(ws)), nil, &list)
+	} else {
+		list, err = rt.App.ListMediaQA(ctx, ws)
+	}
 	if err != nil {
 		return err
 	}
@@ -68,7 +86,13 @@ func (rt *Runtime) runVfxShow(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	detail, err := rt.App.GetVfxManifest(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.VfxManifestDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/media-qa/vfx/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &detail)
+	} else {
+		detail, err = rt.App.GetVfxManifest(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -88,7 +112,17 @@ func (rt *Runtime) runVfxSample(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	detail, err := rt.App.CreateSampleVfxManifest(ctx, defaultWorkspaceArg(*wsFlag), *idFlag, *nameFlag)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.VfxManifestDetail
+	var err error
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/media-qa/vfx/sample", url.PathEscape(ws)), map[string]any{
+			"id":   *idFlag,
+			"name": *nameFlag,
+		}, &detail)
+	} else {
+		detail, err = rt.App.CreateSampleVfxManifest(ctx, ws, *idFlag, *nameFlag)
+	}
 	if err != nil {
 		return err
 	}
@@ -116,7 +150,13 @@ func (rt *Runtime) runVfxAudit(ctx context.Context, args []string) error {
 		return rt.runStandaloneVfxAudit(target, *bgRGBFlag, *catFlag, *jsonFlag, *noFailFlag)
 	}
 
-	report, err := rt.App.AuditVfxManifest(ctx, defaultWorkspaceArg(*wsFlag), target)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var report mediaqa.VfxAuditReport
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/media-qa/vfx/%s/audit", url.PathEscape(ws), url.PathEscape(target)), nil, &report)
+	} else {
+		report, err = rt.App.AuditVfxManifest(ctx, ws, target)
+	}
 	if err != nil {
 		return err
 	}
