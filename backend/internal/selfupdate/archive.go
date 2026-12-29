@@ -172,7 +172,7 @@ func extractZipBinaryEntry(
 
 func isAllowedCompanionDoc(cleanName string) bool {
 	switch cleanName {
-	case "LICENSE", "README.md", "README.zh-CN.md", "CHANGELOG.md":
+	case "LICENSE", "NOTICE", "README.md", "README.zh-CN.md", "CHANGELOG.md":
 		return true
 	default:
 		return false

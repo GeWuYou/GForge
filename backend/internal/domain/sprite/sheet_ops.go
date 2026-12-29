@@ -8,6 +8,7 @@ import (
 	"image"
 	"math"
 	"sort"
+	"strings"
 )
 
 // SpliceSpritesheetRow replaces one action row in an existing sprite sheet with a sliced
@@ -369,6 +370,7 @@ func ApplyFrameAdjustments(
 
 	keptRows := make([][]*image.NRGBA, meta.Rows)
 	newRowFrames := make([]int, meta.Rows)
+	frameMap := make(map[string]string)
 	newCols := 1
 	for r := 0; r < meta.Rows; r++ {
 		rowCount := RowFrameCount(meta, r)
@@ -384,6 +386,8 @@ func ApplyFrameAdjustments(
 				pasteNRGBA(shifted, cell, delta[0], delta[1])
 				cell = shifted
 			}
+			newCol := len(kept)
+			frameMap[key] = fmt.Sprintf("%d:%d", r, newCol)
 			kept = append(kept, cell)
 		}
 		if len(kept) == 0 {
@@ -413,9 +417,40 @@ func ApplyFrameAdjustments(
 		outMeta.RowFrames = newRowFrames
 	}
 	outMeta.Animations = cloneAnimations(meta.Animations)
+	outMeta.Hitboxes = remapBoxRegions(meta.Hitboxes, frameMap, offsets)
+	outMeta.Hurtboxes = remapBoxRegions(meta.Hurtboxes, frameMap, offsets)
+	outMeta.Colliders = remapBoxRegions(meta.Colliders, frameMap, offsets)
 	outMeta.Offsets = nil
 	outMeta.ExcludedFrames = nil
 	return outSheet, outMeta, nil
+}
+
+func remapBoxRegions(boxes []BoxRegion, frameMap map[string]string, offsets map[string][2]int) []BoxRegion {
+	if len(boxes) == 0 {
+		return nil
+	}
+	out := make([]BoxRegion, 0, len(boxes))
+	for _, b := range boxes {
+		key := strings.TrimSpace(b.Frame)
+		if key == "" {
+			out = append(out, b)
+			continue
+		}
+		newKey, kept := frameMap[key]
+		if !kept {
+			continue
+		}
+		b.Frame = newKey
+		if delta, ok := offsets[key]; ok {
+			b.X += delta[0]
+			b.Y += delta[1]
+		}
+		out = append(out, b)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func flipHorizontalNRGBA(src *image.NRGBA) *image.NRGBA {

@@ -41,7 +41,7 @@ func writeGenericExports(root, outDir, defaultSubdir, sectionPrefix, scopeHeader
 	written := make([]WrittenArtifact, 0, len(items))
 	entries := make([]ProvenanceEntry, 0, len(items))
 	for _, it := range items {
-		destPath, err := ResolveSafePath(root, filepath.Join(absOutDir, filepath.FromSlash(it.RelPath)))
+		destPath, err := ResolveSafePath(absOutDir, filepath.FromSlash(it.RelPath))
 		if err != nil {
 			return nil, "", err
 		}

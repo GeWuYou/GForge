@@ -1,30 +1,18 @@
-import { useMemo, useState } from 'react'
-import { formatApiError } from '@/api/formatError'
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  ActivityQueueDrawer,
   AppDrawer,
+  AppErrorFeedback,
   AppHistoryList,
-  AppScrollArea,
   AppShortcutDialog,
-  Badge,
   Button,
-  EmptyState,
+  type ActivityJobItem,
 } from '@gewuyou/gkit-ui'
 import { formatTimeOnly } from '@gewuyou/gkit-ui/format'
-import {
-  AlertCircle,
-  Ban,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  History,
-  Loader2,
-  RotateCcw,
-  Terminal,
-  XCircle,
-} from 'lucide-react'
+import { History, RotateCcw } from 'lucide-react'
 import { cancelJob, listJobs, submitWorkspaceJob, type JobItem } from '@/api/client'
+import { formatApiError } from '@/api/formatError'
 import { useAppStore } from '@/app/store'
 import type { DraftHistoryEntry } from '@/components/useStudioDraft'
 import { useI18n } from '@/locales'
@@ -32,33 +20,6 @@ import { StudioJobLauncher } from './StudioJobLauncher'
 
 export { AppShortcutDialog as StudioShortcutDialog }
 export { WorkspaceContextDrawer, type WorkspaceContextDrawerProps } from './WorkspaceContextDrawer'
-
-const JOB_STATUS_BADGE: Record<
-  JobItem['status'],
-  'neutral' | 'primary' | 'success' | 'danger' | 'warning'
-> = {
-  queued: 'neutral',
-  running: 'primary',
-  succeeded: 'success',
-  failed: 'danger',
-  cancelled: 'warning',
-}
-
-function JobStatusIcon({ status }: { status: JobItem['status'] }) {
-  if (status === 'running') {
-    return <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--app-primary)]" />
-  }
-  if (status === 'succeeded') {
-    return <CheckCircle2 className="h-3.5 w-3.5 text-[var(--app-success)]" />
-  }
-  if (status === 'failed') {
-    return <XCircle className="h-3.5 w-3.5 text-[var(--app-danger)]" />
-  }
-  if (status === 'cancelled') {
-    return <Ban className="h-3.5 w-3.5 text-[var(--app-warning)]" />
-  }
-  return <Clock className="h-3.5 w-3.5 text-[var(--app-fg-muted)]" />
-}
 
 export interface StudioJobsDrawerProps {
   open: boolean
@@ -70,7 +31,6 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
-  const [expandedLogs, setExpandedLogs] = useState<Set<string>>(() => new Set())
 
   const jobsQuery = useQuery({
     queryKey: ['jobs', workspaceSlug || 'all'],
@@ -103,163 +63,61 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
   })
 
   const rawJobs = useMemo(() => jobsQuery.data?.jobs ?? [], [jobsQuery.data?.jobs])
+  const jobsById = useMemo(() => new Map(rawJobs.map((job) => [job.id, job])), [rawJobs])
 
-  const toggleLogs = (id: string) => {
-    setExpandedLogs((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
+  const items = useMemo<ActivityJobItem[]>(
+    () =>
+      rawJobs.map((job) => {
+        const kindLabel =
+          (t.p1.jobsKindLabels as Record<string, string | undefined>)[job.kind] ?? job.kind
+        const statusLabel = t.wave3.jobStatusLabels[job.status] ?? job.status
+        return {
+          id: job.id,
+          title: `${kindLabel} · ${job.targetId || job.workspaceSlug}`,
+          subtitle: job.message || job.id,
+          status: job.status,
+          statusLabel,
+          progress: job.status === 'running' ? job.progressPct : undefined,
+          createdAt: job.createdAt,
+          logs: job.logs ?? [],
+          errorMessage: job.error || undefined,
+          canCancel: job.status === 'queued' || job.status === 'running',
+          canRetry: job.status === 'failed' || job.status === 'cancelled',
+        }
+      }),
+    [rawJobs, t],
+  )
 
   return (
-    <AppDrawer
+    <ActivityQueueDrawer
       open={open}
       onOpenChange={onOpenChange}
       side="right"
       size="md"
       title={t.p1.jobsTitle}
       description={t.p1.jobsDescription}
-      closeLabel={t.app.close}
-    >
-      <div className="space-y-3">
-        <StudioJobLauncher workspaceSlug={workspaceSlug} />
-
-        {rawJobs.length === 0 ? (
-          <EmptyState title={t.p1.jobsEmpty} description={t.p1.jobsEmptyDesc} size="sm" />
-        ) : (
-          <div className="space-y-3">
-            {rawJobs.map((job) => {
-              const logs = job.logs ?? []
-              const logsOpen = expandedLogs.has(job.id)
-              const canCancel = job.status === 'queued' || job.status === 'running'
-              const canRetry = job.status === 'failed' || job.status === 'cancelled'
-              return (
-                <div
-                  key={job.id}
-                  data-slot="activity-job-item"
-                  data-status={job.status}
-                  className="space-y-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <span className="mt-0.5 shrink-0">
-                        <JobStatusIcon status={job.status} />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-[var(--app-fg)]">
-                          {job.kind}
-                          {job.targetId ? ` · ${job.targetId}` : ` · ${job.workspaceSlug}`}
-                        </div>
-                        <div className="truncate text-xs text-[var(--app-fg-muted)]">
-                          {job.message || job.id}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="font-mono text-[11px] text-[var(--app-fg-faint)]">
-                        {formatTimeOnly(job.createdAt)}
-                      </span>
-                      <Badge variant={JOB_STATUS_BADGE[job.status]}>{job.status}</Badge>
-                    </div>
-                  </div>
-
-                  {job.status === 'running' ? (
-                    <div className="space-y-1">
-                      <div
-                        role="progressbar"
-                        aria-label={job.kind}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={job.progressPct}
-                        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-surface-muted)]"
-                      >
-                        <div
-                          className="h-full rounded-full bg-[var(--app-primary)] transition-all"
-                          style={{ width: `${Math.max(0, Math.min(100, job.progressPct))}%` }}
-                        />
-                      </div>
-                      <div className="text-right font-mono text-[10px] text-[var(--app-fg-faint)]">
-                        {job.progressPct}%
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {job.error ? (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-1.5 rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] px-2.5 py-2 text-xs text-[var(--app-danger)]"
-                    >
-                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span className="min-w-0 break-words">{job.error}</span>
-                    </div>
-                  ) : null}
-
-                  {logs.length > 0 || canCancel || canRetry ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      <div>
-                        {logs.length > 0 ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-expanded={logsOpen}
-                            onClick={() => toggleLogs(job.id)}
-                            className="h-7 px-2 text-xs"
-                          >
-                            <Terminal className="h-3.5 w-3.5" />
-                            <span>{t.p1.jobsLogsToggle}</span>
-                            {logsOpen ? (
-                              <ChevronUp className="h-3.5 w-3.5" />
-                            ) : (
-                              <ChevronDown className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
-                        ) : null}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {canCancel ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={cancelMutation.isPending}
-                            onClick={() => cancelMutation.mutate(job.id)}
-                          >
-                            {t.p1.jobsCancel}
-                          </Button>
-                        ) : null}
-                        {canRetry ? (
-                          <Button
-                            size="sm"
-                            variant="soft"
-                            disabled={retryMutation.isPending}
-                            onClick={() => retryMutation.mutate(job)}
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            {t.p1.jobsRetry}
-                          </Button>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {logsOpen && logs.length > 0 ? (
-                    <AppScrollArea
-                      className="h-36 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)]"
-                      viewportClassName="p-2.5"
-                    >
-                      <pre className="m-0 font-mono text-[11px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-[var(--app-fg)]">
-                        {logs.join('\n')}
-                      </pre>
-                    </AppScrollArea>
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
-    </AppDrawer>
+      items={items}
+      loading={jobsQuery.isLoading}
+      error={
+        jobsQuery.isError ? (
+          <AppErrorFeedback
+            message={formatApiError(jobsQuery.error, t.app.unknownError)}
+            retryLabel={t.app.retry}
+            onRetry={() => void jobsQuery.refetch()}
+          />
+        ) : undefined
+      }
+      topSlot={<StudioJobLauncher workspaceSlug={workspaceSlug} />}
+      onCancel={(id) => {
+        if (!cancelMutation.isPending) cancelMutation.mutate(id)
+      }}
+      onRetry={(id) => {
+        const target = jobsById.get(id)
+        if (target && !retryMutation.isPending) retryMutation.mutate(target)
+      }}
+      emptyTitle={t.p1.jobsEmpty}
+      emptyDescription={t.p1.jobsEmptyDesc}
+    />
   )
 }
 

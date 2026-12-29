@@ -25,14 +25,14 @@ export function useSpriteSandboxPlayback({
       : !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const [activeFrame, setActiveFrame] = useState(0)
-  const [fps, setFps] = useState<number>(() => Math.max(1, Math.min(24, detail.meta.fps ?? 9)))
+  const [fps, setFps] = useState<number>(() => Math.max(1, Math.min(60, detail.meta.fps ?? 9)))
 
   const scrollOffsetRef = useRef(0)
   const playerRef = useRef({ x: 0, y: 0, facing: 1, moving: false })
   const keysRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
-    setFps(Math.max(1, Math.min(24, detail.meta.fps ?? 9)))
+    setFps(Math.max(1, Math.min(60, detail.meta.fps ?? 9)))
     setActiveFrame(0)
     playerRef.current = { x: 0, y: 0, facing: 1, moving: false }
   }, [detail.id, detail.meta.fps])
@@ -42,12 +42,24 @@ export function useSpriteSandboxPlayback({
   }, [activeRow, rowFrameCount])
 
   useEffect(() => {
+    let cancelled = false
     const img = new Image()
     img.onload = () => {
+      if (cancelled) return
       imageRef.current = img
       setImageReady((v) => v + 1)
     }
+    img.onerror = () => {
+      if (cancelled) return
+      imageRef.current = null
+      setImageReady((v) => v + 1)
+    }
     img.src = pngSrc
+    return () => {
+      cancelled = true
+      img.onload = null
+      img.onerror = null
+    }
   }, [pngSrc])
 
   useEffect(() => {
@@ -97,7 +109,7 @@ export function useSpriteSandboxPlayback({
 
   useEffect(() => {
     if (!playing || rowFrameCount <= 1) return
-    const ms = Math.max(30, Math.round(1000 / Math.max(1, fps)))
+    const ms = Math.max(16, Math.round(1000 / Math.max(1, fps)))
     const timer = setInterval(() => {
       if ((sandboxMode === 'wasd_side' || sandboxMode === 'wasd_top') && !playerRef.current.moving)
         return

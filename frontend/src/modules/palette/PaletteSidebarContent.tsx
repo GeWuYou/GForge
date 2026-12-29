@@ -1,6 +1,5 @@
-import { useRef, useState, type DragEvent } from 'react'
-import { AppSelect, Badge, Button, cn, Input, Tooltip } from '@gewuyou/gkit-ui'
-import { Copy, ImagePlus, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { AppDropzone, AppSelect, Badge, Button, cn, Input, Tooltip } from '@gewuyou/gkit-ui'
+import { Copy, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
 import { useI18n } from '@/locales'
 
@@ -48,21 +47,6 @@ export function PaletteSidebarContent({
   hidePaletteHeader = false,
 }: PaletteSidebarContentProps) {
   const { t } = useI18n()
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [dragOver, setDragOver] = useState(false)
-
-  const handleFiles = (files: FileList | null) => {
-    const file = files?.[0]
-    if (!file) return
-    onExtractFile(file)
-  }
-
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault()
-    setDragOver(false)
-    handleFiles(event.dataTransfer.files)
-  }
-
   const canDeleteBiome = Boolean(draftSpec && draftSpec.biomes.length > 1)
 
   return (
@@ -70,7 +54,7 @@ export function PaletteSidebarContent({
       {!hidePaletteHeader ? (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h1 className="text-sm font-semibold text-[var(--app-fg)]">{t.palette.title}</h1>
+            <h2 className="text-sm font-semibold text-[var(--app-fg)]">{t.palette.title}</h2>
             <Badge variant={isDirty ? 'warning' : 'success'}>
               {isDirty ? t.palette.unsavedChanges : t.palette.savedToDisk}
             </Badge>
@@ -207,39 +191,18 @@ export function PaletteSidebarContent({
         <div className="text-xs font-semibold text-[var(--app-fg-muted)]">
           {t.palette.referenceTitle}
         </div>
-        <div
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDragOver(true)
+        <AppDropzone
+          accept="image/png,image/jpeg,image/webp"
+          maxFiles={1}
+          multiple={false}
+          disabled={extracting}
+          label={extracting ? t.palette.extracting : t.wave3.paletteDropScreenshot}
+          description={t.wave3.paletteDropScreenshotDesc}
+          onFiles={(files) => {
+            const picked = files[0]
+            if (picked) onExtractFile(picked)
           }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={handleDrop}
-          className={cn(
-            'rounded-[var(--app-radius-control)] border border-dashed p-3 text-center transition-colors',
-            dragOver
-              ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)]'
-              : 'border-[var(--app-border-strong)] bg-[var(--app-surface-muted)]',
-          )}
-        >
-          <ImagePlus className="mx-auto h-5 w-5 text-[var(--app-fg-muted)]" />
-          <p className="mt-1.5 text-xs text-[var(--app-fg-muted)]">{t.palette.referenceHint}</p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={(e) => handleFiles(e.target.files)}
-          />
-          <Button
-            size="sm"
-            variant="secondary"
-            className="mt-2.5"
-            disabled={extracting}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {extracting ? t.palette.extracting : t.palette.referenceBrowse}
-          </Button>
-        </div>
+        />
 
         {extractedClusters.length > 0 ? (
           <div className="space-y-2">

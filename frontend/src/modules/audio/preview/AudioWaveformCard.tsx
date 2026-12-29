@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
+  AppMeter,
   Badge,
   Button,
   Card,
@@ -254,7 +255,7 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
           <Volume2 className="h-4 w-4 text-[var(--app-primary)]" />
           <CardTitle className="font-mono">{cue.id}</CardTitle>
           <Badge variant="neutral">{t.audio.categories[cue.category]}</Badge>
-          {cue.loop ? <Badge variant="info">LOOP</Badge> : null}
+          {cue.loop ? <Badge variant="info">{t.wave3.statusLoop}</Badge> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant={allPassed ? 'success' : 'danger'}>
@@ -349,7 +350,12 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                 typeof metrics?.integratedLufs === 'number'
                   ? metrics.integratedLufs
                   : estimateLufsFromRms(metrics?.rmsDb)
-              const lufsPct = Math.max(0, Math.min(100, ((lufs + 48) / 48) * 100))
+              const lufsGauge = Math.max(0, Math.min(48, lufs + 48))
+              const lufsText = `${lufs.toFixed(1)} LUFS${
+                typeof metrics?.truePeakDbtp === 'number'
+                  ? ` · ${metrics.truePeakDbtp.toFixed(1)} dBTP`
+                  : ''
+              }`
               const edgeVal =
                 metrics?.loopSeamDelta !== undefined
                   ? `Δ${metrics.loopSeamDelta.toFixed(4)}`
@@ -404,27 +410,17 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                   />
 
                   {/* LUFS & True Peak Loudness Meter */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between font-mono text-[10px]">
-                      <span className="text-[var(--app-fg-faint)]">{t.p1.audioLufsMeter}</span>
-                      <span className="text-[var(--app-fg)]">
-                        {lufs.toFixed(1)} LUFS
-                        {typeof metrics?.truePeakDbtp === 'number'
-                          ? ` · ${metrics.truePeakDbtp.toFixed(1)} dBTP`
-                          : ''}
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-surface)]">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{
-                          width: `${lufsPct.toFixed(0)}%`,
-                          backgroundColor:
-                            lufs > -6 ? '#ef4444' : lufs > -16 ? '#f59e0b' : '#22c55e',
-                        }}
-                      />
-                    </div>
-                  </div>
+                  <AppMeter
+                    size="sm"
+                    label={t.p1.audioLufsMeter}
+                    ariaLabel={`${t.p1.audioLufsMeter} ${variant.filename}`}
+                    value={lufsGauge}
+                    min={0}
+                    max={48}
+                    thresholds={{ warn: 32, danger: 42 }}
+                    formatValue={() => lufsText}
+                    valueText={lufsText}
+                  />
 
                   {metrics ? (
                     <div className="space-y-1.5">

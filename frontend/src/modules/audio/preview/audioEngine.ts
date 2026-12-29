@@ -1,4 +1,4 @@
-import type { AudioCueSpec, AudioLayerSpec } from '@/api/client'
+import { fetchArrayBuffer, type AudioCueSpec, type AudioLayerSpec } from '@/api/client'
 
 type StopFn = () => void
 
@@ -64,14 +64,20 @@ function applyEnvelope(
   const rel = Math.max(0.005, (layer.env?.releaseMs ?? 40) / 1000)
   const endSec = startSec + Math.max(0.02, durSec)
 
+  // Clamp ADSR timestamps monotonically: startSec < tAtk <= tDec <= tRel <= endSec.
+  const tAtk = Math.min(endSec, startSec + atk)
+  const tDec = Math.min(endSec, Math.max(tAtk, tAtk + dec))
+  const tRel = Math.min(endSec, Math.max(tDec, endSec - rel))
+
   gainParam.setValueAtTime(0.0001, startSec)
-  gainParam.linearRampToValueAtTime(Math.max(0.001, peakGain), startSec + atk)
-  gainParam.exponentialRampToValueAtTime(
-    Math.max(0.0008, peakGain * sus),
-    Math.min(endSec, startSec + atk + dec),
-  )
-  gainParam.setValueAtTime(Math.max(0.0008, peakGain * sus), Math.max(startSec + atk, endSec - rel))
-  gainParam.exponentialRampToValueAtTime(0.0001, endSec)
+  gainParam.linearRampToValueAtTime(Math.max(0.001, peakGain), tAtk)
+  if (tDec > tAtk) {
+    gainParam.exponentialRampToValueAtTime(Math.max(0.0008, peakGain * sus), tDec)
+  }
+  gainParam.setValueAtTime(Math.max(0.0008, peakGain * sus), tRel)
+  if (endSec > tRel) {
+    gainParam.exponentialRampToValueAtTime(0.0001, endSec)
+  }
 }
 
 function createNoiseBuffer(ctx: AudioContext, durSec: number, color: string): AudioBuffer {
@@ -102,12 +108,25 @@ export interface SynthPlaybackHandle {
   durationMs: number
 }
 
+export interface SynthPlaybackOptions {
+  resolveSampleUrl?: (samplePath: string) => string | null
+  onSampleWarning?: (samplePath: string) => void
+}
+
+function defaultResolveSampleUrl(samplePath: string): string | null {
+  if (/^(?:https?:\/\/|\/|data:|blob:)/.test(samplePath)) {
+    return samplePath
+  }
+  return null
+}
+
 /**
- * Real Web Audio API synthesis preview for an AudioCueSpec (osc, fm, modal, noise, pluck + ADSR + filter).
+ * Real Web Audio API synthesis preview for an AudioCueSpec (osc, fm, modal, noise, pluck, sample + ADSR + filter).
  */
 export function playCueWithWebAudio(
   cue: AudioCueSpec,
   onEnded?: () => void,
+  options?: SynthPlaybackOptions,
 ): SynthPlaybackHandle | null {
   const ctx = getAudioContext()
   if (!ctx) return null
@@ -120,6 +139,8 @@ export function playCueWithWebAudio(
   const nodes: AudioNode[] = [master]
   const stoppables: Array<{ stop: () => void }> = []
   let maxEndSec = now + Math.max(0.05, cue.durationMs / 1000)
+  let stopped = false
+  const abortController = new AbortController()
 
   for (const layer of cue.layers) {
     const delaySec = Math.max(0, (layer.delayMs ?? 0) / 1000)
@@ -221,16 +242,50 @@ export function playCueWithWebAudio(
       src.start(startSec)
       src.stop(endSec + 0.01)
       stoppables.push(src)
+    } else if (layer.type === 'sample') {
+      const samplePath = layer.source ?? layer.variantSources?.[0] ?? ''
+      const resolvedUrl = samplePath
+        ? (options?.resolveSampleUrl?.(samplePath) ?? defaultResolveSampleUrl(samplePath))
+        : null
+      if (!resolvedUrl) {
+        options?.onSampleWarning?.(samplePath || 'sample')
+      } else {
+        void fetchArrayBuffer(resolvedUrl, abortController.signal)
+          .then((buf) => ctx.decodeAudioData(buf))
+          .then((decoded) => {
+            if (stopped || abortController.signal.aborted) return
+            const src = ctx.createBufferSource()
+            src.buffer = decoded
+            if (
+              typeof layer.speed === 'number' &&
+              Number.isFinite(layer.speed) &&
+              layer.speed > 0
+            ) {
+              src.playbackRate.value = layer.speed
+            }
+            src.connect(target)
+            const playStart = Math.max(ctx.currentTime, startSec)
+            const offsetSec = Math.max(0, (layer.offsetMs ?? 0) / 1000)
+            src.start(playStart, offsetSec)
+            src.stop(Math.max(playStart + 0.02, endSec + 0.01))
+            stoppables.push(src)
+          })
+          .catch(() => {
+            if (!stopped && !abortController.signal.aborted) {
+              options?.onSampleWarning?.(samplePath)
+            }
+          })
+      }
     }
   }
 
   const totalMs = Math.max(60, Math.round((maxEndSec - now) * 1000))
-  let stopped = false
   let endTimer: ReturnType<typeof setTimeout> | null = null
 
   const stop = () => {
     if (stopped) return
     stopped = true
+    abortController.abort()
     if (endTimer) {
       clearTimeout(endTimer)
       endTimer = null
@@ -249,12 +304,12 @@ export function playCueWithWebAudio(
         // Ignore disconnect errors.
       }
     }
+    onEnded?.()
   }
 
   registerExclusiveAudition(stop)
   endTimer = setTimeout(() => {
     stop()
-    onEnded?.()
   }, totalMs + 30)
 
   return { stop, durationMs: totalMs }

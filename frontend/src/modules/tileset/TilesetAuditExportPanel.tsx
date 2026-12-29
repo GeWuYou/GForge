@@ -48,6 +48,10 @@ export function TilesetAuditExportPanel({
     setLiveAudit(audit)
   }, [audit])
 
+  useEffect(() => {
+    setExportRes(null)
+  }, [workspaceSlug, tilesetId])
+
   const reAuditMutation = useMutation({
     mutationFn: () => auditTileset(workspaceSlug, tilesetId),
     onSuccess: (report) => {
@@ -119,7 +123,7 @@ export function TilesetAuditExportPanel({
             </div>
           </div>
 
-          {liveAudit.findings.map((f) => (
+          {(liveAudit.findings ?? []).map((f) => (
             <div
               key={f.gate}
               className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2"
@@ -141,9 +145,10 @@ export function TilesetAuditExportPanel({
             </div>
           ))}
 
-          {liveAudit.missingBitmasks.length > 0 ? (
+          {(liveAudit.missingBitmasks ?? []).length > 0 ? (
             <div className="rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2 font-mono text-[11px] text-[var(--app-danger)]">
-              {t.p2.tileset.missingMasks}: {liveAudit.missingBitmasks.slice(0, 12).join(', ')}
+              {t.p2.tileset.missingMasks}:{' '}
+              {(liveAudit.missingBitmasks ?? []).slice(0, 12).join(', ')}
             </div>
           ) : null}
         </CardContent>

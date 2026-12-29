@@ -314,7 +314,7 @@ func ciCheckOneVfxManifest(wsPath string, f workspace.VfxManifestFileInfo, relOf
 	if lErr != nil {
 		return []CIFinding{{RuleID: "CI_VFX_LOAD", Severity: "error", Domain: DomainMediaQA, TargetID: f.ID, Path: relOf(f.FilePath), Message: lErr.Error()}}
 	}
-	rep, aErr := mediaqa.AuditVfxManifest(manifest, imgs)
+	rep, aErr := auditVfxManifestInWorkspace(wsPath, manifest, imgs)
 	if aErr != nil {
 		return []CIFinding{{RuleID: "CI_VFX_AUDIT", Severity: "error", Domain: DomainMediaQA, TargetID: f.ID, Path: relOf(f.FilePath), Message: aErr.Error()}}
 	}
@@ -340,11 +340,18 @@ func (a *App) ciCheckTrailerManifests(ctx context.Context, slug, wsPath string, 
 		out = append(out, CIFinding{RuleID: "CI_SCHEMA_INVALID", Severity: "error", Domain: DomainMediaQA, Message: w})
 	}
 	for _, f := range trlFiles {
-		latest := a.loadLatestTrailerAudit(ctx, slug, f.ID)
-		if latest == nil || latest.Passed {
+		live, aErr := a.AuditTrailerManifest(ctx, slug, f.ID, AuditTrailerInput{})
+		if aErr != nil {
+			out = append(out, CIFinding{
+				RuleID: "CI_TRAILER_AUDIT", Severity: "error", Domain: DomainMediaQA,
+				TargetID: f.ID, Path: relOf(f.FilePath), Message: aErr.Error(),
+			})
 			continue
 		}
-		for _, tf := range latest.Findings {
+		if live.Passed {
+			continue
+		}
+		for _, tf := range live.Findings {
 			if tf.Status == mediaqa.StatusFail {
 				out = append(out, CIFinding{
 					RuleID: tf.Gate, Severity: "error", Domain: DomainMediaQA,

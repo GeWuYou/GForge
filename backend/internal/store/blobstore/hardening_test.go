@@ -24,13 +24,14 @@ import (
 func TestRefModeDetectsTamperedSourceFile(t *testing.T) {
 	ctx := context.Background()
 	wsDir := t.TempDir()
-	srcFile := filepath.Join(t.TempDir(), "sprite.png")
+	srcFile := filepath.Join(wsDir, "sprite.png")
 	if err := os.WriteFile(srcFile, []byte("original-bytes"), 0o600); err != nil {
 		t.Fatalf("write src: %v", err)
 	}
 
 	dirStore, err := blobstore.Open(blobstore.OpenOptions{
-		URI: "dir://" + filepath.Join(wsDir, "previews"),
+		URI:           "dir://" + filepath.Join(wsDir, "previews"),
+		WorkspaceRoot: wsDir,
 	})
 	if err != nil {
 		t.Fatalf("open dir store: %v", err)
@@ -160,4 +161,71 @@ func TestHTTPStoreCrossOriginLocationRedirectAuthAndSHA256Integrity(t *testing.T
 	if !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("expected domain.ErrConflict on sha256 mismatch, got %v", err)
 	}
+}
+
+func TestDirStoreRefSecurityPolicy(t *testing.T) {
+	ctx := context.Background()
+	wsDir := t.TempDir()
+	outsideDir := t.TempDir()
+	secretFile := filepath.Join(outsideDir, "secret.txt")
+	secretData := []byte("top-secret-host-data")
+	if err := os.WriteFile(secretFile, secretData, 0o600); err != nil {
+		t.Fatalf("write secret: %v", err)
+	}
+	sum := sha256.Sum256(secretData)
+	secretSHA := hex.EncodeToString(sum[:])
+
+	// 1. repo:// store disallows ref mode on both PutRef and crafted .meta.json Open.
+	repoStore, err := blobstore.Open(blobstore.OpenOptions{
+		URI:           "repo://.gforge/previews",
+		WorkspaceRoot: wsDir,
+	})
+	if err != nil {
+		t.Fatalf("open repo store: %v", err)
+	}
+	inWsFile := filepath.Join(wsDir, "in_ws.png")
+	if err := os.WriteFile(inWsFile, []byte("png"), 0o600); err != nil {
+		t.Fatalf("write in_ws: %v", err)
+	}
+	if _, err := repoStore.PutRef(ctx, inWsFile, "in_ws.png", "image/png"); !errors.Is(err, domain.ErrPathEscape) {
+		t.Fatalf("expected repo:// PutRef to fail with ErrPathEscape, got %v", err)
+	}
+	// Plant crafted .meta.json pointing outside workspace in repo:// store.
+	metaDir := filepath.Join(wsDir, ".gforge", "previews", secretSHA[:2])
+	if err := os.MkdirAll(metaDir, 0o750); err != nil {
+		t.Fatalf("mkdir metaDir: %v", err)
+	}
+	craftedMeta := `{"sha256":"` + secretSHA + `","byteSize":20,"mimeType":"text/plain","mode":"ref","sourcePath":"` + filepath.ToSlash(secretFile) + `"}`
+	if err := os.WriteFile(filepath.Join(metaDir, secretSHA+".meta.json"), []byte(craftedMeta), 0o600); err != nil {
+		t.Fatalf("write crafted meta: %v", err)
+	}
+	if _, _, err := repoStore.Open(ctx, secretSHA); !errors.Is(err, domain.ErrPathEscape) {
+		t.Fatalf("expected repo:// Open on crafted ref meta to fail with ErrPathEscape, got %v", err)
+	}
+
+	// 2. cas://local rejects ref source outside WorkspaceRoot by default.
+	dataDir := t.TempDir()
+	casStore, err := blobstore.Open(blobstore.OpenOptions{
+		URI:           "cas://local",
+		DataDir:       dataDir,
+		WorkspaceRoot: wsDir,
+	})
+	if err != nil {
+		t.Fatalf("open cas store: %v", err)
+	}
+	if _, err := casStore.PutRef(ctx, secretFile, "secret.txt", "text/plain"); !errors.Is(err, domain.ErrPathEscape) {
+		t.Fatalf("expected PutRef outside workspace to fail with ErrPathEscape, got %v", err)
+	}
+
+	// 3. Opt-in GFORGE_ALLOWED_REF_ROOTS permits canonicalized external ref root.
+	t.Setenv(blobstore.EnvAllowedRefRoots, outsideDir)
+	meta, err := casStore.PutRef(ctx, secretFile, "secret.txt", "text/plain")
+	if err != nil {
+		t.Fatalf("expected PutRef under GFORGE_ALLOWED_REF_ROOTS to succeed: %v", err)
+	}
+	rc, _, err := casStore.Open(ctx, meta.SHA256)
+	if err != nil {
+		t.Fatalf("expected Open under GFORGE_ALLOWED_REF_ROOTS to succeed: %v", err)
+	}
+	_ = rc.Close()
 }

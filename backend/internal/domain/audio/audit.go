@@ -36,7 +36,7 @@ func AuditWAVBytes(
 		peakCeilingDB = DefaultAuditPeakCeilingDB
 	}
 
-	sr, ch, samples, err := DecodeWAV(raw)
+	sr, ch, chSamples, err := DecodeWAVChannels(raw)
 	if err != nil {
 		return AuditMetrics{
 			File:           filename,
@@ -50,13 +50,15 @@ func AuditWAVBytes(
 			Issues:         []string{fmt.Sprintf("invalid WAV: %v", err)},
 		}
 	}
+	samples := downmixChannelsToMono(chSamples)
 
 	issues := make([]string, 0)
 	if len(samples) == 0 {
 		issues = append(issues, "empty audio")
 		samples = []float64{0.0}
+		chSamples = [][]float64{samples}
 	}
-	if hasNonFinite(samples) {
+	if hasNonFiniteChannels(chSamples) {
 		issues = append(issues, "non-finite samples")
 	}
 
@@ -65,13 +67,18 @@ func AuditWAVBytes(
 		issues = append(issues, fmt.Sprintf("DC offset too high (%.4f)", dc))
 	}
 
-	peakVal, peakIdx := findPeak(samples)
+	peakVal, peakIdx := findPeakChannels(chSamples)
 	peakDB := 20.0 * math.Log10(max(1e-9, peakVal))
 	if peakVal < minPeakLinear {
 		issues = append(issues, fmt.Sprintf("nearly silent (peak %.1f dBFS)", peakDB))
 	}
 	if peakDB > peakCeilingDB {
 		issues = append(issues, fmt.Sprintf("peak exceeds ceiling (%.2f > %.2f dBFS)", peakDB, peakCeilingDB))
+	}
+
+	integratedLUFS, truePeakDBTP := MeasureLoudnessBS1770Channels(chSamples, sr)
+	if truePeakDBTP > peakCeilingDB {
+		issues = append(issues, fmt.Sprintf("true peak exceeds ceiling (%.2f > %.2f dBTP)", truePeakDBTP, peakCeilingDB))
 	}
 
 	rmsVal := measureClipRMS(samples, sr, loop)
@@ -91,7 +98,6 @@ func AuditWAVBytes(
 	if beatIssue != "" {
 		issues = append(issues, beatIssue)
 	}
-	integratedLUFS, truePeakDBTP := MeasureLoudnessBS1770(samples, sr)
 
 	return AuditMetrics{
 		File:           filename,
@@ -155,10 +161,12 @@ func AuditRenderedPack(
 	}
 }
 
-func hasNonFinite(samples []float64) bool {
-	for _, v := range samples {
-		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return true
+func hasNonFiniteChannels(chSamples [][]float64) bool {
+	for _, ch := range chSamples {
+		for _, v := range ch {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return true
+			}
 		}
 	}
 	return false
@@ -172,12 +180,14 @@ func measureDCOffset(samples []float64) float64 {
 	return math.Abs(sum / float64(len(samples)))
 }
 
-func findPeak(samples []float64) (peakVal float64, peakIdx int) {
-	for i, v := range samples {
-		av := math.Abs(v)
-		if av > peakVal {
-			peakVal = av
-			peakIdx = i
+func findPeakChannels(chSamples [][]float64) (peakVal float64, peakIdx int) {
+	for _, ch := range chSamples {
+		for i, v := range ch {
+			av := math.Abs(v)
+			if av > peakVal {
+				peakVal = av
+				peakIdx = i
+			}
 		}
 	}
 	return peakVal, peakIdx
@@ -192,11 +202,27 @@ func lookupAuditRMSBand(category string) CategoryRMSBand {
 
 func checkEdgeContinuity(samples []float64, startEdge, endEdge float64, loop bool) (*float64, []string) {
 	if loop {
-		seam := roundTo(math.Abs(samples[len(samples)-1]-samples[0]), 6)
-		if seam > maxEdgeClick {
-			return &seam, []string{fmt.Sprintf("loop seam discontinuity (%.3f)", seam)}
+		n := len(samples)
+		ampDelta := math.Abs(samples[n-1] - samples[0])
+		seam := roundTo(ampDelta, 6)
+		var issues []string
+		if ampDelta > maxEdgeClick {
+			issues = append(issues, fmt.Sprintf("loop seam discontinuity (%.3f)", seam))
+		} else if n >= 3 {
+			// First-derivative slope continuity across the loop wrap boundary:
+			// a phase-inverted zero crossing has ampDelta~0 but a sharp slope kink.
+			slopeWrap := samples[0] - samples[n-1]
+			slopeStart := samples[1] - samples[0]
+			slopeEnd := samples[n-1] - samples[n-2]
+			expectedSlope := 0.5 * (slopeStart + slopeEnd)
+			slopeJump := math.Abs(slopeWrap - expectedSlope)
+			slopeDelta := math.Abs(slopeStart - slopeEnd)
+			if slopeJump > maxEdgeClick || slopeDelta > maxEdgeClick*1.5 {
+				seam = roundTo(max(ampDelta, max(slopeJump, slopeDelta)), 6)
+				issues = append(issues, fmt.Sprintf("loop seam slope/phase discontinuity (%.3f)", seam))
+			}
 		}
-		return &seam, nil
+		return &seam, issues
 	}
 	var issues []string
 	if startEdge > maxEdgeClick {

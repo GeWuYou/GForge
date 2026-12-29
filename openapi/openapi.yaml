@@ -1962,6 +1962,36 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/packs/import/upload:
+    post:
+      operationId: uploadImportReviewPack
+      summary: Upload and import a .gforge-pack.zip review archive via multipart/form-data
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Uploaded .gforge-pack.zip archive binary
+      responses:
+        '200':
+          description: Imported review pack result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeReviewPackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/workspaces/{slug}/packs/merge:
     post:
       operationId: mergeReviewPack
@@ -1974,6 +2004,40 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MergeReviewPackRequest'
+      responses:
+        '200':
+          description: 3-way merge result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeReviewPackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/packs/merge/upload:
+    post:
+      operationId: uploadMergeReviewPack
+      summary: Upload and 3-way merge a .gforge-pack.zip review archive via multipart/form-data
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Uploaded .gforge-pack.zip archive binary
+                strategy:
+                  type: string
+                  enum: [strictest, incoming, local]
+                  description: Deterministic 3-way conflict resolution strategy
       responses:
         '200':
           description: 3-way merge result

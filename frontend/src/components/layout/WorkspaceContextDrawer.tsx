@@ -1,7 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { AppCodeBlock, AppDrawer, AppMarkdown, Badge, EmptyState } from '@gewuyou/gkit-ui'
+import {
+  AppCodeBlock,
+  AppDrawer,
+  AppErrorFeedback,
+  AppMarkdown,
+  Badge,
+  EmptyState,
+} from '@gewuyou/gkit-ui'
 import { AlertTriangle, BookOpen, FileCheck2 } from 'lucide-react'
 import type { WorkspaceContextResponse } from '@/api/client'
+import { formatApiError } from '@/api/formatError'
 import { useAppStore, type ContextDrawerKind } from '@/app/store'
 import { useI18n } from '@/locales'
 
@@ -97,6 +105,12 @@ export function WorkspaceContextDrawer({ kind, onClose, context }: WorkspaceCont
             </div>
             {docQuery.isLoading ? (
               <p className="text-[var(--app-fg-muted)]">{t.p1.contextLoading}</p>
+            ) : docQuery.isError ? (
+              <AppErrorFeedback
+                message={formatApiError(docQuery.error, t.p1.contextLoadError)}
+                retryLabel={t.app.retry}
+                onRetry={() => void docQuery.refetch()}
+              />
             ) : resolvedContent ? (
               <div className="space-y-3">
                 <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3.5">
@@ -133,6 +147,12 @@ export function WorkspaceContextDrawer({ kind, onClose, context }: WorkspaceCont
             </div>
             {docQuery.isLoading ? (
               <p className="text-[var(--app-fg-muted)]">{t.p1.contextLoading}</p>
+            ) : docQuery.isError ? (
+              <AppErrorFeedback
+                message={formatApiError(docQuery.error, t.p1.contextLoadError)}
+                retryLabel={t.app.retry}
+                onRetry={() => void docQuery.refetch()}
+              />
             ) : resolvedContent ? (
               provenanceJson ? (
                 <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3.5">

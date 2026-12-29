@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -75,10 +76,16 @@ func (a *App) ExportSprite(ctx context.Context, slugOrPath, id string, in Export
 		}
 	}
 	wsRelTexPath := path.Join(filepath.ToSlash(outBase), id, id+".png")
+	var existingMeta []byte
+	if metaPath, mErr := workspace.ResolveSafePath(ws.Path, filepath.Join(outBase, id, id+".png.meta")); mErr == nil {
+		// #nosec G304 -- metaPath is strictly jailed inside workspace root.
+		existingMeta, _ = os.ReadFile(metaPath)
+	}
 	arts, err := sprite.CompileExports(id, pngBytes, meta, targets, sprite.ExportOptions{
-		GodotResPrefix:   in.GodotResPrefix,
-		TextureFile:      id + ".png",
-		WorkspaceRelPath: wsRelTexPath,
+		GodotResPrefix:    in.GodotResPrefix,
+		TextureFile:       id + ".png",
+		WorkspaceRelPath:  wsRelTexPath,
+		ExistingUnityMeta: existingMeta,
 	})
 	if err != nil {
 		return ExportSpriteResult{}, err

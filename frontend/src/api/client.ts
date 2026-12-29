@@ -1,7 +1,7 @@
 import type { components } from './generated/schema'
 import { buildQuery, requestJson, type DeleteResponse } from './http'
 
-export { ApiError, buildQuery, requestJson } from './http'
+export { ApiError, buildQuery, fetchArrayBuffer, requestFormData, requestJson } from './http'
 export type { DeleteResponse, ErrorResponse, FeedbackStatus } from './http'
 export type HealthResponse = components['schemas']['HealthResponse']
 export type ToolProbe = components['schemas']['ToolProbe']

@@ -36,6 +36,9 @@ export const WORKSPACE_SCOPED_QUERY_PREFIXES = [
   'review-summary',
   'workspace-context',
   'workspace-graph',
+  'workspace-budgets',
+  'workspace-build-plan',
+  'workspace-sbom',
   'asset-tags',
   'checkouts',
 ] as const
@@ -55,6 +58,7 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['reviews'],
     ['cmd-reviews'],
     ['review-summary'],
+    ['workspace-context'],
     ['workspace-graph'],
     ['workspaces'],
   ],
@@ -65,6 +69,7 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['reviews'],
     ['cmd-reviews'],
     ['review-summary'],
+    ['workspace-context'],
     ['workspace-graph'],
   ],
   sprite: [
@@ -74,6 +79,7 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['reviews'],
     ['cmd-reviews'],
     ['review-summary'],
+    ['workspace-context'],
     ['workspace-graph'],
   ],
   audio: [
@@ -83,6 +89,7 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['reviews'],
     ['cmd-reviews'],
     ['review-summary'],
+    ['workspace-context'],
     ['workspace-graph'],
   ],
   portrait: [
@@ -92,6 +99,7 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['reviews'],
     ['cmd-reviews'],
     ['review-summary'],
+    ['workspace-context'],
     ['workspace-graph'],
   ],
   mediaqa: [
@@ -103,6 +111,7 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['reviews'],
     ['cmd-reviews'],
     ['review-summary'],
+    ['workspace-context'],
     ['workspace-graph'],
   ],
   tileset: [
@@ -128,11 +137,27 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['workspaces'],
   ],
   snapshot: [['spec-snapshots']],
-  delivery: [['deliveries'], ['reviews'], ['cmd-reviews'], ['review-summary'], ['staged']],
+  delivery: [
+    ['deliveries'],
+    ['reviews'],
+    ['cmd-reviews'],
+    ['review-summary'],
+    ['workspace-context'],
+    ['staged'],
+  ],
   doctor: [['doctor'], ['daemon']],
   plugins: [['plugins'], ['doctor']],
   update: [['update']],
-  job: [['jobs'], ['workspace-context'], ['reviews'], ['cmd-reviews'], ['review-summary']],
+  job: [
+    ['jobs'],
+    ['workspace-context'],
+    ['workspace-budgets'],
+    ['workspace-build-plan'],
+    ['workspace-sbom'],
+    ['reviews'],
+    ['cmd-reviews'],
+    ['review-summary'],
+  ],
 }
 
 const WORKSPACE_SCOPED_PREFIXES = new Set<string>(WORKSPACE_SCOPED_QUERY_PREFIXES)

@@ -124,7 +124,7 @@ func (w *HybridWatcher) runNativeLoop(ctx context.Context, fsw *fsnotify.Watcher
 				return
 			}
 			if fallback := w.handleNativeEvent(fsw, root, ev, watched, debouncer); fallback {
-				debouncer.stop()
+				debouncer.flushAndStop()
 				_ = fsw.Close()
 				initialSnap := w.snapshotWorkspace(root)
 				w.runPollLoop(ctx, slug, root, initialSnap, done)
@@ -138,7 +138,7 @@ func (w *HybridWatcher) runNativeLoop(ctx context.Context, fsw *fsnotify.Watcher
 				return
 			}
 			if isWatchLimitError(watchErr) {
-				debouncer.stop()
+				debouncer.flushAndStop()
 				_ = fsw.Close()
 				initialSnap := w.snapshotWorkspace(root)
 				w.runPollLoop(ctx, slug, root, initialSnap, done)

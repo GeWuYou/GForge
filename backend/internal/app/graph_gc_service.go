@@ -5,22 +5,62 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/graph"
+	"github.com/GeWuYou/GForge/internal/pipeline"
 	"github.com/GeWuYou/GForge/internal/store/blobstore"
 	"github.com/GeWuYou/GForge/internal/store/reviewstore"
+	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
 const (
 	defaultGCGraceWindow = 5 * time.Minute
 	gcStagedBatchPage    = 200
 )
+
+var (
+	gcStoreLocksMu sync.Mutex
+	gcStoreLocks   = make(map[string]*sync.Mutex)
+	sha256HexRe    = regexp.MustCompile(`[0-9a-fA-F]{64}`)
+)
+
+func lockGCStore(rootDir string) (func(), error) {
+	key := filepath.Clean(rootDir)
+	if abs, err := filepath.Abs(key); err == nil {
+		key = filepath.Clean(abs)
+	}
+	gcStoreLocksMu.Lock()
+	mu, ok := gcStoreLocks[key]
+	if !ok {
+		mu = &sync.Mutex{}
+		gcStoreLocks[key] = mu
+	}
+	gcStoreLocksMu.Unlock()
+
+	mu.Lock()
+	unlockOS, err := workspace.AcquireExclusiveLock(filepath.Join(key, ".gforge-gc"))
+	if err != nil {
+		mu.Unlock()
+		return nil, fmt.Errorf("acquire GC store lock: %w", err)
+	}
+	return func() {
+		unlockOS()
+		mu.Unlock()
+	}, nil
+}
 
 // GCOptions configures CAS blob garbage collection for a workspace.
 type GCOptions struct {
@@ -73,13 +113,18 @@ func (a *App) RunWorkspaceGC(ctx context.Context, slugOrPath string, opts GCOpti
 	if !ok {
 		return GCResult{}, domain.InvalidInputError("garbage collection requires a local CAS/dir/repo blob store, got: "+storeURI, nil)
 	}
+	unlockGC, err := lockGCStore(dirStore.RootDir())
+	if err != nil {
+		return GCResult{}, err
+	}
+	defer unlockGC()
 
 	allBlobs, err := dirStore.ListBlobs(ctx)
 	if err != nil {
 		return GCResult{}, err
 	}
 
-	referenced, err := a.collectReferencedBlobSHAs(ctx, ws.Slug, ws.Path, storeURI)
+	referenced, err := a.collectReferencedBlobSHAs(ctx, ws.Slug, ws.Path, storeURI, dirStore.RootDir(), opts.DryRun)
 	if err != nil {
 		return GCResult{}, fmt.Errorf("aborting GC (fail-closed, 0 blobs deleted): %w", err)
 	}
@@ -148,9 +193,9 @@ type gcWorkspaceTarget struct {
 	path string
 }
 
-func (a *App) collectReferencedBlobSHAs(ctx context.Context, targetSlug, targetPath, storeURI string) (map[string]struct{}, error) {
+func (a *App) collectReferencedBlobSHAs(ctx context.Context, targetSlug, targetPath, storeURI, storeRoot string, dryRun bool) (map[string]struct{}, error) {
 	refs := make(map[string]struct{})
-	targets, err := a.resolveGCWorkspaceTargets(ctx, targetSlug, targetPath, storeURI)
+	targets, err := a.resolveGCWorkspaceTargets(ctx, targetSlug, targetPath, storeURI, storeRoot, dryRun)
 	if err != nil {
 		return nil, err
 	}
@@ -159,12 +204,21 @@ func (a *App) collectReferencedBlobSHAs(ctx context.Context, targetSlug, targetP
 			return nil, fmt.Errorf("workspace %s: %w", w.slug, err)
 		}
 	}
+	// Also scan any build cache entries stored directly inside the shared CAS storeRoot/entries/.
+	collectBuildCacheDirBlobSHAs(filepath.Join(storeRoot, "entries"), refs)
 	return refs, nil
 }
 
-func (a *App) resolveGCWorkspaceTargets(ctx context.Context, targetSlug, targetPath, storeURI string) ([]gcWorkspaceTarget, error) {
+func (a *App) resolveGCWorkspaceTargets(ctx context.Context, targetSlug, targetPath, storeURI, storeRoot string, dryRun bool) ([]gcWorkspaceTarget, error) {
 	targets := []gcWorkspaceTarget{{slug: targetSlug, path: targetPath}}
-	if storeURI != blobstore.DefaultURI || a.store == nil {
+	isSharedDir := strings.HasPrefix(storeURI, "dir://") && !isSubpathOrEqual(targetPath, storeRoot)
+	if storeURI != blobstore.DefaultURI && !isSharedDir {
+		return targets, nil
+	}
+	if a.store == nil {
+		if isSharedDir && !dryRun {
+			return nil, domain.InvalidInputError("cannot prune shared dir:// blob store outside workspace without registered workspace index; run with --dry-run or via daemon", nil)
+		}
 		return targets, nil
 	}
 	allWS, err := a.store.ListWorkspaces(ctx)
@@ -174,9 +228,14 @@ func (a *App) resolveGCWorkspaceTargets(ctx context.Context, targetSlug, targetP
 	if len(allWS) == 0 {
 		return targets, nil
 	}
-	out := make([]gcWorkspaceTarget, 0, len(allWS))
+	seen := make(map[string]struct{}, len(allWS)+1)
+	out := make([]gcWorkspaceTarget, 0, len(allWS)+1)
 	for _, w := range allWS {
+		seen[w.Slug] = struct{}{}
 		out = append(out, gcWorkspaceTarget{slug: w.Slug, path: w.Path})
+	}
+	if _, ok := seen[targetSlug]; !ok {
+		out = append(out, gcWorkspaceTarget{slug: targetSlug, path: targetPath})
 	}
 	return out, nil
 }
@@ -189,6 +248,9 @@ func (a *App) collectOneWorkspaceBlobSHAs(ctx context.Context, w gcWorkspaceTarg
 		}
 	}
 	if err := a.collectStagedBlobSHAs(ctx, w.slug, addSHA); err != nil {
+		return err
+	}
+	if err := a.collectDeliveryBlobSHAs(ctx, w, addSHA); err != nil {
 		return err
 	}
 	obs, err := a.observeWorkspaceCached(ctx, w.path, "", false)
@@ -209,7 +271,80 @@ func (a *App) collectOneWorkspaceBlobSHAs(ctx context.Context, w gcWorkspaceTarg
 	for _, r := range revs {
 		addSHA(r.ContentSHA256)
 	}
+	// Scan workspace build cache entries (.gforge/cache/build/entries/*.json or configured cache_dir).
+	cacheRel := DefaultBuildCacheRelDir
+	if cfg, cfgErr := workspace.LoadConfig(w.path); cfgErr == nil && cfg.Build != nil && strings.TrimSpace(cfg.Build.CacheDir) != "" {
+		cacheRel = strings.TrimSpace(cfg.Build.CacheDir)
+	}
+	if cacheDir, err := workspace.ResolveSafePath(w.path, cacheRel); err == nil {
+		collectBuildCacheDirBlobSHAs(filepath.Join(cacheDir, "entries"), refs)
+	}
 	return nil
+}
+
+func (a *App) collectDeliveryBlobSHAs(ctx context.Context, w gcWorkspaceTarget, addSHA func(string)) error {
+	if a.store == nil {
+		return nil
+	}
+	deliveries, err := a.store.ListDeliveries(ctx, w.slug, 1000)
+	if err != nil {
+		return fmt.Errorf("list deliveries: %w", err)
+	}
+	for _, d := range deliveries {
+		for _, match := range sha256HexRe.FindAllString(d.StudioURL, -1) {
+			addSHA(match)
+		}
+		for _, ap := range d.ArtifactPaths {
+			for _, match := range sha256HexRe.FindAllString(ap, -1) {
+				addSHA(match)
+			}
+			safe, sErr := workspace.ResolveSafePath(w.path, ap)
+			if sErr != nil {
+				continue
+			}
+			info, stErr := os.Stat(safe)
+			if stErr != nil || info.IsDir() || info.Size() > 64<<20 {
+				continue
+			}
+			// #nosec G304 -- safe is strictly jailed inside workspace root.
+			if raw, rErr := os.ReadFile(safe); rErr == nil {
+				sum := sha256.Sum256(raw)
+				addSHA(hex.EncodeToString(sum[:]))
+			}
+		}
+	}
+	return nil
+}
+
+func collectBuildCacheDirBlobSHAs(entriesDir string, refs map[string]struct{}) {
+	entries, err := os.ReadDir(entriesDir)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return
+		}
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		full := filepath.Join(entriesDir, e.Name())
+		// #nosec G304 -- entriesDir is a validated cache/entries directory.
+		raw, rErr := os.ReadFile(full)
+		if rErr != nil {
+			continue
+		}
+		var ce pipeline.CacheEntry
+		if json.Unmarshal(raw, &ce) != nil {
+			continue
+		}
+		for _, art := range ce.Artifacts {
+			clean := strings.ToLower(strings.TrimSpace(art.SHA256))
+			if len(clean) == 64 {
+				refs[clean] = struct{}{}
+			}
+		}
+	}
 }
 
 func (a *App) collectStagedBlobSHAs(ctx context.Context, slug string, addSHA func(string)) error {

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/domain/audio"
-	"github.com/GeWuYou/GForge/internal/domain/mediaqa"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
 	"github.com/GeWuYou/GForge/internal/domain/portrait"
 	"github.com/GeWuYou/GForge/internal/domain/sprite"
@@ -49,8 +48,7 @@ func (a *App) cachedAuditOutcome(
 }
 
 func fileSHA256(path string) string {
-	// #nosec G304 -- path originates from jailed workspace loaders.
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path) //nolint:gosec // G304,G703: path originates from jailed workspace loaders
 	if err != nil {
 		return ""
 	}
@@ -243,7 +241,7 @@ func (a *App) collectMediaQAReviewsCached(ctx context.Context, ws store.Workspac
 				if lErr != nil {
 					return false, 0, 1
 				}
-				rep, aErr := mediaqa.AuditVfxManifest(manifest, imgs)
+				rep, aErr := auditVfxManifestInWorkspace(ws.Path, manifest, imgs)
 				if aErr != nil {
 					return false, 0, 1
 				}

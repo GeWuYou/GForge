@@ -220,23 +220,23 @@ func (a *App) ExportAudioPack(ctx context.Context, slugOrPath, id string, in Exp
 	if fmtErr != nil {
 		return ExportAudioPackResult{}, fmtErr
 	}
-	written, manifestPath, provPath, err := workspace.WriteAudioExports(ws.Path, outDir, spec.ID, variants, manifest)
+	written, manifestPath, provPath, effectiveManifest, engineVariants, err := writeAudioExportByFormat(
+		ctx, ws.Path, outDir, spec.ID, format, in.OggCodec, variants, manifest,
+	)
 	if err != nil {
 		return ExportAudioPackResult{}, err
 	}
-	written, provPath, err = appendOptionalOGGExports(ctx, ws.Path, outDir, spec.ID, format, in.OggCodec, variants, written, provPath)
-	if err != nil {
-		return ExportAudioPackResult{}, err
-	}
-	engineArts, loudReport, engErr := audio.CompileEngineArtifacts(spec, manifest, variants, target, in.TargetLUFS)
+	engineArts, loudReport, engErr := audio.CompileEngineArtifacts(spec, effectiveManifest, engineVariants, target, in.TargetLUFS)
 	if engErr != nil {
 		return ExportAudioPackResult{}, engErr
 	}
-	if extraWritten, extraProv, wErr := workspace.WriteAudioEngineExports(ws.Path, outDir, spec.ID, engineArts); wErr == nil {
-		written = append(written, extraWritten...)
-		if extraProv != "" {
-			provPath = extraProv
-		}
+	extraWritten, extraProv, wErr := workspace.WriteAudioEngineExports(ws.Path, outDir, spec.ID, engineArts)
+	if wErr != nil {
+		return ExportAudioPackResult{}, wErr
+	}
+	written = append(written, extraWritten...)
+	if extraProv != "" {
+		provPath = extraProv
 	}
 	res := ExportAudioPackResult{
 		PackID:         spec.ID,

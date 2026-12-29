@@ -157,9 +157,19 @@ func MeasureTruePeak4xDBTP(samples []float64) float64 {
 
 // MeasureLoudnessBS1770 measures ITU-R BS.1770-4 K-weighted Integrated LUFS (with 400 ms
 // 75%-overlapping absolute & relative gating blocks and short-clip fallback) alongside
-// 4x oversampled True Peak (dBTP).
+// 4x oversampled True Peak (dBTP) for a mono signal.
 func MeasureLoudnessBS1770(samples []float64, sampleRate int) (integratedLUFS float64, truePeakDBTP float64) {
 	if len(samples) == 0 {
+		return bs1770SilenceLUFS, bs1770SilenceDBTP
+	}
+	return MeasureLoudnessBS1770Channels([][]float64{samples}, sampleRate)
+}
+
+// MeasureLoudnessBS1770Channels measures ITU-R BS.1770-4 multi-channel Integrated LUFS
+// (summing per-channel K-weighted mean-square powers with standard channel weights) and
+// the maximum 4x oversampled True Peak (dBTP) across all channels.
+func MeasureLoudnessBS1770Channels(channels [][]float64, sampleRate int) (integratedLUFS float64, truePeakDBTP float64) {
+	if len(channels) == 0 || len(channels[0]) == 0 {
 		return bs1770SilenceLUFS, bs1770SilenceDBTP
 	}
 	sr := sampleRate
@@ -167,42 +177,83 @@ func MeasureLoudnessBS1770(samples []float64, sampleRate int) (integratedLUFS fl
 		sr = DefaultSampleRate
 	}
 
-	truePeakDBTP = MeasureTruePeak4xDBTP(samples)
+	s1 := bs1770Stage1Coeffs(sr)
+	s2 := bs1770Stage2Coeffs(sr)
+	n := len(channels[0])
+	truePeakDBTP = bs1770SilenceDBTP
 
-	kw := make([]float64, len(samples))
-	copy(kw, samples)
-	applyBiquadInPlace(kw, bs1770Stage1Coeffs(sr))
-	applyBiquadInPlace(kw, bs1770Stage2Coeffs(sr))
+	weightedKW := make([][]float64, 0, len(channels))
+	weights := make([]float64, 0, len(channels))
+	for chIdx, ch := range channels {
+		if len(ch) == 0 {
+			continue
+		}
+		if tp := MeasureTruePeak4xDBTP(ch); tp > truePeakDBTP {
+			truePeakDBTP = tp
+		}
+		w := bs1770ChannelWeight(len(channels), chIdx)
+		if w <= 0 {
+			continue
+		}
+		if len(ch) < n {
+			n = len(ch)
+		}
+		kw := make([]float64, len(ch))
+		copy(kw, ch)
+		applyBiquadInPlace(kw, s1)
+		applyBiquadInPlace(kw, s2)
+		weightedKW = append(weightedKW, kw)
+		weights = append(weights, w)
+	}
+	if len(weightedKW) == 0 || n == 0 {
+		return bs1770SilenceLUFS, truePeakDBTP
+	}
 
 	blockLen := max(1, int(math.Round(bs1770BlockSec*float64(sr))))
-	if len(kw) < blockLen {
-		return measureUngatedLUFS(kw), truePeakDBTP
+	if n < blockLen {
+		return measureUngatedMultiLUFS(weightedKW, weights, n), truePeakDBTP
 	}
 	hopLen := max(1, int(math.Round(bs1770HopSec*float64(sr))))
-	return measureGatedLUFS(kw, blockLen, hopLen), truePeakDBTP
+	return measureGatedMultiLUFS(weightedKW, weights, n, blockLen, hopLen), truePeakDBTP
 }
 
-func measureUngatedLUFS(kw []float64) float64 {
-	if len(kw) == 0 {
+func bs1770ChannelWeight(totalCh, idx int) float64 {
+	if totalCh >= 6 {
+		switch idx {
+		case 3: // LFE excluded from BS.1770-4 loudness sum
+			return 0.0
+		case 4, 5: // Ls, Rs surround channels (+1.5 dB -> ~1.41)
+			return 1.41
+		}
+	}
+	return 1.0
+}
+
+func measureUngatedMultiLUFS(kw [][]float64, weights []float64, n int) float64 {
+	if n == 0 || len(kw) == 0 {
 		return bs1770SilenceLUFS
 	}
-	var sumSq float64
-	for _, v := range kw {
-		sumSq += v * v
+	invN := 1.0 / float64(n)
+	var totalPower float64
+	for c, ch := range kw {
+		var sumSq float64
+		for i := range n {
+			v := ch[i]
+			sumSq += v * v
+		}
+		totalPower += weights[c] * (sumSq * invN)
 	}
-	meanSq := sumSq / float64(len(kw))
-	if meanSq <= 1e-12 || math.IsNaN(meanSq) || math.IsInf(meanSq, 0) {
+	if totalPower <= 1e-12 || math.IsNaN(totalPower) || math.IsInf(totalPower, 0) {
 		return bs1770SilenceLUFS
 	}
-	lufs := bs1770OffsetDB + 10.0*math.Log10(meanSq)
+	lufs := bs1770OffsetDB + 10.0*math.Log10(totalPower)
 	if lufs < bs1770SilenceLUFS {
 		return bs1770SilenceLUFS
 	}
 	return lufs
 }
 
-func measureGatedLUFS(kw []float64, blockLen, hopLen int) float64 {
-	n := len(kw)
+func measureGatedMultiLUFS(kw [][]float64, weights []float64, n, blockLen, hopLen int) float64 {
 	numBlocks := 1 + (n-blockLen)/hopLen
 	absPowers := make([]float64, 0, numBlocks)
 
@@ -212,15 +263,18 @@ func measureGatedLUFS(kw []float64, blockLen, hopLen int) float64 {
 
 	var sumAbsPower float64
 	for start := 0; start+blockLen <= n; start += hopLen {
-		var sumSq float64
-		for i := start; i < start+blockLen; i++ {
-			v := kw[i]
-			sumSq += v * v
+		var blockPower float64
+		for c, ch := range kw {
+			var sumSq float64
+			for i := start; i < start+blockLen; i++ {
+				v := ch[i]
+				sumSq += v * v
+			}
+			blockPower += weights[c] * (sumSq * invBlock)
 		}
-		meanSq := sumSq * invBlock
-		if meanSq > absThreshPower {
-			absPowers = append(absPowers, meanSq)
-			sumAbsPower += meanSq
+		if blockPower > absThreshPower {
+			absPowers = append(absPowers, blockPower)
+			sumAbsPower += blockPower
 		}
 	}
 	if len(absPowers) == 0 {

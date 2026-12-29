@@ -21,11 +21,12 @@ const (
 
 // Supported GPU texture compression formats and mipmap overhead factor.
 const (
-	FormatRGBA8   = "rgba8"
-	FormatBC7     = "bc7"
-	FormatASTC4x4 = "astc4x4"
-	FormatETC2    = "etc2"
-	MipmapFactor  = 4.0 / 3.0
+	FormatRGBA8    = "rgba8"
+	FormatBC7      = "bc7"
+	FormatASTC4x4  = "astc4x4"
+	FormatETC2     = "etc2"
+	FormatETC2RGBA = "etc2_rgba"
+	MipmapFactor   = 4.0 / 3.0
 )
 
 const bytesPerMB = 1024.0 * 1024.0
@@ -127,7 +128,9 @@ func NormalizeVRAMFormat(raw string) string {
 		return FormatBC7
 	case FormatASTC4x4, "astc_4x4", "astc":
 		return FormatASTC4x4
-	case FormatETC2, "etc2_rgb", "etc2_rgba":
+	case FormatETC2RGBA:
+		return FormatETC2RGBA
+	case FormatETC2, "etc2_rgb":
 		return FormatETC2
 	default:
 		return FormatRGBA8
@@ -137,7 +140,7 @@ func NormalizeVRAMFormat(raw string) string {
 // BitsPerPixel returns the effective GPU bits-per-pixel for a normalized VRAM format.
 func BitsPerPixel(format string) float64 {
 	switch NormalizeVRAMFormat(format) {
-	case FormatBC7, FormatASTC4x4:
+	case FormatBC7, FormatASTC4x4, FormatETC2RGBA:
 		return 8.0
 	case FormatETC2:
 		return 4.0
@@ -333,6 +336,7 @@ func evaluateTotalBudgetGate(gate, label string, usedMB, maxMB float64) Finding 
 	return Finding{
 		Gate:      gate,
 		Severity:  "error",
+		Domain:    "workspace",
 		Message:   msg,
 		Metric:    usedMB,
 		Threshold: maxMB,

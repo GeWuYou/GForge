@@ -319,3 +319,60 @@ export function AppShellHeaderTrailing({
     </div>
   )
 }
+
+export interface AppShellMobileContextActionsProps {
+  effectiveSlug: string
+  warningCount: number
+}
+
+export function AppShellMobileContextActions({
+  effectiveSlug,
+  warningCount,
+}: AppShellMobileContextActionsProps) {
+  const { t } = useI18n()
+  const setContextDrawer = useAppStore((s) => s.setContextDrawer)
+  if (!effectiveSlug) return null
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-8 gap-1.5 px-2 text-xs"
+        onClick={() => setContextDrawer('styleBible')}
+      >
+        <BookOpen className="h-3.5 w-3.5" />
+        <span>{t.p1.contextStyleBible}</span>
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-8 gap-1.5 px-2 text-xs"
+        onClick={() => setContextDrawer('provenance')}
+      >
+        <FileCheck2 className="h-3.5 w-3.5" />
+        <span>{t.p1.contextProvenance}</span>
+      </Button>
+      <Button
+        size="sm"
+        variant={warningCount > 0 ? 'soft' : 'ghost'}
+        className="h-8 gap-1.5 px-2 text-xs"
+        onClick={() => setContextDrawer('warnings')}
+      >
+        <AlertTriangle
+          className={
+            warningCount > 0
+              ? 'h-3.5 w-3.5 text-[var(--app-warning)]'
+              : 'h-3.5 w-3.5 text-[var(--app-fg-muted)]'
+          }
+        />
+        <span>{t.p1.contextWarnings}</span>
+        {warningCount > 0 ? (
+          <Badge variant="warning" className="font-mono text-[10px]">
+            {warningCount}
+          </Badge>
+        ) : null}
+      </Button>
+    </div>
+  )
+}

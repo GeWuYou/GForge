@@ -52,12 +52,14 @@ type BuildResult struct {
 
 // RunOptions configures Runner.Execute behavior.
 type RunOptions struct {
-	WorkspaceSlug string
-	OutRoot       string
-	ToolVersion   string
-	DryRun        bool
-	NoCache       bool
-	InputDigests  func(ctx context.Context, step StepSpec) (map[string]string, error)
+	WorkspaceSlug         string
+	OutRoot               string
+	ToolVersion           string
+	DryRun                bool
+	NoCache               bool
+	OutputsAlreadyWritten bool
+	InputDigests          func(ctx context.Context, step StepSpec) (map[string]string, error)
+	ProvenanceForStep     func(step StepSpec, artifacts map[string][]byte) []ProvenanceBlock
 }
 
 // StepExecFunc runs a single uncached pipeline step and returns its produced relPath->bytes outputs.
@@ -86,18 +88,20 @@ func (r *Runner) Execute(ctx context.Context, plan Plan, opts RunOptions, execFn
 		Artifacts:     make([]string, 0),
 	}
 
+	stepKeys := make(map[string]string, len(plan.Steps))
 	for _, ps := range plan.Steps {
 		if err := ctx.Err(); err != nil {
 			res.DurationMs = time.Since(started).Milliseconds()
 			return res, err
 		}
-		stepRes, err := r.executeOneStep(ctx, ps.Step, opts, execFn)
+		stepRes, err := r.executeOneStep(ctx, ps.Step, stepKeys, opts, execFn)
 		res.Steps = append(res.Steps, stepRes)
 		res.Artifacts = append(res.Artifacts, stepRes.Artifacts...)
 		if err != nil {
 			res.DurationMs = time.Since(started).Milliseconds()
 			return res, err
 		}
+		stepKeys[ps.Step.ID] = stepRes.CacheKey
 		switch stepRes.Status {
 		case StatusCached:
 			res.CacheHits++
@@ -113,76 +117,34 @@ func (r *Runner) Execute(ctx context.Context, plan Plan, opts RunOptions, execFn
 	return res, nil
 }
 
-func (r *Runner) executeOneStep(ctx context.Context, step StepSpec, opts RunOptions, execFn StepExecFunc) (StepExecutionResult, error) {
+func (r *Runner) executeOneStep(ctx context.Context, step StepSpec, depKeys map[string]string, opts RunOptions, execFn StepExecFunc) (StepExecutionResult, error) {
 	t0 := time.Now()
-	digests, err := resolveStepDigests(ctx, step, opts)
+	cacheKey, err := computeStepCacheKey(ctx, step, depKeys, opts)
 	if err != nil {
 		return failedStepResult(step, "", t0, err), err
 	}
-	cacheKey := ComputeCacheKey(step, digests, opts.ToolVersion)
-
 	if opts.DryRun {
-		hit := false
-		if !opts.NoCache && r.Cache != nil {
-			_, hit, _ = r.Cache.Lookup(ctx, cacheKey)
-		}
-		return StepExecutionResult{
-			StepID:     step.ID,
-			Domain:     step.Domain,
-			Action:     step.Action,
-			Status:     StatusPlanned,
-			CacheKey:   cacheKey,
-			Cached:     hit,
-			DurationMs: time.Since(t0).Milliseconds(),
-		}, nil
+		return r.planDryRunStep(ctx, step, cacheKey, t0, opts), nil
 	}
-
-	if !opts.NoCache && r.Cache != nil {
-		entry, hit, lErr := r.Cache.Lookup(ctx, cacheKey)
-		if lErr != nil {
-			return failedStepResult(step, cacheKey, t0, lErr), lErr
-		}
-		if hit {
-			mats, mErr := r.materializeHit(ctx, entry, opts.OutRoot)
-			if mErr != nil {
-				return failedStepResult(step, cacheKey, t0, mErr), mErr
-			}
-			return StepExecutionResult{
-				StepID:     step.ID,
-				Domain:     step.Domain,
-				Action:     step.Action,
-				Status:     StatusCached,
-				CacheKey:   cacheKey,
-				Cached:     true,
-				DurationMs: time.Since(t0).Milliseconds(),
-				Artifacts:  mats,
-			}, nil
-		}
+	if hitRes, ok, lErr := r.tryCachedStep(ctx, step, cacheKey, t0, opts); lErr != nil {
+		return failedStepResult(step, cacheKey, t0, lErr), lErr
+	} else if ok {
+		return hitRes, nil
 	}
-
 	if execFn == nil {
-		err := domain.InvalidInputError(fmt.Sprintf("no executor provided for uncached step %q", step.ID), nil)
-		return failedStepResult(step, cacheKey, t0, err), err
+		execErr := domain.InvalidInputError(fmt.Sprintf("no executor provided for uncached step %q", step.ID), nil)
+		return failedStepResult(step, cacheKey, t0, execErr), execErr
 	}
 	produced, err := execFn(ctx, step)
 	if err != nil {
 		return failedStepResult(step, cacheKey, t0, err), err
 	}
-	written, err := writeStepOutputs(opts.OutRoot, produced)
+	written, err := persistOrValidateOutputs(opts, produced)
 	if err != nil {
 		return failedStepResult(step, cacheKey, t0, err), err
 	}
-	if r.Cache != nil {
-		entry := CacheEntry{
-			CacheKey:    cacheKey,
-			StepID:      step.ID,
-			Domain:      step.Domain,
-			Action:      step.Action,
-			ToolVersion: opts.ToolVersion,
-		}
-		if _, sErr := r.Cache.Store(ctx, entry, produced); sErr != nil {
-			return failedStepResult(step, cacheKey, t0, sErr), sErr
-		}
+	if err := r.storeStepCache(ctx, step, cacheKey, opts, produced); err != nil {
+		return failedStepResult(step, cacheKey, t0, err), err
 	}
 	return StepExecutionResult{
 		StepID:     step.ID,
@@ -194,6 +156,95 @@ func (r *Runner) executeOneStep(ctx context.Context, step StepSpec, opts RunOpti
 		DurationMs: time.Since(t0).Milliseconds(),
 		Artifacts:  written,
 	}, nil
+}
+
+func computeStepCacheKey(ctx context.Context, step StepSpec, depKeys map[string]string, opts RunOptions) (string, error) {
+	digests, err := resolveStepDigests(ctx, step, opts)
+	if err != nil {
+		return "", err
+	}
+	merged := make(map[string]string, len(digests)+len(step.DependsOn))
+	for k, v := range digests {
+		merged[k] = v
+	}
+	for _, rawDep := range step.DependsOn {
+		dep := strings.TrimSpace(rawDep)
+		if key, ok := depKeys[dep]; ok && key != "" {
+			merged["dep:"+dep] = key
+		}
+	}
+	return ComputeCacheKey(step, merged, opts.ToolVersion), nil
+}
+
+func (r *Runner) planDryRunStep(ctx context.Context, step StepSpec, cacheKey string, t0 time.Time, opts RunOptions) StepExecutionResult {
+	hit := false
+	if !opts.NoCache && r.Cache != nil {
+		_, hit, _ = r.Cache.Lookup(ctx, cacheKey)
+	}
+	return StepExecutionResult{
+		StepID:     step.ID,
+		Domain:     step.Domain,
+		Action:     step.Action,
+		Status:     StatusPlanned,
+		CacheKey:   cacheKey,
+		Cached:     hit,
+		DurationMs: time.Since(t0).Milliseconds(),
+	}
+}
+
+func (r *Runner) tryCachedStep(ctx context.Context, step StepSpec, cacheKey string, t0 time.Time, opts RunOptions) (StepExecutionResult, bool, error) {
+	if opts.NoCache || r.Cache == nil {
+		return StepExecutionResult{}, false, nil
+	}
+	entry, hit, err := r.Cache.Lookup(ctx, cacheKey)
+	if err != nil || !hit {
+		return StepExecutionResult{}, false, err
+	}
+	mats, mErr := r.materializeHit(ctx, entry, opts.OutRoot)
+	if mErr != nil {
+		return StepExecutionResult{}, false, mErr
+	}
+	return StepExecutionResult{
+		StepID:     step.ID,
+		Domain:     step.Domain,
+		Action:     step.Action,
+		Status:     StatusCached,
+		CacheKey:   cacheKey,
+		Cached:     true,
+		DurationMs: time.Since(t0).Milliseconds(),
+		Artifacts:  mats,
+	}, true, nil
+}
+
+func persistOrValidateOutputs(opts RunOptions, produced map[string][]byte) ([]string, error) {
+	if opts.OutputsAlreadyWritten {
+		return validateProducedOutputPaths(opts.OutRoot, produced)
+	}
+	return writeStepOutputs(opts.OutRoot, produced)
+}
+
+func (r *Runner) storeStepCache(ctx context.Context, step StepSpec, cacheKey string, opts RunOptions, produced map[string][]byte) error {
+	if r.Cache == nil {
+		return nil
+	}
+	effVersion := strings.TrimSpace(step.ToolVersion)
+	if effVersion == "" {
+		effVersion = strings.TrimSpace(opts.ToolVersion)
+	}
+	var prov []ProvenanceBlock
+	if opts.ProvenanceForStep != nil {
+		prov = opts.ProvenanceForStep(step, produced)
+	}
+	entry := CacheEntry{
+		CacheKey:    cacheKey,
+		StepID:      step.ID,
+		Domain:      step.Domain,
+		Action:      step.Action,
+		ToolVersion: effVersion,
+		Provenance:  prov,
+	}
+	_, err := r.Cache.Store(ctx, entry, produced)
+	return err
 }
 
 func (r *Runner) materializeHit(ctx context.Context, entry CacheEntry, outRoot string) ([]string, error) {
@@ -224,6 +275,37 @@ func failedStepResult(step StepSpec, cacheKey string, started time.Time, err err
 		Error:      err.Error(),
 		DurationMs: time.Since(started).Milliseconds(),
 	}
+}
+
+func validateProducedOutputPaths(outRoot string, artifacts map[string][]byte) ([]string, error) {
+	keys := make([]string, 0, len(artifacts))
+	for k := range artifacts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	hasOut := strings.TrimSpace(outRoot) != ""
+	var absRoot string
+	if hasOut {
+		var err error
+		absRoot, err = resolveOutRoot(outRoot)
+		if err != nil {
+			return nil, err
+		}
+	}
+	written := make([]string, 0, len(keys))
+	for _, rawRel := range keys {
+		cleanRel, err := validateSafeRelPath(rawRel)
+		if err != nil {
+			return nil, err
+		}
+		if hasOut {
+			if _, _, err := resolveSafeDest(absRoot, cleanRel); err != nil {
+				return nil, err
+			}
+		}
+		written = append(written, cleanRel)
+	}
+	return written, nil
 }
 
 func writeStepOutputs(outRoot string, artifacts map[string][]byte) ([]string, error) {

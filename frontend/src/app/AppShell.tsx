@@ -31,6 +31,7 @@ import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { useI18n } from '@/locales'
 import {
   AppShellHeaderTrailing,
+  AppShellMobileContextActions,
   GlobalStudioShortcuts,
   buildStudioNavGroups,
   buildStudioRouteLinks,
@@ -250,7 +251,7 @@ function AppShellInner() {
     [t, links, pendingReviewCount],
   )
   const isDesktop = useMediaQuery('(min-width: 1024px)', true)
-  const railCollapsed = isDesktop ? sidebarCollapsed : true
+  const railCollapsed = isDesktop && sidebarCollapsed
   const navLabelByPath = useMemo(() => {
     const map = new Map<string, string>()
     for (const group of navGroups) {
@@ -362,6 +363,10 @@ function AppShellInner() {
               onRegister={() => navigate('/doctor?register=1')}
               onManageAll={() => navigate('/doctor')}
               triggerTestId="mobile-workspace-switcher"
+            />
+            <AppShellMobileContextActions
+              effectiveSlug={effectiveSlug}
+              warningCount={warningCount}
             />
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">

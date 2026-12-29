@@ -188,6 +188,11 @@ func (a *App) ImportReviewPack(ctx context.Context, slugOrPath, packPath string)
 	return a.MergeReviewPack(ctx, slugOrPath, packPath, "incoming")
 }
 
+// ImportReviewPackBytes imports reviews, threads, and blobs from an uploaded `.gforge-pack.zip` payload.
+func (a *App) ImportReviewPackBytes(ctx context.Context, slugOrPath, filename string, rawZip []byte) (MergePackResult, error) {
+	return a.MergeReviewPackBytes(ctx, slugOrPath, filename, rawZip, "incoming")
+}
+
 // MergeReviewPack merges an external `.gforge-pack.zip` archive into the workspace using deterministic
 // 3-way verdict & annotation merge (strategy: "strictest" | "incoming" | "local").
 func (a *App) MergeReviewPack(ctx context.Context, slugOrPath, packPath, strategy string) (MergePackResult, error) {
@@ -208,6 +213,30 @@ func (a *App) MergeReviewPack(ctx context.Context, slugOrPath, packPath, strateg
 	if err != nil {
 		return MergePackResult{}, fmt.Errorf("read review pack: %w", err)
 	}
+	return a.mergeReviewPackZip(ctx, ws, safePack, mode, rawZip)
+}
+
+// MergeReviewPackBytes merges an uploaded `.gforge-pack.zip` archive payload into the workspace.
+func (a *App) MergeReviewPackBytes(ctx context.Context, slugOrPath, filename string, rawZip []byte, strategy string) (MergePackResult, error) {
+	if len(rawZip) == 0 {
+		return MergePackResult{}, domain.InvalidInputError("uploaded review pack file is empty", nil)
+	}
+	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
+	if err != nil {
+		return MergePackResult{}, err
+	}
+	mode, err := normalizeMergeStrategy(strategy)
+	if err != nil {
+		return MergePackResult{}, err
+	}
+	label := filepath.Base(strings.TrimSpace(filename))
+	if label == "" || label == "." || label == "/" {
+		label = "uploaded.gforge-pack.zip"
+	}
+	return a.mergeReviewPackZip(ctx, ws, label, mode, rawZip)
+}
+
+func (a *App) mergeReviewPackZip(ctx context.Context, ws store.WorkspaceRecord, packLabel, mode string, rawZip []byte) (MergePackResult, error) {
 	bundle, blobs, err := readReviewPackZip(rawZip)
 	if err != nil {
 		return MergePackResult{}, err
@@ -224,7 +253,7 @@ func (a *App) MergeReviewPack(ctx context.Context, slugOrPath, packPath, strateg
 
 	res := MergePackResult{
 		WorkspaceSlug: ws.Slug,
-		PackPath:      safePack,
+		PackPath:      packLabel,
 		Strategy:      mode,
 		Conflicts:     make([]MergePackConflict, 0),
 	}

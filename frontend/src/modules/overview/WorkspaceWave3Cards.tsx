@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppMeter, Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
+import {
+  AppErrorFeedback,
+  AppMeter,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@gewuyou/gkit-ui'
 import {
   CheckCircle2,
   Cpu,
@@ -211,6 +220,12 @@ export function WorkspaceWave3Cards({ workspaceSlug }: WorkspaceWave3CardsProps)
                 </div>
               ) : null}
             </>
+          ) : budgetsQuery.isError ? (
+            <AppErrorFeedback
+              message={formatApiError(budgetsQuery.error, t.errorBoundary.queryFailed)}
+              retryLabel={t.app.retry}
+              onRetry={() => void budgetsQuery.refetch()}
+            />
           ) : (
             <p className="text-[var(--app-fg-muted)]">
               {budgetsQuery.isLoading ? t.app.loading : t.wave3.budgetsEmpty}
@@ -275,6 +290,12 @@ export function WorkspaceWave3Cards({ workspaceSlug }: WorkspaceWave3CardsProps)
                 </div>
               )}
             </>
+          ) : buildPlanQuery.isError ? (
+            <AppErrorFeedback
+              message={formatApiError(buildPlanQuery.error, t.errorBoundary.queryFailed)}
+              retryLabel={t.app.retry}
+              onRetry={() => void buildPlanQuery.refetch()}
+            />
           ) : (
             <p className="text-[var(--app-fg-muted)]">
               {buildPlanQuery.isLoading ? t.app.loading : t.wave3.buildNoSteps}
@@ -385,6 +406,12 @@ export function WorkspaceWave3Cards({ workspaceSlug }: WorkspaceWave3CardsProps)
                 </Button>
               </div>
             </>
+          ) : sbomQuery.isError ? (
+            <AppErrorFeedback
+              message={formatApiError(sbomQuery.error, t.errorBoundary.queryFailed)}
+              retryLabel={t.app.retry}
+              onRetry={() => void sbomQuery.refetch()}
+            />
           ) : (
             <p className="text-[var(--app-fg-muted)]">
               {sbomQuery.isLoading ? t.app.loading : t.wave3.sbomEmpty}

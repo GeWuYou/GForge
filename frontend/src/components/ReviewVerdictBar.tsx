@@ -38,7 +38,12 @@ export function ReviewVerdictBar({
   }, [initialStatus, initialNotes, targetId])
 
   const saveMutation = useMutation({
-    mutationFn: (next: { status: FeedbackStatus; notes: string; force?: boolean }) =>
+    mutationFn: (next: {
+      status: FeedbackStatus
+      notes: string
+      force?: boolean
+      prevStatus: FeedbackStatus
+    }) =>
       saveAssetFeedback(workspaceSlug, domain, targetId, {
         status: next.status,
         notes: next.notes.trim() || undefined,
@@ -52,9 +57,11 @@ export function ReviewVerdictBar({
       showToast('success', t.palette.feedbackSaved)
       void queryClient.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
       void queryClient.invalidateQueries({ queryKey: ['review-summary', workspaceSlug] })
+      void queryClient.invalidateQueries({ queryKey: ['workspace-context', workspaceSlug] })
       void queryClient.invalidateQueries({ queryKey: ['observed', workspaceSlug] })
     },
-    onError: (err: Error) => {
+    onError: (err: Error, vars) => {
+      setStatus(vars.prevStatus)
       if (err instanceof ApiError && err.status === 409) {
         setBlockedConflict(true)
         return
@@ -66,9 +73,10 @@ export function ReviewVerdictBar({
   if (!workspaceSlug || !targetId) return null
 
   const applyVerdict = (nextStatus: FeedbackStatus) => {
+    const prevStatus = status
     setStatus(nextStatus)
     setBlockedConflict(false)
-    saveMutation.mutate({ status: nextStatus, notes })
+    saveMutation.mutate({ status: nextStatus, notes, prevStatus })
   }
 
   return (
@@ -92,6 +100,7 @@ export function ReviewVerdictBar({
               <button
                 key={btn.val}
                 type="button"
+                aria-pressed={active}
                 disabled={saveMutation.isPending}
                 onClick={() => applyVerdict(btn.val)}
                 className={cn(
@@ -119,7 +128,9 @@ export function ReviewVerdictBar({
           <Button
             size="sm"
             variant="danger"
-            onClick={() => saveMutation.mutate({ status: 'approved', notes, force: true })}
+            onClick={() =>
+              saveMutation.mutate({ status: 'approved', notes, force: true, prevStatus: status })
+            }
           >
             <ShieldAlert className="h-3 w-3" />
             {t.p1.reviewForceApprove}
@@ -135,7 +146,7 @@ export function ReviewVerdictBar({
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()
-              saveMutation.mutate({ status, notes })
+              saveMutation.mutate({ status, notes, prevStatus: status })
             }
           }}
           placeholder={t.verdictBar.notePlaceholder}
@@ -146,7 +157,7 @@ export function ReviewVerdictBar({
           size="sm"
           variant="soft"
           disabled={saveMutation.isPending}
-          onClick={() => saveMutation.mutate({ status, notes })}
+          onClick={() => saveMutation.mutate({ status, notes, prevStatus: status })}
         >
           {t.verdictBar.save}
         </Button>

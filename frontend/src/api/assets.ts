@@ -182,6 +182,7 @@ export function listWorkspaceReviews(
   params?: {
     domain?: AssetDomain
     kind?: string
+    tag?: string
     status?: FeedbackStatus
     changedOnly?: boolean
     failedOnly?: boolean
@@ -200,6 +201,7 @@ export function listWorkspaceReviews(
     `/api/v1/workspaces/${encodeURIComponent(slug)}/reviews${buildQuery({
       domain: params?.domain,
       kind: params?.kind,
+      tag: params?.tag,
       status: params?.status,
       changedOnly: params?.changedOnly ? 'true' : undefined,
       failedOnly: params?.failedOnly ? 'true' : undefined,

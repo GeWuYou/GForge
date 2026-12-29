@@ -6,8 +6,12 @@ package typography
 import (
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"math"
 	"path"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/domain"
@@ -77,6 +81,12 @@ func compileBMFontFromAtlas(spec TypographySpec, atlas RasterizedAtlas) ExportAr
 		fmt.Fprintf(&sb, "char id=%d x=%d y=%d width=%d height=%d xoffset=%d yoffset=%d xadvance=%d page=0 chnl=15\n",
 			g.Rune, g.X, g.Y, g.Width, g.Height, g.XOffset, g.YOffset, g.XAdvance)
 	}
+	if len(atlas.Kernings) > 0 {
+		fmt.Fprintf(&sb, "kernings count=%d\n", len(atlas.Kernings))
+		for _, k := range atlas.Kernings {
+			fmt.Fprintf(&sb, "kerning first=%d second=%d amount=%d\n", k.First, k.Second, k.Amount)
+		}
+	}
 	rel := path.Join(spec.ID, spec.ID+".fnt")
 	return newTypographyArtifact(TargetBMFont, rel, []byte(sb.String()))
 }
@@ -99,6 +109,7 @@ func compileGodotFromAtlas(spec TypographySpec, atlas RasterizedAtlas) (ExportAr
 		"atlasHeight":     atlas.Height,
 		"usedFont":        atlas.UsedFont,
 		"glyphs":          atlas.Glyphs,
+		"kernings":        atlas.Kernings,
 		"locales":         spec.Locales,
 	}
 	raw, err := json.MarshalIndent(doc, "", "  ")
@@ -123,6 +134,7 @@ func compileUnityFromAtlas(spec TypographySpec, atlas RasterizedAtlas) (ExportAr
 		"atlasHeight":       atlas.Height,
 		"usedFont":          atlas.UsedFont,
 		"glyphRects":        atlas.Glyphs,
+		"kernings":          atlas.Kernings,
 		"boxBudgetWidthPx":  spec.BoxBudgetWidthPx,
 		"boxBudgetLines":    spec.BoxBudgetLines,
 	}
@@ -131,4 +143,67 @@ func compileUnityFromAtlas(spec TypographySpec, atlas RasterizedAtlas) (ExportAr
 		return ExportArtifact{}, err
 	}
 	return newTypographyArtifact(TargetUnity, path.Join(spec.ID, "unity", spec.ID+".tmpfont.json"), append(raw, '\n')), nil
+}
+
+func shelfPackGlyphs(glyphs []rasterizedGlyph) (int, int, []image.Point, error) {
+	order := make([]int, len(glyphs))
+	totalArea := 0
+	maxW, maxH := 1, 1
+	for i, g := range glyphs {
+		order[i] = i
+		totalArea += (g.w + 1) * (g.h + 1)
+		maxW = max(maxW, g.w+2)
+		maxH = max(maxH, g.h+2)
+	}
+	sort.Slice(order, func(i, j int) bool {
+		gi, gj := glyphs[order[i]], glyphs[order[j]]
+		if gi.h != gj.h {
+			return gi.h > gj.h
+		}
+		return gi.r < gj.r
+	})
+
+	startDim := nextPOT(max(maxW, int(math.Ceil(math.Sqrt(float64(totalArea)*1.2)))))
+	for w := startDim; w <= maxAtlasDim; w <<= 1 {
+		pts, usedH, ok := tryShelfPack(glyphs, order, w)
+		if ok {
+			h := nextPOT(max(maxH, usedH))
+			if h <= maxAtlasDim {
+				return w, h, pts, nil
+			}
+		}
+	}
+	return 0, 0, nil, domain.InvalidInputError("glyph atlas exceeds maximum 4096x4096 texture bounds", nil)
+}
+
+func tryShelfPack(glyphs []rasterizedGlyph, order []int, width int) ([]image.Point, int, bool) {
+	pts := make([]image.Point, len(glyphs))
+	curX, curY, rowH := 1, 1, 0
+	for _, idx := range order {
+		g := glyphs[idx]
+		if g.w+2 > width {
+			return nil, 0, false
+		}
+		if curX+g.w+1 > width {
+			curX = 1
+			curY += rowH + 1
+			rowH = 0
+		}
+		pts[idx] = image.Pt(curX, curY)
+		curX += g.w + 1
+		if g.h > rowH {
+			rowH = g.h
+		}
+	}
+	usedH := curY + rowH + 1
+	return pts, usedH, usedH <= maxAtlasDim
+}
+
+func blitSDFGlyph(dst *image.NRGBA, dstX, dstY, w, h int, sdf []uint8) {
+	for y := range h {
+		for x := range w {
+			v := sdf[y*w+x]
+			dst.SetNRGBA(dstX+x, dstY+y, color.NRGBA{R: v, G: v, B: v, A: v})
+		}
+	}
 }

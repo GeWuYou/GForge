@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/domain"
+	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
 // RemoteCAS abstracts an optional remote content-addressed blob backend (e.g. HTTP or S3 blobstore).
@@ -25,6 +26,16 @@ type RemoteCAS interface {
 	Put(ctx context.Context, data []byte, filename, mimeType string) (sha string, err error)
 	Get(ctx context.Context, sha string) ([]byte, bool, error)
 }
+
+// RemoteEntryStore is an optional extension of RemoteCAS that persists build entry
+// manifests (`entries/<cacheKey>.json`) so remote cache hits succeed on clean runners.
+type RemoteEntryStore interface {
+	PutEntry(ctx context.Context, cacheKey string, data []byte) error
+	GetEntry(ctx context.Context, cacheKey string) ([]byte, bool, error)
+}
+
+// ProvenanceBlock aliases workspace.ProvenanceBlock for SOURCE.md provenance replay on cache hits.
+type ProvenanceBlock = workspace.ProvenanceBlock
 
 // CachedArtifact records one content-addressed output artifact inside a CacheEntry.
 type CachedArtifact struct {
@@ -35,13 +46,14 @@ type CachedArtifact struct {
 
 // CacheEntry is the persisted JSON manifest stored per deterministic build cache key.
 type CacheEntry struct {
-	CacheKey    string           `json:"cacheKey"`
-	StepID      string           `json:"stepId"`
-	Domain      string           `json:"domain"`
-	Action      string           `json:"action"`
-	ToolVersion string           `json:"toolVersion,omitempty"`
-	CreatedAt   string           `json:"createdAt"`
-	Artifacts   []CachedArtifact `json:"artifacts"`
+	CacheKey    string            `json:"cacheKey"`
+	StepID      string            `json:"stepId"`
+	Domain      string            `json:"domain"`
+	Action      string            `json:"action"`
+	ToolVersion string            `json:"toolVersion,omitempty"`
+	CreatedAt   string            `json:"createdAt"`
+	Artifacts   []CachedArtifact  `json:"artifacts"`
+	Provenance  []ProvenanceBlock `json:"provenance,omitempty"`
 }
 
 // Cache manages deterministic content-addressed build artifacts under a local cache directory
@@ -66,12 +78,9 @@ func (c *Cache) Lookup(ctx context.Context, cacheKey string) (CacheEntry, bool, 
 		return CacheEntry{}, false, err
 	}
 	entryPath := c.entryPath(cacheKey)
-	raw, err := os.ReadFile(entryPath) //nolint:gosec // G304: cacheKey is validated 64-hex under fixed cacheDir
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return CacheEntry{}, false, nil
-		}
-		return CacheEntry{}, false, fmt.Errorf("read cache entry %s: %w", cacheKey, err)
+	raw, found, err := c.loadOrFetchEntryRaw(ctx, cacheKey, entryPath)
+	if err != nil || !found {
+		return CacheEntry{}, false, err
 	}
 	entry, valid := decodeValidCacheEntry(raw, cacheKey)
 	if !valid {
@@ -85,6 +94,32 @@ func (c *Cache) Lookup(ctx context.Context, cacheKey string) (CacheEntry, bool, 
 		}
 	}
 	return entry, true, nil
+}
+
+func (c *Cache) loadOrFetchEntryRaw(ctx context.Context, cacheKey, entryPath string) ([]byte, bool, error) {
+	raw, err := os.ReadFile(entryPath) //nolint:gosec // G304: cacheKey is validated 64-hex under fixed cacheDir
+	if err == nil {
+		return raw, true, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, false, fmt.Errorf("read cache entry %s: %w", cacheKey, err)
+	}
+	es, hasEntryStore := c.remote.(RemoteEntryStore)
+	if !hasEntryStore {
+		return nil, false, nil
+	}
+	remoteRaw, found, rErr := es.GetEntry(ctx, cacheKey)
+	if rErr != nil {
+		return nil, false, fmt.Errorf("fetch remote cache entry %s: %w", cacheKey, rErr)
+	}
+	if !found {
+		return nil, false, nil
+	}
+	if _, valid := decodeValidCacheEntry(remoteRaw, cacheKey); !valid {
+		return nil, false, nil
+	}
+	_ = workspace.AtomicWriteFile(entryPath, remoteRaw, 0o600)
+	return remoteRaw, true, nil
 }
 
 func decodeValidCacheEntry(raw []byte, expectedKey string) (CacheEntry, bool) {
@@ -143,14 +178,21 @@ func (c *Cache) Store(ctx context.Context, entry CacheEntry, artifacts map[strin
 	if err != nil {
 		return CacheEntry{}, fmt.Errorf("marshal cache entry: %w", err)
 	}
-	if err := writeFileAtomic(c.entryPath(entry.CacheKey), append(raw, '\n')); err != nil {
+	entryBytes := append(raw, '\n')
+	if err := workspace.AtomicWriteFile(c.entryPath(entry.CacheKey), entryBytes, 0o600); err != nil {
 		return CacheEntry{}, fmt.Errorf("write cache entry: %w", err)
+	}
+	if es, ok := c.remote.(RemoteEntryStore); ok {
+		if rErr := es.PutEntry(ctx, entry.CacheKey, entryBytes); rErr != nil {
+			return CacheEntry{}, fmt.Errorf("sync cache entry %s to remote CAS: %w", entry.CacheKey, rErr)
+		}
 	}
 	return entry, nil
 }
 
 // Materialize atomically restores all artifacts listed in entry into outRoot, enforcing strict
-// path-traversal rejection and SHA-256 blob verification.
+// symlink-safe path-traversal rejection, 0o644 file permissions, SHA-256 blob verification,
+// and SOURCE.md provenance replay.
 func (c *Cache) Materialize(ctx context.Context, entry CacheEntry, outRoot string) ([]string, error) {
 	absRoot, err := resolveOutRoot(outRoot)
 	if err != nil {
@@ -169,10 +211,18 @@ func (c *Cache) Materialize(ctx context.Context, entry CacheEntry, outRoot strin
 		if !ok {
 			return nil, domain.NotFoundError(fmt.Sprintf("cached blob %s missing for %s", art.SHA256, cleanRel), nil)
 		}
-		if err := writeFileAtomic(destPath, data); err != nil {
+		if err := workspace.AtomicWriteFile(destPath, data, 0o644); err != nil {
 			return nil, fmt.Errorf("materialize %s: %w", cleanRel, err)
 		}
 		written = append(written, cleanRel)
+	}
+	for _, pb := range entry.Provenance {
+		if len(pb.Entries) == 0 {
+			continue
+		}
+		if _, pErr := workspace.UpdateProvenanceEntries(absRoot, pb.Section, pb.ScopeCol, pb.Entries); pErr != nil {
+			return nil, fmt.Errorf("replay provenance %s: %w", pb.Section, pErr)
+		}
 	}
 	sort.Strings(written)
 	return written, nil
@@ -225,16 +275,11 @@ func resolveSafeDest(absRoot, rawRel string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	dest := filepath.Join(absRoot, filepath.FromSlash(cleanRel))
-	absDest, err := filepath.Abs(dest)
+	resolved, err := workspace.ResolveSafePath(absRoot, filepath.FromSlash(cleanRel))
 	if err != nil {
 		return "", "", err
 	}
-	relCheck, err := filepath.Rel(absRoot, absDest)
-	if err != nil || relCheck == "." || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(filepath.Separator)) || filepath.IsAbs(relCheck) {
-		return "", "", domain.PathEscapeError(rawRel)
-	}
-	return cleanRel, absDest, nil
+	return cleanRel, resolved, nil
 }
 
 func validateSafeRelPath(raw string) (string, error) {

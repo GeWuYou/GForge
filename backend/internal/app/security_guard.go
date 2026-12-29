@@ -73,6 +73,23 @@ func validateStoreURIForContext(ctx context.Context, raw string) error {
 	return ValidateHTTPStoreURI(raw)
 }
 
+// validateWorkspaceConfigStoreURI validates a store URI read from a workspace's gforge.toml
+// under strict HTTP/MCP contexts: it keeps the Wave 0 SSRF/host-FS block on http(s)://,
+// file://, and dir:// while permitting configured s3:// object stores.
+func validateWorkspaceConfigStoreURI(ctx context.Context, raw string) error {
+	if !isStrictSlugLookup(ctx) {
+		return nil
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	if strings.HasPrefix(strings.ToLower(trimmed), "s3://") {
+		return nil
+	}
+	return ValidateHTTPStoreURI(trimmed)
+}
+
 func jailPathForContext(ctx context.Context, wsRoot, rawPath string) (string, error) {
 	if !isStrictSlugLookup(ctx) {
 		return rawPath, nil
@@ -85,10 +102,11 @@ func jailPathForContext(ctx context.Context, wsRoot, rawPath string) (string, er
 }
 
 func (a *App) validateWorkspaceRegistrationPath(absPath string) error {
-	realPath := filepath.Clean(absPath)
-	if eval, err := filepath.EvalSymlinks(realPath); err == nil {
-		realPath = filepath.Clean(eval)
+	realPath, err := workspace.ResolveExistingPath(absPath)
+	if err != nil {
+		return domain.PathEscapeError("cannot resolve workspace path: " + absPath)
 	}
+	realPath = filepath.Clean(realPath)
 	if isForbiddenWorkspaceRoot(realPath) {
 		return domain.PathEscapeError("refusing to register sensitive system or home directory: " + absPath)
 	}
@@ -101,10 +119,11 @@ func (a *App) validateWorkspaceRegistrationPath(absPath string) error {
 			if err != nil {
 				continue
 			}
-			realRoot := filepath.Clean(absRoot)
-			if eval, err := filepath.EvalSymlinks(realRoot); err == nil {
-				realRoot = filepath.Clean(eval)
+			realRoot, rErr := workspace.ResolveExistingPath(absRoot)
+			if rErr != nil {
+				continue
 			}
+			realRoot = filepath.Clean(realRoot)
 			if isSubpathOrEqual(realRoot, realPath) {
 				allowed = true
 				break

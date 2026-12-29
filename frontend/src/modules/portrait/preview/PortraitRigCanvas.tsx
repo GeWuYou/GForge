@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppCheckbox,
   AppSlider,
@@ -9,6 +9,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@gewuyou/gkit-ui'
+import {
+  AppBackdropSwitcher,
+  getMediaBackdropStyle,
+  type MediaBackdropId,
+} from '@gewuyou/gkit-ui/media'
 import { Pause, Play, ScanFace } from 'lucide-react'
 import type { PortraitPinSpec, PortraitRigSpec } from '@/api/client'
 import { useI18n } from '@/locales'
@@ -17,6 +22,7 @@ import {
   PORTRAIT_LAYER_TINTS,
   renderPortraitRigFrame,
 } from './portraitCanvasDraw'
+import { evalPortraitVertex } from './portraitMath'
 
 export interface PortraitRigCanvasProps {
   rig: PortraitRigSpec
@@ -36,7 +42,7 @@ function prefersReducedMotion(): boolean {
 type DragTarget =
   | { kind: 'pin0'; layerId: string }
   | { kind: 'pin1'; layerId: string }
-  | { kind: 'protected'; index: number }
+  | { kind: 'protected'; index: number; offsetX: number; offsetY: number }
 
 export function PortraitRigCanvas({
   rig,
@@ -61,12 +67,15 @@ export function PortraitRigCanvas({
   const [showMesh, setShowMesh] = useState(true)
   const [showUnderlap, setShowUnderlap] = useState(true)
   const [showMarkers, setShowMarkers] = useState(true)
+  const [showBackground, setShowBackground] = useState(true)
+  const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
   const [textureVersion, setTextureVersion] = useState(0)
 
-  const flagsRef = useRef({ showMesh, showUnderlap, showMarkers })
-  flagsRef.current = { showMesh, showUnderlap, showMarkers }
+  const flagsRef = useRef({ showMesh, showUnderlap, showMarkers, showBackground })
+  flagsRef.current = { showMesh, showUnderlap, showMarkers, showBackground }
 
   const loadedTexturesRef = useRef<Map<string, CanvasImageSource>>(new Map())
+  const loadedUrlsRef = useRef<Map<string, string>>(new Map())
   const dragRef = useRef<DragTarget | null>(null)
 
   const rigW = rig.canvasWidth > 0 ? rig.canvasWidth : 1024
@@ -76,33 +85,65 @@ export function PortraitRigCanvas({
   const viewW = aspect >= 1 ? maxDim : Math.max(240, Math.round(maxDim * aspect))
   const viewH = aspect >= 1 ? Math.max(240, Math.round(maxDim / aspect)) : maxDim
 
+  const textureSignature = useMemo(
+    () =>
+      rig.layers
+        .map(
+          (layer) =>
+            `${layer.id}\u0000${layer.role ?? 'part'}\u0000${layerTextures?.[layer.id] || layer.previewUrl || ''}`,
+        )
+        .join('\u0001'),
+    [rig.layers, layerTextures],
+  )
+
   useEffect(() => {
     let cancelled = false
     const map = loadedTexturesRef.current
-    const fallbackByLayer = new Map<string, HTMLCanvasElement>()
-    rig.layers.forEach((layer, idx) => {
+    const urlMap = loadedUrlsRef.current
+    const entries = textureSignature
+      ? textureSignature.split('\u0001').map((entry) => {
+          const [id = '', role = 'part', url = ''] = entry.split('\u0000')
+          return { id, role, url }
+        })
+      : []
+
+    // Prune removed layer IDs on portrait switch or layer deletion.
+    const activeIds = new Set(entries.map((e) => e.id))
+    for (const key of Array.from(map.keys())) {
+      if (!activeIds.has(key)) {
+        map.delete(key)
+        urlMap.delete(key)
+      }
+    }
+
+    entries.forEach(({ id, role, url }, idx) => {
       const tint =
         PORTRAIT_LAYER_TINTS[idx % PORTRAIT_LAYER_TINTS.length] ?? PORTRAIT_LAYER_TINTS[0]
-      const fallback = buildFallbackLayerCanvas(layer.role ?? 'part', tint)
-      fallbackByLayer.set(layer.id, fallback)
-      const url = layerTextures?.[layer.id] || layer.previewUrl
       if (!url) {
-        map.set(layer.id, fallback)
+        if (urlMap.get(id) !== '' || !map.has(id)) {
+          map.set(id, buildFallbackLayerCanvas(role, tint))
+          urlMap.set(id, '')
+        }
         return
       }
-      if (!map.has(layer.id)) {
-        map.set(layer.id, fallback)
+      if (urlMap.get(id) === url && map.has(id)) {
+        return
       }
+      const fallback = buildFallbackLayerCanvas(role, tint)
+      if (!map.has(id)) {
+        map.set(id, fallback)
+      }
+      urlMap.set(id, url)
       const img = new Image()
       img.crossOrigin = 'anonymous'
       img.onload = () => {
         if (cancelled) return
-        map.set(layer.id, img)
+        map.set(id, img)
         setTextureVersion((v) => v + 1)
       }
       img.onerror = () => {
         if (cancelled) return
-        map.set(layer.id, fallbackByLayer.get(layer.id) ?? fallback)
+        map.set(id, fallback)
         setTextureVersion((v) => v + 1)
       }
       img.src = url
@@ -111,7 +152,7 @@ export function PortraitRigCanvas({
     return () => {
       cancelled = true
     }
-  }, [rig.layers, layerTextures])
+  }, [textureSignature])
 
   const drawFrame = useCallback(
     (phase: number) => {
@@ -119,11 +160,21 @@ export function PortraitRigCanvas({
       if (!canvas) return
       const ctx = canvas.getContext('2d')
       if (!ctx) return
+      const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1))
+      const backingW = Math.round(viewW * dpr)
+      const backingH = Math.round(viewH * dpr)
+      if (canvas.width !== backingW || canvas.height !== backingH) {
+        canvas.width = backingW
+        canvas.height = backingH
+      }
       const {
         showMesh: meshOn,
         showUnderlap: underlapOn,
         showMarkers: markersOn,
+        showBackground: bgOn,
       } = flagsRef.current
+      ctx.save()
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       renderPortraitRigFrame(ctx, {
         rig: rigRef.current,
         activeLayerId: activeLayerRef.current,
@@ -133,8 +184,10 @@ export function PortraitRigCanvas({
         showMesh: meshOn,
         showUnderlap: underlapOn,
         showMarkers: markersOn,
+        showBackground: bgOn,
         textures: loadedTexturesRef.current,
       })
+      ctx.restore()
       if (phaseReadoutRef.current) {
         phaseReadoutRef.current.textContent = phase.toFixed(2)
       }
@@ -147,11 +200,16 @@ export function PortraitRigCanvas({
     if (!playing) return
     let rafId = 0
     let lastTs = performance.now()
+    let lastSliderSyncTs = lastTs
     const tick = (now: number) => {
       const dtSec = Math.min(0.1, (now - lastTs) / 1000)
       lastTs = now
       phaseRef.current = (phaseRef.current + dtSec / 3.2) % 1
       drawFrame(phaseRef.current)
+      if (now - lastSliderSyncTs >= 66) {
+        lastSliderSyncTs = now
+        setScrubPhase(Number(phaseRef.current.toFixed(2)))
+      }
       rafId = requestAnimationFrame(tick)
     }
     rafId = requestAnimationFrame(tick)
@@ -160,7 +218,16 @@ export function PortraitRigCanvas({
 
   useEffect(() => {
     drawFrame(phaseRef.current)
-  }, [rig, activeLayerId, showMesh, showUnderlap, showMarkers, textureVersion, drawFrame])
+  }, [
+    rig,
+    activeLayerId,
+    showMesh,
+    showUnderlap,
+    showMarkers,
+    showBackground,
+    textureVersion,
+    drawFrame,
+  ])
 
   const canvasCoordsNorm = (clientX: number, clientY: number): [number, number] | null => {
     const canvas = canvasRef.current
@@ -196,10 +263,22 @@ export function PortraitRigCanvas({
     }
 
     if (onUpdateProtectedPoint && rig.qa?.protectedPoints) {
+      const layerMap = new Map(rig.layers.map((l) => [l.id, l]))
       for (let i = 0; i < rig.qa.protectedPoints.length; i++) {
         const pp = rig.qa.protectedPoints[i]!
-        if (Math.hypot(nx - pp.x, ny - pp.y) < hitTol) {
-          dragRef.current = { kind: 'protected', index: i }
+        const targetLayer = pp.layerId ? layerMap.get(pp.layerId) : undefined
+        const [px, py] = targetLayer
+          ? evalPortraitVertex(targetLayer, pp.x, pp.y, phaseRef.current, rigW, rigH)
+          : [pp.x * rigW, pp.y * rigH]
+        const deformedNx = px / rigW
+        const deformedNy = py / rigH
+        if (Math.hypot(nx - deformedNx, ny - deformedNy) < hitTol) {
+          dragRef.current = {
+            kind: 'protected',
+            index: i,
+            offsetX: pp.x - deformedNx,
+            offsetY: pp.y - deformedNy,
+          }
           onDragStart?.()
           e.currentTarget.setPointerCapture?.(e.pointerId)
           return
@@ -217,7 +296,9 @@ export function PortraitRigCanvas({
     const ry = Number(pos[1].toFixed(3))
 
     if (target.kind === 'protected' && onUpdateProtectedPoint) {
-      onUpdateProtectedPoint(target.index, rx, ry)
+      const clampedX = Math.max(0, Math.min(1, Number((pos[0] + target.offsetX).toFixed(3))))
+      const clampedY = Math.max(0, Math.min(1, Number((pos[1] + target.offsetY).toFixed(3))))
+      onUpdateProtectedPoint(target.index, clampedX, clampedY)
     } else if ((target.kind === 'pin0' || target.kind === 'pin1') && onUpdateLayerPin) {
       const layer = rig.layers.find((l) => l.id === target.layerId)
       if (!layer?.pin) return
@@ -263,19 +344,41 @@ export function PortraitRigCanvas({
       </CardHeader>
 
       <CardContent className="space-y-3">
-        <div className="flex justify-center">
-          <canvas
-            ref={canvasRef}
-            width={viewW}
-            height={viewH}
-            aria-label={`Portrait rig canvas ${rig.id ?? 'rig'}`}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            style={{ aspectRatio: `${rigW} / ${rigH}` }}
-            className="w-full max-w-[540px] cursor-crosshair rounded-xl border border-[var(--app-border)]"
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <AppBackdropSwitcher
+            value={backdrop}
+            onChange={setBackdrop}
+            size="xs"
+            ariaLabel={t.wave3.portraitBackdropAria}
           />
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--app-fg)]">
+            <AppCheckbox
+              checked={showBackground}
+              onCheckedChange={setShowBackground}
+              ariaLabel={t.wave3.portraitShowBg}
+            />
+            <span>{t.wave3.portraitShowBg}</span>
+          </label>
+        </div>
+
+        <div className="flex justify-center">
+          <div
+            className="w-full max-w-[540px] overflow-hidden rounded-xl border border-[var(--app-border)]"
+            style={getMediaBackdropStyle(backdrop)}
+          >
+            <canvas
+              ref={canvasRef}
+              width={viewW}
+              height={viewH}
+              aria-label={`Portrait rig canvas ${rig.id ?? 'rig'}`}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              style={{ aspectRatio: `${rigW} / ${rigH}` }}
+              className="block w-full cursor-crosshair"
+            />
+          </div>
         </div>
 
         <p className="text-center text-[11px] text-[var(--app-fg-muted)]">

@@ -1,7 +1,5 @@
-import { Tooltip } from '@gewuyou/gkit-ui'
-import { History, Plus, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react'
-import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
 import {
+  AppDraftToolbar,
   AppSelect,
   Badge,
   Button,
@@ -10,6 +8,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@gewuyou/gkit-ui'
+import { History, Plus } from 'lucide-react'
+import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
 import { useI18n } from '@/locales'
 
 export interface PaletteActionToolbarProps {
@@ -42,44 +42,33 @@ export function PaletteActionToolbar({
   const { t } = useI18n()
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button
-          variant="default"
-          size="sm"
-          data-action-layout="block"
-          className="min-w-0 flex-1"
-          disabled={saving}
-          onClick={onSave}
-        >
-          <Save className="h-3.5 w-3.5" />
-          {saving ? t.palette.saving : t.palette.saveToDisk}
-        </Button>
-        <Tooltip content={t.palette.undo}>
-          <Button
-            size="icon"
-            variant="secondary"
-            disabled={!canUndo}
-            aria-label={t.palette.undo}
-            onClick={onUndo}
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t.palette.redo}>
-          <Button
-            size="icon"
-            variant="secondary"
-            disabled={!canRedo}
-            aria-label={t.palette.redo}
-            onClick={onRedo}
-          >
-            <Redo2 className="h-3.5 w-3.5" />
-          </Button>
-        </Tooltip>
-        {onOpenHistory ? (
-          <Tooltip content={`${t.p1.historyTitle} (${historyCount})`}>
+      <AppDraftToolbar
+        status={canReset ? 'dirty' : 'clean'}
+        isDirty={canReset}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        saving={saving}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        onDiscard={canReset ? onReset : undefined}
+        onSave={onSave}
+        statusLabel={
+          <Badge variant={canReset ? 'warning' : 'success'}>
+            {canReset ? t.palette.unsavedChanges : t.palette.savedToDisk}
+          </Badge>
+        }
+        undoLabel={t.palette.undo}
+        redoLabel={t.palette.redo}
+        discardLabel={t.palette.resetDraft}
+        saveLabel={t.palette.saveToDisk}
+        savingLabel={t.palette.saving}
+        undoShortcut="⌘Z"
+        redoShortcut="⇧⌘Z"
+        saveShortcut="⌘S"
+        trailing={
+          onOpenHistory ? (
             <Button
-              size="icon"
+              size="iconSm"
               variant="ghost"
               disabled={historyCount === 0}
               aria-label={t.p1.historyTitle}
@@ -87,20 +76,9 @@ export function PaletteActionToolbar({
             >
               <History className="h-3.5 w-3.5" />
             </Button>
-          </Tooltip>
-        ) : null}
-        <Tooltip content={t.palette.resetDraft}>
-          <Button
-            size="icon"
-            variant="ghost"
-            disabled={!canReset}
-            aria-label={t.palette.resetDraft}
-            onClick={onReset}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </Button>
-        </Tooltip>
-      </div>
+          ) : undefined
+        }
+      />
       {errorMessage ? (
         <div className="rounded-[var(--app-radius-control)] border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2.5 text-xs text-[var(--app-danger)]">
           {errorMessage}

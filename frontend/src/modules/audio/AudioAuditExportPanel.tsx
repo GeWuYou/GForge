@@ -127,6 +127,10 @@ export function AudioAuditExportPanel({
     setLiveAudit(audit)
   }, [audit])
 
+  useEffect(() => {
+    setExportResult(null)
+  }, [workspaceSlug, packId])
+
   const reAuditMutation = useMutation({
     mutationFn: () => auditAudioPack(workspaceSlug, packId),
     onSuccess: (report) => {
@@ -196,7 +200,7 @@ export function AudioAuditExportPanel({
                   ) : (
                     <XCircle className="h-3 w-3" />
                   )}
-                  <span>{res.passed ? 'PASS' : 'FAIL'}</span>
+                  <span>{res.passed ? t.p1.statusPass : t.p1.statusFail}</span>
                 </Badge>
               </div>
               <div className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] text-[var(--app-fg-muted)]">

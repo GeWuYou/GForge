@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatApiError } from '@/api/formatError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -12,6 +12,7 @@ import {
   Input,
 } from '@gewuyou/gkit-ui'
 import { AppTextDiff } from '@gewuyou/gkit-ui/editor'
+import { formatDateTime, formatRelativeTime } from '@gewuyou/gkit-ui/format'
 import { Camera, GitCompare, History, RotateCcw } from 'lucide-react'
 import {
   createSpecSnapshot,
@@ -71,13 +72,19 @@ export function SnapshotHistoryPanel({
   targetId,
   invalidateKeys = [],
 }: SnapshotHistoryPanelProps) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
 
   const [label, setLabel] = useState('')
   const [activeDiff, setActiveDiff] = useState<SnapshotDiffResponse | null>(null)
   const [pendingRollback, setPendingRollback] = useState<SpecSnapshotItem | null>(null)
+
+  useEffect(() => {
+    setLabel('')
+    setActiveDiff(null)
+    setPendingRollback(null)
+  }, [workspaceSlug, domain, targetId])
 
   const listQuery = useQuery({
     queryKey: ['spec-snapshots', workspaceSlug, domain, targetId],
@@ -183,7 +190,8 @@ export function SnapshotHistoryPanel({
                       </span>
                     </div>
                     <div className="mt-0.5 font-mono text-[10px] text-[var(--app-fg-faint)]">
-                      {snap.author} · {snap.createdAt.slice(0, 19).replace('T', ' ')}
+                      {snap.author} · {formatDateTime(snap.createdAt, { locale })} (
+                      {formatRelativeTime(snap.createdAt, locale)})
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -249,14 +257,20 @@ export function SnapshotHistoryPanel({
                 </div>
               ) : null}
 
-              <AppTextDiff
-                before={diffDocs.before}
-                after={diffDocs.after}
-                defaultMode="unified"
-                beforeLabel={t.p2.snapshotBefore}
-                afterLabel={`${t.p2.snapshotAfter} (${activeDiff.compareTo})`}
-                maxHeight={220}
-              />
+              {activeDiff.identical ? (
+                <p className="text-[11px] text-[var(--app-fg-muted)]">
+                  {t.wave3.diffIdenticalSummary}
+                </p>
+              ) : (
+                <AppTextDiff
+                  before={diffDocs.before}
+                  after={diffDocs.after}
+                  defaultMode="unified"
+                  beforeLabel={t.p2.snapshotBefore}
+                  afterLabel={`${t.p2.snapshotAfter} (${activeDiff.compareTo})`}
+                  maxHeight={220}
+                />
+              )}
             </div>
           ) : null}
         </CardContent>

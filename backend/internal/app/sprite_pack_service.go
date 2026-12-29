@@ -26,8 +26,8 @@ type PackSpriteAtlasInput struct {
 	MaxHeight      int
 	PaddingPx      *int
 	ExtrudePx      *int
-	TrimAlpha      bool
-	PowerOfTwo     bool
+	TrimAlpha      *bool
+	PowerOfTwo     *bool
 	Targets        []string
 	OutDir         string
 	GodotResPrefix string
@@ -63,6 +63,9 @@ func (a *App) PackSpriteAtlas(ctx context.Context, slugOrPath string, in PackSpr
 	if atlasID == "" {
 		return PackSpriteAtlasResult{}, domain.InvalidInputError("atlasId is required", nil)
 	}
+	if !workspace.IsValidAssetID(atlasID) {
+		return PackSpriteAtlasResult{}, domain.InvalidInputError("invalid atlasId: must match ^[a-z0-9][a-z0-9_-]{0,63}$", nil)
+	}
 
 	frames, err := a.collectPackFrames(ctx, ws.Path, in.SpriteIDs, in.InputPaths)
 	if err != nil {
@@ -85,8 +88,12 @@ func (a *App) PackSpriteAtlas(ctx context.Context, slugOrPath string, in PackSpr
 	if in.ExtrudePx != nil && *in.ExtrudePx >= 0 {
 		opts.ExtrudePx = *in.ExtrudePx
 	}
-	opts.TrimAlpha = in.TrimAlpha
-	opts.PowerOfTwo = in.PowerOfTwo
+	if in.TrimAlpha != nil {
+		opts.TrimAlpha = *in.TrimAlpha
+	}
+	if in.PowerOfTwo != nil {
+		opts.PowerOfTwo = *in.PowerOfTwo
+	}
 
 	packed, err := sprite.PackAtlasMaxRects(atlasID, frames, opts)
 	if err != nil {
@@ -142,6 +149,18 @@ func (a *App) PackSpriteAtlas(ctx context.Context, slugOrPath string, in PackSpr
 }
 
 func (a *App) collectPackFrames(ctx context.Context, wsPath string, spriteIDs, inputPaths []string) ([]sprite.PackInputFrame, error) {
+	frames, err := collectWorkspaceSpritePackFrames(wsPath, spriteIDs)
+	if err != nil {
+		return nil, err
+	}
+	pathFrames, err := collectInputPathPackFrames(ctx, wsPath, inputPaths)
+	if err != nil {
+		return nil, err
+	}
+	return append(frames, pathFrames...), nil
+}
+
+func collectWorkspaceSpritePackFrames(wsPath string, spriteIDs []string) ([]sprite.PackInputFrame, error) {
 	var frames []sprite.PackInputFrame
 	for _, id := range spriteIDs {
 		cleanID := strings.TrimSpace(id)
@@ -162,6 +181,16 @@ func (a *App) collectPackFrames(ctx context.Context, wsPath string, spriteIDs, i
 			frames = append(frames, sprite.PackInputFrame{Name: cleanID, Img: img})
 		}
 	}
+	return frames, nil
+}
+
+func collectInputPathPackFrames(ctx context.Context, wsPath string, inputPaths []string) ([]sprite.PackInputFrame, error) {
+	wfs := workspace.NewLocalFS(wsPath)
+	baseCounts := make(map[string]int, len(inputPaths))
+	type resolvedInput struct {
+		raw, safe, base string
+	}
+	resolved := make([]resolvedInput, 0, len(inputPaths))
 	for _, rawPath := range inputPaths {
 		trimmed := strings.TrimSpace(rawPath)
 		if trimmed == "" {
@@ -171,17 +200,30 @@ func (a *App) collectPackFrames(ctx context.Context, wsPath string, spriteIDs, i
 		if err != nil {
 			return nil, err
 		}
-		// #nosec G304 -- safe is strictly jailed inside workspace root.
-		raw, err := os.ReadFile(safe)
+		base := strings.TrimSuffix(filepath.Base(safe), filepath.Ext(safe))
+		baseCounts[base]++
+		resolved = append(resolved, resolvedInput{raw: trimmed, safe: safe, base: base})
+	}
+	frames := make([]sprite.PackInputFrame, 0, len(resolved))
+	for _, inp := range resolved {
+		raw, err := os.ReadFile(inp.safe) //nolint:gosec // G304,G703: safe is strictly jailed inside workspace root
 		if err != nil {
-			return nil, domain.InvalidInputError(fmt.Sprintf("read sprite input %q: %v", trimmed, err), nil)
+			return nil, domain.InvalidInputError(fmt.Sprintf("read sprite input %q: %v", inp.raw, err), nil)
 		}
 		img, err := sprite.DecodePNG(raw)
 		if err != nil {
-			return nil, domain.InvalidInputError(fmt.Sprintf("decode sprite input %q: %v", trimmed, err), nil)
+			return nil, domain.InvalidInputError(fmt.Sprintf("decode sprite input %q: %v", inp.raw, err), nil)
 		}
-		base := strings.TrimSuffix(filepath.Base(safe), filepath.Ext(safe))
-		frames = append(frames, sprite.PackInputFrame{Name: base, Img: img})
+		name := inp.base
+		if baseCounts[inp.base] > 1 {
+			rel, rErr := wfs.Rel(inp.safe)
+			if rErr != nil || rel == "" {
+				rel = inp.raw
+			}
+			rel = strings.TrimPrefix(filepath.ToSlash(filepath.Clean(rel)), "/")
+			name = strings.TrimSuffix(rel, filepath.Ext(rel))
+		}
+		frames = append(frames, sprite.PackInputFrame{Name: name, Img: img})
 	}
 	return frames, nil
 }

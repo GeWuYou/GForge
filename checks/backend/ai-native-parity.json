@@ -425,11 +425,25 @@
         "reason": "Portable .gforge-pack.zip archive import performs local binary archive I/O unsuitable for JSON-RPC MCP payloads."
       }
     },
+    "uploadImportReviewPack": {
+      "cli": "pack import",
+      "mcpExempt": {
+        "category": "archive_io_cli_only",
+        "reason": "Browser multipart/form-data upload alias of CLI pack import for portable .gforge-pack.zip archives."
+      }
+    },
     "mergeReviewPack": {
       "cli": "pack merge",
       "mcpExempt": {
         "category": "archive_io_cli_only",
         "reason": "Portable .gforge-pack.zip archive merge performs local binary archive I/O and conflict resolution via CLI/Studio."
+      }
+    },
+    "uploadMergeReviewPack": {
+      "cli": "pack merge",
+      "mcpExempt": {
+        "category": "archive_io_cli_only",
+        "reason": "Browser multipart/form-data upload alias of CLI pack merge for portable .gforge-pack.zip archives."
       }
     },
     "listTilesets": {

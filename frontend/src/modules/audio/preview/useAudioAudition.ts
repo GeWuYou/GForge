@@ -1,19 +1,45 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AudioCueSpec, RenderedVariantPreview } from '@/api/client'
+import { useAppStore } from '@/app/store'
+import { useI18n } from '@/locales'
 import {
   playCueWithWebAudio,
   registerExclusiveAudition,
   stopExclusiveAudition,
 } from './audioEngine'
 
+interface TrackedAudioEntry {
+  el: HTMLAudioElement
+  filename: string
+  loopSeam: boolean
+  fallbackDurSec: number
+}
+
+const SEAM_WINDOW_SEC = 1.5
+
+function enforceSeamLoopWindow(entry: TrackedAudioEntry): void {
+  if (!entry.loopSeam) return
+  const durSec =
+    Number.isFinite(entry.el.duration) && entry.el.duration > 0
+      ? entry.el.duration
+      : entry.fallbackDurSec
+  if (durSec <= SEAM_WINDOW_SEC * 2 + 0.05) return
+  const tailStart = Math.max(0, durSec - SEAM_WINDOW_SEC)
+  if (entry.el.currentTime >= SEAM_WINDOW_SEC && entry.el.currentTime < tailStart - 0.05) {
+    entry.el.currentTime = tailStart
+  }
+}
+
 export function useAudioAudition(cue: AudioCueSpec, variants: readonly RenderedVariantPreview[]) {
+  const { t } = useI18n()
+  const showToast = useAppStore((s) => s.showToast)
   const [playingFilename, setPlayingFilename] = useState<string | null>(null)
   const [synthPlaying, setSynthPlaying] = useState(false)
   const [loopingSeam, setLoopingSeam] = useState(false)
   const [playheadByFile, setPlayheadByFile] = useState<Record<string, number>>({})
 
   const lastShuffleIdxRef = useRef<number>(-1)
-  const activeAudiosRef = useRef<Map<string, HTMLAudioElement>>(new Map())
+  const activeAudiosRef = useRef<Set<TrackedAudioEntry>>(new Set())
   const rapidTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
   const listenerAbortRef = useRef<AbortController | null>(null)
   const rafRef = useRef<number | null>(null)
@@ -35,9 +61,10 @@ export function useAudioAudition(cue: AudioCueSpec, variants: readonly RenderedV
       }
       const nextPatch: Record<string, number> = {}
       let changed = false
-      for (const [filename, el] of activeAudiosRef.current) {
-        if (!el.paused && Number.isFinite(el.currentTime)) {
-          nextPatch[filename] = Math.round(el.currentTime * 1000)
+      for (const entry of activeAudiosRef.current) {
+        enforceSeamLoopWindow(entry)
+        if (!entry.el.paused && Number.isFinite(entry.el.currentTime)) {
+          nextPatch[entry.filename] = Math.round(entry.el.currentTime * 1000)
           changed = true
         }
       }
@@ -55,10 +82,10 @@ export function useAudioAudition(cue: AudioCueSpec, variants: readonly RenderedV
     listenerAbortRef.current = null
     for (const timer of rapidTimersRef.current) clearTimeout(timer)
     rapidTimersRef.current = []
-    for (const audio of activeAudiosRef.current.values()) {
-      audio.pause()
-      audio.currentTime = 0
-      audio.loop = false
+    for (const entry of activeAudiosRef.current) {
+      entry.el.pause()
+      entry.el.currentTime = 0
+      entry.el.loop = false
     }
     activeAudiosRef.current.clear()
     setPlayingFilename(null)
@@ -93,7 +120,13 @@ export function useAudioAudition(cue: AudioCueSpec, variants: readonly RenderedV
       const { signal } = listenerAbortRef.current
 
       const el = new Audio(src)
-      activeAudiosRef.current.set(variant.filename, el)
+      const entry: TrackedAudioEntry = {
+        el,
+        filename: variant.filename,
+        loopSeam: Boolean(opts?.loopSeam),
+        fallbackDurSec: Math.max(0.05, variant.durationMs / 1000),
+      }
+      activeAudiosRef.current.add(entry)
       setPlayingFilename(variant.filename)
 
       const startMs = Math.max(0, Math.min(variant.durationMs, opts?.startAtMs ?? 0))
@@ -110,10 +143,11 @@ export function useAudioAudition(cue: AudioCueSpec, variants: readonly RenderedV
             Number.isFinite(el.duration) && el.duration > 0
               ? el.duration
               : variant.durationMs / 1000
-          el.currentTime = Math.max(0, durSec - 1.5)
+          el.currentTime = Math.max(0, durSec - SEAM_WINDOW_SEC)
           void el.play().catch(() => {})
           startPlayheadLoop()
         }
+        el.addEventListener('timeupdate', () => enforceSeamLoopWindow(entry), { signal })
         if (el.readyState >= 1) startLoop()
         else {
           el.addEventListener('loadedmetadata', startLoop, { once: true, signal })
@@ -135,8 +169,13 @@ export function useAudioAudition(cue: AudioCueSpec, variants: readonly RenderedV
         el.addEventListener(
           'ended',
           () => {
-            activeAudiosRef.current.delete(variant.filename)
-            setPlayheadByFile((prev) => ({ ...prev, [variant.filename]: 0 }))
+            activeAudiosRef.current.delete(entry)
+            const stillHasFile = Array.from(activeAudiosRef.current).some(
+              (item) => item.filename === variant.filename,
+            )
+            if (!stillHasFile) {
+              setPlayheadByFile((prev) => ({ ...prev, [variant.filename]: 0 }))
+            }
             if (activeAudiosRef.current.size === 0) {
               stopPlayheadLoop()
               setPlayingFilename(null)
@@ -158,17 +197,21 @@ export function useAudioAudition(cue: AudioCueSpec, variants: readonly RenderedV
   const seekVariant = useCallback((variant: RenderedVariantPreview, targetMs: number) => {
     const clamped = Math.max(0, Math.min(variant.durationMs, Math.round(targetMs)))
     setPlayheadByFile((prev) => ({ ...prev, [variant.filename]: clamped }))
-    const activeEl = activeAudiosRef.current.get(variant.filename)
-    if (activeEl) {
-      activeEl.currentTime = clamped / 1000
+    for (const entry of activeAudiosRef.current) {
+      if (entry.filename === variant.filename) {
+        entry.el.currentTime = clamped / 1000
+      }
     }
   }, [])
 
   const handleSynthPreview = useCallback(() => {
     stopLocal()
-    const handle = playCueWithWebAudio(cue, () => setSynthPlaying(false))
+    const handle = playCueWithWebAudio(cue, () => setSynthPlaying(false), {
+      onSampleWarning: (samplePath) =>
+        showToast('warning', t.wave3.audioSampleLayerNotice.replace('{path}', samplePath)),
+    })
     if (handle) setSynthPlaying(true)
-  }, [cue, stopLocal])
+  }, [cue, stopLocal, showToast, t.wave3.audioSampleLayerNotice])
 
   const handlePlayShuffle = useCallback(() => {
     if (variants.length === 0) return

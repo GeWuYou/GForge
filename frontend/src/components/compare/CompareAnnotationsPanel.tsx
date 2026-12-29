@@ -76,6 +76,9 @@ export function CompareAnnotationsPanel({
       onAnnotationsChange((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
       setReplyDrafts((prev) => ({ ...prev, [updated.id]: '' }))
       showToast('success', t.p1.reviewReplyAddedToast)
+      if (workspaceSlug) {
+        void queryClient.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
+      }
     },
     onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
@@ -87,6 +90,9 @@ export function CompareAnnotationsPanel({
     },
     onSuccess: (updated) => {
       onAnnotationsChange((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
+      if (workspaceSlug) {
+        void queryClient.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
+      }
     },
     onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })

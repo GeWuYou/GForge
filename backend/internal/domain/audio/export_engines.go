@@ -115,12 +115,12 @@ func BuildLoudnessReport(pack AudioRecipePack, variants []RenderedVariant, targe
 			}
 		}
 
-		sr, ch, samples, err := DecodeWAV(v.WAVBytes)
+		sr, ch, chSamples, err := DecodeWAVChannels(v.WAVBytes)
 		if err != nil || sr <= 0 {
 			sr = max(DefaultSampleRate, pack.SampleRate)
 			ch = 1
 		}
-		lufs, peakDBTP := MeasureLoudnessBS1770(samples, sr)
+		lufs, peakDBTP := MeasureLoudnessBS1770Channels(chSamples, sr)
 		delta := roundTo(lufs-targetLUFS, 2)
 		within := math.Abs(delta) <= 6.5 && peakDBTP <= -0.9
 		if !within {
@@ -131,11 +131,13 @@ func BuildLoudnessReport(pack AudioRecipePack, variants []RenderedVariant, targe
 		if cue.Loop || cat == CategoryAmbient || v.DurationMs >= 2000 {
 			distFmt = "ogg"
 		}
-		layout := "mono"
 		outChannels := max(1, ch)
-		if cat == CategoryAmbient || cue.Loop {
+		layout := "mono"
+		switch {
+		case outChannels == 2:
 			layout = "stereo"
-			outChannels = 2
+		case outChannels > 2:
+			layout = fmt.Sprintf("%dch", outChannels)
 		}
 
 		report.Containers = append(report.Containers, ContainerMetadata{
@@ -191,7 +193,12 @@ func CompileEngineArtifacts(pack AudioRecipePack, manifest AudioManifest, varian
 	switch normTarget {
 	case TargetGodot:
 		for _, v := range variants {
-			imp := renderGodotWAVImport(pack.ResPrefix, v.Filename, isLoopingCue(pack, v.CueID))
+			var imp []byte
+			if strings.HasSuffix(strings.ToLower(v.Filename), ".ogg") {
+				imp = renderGodotOGGImport(pack.ResPrefix, v.Filename, isLoopingCue(pack, v.CueID))
+			} else {
+				imp = renderGodotWAVImport(pack.ResPrefix, v.Filename, isLoopingCue(pack, v.CueID))
+			}
 			out = append(out, newAudioEngineArtifact(TargetGodot, v.Filename+".import", imp))
 		}
 	case TargetUnity:
@@ -258,6 +265,19 @@ func renderGodotWAVImport(resPrefix, filename string, loop bool) []byte {
 	fmt.Fprintf(&sb, "source_file=\"%s\"\n\n", sourcePath)
 	sb.WriteString("[params]\n\nforce/8_bit=false\nforce/mono=false\nforce/max_rate=false\n")
 	fmt.Fprintf(&sb, "edit/trim=false\nedit/normalize=false\nedit/loop_mode=%d\ncompress/mode=0\n", loopMode)
+	return []byte(sb.String())
+}
+
+func renderGodotOGGImport(resPrefix, filename string, loop bool) []byte {
+	prefix := strings.TrimRight(strings.TrimSpace(resPrefix), "/")
+	if prefix == "" {
+		prefix = DefaultResPrefix
+	}
+	sourcePath := escapeGodotImportString(prefix + "/" + filename)
+	var sb strings.Builder
+	sb.WriteString("[remap]\n\nimporter=\"oggvorbisstr\"\ntype=\"AudioStreamOggVorbis\"\n\n[deps]\n\n")
+	fmt.Fprintf(&sb, "source_file=\"%s\"\n\n", sourcePath)
+	fmt.Fprintf(&sb, "[params]\n\nloop=%v\nloop_offset=0\nbpm=0\nbeat_count=0\nbar_beats=4\n", loop)
 	return []byte(sb.String())
 }
 

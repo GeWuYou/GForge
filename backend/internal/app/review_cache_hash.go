@@ -161,5 +161,17 @@ func vfxCompositeSHA(wsPath string, f workspace.VfxManifestFileInfo) string {
 			_, _ = h.Write([]byte("|" + sp.Key + ":" + fileSHA256(p)))
 		}
 	}
+	for _, sp := range f.Manifest.Specimens {
+		if gp := strings.TrimSpace(sp.GoldenPath); gp != "" {
+			if img := loadWorkspaceGoldenImage(wsPath, f.ID, gp); img != nil {
+				_, _ = h.Write([]byte("|golden:" + sp.Key + ":" + gp + ":present"))
+				if safe, sErr := workspace.ResolveSafePath(wsPath, gp); sErr == nil {
+					_, _ = h.Write([]byte(":" + fileSHA256(safe)))
+				}
+			} else {
+				_, _ = h.Write([]byte("|golden:" + sp.Key + ":" + gp + ":missing"))
+			}
+		}
+	}
 	return hex.EncodeToString(h.Sum(nil))
 }

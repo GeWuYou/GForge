@@ -408,6 +408,10 @@ func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, ite
 		if err := a.enforceApprovalPolicyGate(ctx, ws, dom, tid, st, it.Force, nil); err != nil {
 			return nil, err
 		}
+		var existingAnns []reviewstore.ReviewAnnotation
+		if prev, hasPrev, _ := rs.Get(ctx, ws.Slug, dom, tid); hasPrev {
+			existingAnns = prev.Annotations
+		}
 		recs = append(recs, reviewstore.ReviewRecord{
 			ProjectID:     ws.Slug,
 			Domain:        dom,
@@ -417,6 +421,7 @@ func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, ite
 			Notes:         it.Notes,
 			Origin:        strings.TrimSpace(it.Origin),
 			SubTarget:     it.SubTarget,
+			Annotations:   existingAnns,
 			DetailJSON:    it.DetailJSON,
 			UpdatedAt:     now,
 		})
@@ -439,6 +444,7 @@ func (a *App) BatchSaveAssetFeedback(ctx context.Context, slugOrPath string, ite
 			ContentSHA256: r.ContentSHA256,
 			Origin:        r.Origin,
 			SubTarget:     r.SubTarget,
+			Annotations:   r.Annotations,
 			StoreURI:      storeURI,
 			UpdatedAt:     r.UpdatedAt.UTC().Format(time.RFC3339),
 		})

@@ -44,7 +44,7 @@ export function TypographyLabPage() {
   const [activeLocale, setActiveLocale] = useState('en')
   const [historyOpen, setHistoryOpen] = useState(false)
   const [rawJsonOpen, setRawJsonOpen] = useState(false)
-  const [mobileTab, setMobileTab] = useState('preview')
+  const [mobileTab, setMobileTab] = useState('strings')
   const [compactTab, setCompactTab] = useState('strings')
 
   const listQuery = useQuery({
@@ -372,7 +372,6 @@ export function TypographyLabPage() {
         compactTabValue={compactTab}
         onCompactTabChange={setCompactTab}
         mobileTabs={[
-          { value: 'preview', label: t.p2.typography.tabPreview, content: stage },
           { value: 'strings', label: t.p2.typography.tabStrings, content: sidebar },
           { value: 'audit', label: t.p2.typography.tabAudit, content: auditPanel },
         ]}

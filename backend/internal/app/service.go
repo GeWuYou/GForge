@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -185,17 +186,22 @@ func (a *App) PublishScoped(ctx context.Context, scope realtime.ScopedScope, top
 
 // OpenReviewStore opens the active pluggable ReviewStore for a project using strict URI precedence.
 func (a *App) OpenReviewStore(ctx context.Context, projectID, wsPath, explicitURI string) (reviewstore.ReviewStore, string, error) {
+	if err := validateStoreURIForContext(ctx, explicitURI); err != nil {
+		return nil, explicitURI, err
+	}
 	wsURI := ""
 	if cfg, err := workspace.LoadConfig(wsPath); err == nil && cfg.Review != nil {
 		wsURI = cfg.Review.Store
+	}
+	if strings.TrimSpace(explicitURI) == "" && strings.TrimSpace(os.Getenv("GFORGE_REVIEW_STORE")) == "" {
+		if err := validateWorkspaceConfigStoreURI(ctx, wsURI); err != nil {
+			return nil, wsURI, err
+		}
 	}
 	uri := reviewstore.ResolveURI(reviewstore.ResolveInput{
 		ExplicitURI:  explicitURI,
 		WorkspaceURI: wsURI,
 	})
-	if err := validateStoreURIForContext(ctx, uri); err != nil {
-		return nil, uri, err
-	}
 	rs, err := reviewstore.Open(reviewstore.OpenOptions{
 		URI:           uri,
 		ProjectID:     projectID,
@@ -211,17 +217,22 @@ func (a *App) OpenReviewStore(ctx context.Context, projectID, wsPath, explicitUR
 
 // OpenBlobStore opens the active pluggable BlobStore/PreviewStore using strict URI precedence.
 func (a *App) OpenBlobStore(ctx context.Context, wsPath, explicitURI string) (blobstore.BlobStore, string, error) {
+	if err := validateStoreURIForContext(ctx, explicitURI); err != nil {
+		return nil, explicitURI, err
+	}
 	wsURI := ""
 	if cfg, err := workspace.LoadConfig(wsPath); err == nil && cfg.Preview != nil {
 		wsURI = cfg.Preview.Store
+	}
+	if strings.TrimSpace(explicitURI) == "" && strings.TrimSpace(os.Getenv("GFORGE_PREVIEW_STORE")) == "" {
+		if err := validateWorkspaceConfigStoreURI(ctx, wsURI); err != nil {
+			return nil, wsURI, err
+		}
 	}
 	uri := blobstore.ResolveURI(blobstore.ResolveInput{
 		ExplicitURI:  explicitURI,
 		WorkspaceURI: wsURI,
 	})
-	if err := validateStoreURIForContext(ctx, uri); err != nil {
-		return nil, uri, err
-	}
 	bs, err := blobstore.Open(blobstore.OpenOptions{
 		URI:           uri,
 		WorkspaceRoot: wsPath,
@@ -234,7 +245,7 @@ func (a *App) OpenBlobStore(ctx context.Context, wsPath, explicitURI string) (bl
 }
 
 // PutWorkspaceBlob stores preview bytes into the workspace BlobStore and returns its relative URL & metadata.
-// When the content-addressed blob already exists, it reuses the existing metadata without triggering a disk fsync.
+// When the content-addressed blob already exists, it refreshes mtime and reuses metadata without rewriting bytes.
 func (a *App) PutWorkspaceBlob(ctx context.Context, slug, wsPath string, data []byte, filename, mimeType string) (string, blobstore.BlobMeta) {
 	bs, _, err := a.OpenBlobStore(ctx, wsPath, "")
 	if err != nil {
@@ -243,6 +254,9 @@ func (a *App) PutWorkspaceBlob(ctx context.Context, slug, wsPath string, data []
 	sum := sha256.Sum256(data)
 	shaHex := hex.EncodeToString(sum[:])
 	if meta, exists, statErr := bs.Stat(ctx, shaHex); statErr == nil && exists {
+		if ds, ok := bs.(*blobstore.DirStore); ok {
+			ds.Touch(meta.SHA256)
+		}
 		return blobPreviewURL(slug, meta.SHA256, ""), meta
 	}
 	meta, err := bs.Put(ctx, data, filename, mimeType)

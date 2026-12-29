@@ -49,15 +49,16 @@ func newSlugDebouncer(window time.Duration, onFlush func(topics []Topic)) *slugD
 }
 
 func (d *slugDebouncer) push(topic Topic, hasTopic bool) {
+	if !hasTopic {
+		return
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.stopped {
 		return
 	}
 	d.hadEvent = true
-	if hasTopic {
-		d.pending[topic] = struct{}{}
-	}
+	d.pending[topic] = struct{}{}
 	if d.window <= 0 {
 		d.flushLocked()
 		return
@@ -91,6 +92,17 @@ func (d *slugDebouncer) flushLocked() {
 	if d.onFlush != nil {
 		d.onFlush(topics)
 	}
+}
+
+func (d *slugDebouncer) flushAndStop() {
+	d.mu.Lock()
+	d.flushLocked()
+	d.stopped = true
+	if d.timer != nil {
+		d.timer.Stop()
+		d.timer = nil
+	}
+	d.mu.Unlock()
 }
 
 func (d *slugDebouncer) stop() {

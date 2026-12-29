@@ -43,7 +43,7 @@ func NormalizeSampleWAVBytes(raw []byte, targetSampleRate int) ([]float64, error
 		return nil, nil
 	}
 	if targetSampleRate > 0 && sr != targetSampleRate {
-		mono = linearResample(mono, sr, targetSampleRate)
+		mono = sincResample(mono, sr, targetSampleRate)
 		sr = targetSampleRate
 	}
 	removeDC(mono)
@@ -186,18 +186,50 @@ func isWithinRoot(root, candidate string) bool {
 	return relCheck != ".." && !strings.HasPrefix(relCheck, ".."+string(os.PathSeparator)) && !filepath.IsAbs(relCheck)
 }
 
-func linearResample(mono []float64, srcSR, dstSR int) []float64 {
+// sincResample performs anti-aliased Hann-windowed sinc resampling from srcSR to dstSR,
+// applying a low-pass cutoff at min(1, dstSR/srcSR) to suppress Nyquist aliasing on downsampling.
+func sincResample(mono []float64, srcSR, dstSR int) []float64 {
+	if len(mono) == 0 || srcSR <= 0 || dstSR <= 0 || srcSR == dstSR {
+		out := make([]float64, len(mono))
+		copy(out, mono)
+		return out
+	}
 	ratio := float64(srcSR) / float64(dstSR)
-	outLen := max(1, int(float64(len(mono))/ratio))
+	outLen := max(1, int(math.Round(float64(len(mono))/ratio)))
 	resampled := make([]float64, outLen)
-	lastIdx := len(mono) - 1
+	cutoff := 1.0
+	if dstSR < srcSR {
+		cutoff = float64(dstSR) / float64(srcSR)
+	}
+	const halfLobes = 8
+	radius := int(math.Ceil(float64(halfLobes) / cutoff))
+	n := len(mono)
 	for i := range outLen {
-		pos := float64(i) * ratio
-		idx := int(pos)
-		frac := pos - float64(idx)
-		a := mono[min(idx, lastIdx)]
-		b := mono[min(idx+1, lastIdx)]
-		resampled[i] = a + (b-a)*frac
+		center := float64(i) * ratio
+		start := max(0, int(math.Floor(center))-radius)
+		end := min(n-1, int(math.Ceil(center))+radius)
+		var acc, weightSum float64
+		for j := start; j <= end; j++ {
+			dt := float64(j) - center
+			x := dt * cutoff
+			if math.Abs(x) >= float64(halfLobes) {
+				continue
+			}
+			var sinc float64
+			if math.Abs(x) < 1e-12 {
+				sinc = 1.0
+			} else {
+				px := math.Pi * x
+				sinc = math.Sin(px) / px
+			}
+			win := 0.5 * (1.0 + math.Cos(math.Pi*x/float64(halfLobes)))
+			w := sinc * win
+			acc += mono[j] * w
+			weightSum += w
+		}
+		if weightSum > 1e-12 {
+			resampled[i] = acc / weightSum
+		}
 	}
 	return resampled
 }

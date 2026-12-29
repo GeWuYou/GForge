@@ -173,10 +173,29 @@ func (w *HybridWatcher) Watch(slug, root string) error {
 		w.mu.Unlock()
 		return nil
 	}
-	if prev != nil {
-		delete(w.entries, cleanSlug)
+	w.mu.Unlock()
+
+	// Build initial snapshot or attach fsnotify watches OUTSIDE w.mu so disk walks
+	// never block Close(), Unwatch(), or other workspaces' callbacks.
+	prep := w.prepareEntry(absRoot)
+
+	w.mu.Lock()
+	if w.closed {
+		w.mu.Unlock()
+		if prep.fsw != nil {
+			_ = prep.fsw.Close()
+		}
+		return errors.New("hybrid watcher is closed")
 	}
-	entry := w.startEntryLocked(cleanSlug, absRoot)
+	prev = w.entries[cleanSlug]
+	if prev != nil && prev.root == absRoot {
+		w.mu.Unlock()
+		if prep.fsw != nil {
+			_ = prep.fsw.Close()
+		}
+		return nil
+	}
+	entry := w.launchPreparedEntry(cleanSlug, absRoot, prep)
 	w.entries[cleanSlug] = entry
 	w.mu.Unlock()
 
@@ -185,6 +204,44 @@ func (w *HybridWatcher) Watch(slug, root string) error {
 		w.specCache.delete(prev.root)
 	}
 	return nil
+}
+
+type preparedWatchEntry struct {
+	fsw         *fsnotify.Watcher
+	watched     map[string]struct{}
+	initialSnap map[string]fileStamp
+}
+
+func (w *HybridWatcher) prepareEntry(absRoot string) preparedWatchEntry {
+	if w.forcePoll || isDrvFSOr9p(absRoot) {
+		return preparedWatchEntry{initialSnap: w.snapshotWorkspace(absRoot)}
+	}
+	fsw, err := fsnotify.NewWatcher()
+	if err != nil {
+		return preparedWatchEntry{initialSnap: w.snapshotWorkspace(absRoot)}
+	}
+	watched := make(map[string]struct{})
+	if err := w.reconcileWorkspaceWatches(fsw, absRoot, watched); err != nil {
+		_ = fsw.Close()
+		return preparedWatchEntry{initialSnap: w.snapshotWorkspace(absRoot)}
+	}
+	return preparedWatchEntry{fsw: fsw, watched: watched}
+}
+
+func (w *HybridWatcher) launchPreparedEntry(slug, absRoot string, prep preparedWatchEntry) *watchedEntry {
+	ctx, cancel := context.WithCancel(context.Background())
+	entry := &watchedEntry{
+		slug:   slug,
+		root:   absRoot,
+		cancel: cancel,
+		done:   make(chan struct{}),
+	}
+	if prep.fsw == nil {
+		go w.runPollLoop(ctx, slug, absRoot, prep.initialSnap, entry.done)
+		return entry
+	}
+	go w.runNativeLoop(ctx, prep.fsw, slug, absRoot, prep.watched, entry.done)
+	return entry
 }
 
 // Unwatch stops watching the workspace identified by slug.
@@ -237,35 +294,4 @@ func (w *HybridWatcher) Close() error {
 func stopEntry(e *watchedEntry) {
 	e.cancel()
 	<-e.done
-}
-
-func (w *HybridWatcher) startEntryLocked(slug, absRoot string) *watchedEntry {
-	ctx, cancel := context.WithCancel(context.Background())
-	entry := &watchedEntry{
-		slug:   slug,
-		root:   absRoot,
-		cancel: cancel,
-		done:   make(chan struct{}),
-	}
-	if w.forcePoll || isDrvFSOr9p(absRoot) {
-		initialSnap := w.snapshotWorkspace(absRoot)
-		go w.runPollLoop(ctx, slug, absRoot, initialSnap, entry.done)
-		return entry
-	}
-
-	fsw, err := fsnotify.NewWatcher()
-	if err != nil {
-		initialSnap := w.snapshotWorkspace(absRoot)
-		go w.runPollLoop(ctx, slug, absRoot, initialSnap, entry.done)
-		return entry
-	}
-	watched := make(map[string]struct{})
-	if err := w.reconcileWorkspaceWatches(fsw, absRoot, watched); err != nil {
-		_ = fsw.Close()
-		initialSnap := w.snapshotWorkspace(absRoot)
-		go w.runPollLoop(ctx, slug, absRoot, initialSnap, entry.done)
-		return entry
-	}
-	go w.runNativeLoop(ctx, fsw, slug, absRoot, watched, entry.done)
-	return entry
 }

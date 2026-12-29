@@ -2,6 +2,7 @@ import type {
   AssetDomain,
   FeedbackStatus,
   ObservedAssetItem,
+  ReviewAnnotation,
   ReviewItem,
   StagedBatch,
 } from '@/api/client'
@@ -107,6 +108,7 @@ export interface AssetTableRow {
   labHref?: string
   tags?: readonly string[]
   collection?: string
+  annotations?: readonly ReviewAnnotation[]
   metadata?: Record<string, unknown>
 }
 
@@ -158,6 +160,7 @@ export function reviewItemsToRows(slug: string, items: readonly ReviewItem[]): A
     headPreviewUrl: item.headPreviewUrl,
     mimeType: item.mimeType,
     updatedAt: item.updatedAt,
+    annotations: item.annotations,
     labHref: item.studioPath || buildLabHrefForRow(slug, item.domain, item.targetId),
   }))
 }

@@ -144,4 +144,92 @@ test.describe('GForge Studio E2E Smoke, Accessibility & Pixel-Crispness', () => 
     expect(missingAssetRes.status()).toBe(404)
     expect(missingAssetRes.headers()['cache-control']).toBe('no-store')
   })
+
+  test('ReviewPackModal, StudioJobsDrawer (ActivityQueueDrawer), and CompareLightbox pass Axe WCAG AA', async ({
+    page,
+  }) => {
+    const faults = new RealApiFaults(page)
+    const monitor = faults.attachToPage()
+
+    await page.goto(`/w/${encodeURIComponent(WORKSPACE_SLUG)}/reviews`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+    // Open ReviewPackModal and verify dropzone + Axe
+    const packBtn = page.getByRole('button', { name: /Review Pack|评审包/i })
+    await packBtn.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('button', { name: /^Import$|^导入$/i }).click()
+    await expect(page.locator('[data-slot="dropzone"]')).toBeVisible()
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+    await page.keyboard.press('Escape')
+
+    // Open StudioJobsDrawer (GKit ActivityQueueDrawer) and verify topSlot launcher + Axe
+    await page
+      .getByRole('button', { name: /Jobs|任务/i })
+      .first()
+      .click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    const launcherBtn = page.getByRole('button', { name: /Run Tool|运行工具/i })
+    await expect(launcherBtn).toBeVisible()
+    await launcherBtn.click()
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+    await page.keyboard.press('Escape')
+
+    // Open CompareLightbox from reviews table if any row has Compare button
+    const compareBtn = page.getByRole('button', { name: /Compare|对比/i }).first()
+    if ((await compareBtn.count()) > 0) {
+      await compareBtn.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+      await page.keyboard.press('Escape')
+    }
+
+    monitor.assertNoUnexpected()
+    monitor.detach()
+    faults.verify()
+  })
+
+  test('mobile viewport (< 1024px) renders single stage in Tileset/Typography labs and exposes context drawers in More sheet', async ({
+    page,
+  }) => {
+    const faults = new RealApiFaults(page)
+    const monitor = faults.attachToPage()
+
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    // Seed starter tileset & typography specs so mobile single-stage assertions are deterministic.
+    await page.request.post(
+      `/api/v1/workspaces/${encodeURIComponent(WORKSPACE_SLUG)}/tilesets/sample`,
+      { headers: { 'X-GForge-Client': 'studio' }, data: {} },
+    )
+    await page.request.post(
+      `/api/v1/workspaces/${encodeURIComponent(WORKSPACE_SLUG)}/typography/sample`,
+      { headers: { 'X-GForge-Client': 'studio' }, data: {} },
+    )
+
+    // Tileset Lab: ensure only 1 autotile stage canvas is rendered (no duplicate mobile preview tab)
+    await page.goto(`/w/${encodeURIComponent(WORKSPACE_SLUG)}/tilesets`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('tileset-autotile-canvas')).toHaveCount(1)
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+
+    // Typography Lab: ensure only 1 overflow stage is rendered
+    await page.goto(`/w/${encodeURIComponent(WORKSPACE_SLUG)}/typography`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('typography-overflow-stage')).toHaveCount(1)
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+
+    // Mobile More sheet exposes Style Bible, Provenance, and Warnings drawers
+    const moreBtn = page.getByRole('button', { name: /More|更多/i }).last()
+    if ((await moreBtn.count()) > 0) {
+      await moreBtn.click()
+      await expect(page.getByRole('button', { name: /Provenance|溯源清单/i })).toBeVisible()
+      await expect(page.getByRole('button', { name: /Warnings|工作区警告/i })).toBeVisible()
+      await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+    }
+
+    monitor.assertNoUnexpected()
+    monitor.detach()
+    faults.verify()
+  })
 })

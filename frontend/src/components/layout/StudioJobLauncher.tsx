@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppFormValidationFeedback, AppSelect, Button, Input, Textarea } from '@gewuyou/gkit-ui'
+import { AppFormValidationFeedback, AppSelect, Button, Input } from '@gewuyou/gkit-ui'
+import { AppCodeEditor } from '@gewuyou/gkit-ui/editor'
 import { ChevronDown, ChevronUp, Play } from 'lucide-react'
 import { submitWorkspaceJob, type SubmitJobRequest } from '@/api/client'
 import { formatApiError } from '@/api/formatError'
@@ -141,12 +142,17 @@ export function StudioJobLauncher({ workspaceSlug }: StudioJobLauncherProps) {
             >
               {t.p1.jobsLauncherParams}
             </label>
-            <Textarea
+            <AppCodeEditor
               id="job-launcher-params"
-              rows={3}
+              language="json"
               value={paramsText}
-              onChange={(e) => setParamsText(e.target.value)}
-              className="font-mono text-[11px]"
+              onChange={(next) => {
+                setParamsText(next)
+                if (paramsError) setParamsError(null)
+              }}
+              ariaLabel={t.p1.jobsLauncherParams}
+              minRows={3}
+              maxHeight={160}
             />
           </div>
 

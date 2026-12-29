@@ -60,6 +60,7 @@ export function listObservedAssets(
   params?: {
     domain?: AssetDomain
     kind?: string
+    tag?: string
     reviewStore?: string
     q?: string
     preset?: ListPresetFilter
@@ -75,6 +76,7 @@ export function listObservedAssets(
     `/api/v1/workspaces/${encodeURIComponent(slug)}/observed${buildQuery({
       domain: params?.domain,
       kind: params?.kind,
+      tag: params?.tag,
       reviewStore: params?.reviewStore,
       q: params?.q,
       preset: params?.preset,

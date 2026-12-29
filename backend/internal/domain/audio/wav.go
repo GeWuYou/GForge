@@ -193,20 +193,33 @@ func EncodeWAV(samples []float64, sampleRate int) []byte {
 	return buf
 }
 
-// DecodeWAV decodes a 16-bit PCM WAV byte slice, downmixing multi-channel input to mono [-1, 1].
+// DecodeWAV decodes a 16-bit/24-bit PCM or 32-bit IEEE float WAV byte slice,
+// downmixing multi-channel input to mono [-1, 1].
 func DecodeWAV(raw []byte) (sampleRate, channels int, mono []float64, err error) {
-	if len(raw) < 44 || string(raw[0:4]) != "RIFF" || string(raw[8:12]) != "WAVE" {
-		return 0, 0, nil, domain.InvalidInputError("invalid RIFF/WAVE header", nil)
+	sr, ch, chSamples, err := DecodeWAVChannels(raw)
+	if err != nil {
+		return 0, 0, nil, err
 	}
+	return sr, ch, downmixChannelsToMono(chSamples), nil
+}
 
+type wavHeaderInfo struct {
+	audioFormat   uint16
+	channels      int
+	sampleRate    int
+	bitsPerSample uint16
+	pcmData       []byte
+}
+
+func parseWAVChunks(raw []byte) (wavHeaderInfo, error) {
+	if len(raw) < 44 || string(raw[0:4]) != "RIFF" || string(raw[8:12]) != "WAVE" {
+		return wavHeaderInfo{}, domain.InvalidInputError("invalid RIFF/WAVE header", nil)
+	}
 	var (
-		hasFmt        bool
-		hasData       bool
-		audioFormat   uint16
-		bitsPerSample uint16
-		pcmData       []byte
+		info    wavHeaderInfo
+		hasFmt  bool
+		hasData bool
 	)
-
 	pos := 12
 	for pos+8 <= len(raw) {
 		chunkID := string(raw[pos : pos+4])
@@ -214,61 +227,138 @@ func DecodeWAV(raw []byte) (sampleRate, channels int, mono []float64, err error)
 		dataStart := pos + 8
 		dataEnd := dataStart + chunkSize
 		if chunkSize < 0 || dataEnd > len(raw) {
-			return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("truncated WAV chunk %q", chunkID), nil)
+			return wavHeaderInfo{}, domain.InvalidInputError(fmt.Sprintf("truncated WAV chunk %q", chunkID), nil)
 		}
-
 		switch chunkID {
 		case "fmt ":
 			if chunkSize < 16 {
-				return 0, 0, nil, domain.InvalidInputError("WAV fmt chunk too short", nil)
+				return wavHeaderInfo{}, domain.InvalidInputError("WAV fmt chunk too short", nil)
 			}
-			audioFormat = binary.LittleEndian.Uint16(raw[dataStart : dataStart+2])
-			channels = int(binary.LittleEndian.Uint16(raw[dataStart+2 : dataStart+4]))
-			sampleRate = int(binary.LittleEndian.Uint32(raw[dataStart+4 : dataStart+8]))
-			bitsPerSample = binary.LittleEndian.Uint16(raw[dataStart+14 : dataStart+16])
+			info.audioFormat = binary.LittleEndian.Uint16(raw[dataStart : dataStart+2])
+			info.channels = int(binary.LittleEndian.Uint16(raw[dataStart+2 : dataStart+4]))
+			info.sampleRate = int(binary.LittleEndian.Uint32(raw[dataStart+4 : dataStart+8]))
+			info.bitsPerSample = binary.LittleEndian.Uint16(raw[dataStart+14 : dataStart+16])
+			if info.audioFormat == 0xFFFE && chunkSize >= 40 {
+				info.audioFormat = binary.LittleEndian.Uint16(raw[dataStart+24 : dataStart+26])
+			}
 			hasFmt = true
 		case "data":
-			pcmData = raw[dataStart:dataEnd]
+			info.pcmData = raw[dataStart:dataEnd]
 			hasData = true
 		}
-
 		pos = dataEnd
 		if chunkSize%2 == 1 && pos < len(raw) {
 			pos++
 		}
 	}
-
 	if !hasFmt || !hasData {
-		return 0, 0, nil, domain.InvalidInputError("WAV missing required fmt or data chunk", nil)
+		return wavHeaderInfo{}, domain.InvalidInputError("WAV missing required fmt or data chunk", nil)
 	}
-	if audioFormat != 1 {
-		return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("unsupported WAV audio format %d (expected PCM=1)", audioFormat), nil)
-	}
-	if bitsPerSample != 16 {
-		return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("unsupported WAV bit depth %d (expected 16)", bitsPerSample), nil)
-	}
-	if channels < 1 || sampleRate <= 0 {
-		return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("invalid WAV parameters (channels=%d, sampleRate=%d)", channels, sampleRate), nil)
-	}
-
-	return sampleRate, channels, decodePCM16Mono(pcmData, channels), nil
+	return info, nil
 }
 
-func decodePCM16Mono(pcmData []byte, channels int) []float64 {
+// DecodeWAVChannels decodes a 16-bit/24-bit PCM or 32-bit IEEE float WAV byte slice,
+// preserving independent per-channel float64 slices in [-1, 1] for BS.1770-4 loudness & True Peak.
+func DecodeWAVChannels(raw []byte) (sampleRate, channels int, chSamples [][]float64, err error) {
+	info, err := parseWAVChunks(raw)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	if info.channels < 1 || info.sampleRate <= 0 {
+		return 0, 0, nil, domain.InvalidInputError(fmt.Sprintf("invalid WAV parameters (channels=%d, sampleRate=%d)", info.channels, info.sampleRate), nil)
+	}
+	switch {
+	case info.audioFormat == 1 && info.bitsPerSample == 16:
+		return info.sampleRate, info.channels, decodePCM16Channels(info.pcmData, info.channels), nil
+	case info.audioFormat == 1 && info.bitsPerSample == 24:
+		return info.sampleRate, info.channels, decodePCM24Channels(info.pcmData, info.channels), nil
+	case info.audioFormat == 3 && info.bitsPerSample == 32:
+		return info.sampleRate, info.channels, decodeFloat32Channels(info.pcmData, info.channels), nil
+	default:
+		return 0, 0, nil, domain.InvalidInputError(
+			fmt.Sprintf("unsupported WAV format=%d bitDepth=%d (expected 16/24-bit PCM or 32-bit float)", info.audioFormat, info.bitsPerSample),
+			nil,
+		)
+	}
+}
+
+func decodePCM16Channels(pcmData []byte, channels int) [][]float64 {
 	frameBytes := channels * 2
 	numFrames := len(pcmData) / frameBytes
-	mono := make([]float64, numFrames)
-	denom := float64(channels) * 32768.0
+	out := allocChannelBuffers(channels, numFrames)
 	for i := range numFrames {
 		base := i * frameBytes
-		var sum float64
 		for c := range channels {
 			off := base + c*2
 			// #nosec G115 -- two's complement int16 decode from little-endian PCM bytes.
 			sample := int16(binary.LittleEndian.Uint16(pcmData[off : off+2]))
-			sum += float64(sample)
+			out[c][i] = float64(sample) / 32768.0
 		}
-		mono[i] = sum / denom
+	}
+	return out
+}
+
+func decodePCM24Channels(pcmData []byte, channels int) [][]float64 {
+	frameBytes := channels * 3
+	numFrames := len(pcmData) / frameBytes
+	out := allocChannelBuffers(channels, numFrames)
+	for i := range numFrames {
+		base := i * frameBytes
+		for c := range channels {
+			off := base + c*3
+			v := int32(pcmData[off]) | int32(pcmData[off+1])<<8 | int32(pcmData[off+2])<<16
+			if v&0x800000 != 0 {
+				v |= ^0xFFFFFF
+			}
+			out[c][i] = float64(v) / 8388608.0
+		}
+	}
+	return out
+}
+
+func decodeFloat32Channels(pcmData []byte, channels int) [][]float64 {
+	frameBytes := channels * 4
+	numFrames := len(pcmData) / frameBytes
+	out := allocChannelBuffers(channels, numFrames)
+	for i := range numFrames {
+		base := i * frameBytes
+		for c := range channels {
+			off := base + c*4
+			bits := binary.LittleEndian.Uint32(pcmData[off : off+4])
+			out[c][i] = float64(math.Float32frombits(bits))
+		}
+	}
+	return out
+}
+
+func allocChannelBuffers(channels, numFrames int) [][]float64 {
+	out := make([][]float64, channels)
+	for c := range channels {
+		out[c] = make([]float64, numFrames)
+	}
+	return out
+}
+
+func downmixChannelsToMono(chSamples [][]float64) []float64 {
+	if len(chSamples) == 0 {
+		return nil
+	}
+	if len(chSamples) == 1 {
+		mono := make([]float64, len(chSamples[0]))
+		copy(mono, chSamples[0])
+		return mono
+	}
+	numFrames := len(chSamples[0])
+	mono := make([]float64, numFrames)
+	inv := 1.0 / float64(len(chSamples))
+	for i := range numFrames {
+		var sum float64
+		for c := range chSamples {
+			if i < len(chSamples[c]) {
+				sum += chSamples[c][i]
+			}
+		}
+		mono[i] = sum * inv
 	}
 	return mono
 }

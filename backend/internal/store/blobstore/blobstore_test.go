@@ -52,7 +52,8 @@ func TestBlobStoreCopyAndRefAcrossSchemes(t *testing.T) {
 		t.Fatalf("write src: %v", err)
 	}
 	dirStore, err := blobstore.Open(blobstore.OpenOptions{
-		URI: "dir://" + filepath.Join(wsDir, "custom-previews"),
+		URI:           "dir://" + filepath.Join(wsDir, "custom-previews"),
+		WorkspaceRoot: scratchDir,
 	})
 	if err != nil {
 		t.Fatalf("open dir store: %v", err)

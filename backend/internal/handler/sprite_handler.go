@@ -88,6 +88,16 @@ func (s *Server) AdjustSprite(ctx context.Context, req generated.AdjustSpriteReq
 	if req.Body == nil {
 		return generated.AdjustSprite400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("adjust request body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	if err := checkSpecPrecondition(ctx, nil, func() (any, error) {
+		cur, gErr := s.app.GetSprite(reqCtx, req.Slug, req.ID)
+		if gErr != nil {
+			return nil, gErr
+		}
+		return cur.Meta, nil
+	}); err != nil {
+		return nil, err
+	}
 	offsets, convErr := unmapOffsets(req.Body.Offsets)
 	if convErr != nil {
 		return generated.AdjustSprite400JSONResponse{BadRequestJSONResponse: badReq(convErr)}, nil
@@ -96,7 +106,7 @@ func (s *Server) AdjustSprite(ctx context.Context, req generated.AdjustSpriteReq
 	if req.Body.Excluded != nil {
 		excluded = *req.Body.Excluded
 	}
-	detail, err := s.app.AdjustSprite(requestContext(ctx), req.Slug, req.ID, app.AdjustSpriteInput{
+	detail, err := s.app.AdjustSprite(reqCtx, req.Slug, req.ID, app.AdjustSpriteInput{
 		Offsets:   offsets,
 		Excluded:  excluded,
 		BleedPx:   req.Body.BleedPx,
@@ -122,11 +132,21 @@ func (s *Server) MirrorSpriteRow(ctx context.Context, req generated.MirrorSprite
 	if req.Body == nil {
 		return generated.MirrorSpriteRow400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("mirror-row request body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	if err := checkSpecPrecondition(ctx, nil, func() (any, error) {
+		cur, gErr := s.app.GetSprite(reqCtx, req.Slug, req.ID)
+		if gErr != nil {
+			return nil, gErr
+		}
+		return cur.Meta, nil
+	}); err != nil {
+		return nil, err
+	}
 	flipMode := ""
 	if req.Body.FlipMode != nil {
 		flipMode = string(*req.Body.FlipMode)
 	}
-	detail, err := s.app.MirrorSpriteRow(requestContext(ctx), req.Slug, req.ID, app.MirrorSpriteRowInput{
+	detail, err := s.app.MirrorSpriteRow(reqCtx, req.Slug, req.ID, app.MirrorSpriteRowInput{
 		SourceRow:  req.Body.SourceRow,
 		TargetRow:  req.Body.TargetRow,
 		TargetName: derefString(req.Body.TargetName),
@@ -142,6 +162,7 @@ func (s *Server) MirrorSpriteRow(ctx context.Context, req generated.MirrorSprite
 		}
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Meta)
 	return generated.MirrorSpriteRow200JSONResponse(mapSpriteDetail(detail)), nil
 }
 

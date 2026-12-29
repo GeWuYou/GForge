@@ -281,7 +281,7 @@ export function SpriteSandboxPage() {
                 </div>
               </div>
               <Badge variant={sp.layerAuditPassed ? 'success' : 'danger'}>
-                {sp.layerAuditPassed ? 'OK' : 'FAIL'}
+                {sp.layerAuditPassed ? t.wave3.statusOk : t.p1.statusFail}
               </Badge>
             </button>
           )

@@ -1,7 +1,11 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
-import { QueryClientContext } from '@tanstack/react-query'
-import { listAssetTags, type AssetTagsItem } from '@/api/client'
+import { useContext, useMemo } from 'react'
+import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
+import { listAssetTags } from '@/api/client'
 import type { AssetTableRow } from './tableUtils'
+
+const FALLBACK_QUERY_CLIENT = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+})
 
 export function useWorkspaceRowTags(
   workspaceSlug: string,
@@ -12,30 +16,18 @@ export function useWorkspaceRowTags(
   availableTags: string[]
 } {
   const queryClient = useContext(QueryClientContext)
-  const [tagItems, setTagItems] = useState<readonly AssetTagsItem[]>([])
+  const tagsQuery = useQuery(
+    {
+      queryKey: ['asset-tags', workspaceSlug],
+      queryFn: ({ signal }) => listAssetTags(workspaceSlug, undefined, signal),
+      enabled: Boolean(queryClient && workspaceSlug),
+      staleTime: 30_000,
+      retry: false,
+    },
+    queryClient ?? FALLBACK_QUERY_CLIENT,
+  )
 
-  useEffect(() => {
-    if (!queryClient || !workspaceSlug) {
-      setTagItems([])
-      return
-    }
-    let cancelled = false
-    void queryClient
-      .fetchQuery({
-        queryKey: ['asset-tags', workspaceSlug],
-        queryFn: ({ signal }) => listAssetTags(workspaceSlug, undefined, signal),
-        staleTime: 30_000,
-      })
-      .then((res) => {
-        if (!cancelled) setTagItems(res.items ?? [])
-      })
-      .catch(() => {
-        // Ignore tag fetch failures in offline/minimal environments.
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [queryClient, workspaceSlug])
+  const tagItems = useMemo(() => tagsQuery.data?.items ?? [], [tagsQuery.data?.items])
 
   const enrichedRows = useMemo(() => {
     if (tagItems.length === 0) return rows

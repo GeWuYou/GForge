@@ -5,6 +5,7 @@ package sprite
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -32,9 +33,10 @@ type ExportArtifact struct {
 
 // ExportOptions configures engine-relative resource paths for sprite exports.
 type ExportOptions struct {
-	GodotResPrefix   string
-	TextureFile      string
-	WorkspaceRelPath string
+	GodotResPrefix    string
+	TextureFile       string
+	WorkspaceRelPath  string
+	ExistingUnityMeta []byte
 }
 
 // CompileExports compiles Godot SpriteFrames (.tres), Unity .meta, and TexturePacker JSON hash atlas
@@ -62,9 +64,9 @@ func CompileExports(spriteID string, pngBytes []byte, meta SheetMeta, targets []
 	for _, target := range ordered {
 		switch target {
 		case TargetGodot:
-			out = append(out, compileGodotSpriteFrames(spriteID, texFile, meta, opts.GodotResPrefix))
+			out = append(out, compileGodotSpriteFrames(spriteID, texFile, meta, opts.GodotResPrefix)...)
 		case TargetUnity:
-			out = append(out, compileUnitySpriteMeta(spriteID, texFile, opts.WorkspaceRelPath, meta)...)
+			out = append(out, compileUnitySpriteMeta(spriteID, texFile, opts.WorkspaceRelPath, opts.ExistingUnityMeta, meta)...)
 		case TargetTexturePacker:
 			art, err := compileTexturePackerAtlas(spriteID, texFile, meta)
 			if err != nil {
@@ -131,12 +133,67 @@ func orderedAnimRows(meta SheetMeta) []animRow {
 	return rows
 }
 
-func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefix string) ExportArtifact {
-	anims := orderedAnimRows(meta)
-	totalFrames := 0
-	for _, a := range anims {
-		totalFrames += a.frames
+func excludedFrameSet(meta SheetMeta) map[string]bool {
+	excluded := make(map[string]bool, len(meta.ExcludedFrames))
+	for _, key := range meta.ExcludedFrames {
+		if trimmed := strings.TrimSpace(key); trimmed != "" {
+			excluded[trimmed] = true
+		}
 	}
+	return excluded
+}
+
+func hasBoxRegions(meta SheetMeta) bool {
+	return len(meta.Hitboxes) > 0 || len(meta.Hurtboxes) > 0 || len(meta.Colliders) > 0
+}
+
+func compileBoxesSidecar(target, spriteID, filename string, meta SheetMeta) (ExportArtifact, bool) {
+	if !hasBoxRegions(meta) {
+		return ExportArtifact{}, false
+	}
+	doc := map[string]any{
+		"schemaVersion": 1,
+		"spriteId":      spriteID,
+		"cellWidth":     meta.CellWidth,
+		"cellHeight":    meta.CellHeight,
+		"hitboxes":      meta.Hitboxes,
+		"hurtboxes":     meta.Hurtboxes,
+		"colliders":     meta.Colliders,
+	}
+	raw, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return ExportArtifact{}, false
+	}
+	return newSpriteArtifact(target, path.Join(spriteID, filename), append(raw, '\n')), true
+}
+
+type keptAnimRow struct {
+	animRow
+	keptFrames []int
+}
+
+func collectKeptAnimRows(meta SheetMeta) ([]keptAnimRow, int) {
+	anims := orderedAnimRows(meta)
+	excluded := excludedFrameSet(meta)
+	rows := make([]keptAnimRow, 0, len(anims))
+	total := 0
+	for _, a := range anims {
+		var kept []int
+		for f := 0; f < a.frames; f++ {
+			if !excluded[fmt.Sprintf("%d:%d", a.row, f)] {
+				kept = append(kept, f)
+			}
+		}
+		if len(kept) > 0 {
+			rows = append(rows, keptAnimRow{animRow: a, keptFrames: kept})
+			total += len(kept)
+		}
+	}
+	return rows, total
+}
+
+func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefix string) []ExportArtifact {
+	rows, totalFrames := collectKeptAnimRows(meta)
 	fps := meta.FPS
 	if fps <= 0 {
 		fps = 8.0
@@ -149,8 +206,8 @@ func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefi
 	fmt.Fprintf(&sb, "[gd_resource type=\"SpriteFrames\" load_steps=%d format=3]\n\n", totalFrames+2)
 	fmt.Fprintf(&sb, "[ext_resource type=\"Texture2D\" path=\"%s\" id=\"1_sheet\"]\n\n", escapeSpriteGodotString(resPath))
 
-	for _, a := range anims {
-		for f := 0; f < a.frames; f++ {
+	for _, a := range rows {
+		for _, f := range a.keptFrames {
 			subID := fmt.Sprintf("AtlasTexture_%s_%d", a.name, f)
 			fmt.Fprintf(&sb, "[sub_resource type=\"AtlasTexture\" id=\"%s\"]\n", escapeSpriteGodotString(subID))
 			sb.WriteString("atlas = ExtResource(\"1_sheet\")\n")
@@ -160,13 +217,13 @@ func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefi
 	}
 
 	sb.WriteString("[resource]\nanimations = [")
-	for i, a := range anims {
+	for i, a := range rows {
 		if i > 0 {
 			sb.WriteString(", ")
 		}
 		sb.WriteString("{\n\"frames\": [")
-		for f := 0; f < a.frames; f++ {
-			if f > 0 {
+		for fi, f := range a.keptFrames {
+			if fi > 0 {
 				sb.WriteString(", ")
 			}
 			fmt.Fprintf(&sb, "{\"duration\": 1.0, \"texture\": SubResource(\"AtlasTexture_%s_%d\")}", escapeSpriteGodotString(a.name), f)
@@ -177,15 +234,48 @@ func compileGodotSpriteFrames(spriteID, texFile string, meta SheetMeta, resPrefi
 	sb.WriteString("]\n")
 
 	rel := path.Join(spriteID, spriteID+"_frames.tres")
-	return newSpriteArtifact(TargetGodot, rel, []byte(sb.String()))
+	out := []ExportArtifact{newSpriteArtifact(TargetGodot, rel, []byte(sb.String()))}
+	if sidecar, ok := compileBoxesSidecar(TargetGodot, spriteID, spriteID+"_boxes.json", meta); ok {
+		out = append(out, sidecar)
+	}
+	return out
 }
 
 func escapeSpriteGodotString(raw string) string {
 	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`).Replace(raw)
 }
 
-func compileUnitySpriteMeta(spriteID, texFile, workspaceRelPath string, meta SheetMeta) []ExportArtifact {
+func deterministicUnitySpriteID(seedKey, name string) string {
+	sum := sha256.Sum256([]byte("spriteID:" + seedKey + ":" + name))
+	return hex.EncodeToString(sum[:16])
+}
+
+func deterministicUnityInternalID(seedKey, name string) int64 {
+	sum := sha256.Sum256([]byte("internalID:" + seedKey + ":" + name))
+	v := int64(binary.LittleEndian.Uint64(sum[:8]) & 0x7FFFFFFFFFFFFFFF)
+	if v == 0 {
+		return 1
+	}
+	return v
+}
+
+// ExtractUnityMetaGUID extracts an existing 32-hex guid from a Unity .meta file if present.
+func ExtractUnityMetaGUID(raw []byte) string {
+	for _, line := range strings.Split(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "guid:") {
+			val := strings.TrimSpace(strings.TrimPrefix(trimmed, "guid:"))
+			if len(val) == 32 {
+				return val
+			}
+		}
+	}
+	return ""
+}
+
+func compileUnitySpriteMeta(spriteID, texFile, workspaceRelPath string, existingMeta []byte, meta SheetMeta) []ExportArtifact {
 	anims := orderedAnimRows(meta)
+	excluded := excludedFrameSet(meta)
 	sheetH := meta.Rows * meta.CellHeight
 	pivotX := meta.AnchorXRatio
 	if pivotX <= 0 || pivotX >= 1 {
@@ -199,13 +289,46 @@ func compileUnitySpriteMeta(spriteID, texFile, workspaceRelPath string, meta She
 	if guidPath == "" || guidPath == "." {
 		guidPath = path.Join(spriteID, texFile)
 	}
-	guidBytes := sha256.Sum256([]byte("gforge-unity-sprite:" + guidPath))
-	guid := hex.EncodeToString(guidBytes[:16])
+	seedKey := "gforge-unity-sprite:" + guidPath
+	guid := ExtractUnityMetaGUID(existingMeta)
+	if guid == "" {
+		guidBytes := sha256.Sum256([]byte(seedKey))
+		guid = hex.EncodeToString(guidBytes[:16])
+	}
+
+	type unitySpriteEntry struct {
+		name       string
+		x, y, w, h int
+		spriteID   string
+		internalID int64
+	}
+	var entries []unitySpriteEntry
+	for _, a := range anims {
+		for f := 0; f < a.frames; f++ {
+			if excluded[fmt.Sprintf("%d:%d", a.row, f)] {
+				continue
+			}
+			name := fmt.Sprintf("%s_%s_%02d", spriteID, a.name, f)
+			entries = append(entries, unitySpriteEntry{
+				name:       name,
+				x:          f * meta.CellWidth,
+				y:          sheetH - (a.row+1)*meta.CellHeight,
+				w:          meta.CellWidth,
+				h:          meta.CellHeight,
+				spriteID:   deterministicUnitySpriteID(seedKey, name),
+				internalID: deterministicUnityInternalID(seedKey, name),
+			})
+		}
+	}
 
 	var sb strings.Builder
 	sb.WriteString("fileFormatVersion: 2\n")
 	fmt.Fprintf(&sb, "guid: %s\n", guid)
 	sb.WriteString("TextureImporter:\n")
+	sb.WriteString("  internalIDToNameTable:\n")
+	for _, e := range entries {
+		fmt.Fprintf(&sb, "  - first:\n      213: %d\n    second: %s\n", e.internalID, e.name)
+	}
 	sb.WriteString("  textureType: 8\n")
 	sb.WriteString("  spriteMode: 2\n")
 	sb.WriteString("  spritePixelsToUnits: 100\n")
@@ -213,21 +336,22 @@ func compileUnitySpriteMeta(spriteID, texFile, workspaceRelPath string, meta She
 	sb.WriteString("  textureCompression: 0\n")
 	sb.WriteString("  spriteSheet:\n")
 	sb.WriteString("    sprites:\n")
-	for _, a := range anims {
-		for f := 0; f < a.frames; f++ {
-			x := f * meta.CellWidth
-			// Unity sprite rects use bottom-left origin.
-			y := sheetH - (a.row+1)*meta.CellHeight
-			fmt.Fprintf(&sb, "    - name: %s_%s_%02d\n", spriteID, a.name, f)
-			sb.WriteString("      rect:\n")
-			fmt.Fprintf(&sb, "        x: %d\n        y: %d\n        width: %d\n        height: %d\n",
-				x, y, meta.CellWidth, meta.CellHeight)
-			sb.WriteString("      alignment: 9\n")
-			fmt.Fprintf(&sb, "      pivot: {x: %.4f, y: %.4f}\n", pivotX, pivotY)
-		}
+	for _, e := range entries {
+		sb.WriteString("    - serializedVersion: 2\n")
+		fmt.Fprintf(&sb, "      name: %s\n", e.name)
+		sb.WriteString("      rect:\n")
+		fmt.Fprintf(&sb, "        x: %d\n        y: %d\n        width: %d\n        height: %d\n", e.x, e.y, e.w, e.h)
+		sb.WriteString("      alignment: 9\n")
+		fmt.Fprintf(&sb, "      pivot: {x: %.4f, y: %.4f}\n", pivotX, pivotY)
+		fmt.Fprintf(&sb, "      spriteID: %s\n", e.spriteID)
+		fmt.Fprintf(&sb, "      internalID: %d\n", e.internalID)
 	}
 	metaRel := path.Join(spriteID, texFile+".meta")
-	return []ExportArtifact{newSpriteArtifact(TargetUnity, metaRel, []byte(sb.String()))}
+	out := []ExportArtifact{newSpriteArtifact(TargetUnity, metaRel, []byte(sb.String()))}
+	if sidecar, ok := compileBoxesSidecar(TargetUnity, spriteID, spriteID+".boxes.json", meta); ok {
+		out = append(out, sidecar)
+	}
+	return out
 }
 
 type tpRect struct {
@@ -273,11 +397,15 @@ type tpAtlas struct {
 		Size      tpSize       `json:"size"`
 		Scale     string       `json:"scale"`
 		FrameTags []tpFrameTag `json:"frameTags"`
+		Hitboxes  []BoxRegion  `json:"hitboxes,omitempty"`
+		Hurtboxes []BoxRegion  `json:"hurtboxes,omitempty"`
+		Colliders []BoxRegion  `json:"colliders,omitempty"`
 	} `json:"meta"`
 }
 
 func compileTexturePackerAtlas(spriteID, texFile string, meta SheetMeta) (ExportArtifact, error) {
 	anims := orderedAnimRows(meta)
+	excluded := excludedFrameSet(meta)
 	pivotX := meta.AnchorXRatio
 	if pivotX <= 0 || pivotX >= 1 {
 		pivotX = 0.5
@@ -295,11 +423,17 @@ func compileTexturePackerAtlas(spriteID, texFile string, meta SheetMeta) (Export
 	atlas.Meta.Format = "RGBA8888"
 	atlas.Meta.Size = tpSize{W: meta.Cols * meta.CellWidth, H: meta.Rows * meta.CellHeight}
 	atlas.Meta.Scale = "1"
+	atlas.Meta.Hitboxes = meta.Hitboxes
+	atlas.Meta.Hurtboxes = meta.Hurtboxes
+	atlas.Meta.Colliders = meta.Colliders
 
 	idx := 0
 	for _, a := range anims {
 		startIdx := idx
 		for f := 0; f < a.frames; f++ {
+			if excluded[fmt.Sprintf("%d:%d", a.row, f)] {
+				continue
+			}
 			key := fmt.Sprintf("%s/%s_%02d.png", spriteID, a.name, f)
 			atlas.Frames[key] = tpFrame{
 				Frame:            tpRect{X: f * meta.CellWidth, Y: a.row * meta.CellHeight, W: meta.CellWidth, H: meta.CellHeight},
@@ -311,12 +445,14 @@ func compileTexturePackerAtlas(spriteID, texFile string, meta SheetMeta) (Export
 			}
 			idx++
 		}
-		atlas.Meta.FrameTags = append(atlas.Meta.FrameTags, tpFrameTag{
-			Name:      a.name,
-			From:      startIdx,
-			To:        max(startIdx, idx-1),
-			Direction: "forward",
-		})
+		if idx > startIdx {
+			atlas.Meta.FrameTags = append(atlas.Meta.FrameTags, tpFrameTag{
+				Name:      a.name,
+				From:      startIdx,
+				To:        idx - 1,
+				Direction: "forward",
+			})
+		}
 	}
 	sort.Slice(atlas.Meta.FrameTags, func(i, j int) bool {
 		return atlas.Meta.FrameTags[i].From < atlas.Meta.FrameTags[j].From

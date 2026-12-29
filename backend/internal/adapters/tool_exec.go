@@ -277,7 +277,7 @@ func RunBlenderBackground(ctx context.Context, opts BlenderOptions, onLog func(s
 	if err != nil {
 		return ToolExecResult{}, err
 	}
-	args := []string{"--background"}
+	args := []string{"--background", "--disable-autoexec"}
 	args = append(args, safeExtra...)
 	if strings.TrimSpace(opts.BlendFile) != "" {
 		args = append(args, opts.BlendFile)

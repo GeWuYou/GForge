@@ -202,27 +202,55 @@ func (rt *Runtime) runEngineKit(_ context.Context, args []string) error {
 		}
 		return nil
 	case "export":
-		fs, jsonFlag := newFlagSet("engine-kit export", rt.JSONOut)
-		engineFlag := fs.String("engine", "", "target engine: godot|unity|unreal|all")
-		outFlag := fs.String("out", "", "target output directory")
-		if _, err := splitFlagsAndPositionals(fs, rest); err != nil {
-			return err
-		}
-		if strings.TrimSpace(*engineFlag) == "" || strings.TrimSpace(*outFlag) == "" {
-			return errors.New("engine-kit export requires --engine <godot|unity|unreal|all> --out <dir>")
-		}
-		res, err := enginekits.ExportKit(*engineFlag, *outFlag)
-		if err != nil {
-			return err
-		}
-		if *jsonFlag {
-			return writeJSON(rt.Stdout, res)
-		}
-		_, err = fmt.Fprintf(rt.Stdout, "Exported %s engine kit (%d file(s)) to %s\n", res.Engine, len(res.Files), res.OutDir)
-		return err
+		return rt.runEngineKitExport(rest)
 	default:
 		return fmt.Errorf("unknown engine-kit subcommand %q (expected: list|export)", sub)
 	}
+}
+
+func (rt *Runtime) runEngineKitExport(args []string) error {
+	fs, jsonFlag := newFlagSet("engine-kit export", rt.JSONOut)
+	engineFlag := fs.String("engine", "", "target engine: godot|unity|unreal|all")
+	outFlag := fs.String("out", "", "target output directory")
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*engineFlag) == "" || strings.TrimSpace(*outFlag) == "" {
+		return errors.New("engine-kit export requires --engine <godot|unity|unreal|all> --out <dir>")
+	}
+	if strings.EqualFold(strings.TrimSpace(*engineFlag), "all") {
+		return rt.runEngineKitExportAll(*outFlag, *jsonFlag)
+	}
+	res, err := enginekits.ExportKit(*engineFlag, *outFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, res)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Exported %s engine kit (%d file(s)) to %s\n", res.Engine, len(res.Files), res.OutDir)
+	return err
+}
+
+func (rt *Runtime) runEngineKitExportAll(outDir string, jsonOut bool) error {
+	engines := []string{enginekits.EngineGodot, enginekits.EngineUnity, enginekits.EngineUnreal}
+	results := make([]enginekits.ExportResult, 0, len(engines))
+	for _, eng := range engines {
+		r, err := enginekits.ExportKit(eng, filepath.Join(outDir, eng))
+		if err != nil {
+			return err
+		}
+		results = append(results, r)
+	}
+	if jsonOut {
+		return writeJSON(rt.Stdout, map[string]any{"engine": "all", "kits": results})
+	}
+	for _, r := range results {
+		if _, err := fmt.Fprintf(rt.Stdout, "Exported %s engine kit (%d file(s)) to %s\n", r.Engine, len(r.Files), r.OutDir); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (rt *Runtime) runSpritePack(ctx context.Context, args []string) error {
@@ -285,8 +313,8 @@ func (rt *Runtime) runSpritePack(ctx context.Context, args []string) error {
 			MaxHeight:      *maxHFlag,
 			PaddingPx:      &pad,
 			ExtrudePx:      &ext,
-			TrimAlpha:      *trimFlag,
-			PowerOfTwo:     *potFlag,
+			TrimAlpha:      trimFlag,
+			PowerOfTwo:     potFlag,
 			Targets:        targets,
 			OutDir:         *outFlag,
 			GodotResPrefix: *resPrefixFlag,
