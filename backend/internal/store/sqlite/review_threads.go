@@ -150,6 +150,39 @@ WHERE id = ?`, resolvedInt, formatTimestamp(now), id)
 	return s.GetReviewAnnotation(ctx, id)
 }
 
+// RenameReviewAnnotationTarget cascades an asset rename to stored review annotations.
+func (s *Store) RenameReviewAnnotationTarget(ctx context.Context, workspaceSlug, domainName, oldTargetID, newTargetID string) error {
+	_, err := s.db.ExecContext(ctx, `
+UPDATE review_annotations
+SET target_id = ?, updated_at = ?
+WHERE workspace_slug = ? AND domain = ? AND target_id = ?`,
+		strings.TrimSpace(newTargetID),
+		formatTimestamp(time.Now().UTC()),
+		strings.TrimSpace(workspaceSlug),
+		strings.TrimSpace(domainName),
+		strings.TrimSpace(oldTargetID),
+	)
+	if err != nil {
+		return fmt.Errorf("rename review annotations target: %w", err)
+	}
+	return nil
+}
+
+// DeleteReviewAnnotationsByTarget deletes all review annotations (and cascading replies) for an asset.
+func (s *Store) DeleteReviewAnnotationsByTarget(ctx context.Context, workspaceSlug, domainName, targetID string) error {
+	_, err := s.db.ExecContext(ctx, `
+DELETE FROM review_annotations
+WHERE workspace_slug = ? AND domain = ? AND target_id = ?`,
+		strings.TrimSpace(workspaceSlug),
+		strings.TrimSpace(domainName),
+		strings.TrimSpace(targetID),
+	)
+	if err != nil {
+		return fmt.Errorf("delete review annotations by target: %w", err)
+	}
+	return nil
+}
+
 // CreateReviewReply inserts a threaded reply under an existing review annotation.
 func (s *Store) CreateReviewReply(ctx context.Context, rec store.ReviewReplyRecord) (store.ReviewReplyRecord, error) {
 	if strings.TrimSpace(rec.ID) == "" {
@@ -191,7 +224,41 @@ ORDER BY created_at ASC`, annotationID)
 		return nil, fmt.Errorf("list review replies: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
+	return scanReviewReplies(rows)
+}
 
+// ListWorkspaceReviewReplies returns all threaded replies for a workspace (and optional domain)
+// in a single JOIN query ordered oldest-first, avoiding N+1 per-annotation lookups.
+func (s *Store) ListWorkspaceReviewReplies(ctx context.Context, workspaceSlug, domainName string) ([]store.ReviewReplyRecord, error) {
+	ws := strings.TrimSpace(workspaceSlug)
+	dom := strings.TrimSpace(domainName)
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if dom != "" {
+		rows, err = s.db.QueryContext(ctx, `
+SELECT r.id, r.annotation_id, r.author, r.body, r.created_at
+FROM review_replies r
+INNER JOIN review_annotations a ON a.id = r.annotation_id
+WHERE a.workspace_slug = ? AND a.domain = ?
+ORDER BY r.created_at ASC, r.id ASC`, ws, dom)
+	} else {
+		rows, err = s.db.QueryContext(ctx, `
+SELECT r.id, r.annotation_id, r.author, r.body, r.created_at
+FROM review_replies r
+INNER JOIN review_annotations a ON a.id = r.annotation_id
+WHERE a.workspace_slug = ?
+ORDER BY r.created_at ASC, r.id ASC`, ws)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list workspace review replies: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	return scanReviewReplies(rows)
+}
+
+func scanReviewReplies(rows *sql.Rows) ([]store.ReviewReplyRecord, error) {
 	out := make([]store.ReviewReplyRecord, 0)
 	for rows.Next() {
 		var rec store.ReviewReplyRecord

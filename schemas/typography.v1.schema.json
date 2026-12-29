@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/typography.v1.schema.json",
+  "title": "GForge Typography & Localization QA Specification (v1)",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "fontFamily",
+    "baseSizePx",
+    "lineHeight",
+    "boxBudgetWidthPx",
+    "boxBudgetLines",
+    "targetCharsets",
+    "locales"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "fontFamily": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "baseSizePx": { "type": "integer", "minimum": 1 },
+    "lineHeight": { "type": "number", "exclusiveMinimum": 0 },
+    "letterSpacingPx": { "type": "number" },
+    "sdfSpreadPx": { "type": "integer", "minimum": 0 },
+    "boxBudgetWidthPx": { "type": "integer", "minimum": 1 },
+    "boxBudgetLines": { "type": "integer", "minimum": 1 },
+    "targetCharsets": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "customGlyphs": { "type": "string" },
+    "availableGlyphs": { "type": "string" },
+    "locales": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/localeStrings" }
+    }
+  },
+  "$defs": {
+    "localeStrings": {
+      "type": "object",
+      "required": ["locale", "strings"],
+      "additionalProperties": false,
+      "properties": {
+        "locale": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "label": { "type": "string", "maxLength": 120 },
+        "rtl": { "type": "boolean" },
+        "expansionFactor": { "type": "number", "minimum": 0 },
+        "lineHeightMult": { "type": "number", "minimum": 0 },
+        "strings": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  }
+}

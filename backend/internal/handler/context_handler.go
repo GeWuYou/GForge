@@ -14,6 +14,8 @@ import (
 	"github.com/GeWuYou/GForge/internal/store/blobstore"
 )
 
+const maxContextDocBytes = 64 << 10 // 64 KiB cap for inline Studio StyleBible/Provenance previews
+
 // GetWorkspaceContext handles GET /api/v1/workspaces/{slug}/context.
 func (s *Server) GetWorkspaceContext(ctx context.Context, req generated.GetWorkspaceContextRequestObject) (generated.GetWorkspaceContextResponseObject, error) {
 	reviewStore := derefString(req.Params.ReviewStore)
@@ -24,8 +26,9 @@ func (s *Server) GetWorkspaceContext(ctx context.Context, req generated.GetWorks
 	if err := validateHTTPStoreURI(previewStore); err != nil {
 		return nil, err
 	}
+	reqCtx := requestContext(ctx)
 	wctx, err := s.app.GetWorkspaceContext(
-		requestContext(ctx),
+		reqCtx,
 		req.Slug,
 		reviewStore,
 		previewStore,
@@ -40,22 +43,41 @@ func (s *Server) GetWorkspaceContext(ctx context.Context, req generated.GetWorks
 	for _, c := range wctx.Checkouts {
 		checkouts = append(checkouts, mapProjectCheckout(c))
 	}
+	var styleBibleContent, provenanceContent *string
+	if wctx.StyleBibleURL != "" {
+		if text, ok := s.app.ReadWorkspaceDocContent(reqCtx, req.Slug, wctx.StyleBible, maxContextDocBytes); ok {
+			styleBibleContent = &text
+		}
+	}
+	if wctx.ProvenanceURL != "" {
+		provRel := wctx.Provenance
+		if provRel == "" {
+			provRel = "SOURCE.md"
+		}
+		if text, ok := s.app.ReadWorkspaceDocContent(reqCtx, req.Slug, provRel, maxContextDocBytes); ok {
+			provenanceContent = &text
+		}
+	}
 	resp := generated.WorkspaceContextResponse{
-		ProjectID:       wctx.ProjectID,
-		Name:            wctx.Name,
-		Engine:          wctx.Engine,
-		ActiveCheckout:  wctx.ActiveCheckout,
-		Branch:          ptrString(wctx.Branch),
-		StyleBible:      ptrString(wctx.StyleBible),
-		Provenance:      ptrString(wctx.Provenance),
-		Theme:           ptrString(wctx.Theme),
-		ReviewStoreURI:  wctx.ReviewStoreURI,
-		PreviewStoreURI: wctx.PreviewStoreURI,
-		StudioPath:      wctx.StudioPath,
-		StudioURL:       wctx.StudioURL,
-		CountsByDomain:  wctx.CountsByDomain,
-		ReviewSummary:   mapReviewSummary(wctx.ReviewSummary),
-		StagedBatches:   wctx.StagedBatches,
+		ProjectID:         wctx.ProjectID,
+		Name:              wctx.Name,
+		Engine:            wctx.Engine,
+		ActiveCheckout:    wctx.ActiveCheckout,
+		Branch:            ptrString(wctx.Branch),
+		StyleBible:        ptrString(wctx.StyleBible),
+		StyleBibleURL:     ptrString(wctx.StyleBibleURL),
+		StyleBibleContent: styleBibleContent,
+		Provenance:        ptrString(wctx.Provenance),
+		ProvenanceURL:     ptrString(wctx.ProvenanceURL),
+		ProvenanceContent: provenanceContent,
+		Theme:             ptrString(wctx.Theme),
+		ReviewStoreURI:    wctx.ReviewStoreURI,
+		PreviewStoreURI:   wctx.PreviewStoreURI,
+		StudioPath:        wctx.StudioPath,
+		StudioURL:         wctx.StudioURL,
+		CountsByDomain:    wctx.CountsByDomain,
+		ReviewSummary:     mapReviewSummary(wctx.ReviewSummary),
+		StagedBatches:     wctx.StagedBatches,
 	}
 	if len(checkouts) > 0 {
 		resp.Checkouts = &checkouts

@@ -1,7 +1,7 @@
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getMediaBackdropStyle } from '@gewuyou/gkit-ui/media'
-import type { TilesetSpec } from '@/api/client'
+import type { TilesetSpec, TileSlot } from '@/api/client'
 import { useI18n } from '@/locales'
 
 const GRID_SIZE = 7
@@ -36,19 +36,56 @@ function computeBlobMask(grid: boolean[][], r: number, c: number): number {
 
 export interface TilesetPreviewCanvasProps {
   spec: TilesetSpec
+  texturePreviewUrl?: string
   onToggleSlotPresent: (bitmask: number) => void
 }
 
-export function TilesetPreviewCanvas({ spec, onToggleSlotPresent }: TilesetPreviewCanvasProps) {
+export function TilesetPreviewCanvas({
+  spec,
+  texturePreviewUrl,
+  onToggleSlotPresent,
+}: TilesetPreviewCanvasProps) {
   const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const atlasImgRef = useRef<HTMLImageElement | null>(null)
+  const [atlasLoaded, setAtlasLoaded] = useState(false)
   const [terrain, setTerrain] = useState<boolean[][]>(createInitialTerrain)
 
-  const presentMasks = useMemo(
-    () => new Set(spec.tiles.filter((slot) => slot.present).map((slot) => slot.bitmask)),
-    [spec.tiles],
-  )
+  const slotByMask = useMemo(() => {
+    const map = new Map<number, TileSlot>()
+    for (const slot of spec.tiles) {
+      if (slot.present && !map.has(slot.bitmask)) {
+        map.set(slot.bitmask, slot)
+      }
+    }
+    return map
+  }, [spec.tiles])
+
+  const presentMasks = useMemo(() => new Set(slotByMask.keys()), [slotByMask])
   const tilePx = 36
+
+  useEffect(() => {
+    atlasImgRef.current = null
+    setAtlasLoaded(false)
+    if (!texturePreviewUrl) return
+    let cancelled = false
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      if (cancelled) return
+      atlasImgRef.current = img
+      setAtlasLoaded(true)
+    }
+    img.onerror = () => {
+      if (cancelled) return
+      atlasImgRef.current = null
+      setAtlasLoaded(false)
+    }
+    img.src = texturePreviewUrl
+    return () => {
+      cancelled = true
+    }
+  }, [texturePreviewUrl])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -59,6 +96,13 @@ export function TilesetPreviewCanvas({ spec, onToggleSlotPresent }: TilesetPrevi
     canvas.width = size
     canvas.height = size
     ctx.clearRect(0, 0, size, size)
+    ctx.imageSmoothingEnabled = false
+
+    const atlasImg = atlasLoaded ? atlasImgRef.current : null
+    const margin = Math.max(0, spec.marginPx ?? 0)
+    const spacing = Math.max(0, spec.spacingPx ?? 0)
+    const tw = Math.max(1, spec.tileWidth)
+    const th = Math.max(1, spec.tileHeight)
 
     for (let r = 0; r < GRID_SIZE; r++) {
       for (let c = 0; c < GRID_SIZE; c++) {
@@ -77,24 +121,40 @@ export function TilesetPreviewCanvas({ spec, onToggleSlotPresent }: TilesetPrevi
               (rawMask & 16 ? 4 : 0) |
               (rawMask & 64 ? 8 : 0)
             : rawMask
-        const hasTile = presentMasks.has(mask)
-        ctx.fillStyle = hasTile ? '#3e7b58' : '#a8384b'
-        ctx.fillRect(x + 1, y + 1, tilePx - 2, tilePx - 2)
-        // Draw exposed borders for unlinked cardinal edges
-        ctx.fillStyle = hasTile ? '#8ed4a6' : '#f5a1ad'
-        if ((rawMask & 1) === 0) ctx.fillRect(x + 1, y + 1, tilePx - 2, 4)
-        if ((rawMask & 16) === 0) ctx.fillRect(x + 1, y + tilePx - 5, tilePx - 2, 4)
-        if ((rawMask & 64) === 0) ctx.fillRect(x + 1, y + 1, 4, tilePx - 2)
-        if ((rawMask & 4) === 0) ctx.fillRect(x + tilePx - 5, y + 1, 4, tilePx - 2)
+        const matchedSlot = slotByMask.get(mask)
+        const hasTile = Boolean(matchedSlot)
 
-        ctx.fillStyle = '#f8fafc'
-        ctx.font = '10px monospace'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(String(mask), x + tilePx / 2, y + tilePx / 2)
+        if (atlasImg && matchedSlot) {
+          const sx = margin + matchedSlot.col * (tw + spacing)
+          const sy = margin + matchedSlot.row * (th + spacing)
+          ctx.drawImage(atlasImg, sx, sy, tw, th, x, y, tilePx, tilePx)
+        } else {
+          ctx.fillStyle = hasTile ? '#3e7b58' : '#a8384b'
+          ctx.fillRect(x + 1, y + 1, tilePx - 2, tilePx - 2)
+          ctx.fillStyle = hasTile ? '#8ed4a6' : '#f5a1ad'
+          if ((rawMask & 1) === 0) ctx.fillRect(x + 1, y + 1, tilePx - 2, 4)
+          if ((rawMask & 16) === 0) ctx.fillRect(x + 1, y + tilePx - 5, tilePx - 2, 4)
+          if ((rawMask & 64) === 0) ctx.fillRect(x + 1, y + 1, 4, tilePx - 2)
+          if ((rawMask & 4) === 0) ctx.fillRect(x + tilePx - 5, y + 1, 4, tilePx - 2)
+
+          ctx.fillStyle = '#f8fafc'
+          ctx.font = '10px monospace'
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(String(mask), x + tilePx / 2, y + tilePx / 2)
+        }
       }
     }
-  }, [terrain, spec.autotileMode, presentMasks])
+  }, [
+    terrain,
+    spec.autotileMode,
+    spec.tileWidth,
+    spec.tileHeight,
+    spec.marginPx,
+    spec.spacingPx,
+    slotByMask,
+    atlasLoaded,
+  ])
 
   const handleCanvasClick = (evt: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = evt.currentTarget.getBoundingClientRect()
@@ -111,9 +171,14 @@ export function TilesetPreviewCanvas({ spec, onToggleSlotPresent }: TilesetPrevi
       <Card>
         <CardHeader className="flex-wrap">
           <CardTitle>{t.p2.tileset.autotilePreviewTitle}</CardTitle>
-          <Badge variant="info" className="font-mono">
-            {spec.autotileMode === 'wang16' ? t.p2.tileset.modeWang16 : t.p2.tileset.modeBlob47}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={atlasLoaded ? 'success' : 'neutral'} className="font-mono">
+              {atlasLoaded ? t.p2.tileset.atlasLoaded : t.p2.tileset.atlasFallback}
+            </Badge>
+            <Badge variant="info" className="font-mono">
+              {spec.autotileMode === 'wang16' ? t.p2.tileset.modeWang16 : t.p2.tileset.modeBlob47}
+            </Badge>
+          </div>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-xs text-[var(--app-fg-muted)]">{t.p2.tileset.autotilePreviewHint}</p>
@@ -125,6 +190,7 @@ export function TilesetPreviewCanvas({ spec, onToggleSlotPresent }: TilesetPrevi
               ref={canvasRef}
               onClick={handleCanvasClick}
               data-testid="tileset-autotile-canvas"
+              data-atlas-loaded={atlasLoaded ? 'true' : 'false'}
               aria-label={t.p2.tileset.autotilePreviewTitle}
               className="h-[252px] w-[252px] cursor-pointer rounded-md border border-[var(--app-border)] [image-rendering:pixelated]"
             />

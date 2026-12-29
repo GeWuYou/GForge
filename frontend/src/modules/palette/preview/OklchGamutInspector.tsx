@@ -15,6 +15,8 @@ import {
 export interface OklchGamutInspectorProps {
   biome: BiomeSpec
   onAnchorChange: (role: AnchorRole, next: OklchAnchor) => void
+  onDragStart?: () => void
+  onDragEnd?: () => void
 }
 
 const MAX_CHROMA = 0.36
@@ -68,10 +70,16 @@ const REFERENCE_CHIPS = [
   '#8b5cf6',
 ] as const
 
-export function OklchGamutInspector({ biome, onAnchorChange }: OklchGamutInspectorProps) {
+export function OklchGamutInspector({
+  biome,
+  onAnchorChange,
+  onDragStart,
+  onDragEnd,
+}: OklchGamutInspectorProps) {
   const { t } = useI18n()
   const [role, setRole] = useState<AnchorRole>('interactive')
   const gamutCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const gamutCacheRef = useRef<{ hue: number; w: number; h: number; data: ImageData } | null>(null)
   const draggingRef = useRef(false)
 
   const anchor = biome.anchors[role]
@@ -86,19 +94,36 @@ export function OklchGamutInspector({ biome, onAnchorChange }: OklchGamutInspect
 
     const w = canvas.width
     const h = canvas.height
-    ctx.clearRect(0, 0, w, h)
-    ctx.fillStyle = '#181818'
-    ctx.fillRect(0, 0, w, h)
+    const cached = gamutCacheRef.current
+    if (cached && cached.hue === anchor.h && cached.w === w && cached.h === h) {
+      ctx.putImageData(cached.data, 0, 0)
+    } else {
+      ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = '#181818'
+      ctx.fillRect(0, 0, w, h)
 
-    const cellW = 4
-    const cellH = 4
-    for (let py = 0; py < h; py += cellH) {
-      const l = 1 - py / h
-      for (let px = 0; px < w; px += cellW) {
-        const c = (px / w) * MAX_CHROMA
-        if (isInGamut(l, c, anchor.h)) {
-          ctx.fillStyle = oklchToHex(l, c, anchor.h)
-          ctx.fillRect(px, py, cellW, cellH)
+      const cellW = 4
+      const cellH = 4
+      for (let py = 0; py < h; py += cellH) {
+        const l = 1 - py / h
+        for (let px = 0; px < w; px += cellW) {
+          const c = (px / w) * MAX_CHROMA
+          if (isInGamut(l, c, anchor.h)) {
+            ctx.fillStyle = oklchToHex(l, c, anchor.h)
+            ctx.fillRect(px, py, cellW, cellH)
+          }
+        }
+      }
+      if (typeof ctx.getImageData === 'function') {
+        try {
+          gamutCacheRef.current = {
+            hue: anchor.h,
+            w,
+            h,
+            data: ctx.getImageData(0, 0, w, h),
+          }
+        } catch {
+          // Ignore canvas readback restrictions in test environments.
         }
       }
     }
@@ -176,6 +201,7 @@ export function OklchGamutInspector({ biome, onAnchorChange }: OklchGamutInspect
             aria-label={t.p1.paletteGamutTitle}
             onPointerDown={(e) => {
               draggingRef.current = true
+              onDragStart?.()
               e.currentTarget.setPointerCapture?.(e.pointerId)
               updateFromPointer(e.clientX, e.clientY)
             }}
@@ -184,7 +210,17 @@ export function OklchGamutInspector({ biome, onAnchorChange }: OklchGamutInspect
               updateFromPointer(e.clientX, e.clientY)
             }}
             onPointerUp={(e) => {
-              draggingRef.current = false
+              if (draggingRef.current) {
+                draggingRef.current = false
+                onDragEnd?.()
+              }
+              e.currentTarget.releasePointerCapture?.(e.pointerId)
+            }}
+            onPointerCancel={(e) => {
+              if (draggingRef.current) {
+                draggingRef.current = false
+                onDragEnd?.()
+              }
               e.currentTarget.releasePointerCapture?.(e.pointerId)
             }}
             className="h-[148px] w-full cursor-crosshair rounded-lg border border-[var(--app-border)]"

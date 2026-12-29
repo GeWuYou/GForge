@@ -255,8 +255,11 @@ type Store interface {
 	ListReviewAnnotations(ctx context.Context, workspaceSlug, domainName, targetID string) ([]ReviewAnnotationRecord, error)
 	GetReviewAnnotation(ctx context.Context, id string) (ReviewAnnotationRecord, error)
 	ResolveReviewAnnotation(ctx context.Context, id string, resolved bool) (ReviewAnnotationRecord, error)
+	RenameReviewAnnotationTarget(ctx context.Context, workspaceSlug, domainName, oldTargetID, newTargetID string) error
+	DeleteReviewAnnotationsByTarget(ctx context.Context, workspaceSlug, domainName, targetID string) error
 	CreateReviewReply(ctx context.Context, rec ReviewReplyRecord) (ReviewReplyRecord, error)
 	ListReviewReplies(ctx context.Context, annotationID string) ([]ReviewReplyRecord, error)
+	ListWorkspaceReviewReplies(ctx context.Context, workspaceSlug, domainName string) ([]ReviewReplyRecord, error)
 
 	UpsertAssetTags(ctx context.Context, rec AssetTagsRecord) (AssetTagsRecord, error)
 	GetAssetTags(ctx context.Context, workspaceSlug, domainName, targetID string) (AssetTagsRecord, bool, error)
@@ -266,4 +269,6 @@ type Store interface {
 	CreateSpecSnapshot(ctx context.Context, rec SpecSnapshotRecord) (SpecSnapshotRecord, error)
 	GetSpecSnapshot(ctx context.Context, id string) (SpecSnapshotRecord, error)
 	ListSpecSnapshots(ctx context.Context, workspaceSlug, domainName, targetID string, limit int) ([]SpecSnapshotRecord, error)
+	RenameSpecSnapshotTarget(ctx context.Context, workspaceSlug, domainName, oldTargetID, newTargetID string) error
+	DeleteSpecSnapshotsByTarget(ctx context.Context, workspaceSlug, domainName, targetID string) error
 }

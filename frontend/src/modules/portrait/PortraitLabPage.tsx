@@ -1,5 +1,5 @@
 import { formatApiError } from '@/api/formatError'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -44,7 +44,6 @@ export function PortraitLabPage() {
     slug: string
     portraitId?: string
   }>()
-
   const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activeLayerIdx, setActiveLayerIdx] = useState(1)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -52,18 +51,21 @@ export function PortraitLabPage() {
   const [compactTab, setCompactTab] = useState('editor')
   const [wideTab, setWideTab] = useState('editor')
 
+  useEffect(() => {
+    setViewMode('auto')
+    setActiveLayerIdx(1)
+  }, [slug])
+
   const portraitsQuery = useQuery({
     queryKey: ['portraits', slug],
     queryFn: ({ signal }) => listPortraits(slug, signal),
     enabled: Boolean(slug),
   })
-
   const workspaceContextQuery = useQuery<WorkspaceContextResponse | undefined>({
     queryKey: ['workspace-context', slug],
     queryFn: skipToken,
   })
   const contextObservedCount = workspaceContextQuery.data?.countsByDomain?.portrait ?? 0
-
   const portraits = portraitsQuery.data?.portraits ?? []
   const effectiveView =
     viewMode === 'auto'
@@ -75,7 +77,6 @@ export function PortraitLabPage() {
     enabled: effectiveView === 'observed',
   })
   const selectedPortraitId = routePortraitId ?? portraits[0]?.id ?? ''
-
   const detailQuery = useQuery({
     queryKey: ['portrait', slug, selectedPortraitId],
     queryFn: ({ signal }) => getPortrait(slug, selectedPortraitId, signal),
@@ -89,6 +90,8 @@ export function PortraitLabPage() {
     canUndo,
     canRedo,
     historyEntries,
+    beginTransaction,
+    commitTransaction,
     undo,
     redo,
     restoreHistoryEntry,
@@ -100,6 +103,7 @@ export function PortraitLabPage() {
     workspaceSlug: slug,
     specId: detailQuery.data?.spec.id || selectedPortraitId,
     sourceSpec: detailQuery.data?.spec,
+    onSave: (spec) => saveMutation.mutate(spec),
     onSync: (cloned) =>
       setActiveLayerIdx((prev) => {
         if (prev > 0 && prev < cloned.layers.length) return prev
@@ -108,6 +112,14 @@ export function PortraitLabPage() {
       }),
     onClear: () => setActiveLayerIdx(0),
   })
+
+  const layerTextures = useMemo(() => {
+    const map: Record<string, string> = {}
+    for (const layer of detailQuery.data?.spec.layers ?? []) {
+      if (layer.previewUrl) map[layer.id] = layer.previewUrl
+    }
+    return map
+  }, [detailQuery.data?.spec.layers])
 
   const activeLayer = useMemo(
     () => draftSpec?.layers[activeLayerIdx] ?? draftSpec?.layers[0] ?? null,
@@ -345,6 +357,9 @@ export function PortraitLabPage() {
     <PortraitRigCanvas
       rig={draftSpec}
       activeLayerId={activeLayer?.id ?? ''}
+      layerTextures={layerTextures}
+      onDragStart={beginTransaction}
+      onDragEnd={commitTransaction}
       onUpdateLayerPin={(layerId, pin) =>
         mutateSpec((prev) => ({
           ...prev,

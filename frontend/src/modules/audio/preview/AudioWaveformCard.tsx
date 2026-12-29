@@ -149,8 +149,11 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
   const lastShuffleIdxRef = useRef<number>(-1)
   const activeAudiosRef = useRef<Set<HTMLAudioElement>>(new Set())
   const rapidTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
+  const listenerAbortRef = useRef<AbortController | null>(null)
 
   const stopLocal = useCallback(() => {
+    listenerAbortRef.current?.abort()
+    listenerAbortRef.current = null
     for (const timer of rapidTimersRef.current) clearTimeout(timer)
     rapidTimersRef.current = []
     for (const audio of activeAudiosRef.current) {
@@ -170,8 +173,8 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
   }, [stopLocal])
 
   useEffect(() => {
-    return () => stopLocal()
-  }, [cue.id, stopLocal])
+    return () => stopAll()
+  }, [cue.id, stopAll])
 
   const playVariant = useCallback(
     (variant: RenderedVariantPreview, opts?: { stopExisting?: boolean; loopSeam?: boolean }) => {
@@ -182,6 +185,11 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
       const src = variant.previewUrl || variant.dataUrl
       if (typeof Audio === 'undefined' || !src) return
 
+      if (!listenerAbortRef.current || listenerAbortRef.current.signal.aborted) {
+        listenerAbortRef.current = new AbortController()
+      }
+      const { signal } = listenerAbortRef.current
+
       const el = new Audio(src)
       activeAudiosRef.current.add(el)
       setPlayingFilename(variant.filename)
@@ -190,6 +198,7 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
         el.loop = true
         setLoopingSeam(true)
         const startLoop = () => {
+          if (signal.aborted) return
           const durSec =
             Number.isFinite(el.duration) && el.duration > 0
               ? el.duration
@@ -199,7 +208,7 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
         }
         if (el.readyState >= 1) startLoop()
         else {
-          el.addEventListener('loadedmetadata', startLoop, { once: true })
+          el.addEventListener('loadedmetadata', startLoop, { once: true, signal })
           void el.play().catch(() => {})
         }
       } else {
@@ -209,7 +218,7 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
             activeAudiosRef.current.delete(el)
             if (activeAudiosRef.current.size === 0) setPlayingFilename(null)
           },
-          { once: true },
+          { once: true, signal },
         )
         void el.play().catch(() => {})
       }

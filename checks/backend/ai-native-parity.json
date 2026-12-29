@@ -235,59 +235,101 @@
     },
     "deletePalette": {
       "cli": "palette delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "deleteUiChrome": {
       "cli": "ui delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "deleteSprite": {
       "cli": "sprite delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "deleteAudioPack": {
       "cli": "audio delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "deletePortrait": {
       "cli": "portrait delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "deleteVfxManifest": {
       "cli": "vfx delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "deleteTrailerManifest": {
       "cli": "trailer delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "renameAsset": {
       "cli": "palette rename",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Interactive Studio/CLI asset management helper intentionally excluded from the lean MCP tool surface."
+      }
     },
     "duplicateAsset": {
       "cli": "palette duplicate",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Interactive Studio/CLI asset management helper intentionally excluded from the lean MCP tool surface."
+      }
     },
     "listAssetTags": {
       "cli": "tag list",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Studio/CLI tag organization helper intentionally excluded from the lean MCP tool surface."
+      }
     },
     "setAssetTags": {
       "cli": "tag set",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Studio/CLI tag organization helper intentionally excluded from the lean MCP tool surface."
+      }
     },
     "addReviewAnnotation": {
       "cli": "review annotate",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Spatial and timecode review thread annotation authoring is handled via Studio UI and CLI while MCP uses gf_feedback for verdicts."
+      }
     },
     "resolveReviewAnnotation": {
       "cli": "review resolve",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Spatial and timecode review thread resolution is handled via Studio UI and CLI while MCP uses gf_feedback for verdicts."
+      }
     },
     "replyReviewAnnotation": {
       "cli": "review reply",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Spatial and timecode review thread replies are handled via Studio UI and CLI while MCP uses gf_feedback for verdicts."
+      }
     },
     "listJobs": {
       "cli": "job list",
@@ -311,11 +353,17 @@
     },
     "getWorkspaceGraph": {
       "cli": "graph",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Cross-domain dependency graph inspection and DOT export are CLI-first diagnostics workflows; blocking graph errors surface via gf_audit."
+      }
     },
     "runWorkspaceGc": {
       "cli": "gc",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "CAS blob garbage collection permanently prunes unreferenced disk artifacts and is restricted to explicit CLI/Studio execution."
+      }
     },
     "planDoctorFix": {
       "cli": "doctor",
@@ -323,39 +371,66 @@
     },
     "exportSprite": {
       "cli": "sprite export",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Engine bundle export writes filesystem artifacts and provenance locally via CLI-first gforge sprite export --json."
+      }
     },
     "exportPortrait": {
       "cli": "portrait export",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Engine bundle export writes filesystem artifacts and provenance locally via CLI-first gforge portrait export --json."
+      }
     },
     "listSpecSnapshots": {
       "cli": "snapshot list",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Spec snapshot history is exposed via CLI and the MCP resource template gforge://workspaces/{slug}/snapshots without adding an extra MCP tool."
+      }
     },
     "createSpecSnapshot": {
       "cli": "snapshot create",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Versioned spec snapshot creation is a CLI/Studio local workflow intentionally kept outside the lean MCP tool catalog."
+      }
     },
     "diffSpecSnapshot": {
       "cli": "snapshot diff",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Versioned spec snapshot diff inspection is a CLI/Studio local workflow intentionally kept outside the lean MCP tool catalog."
+      }
     },
     "rollbackSpecSnapshot": {
       "cli": "snapshot rollback",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Rolling back workspace specs overwrites live authoring files and is restricted to explicit CLI/Studio confirmation."
+      }
     },
     "exportReviewPack": {
       "cli": "pack export",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "archive_io_cli_only",
+        "reason": "Portable .gforge-pack.zip archive export performs local binary archive I/O unsuitable for JSON-RPC MCP payloads."
+      }
     },
     "importReviewPack": {
       "cli": "pack import",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "archive_io_cli_only",
+        "reason": "Portable .gforge-pack.zip archive import performs local binary archive I/O unsuitable for JSON-RPC MCP payloads."
+      }
     },
     "mergeReviewPack": {
       "cli": "pack merge",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "archive_io_cli_only",
+        "reason": "Portable .gforge-pack.zip archive merge performs local binary archive I/O and conflict resolution via CLI/Studio."
+      }
     },
     "listTilesets": {
       "cli": "tileset list",
@@ -363,7 +438,10 @@
     },
     "createSampleTileset": {
       "cli": "tileset sample",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Starter tileset spec scaffolding helper used in Studio UI and CLI onboarding; MCP agents author specs via gf_tileset_save."
+      }
     },
     "getTileset": {
       "cli": "tileset get",
@@ -375,7 +453,10 @@
     },
     "deleteTileset": {
       "cli": "tileset delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "auditTileset": {
       "cli": "tileset audit",
@@ -391,7 +472,10 @@
     },
     "createSampleTypography": {
       "cli": "typography sample",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Starter typography spec scaffolding helper used in Studio UI and CLI onboarding; MCP agents author specs via gf_typography_save."
+      }
     },
     "getTypography": {
       "cli": "typography get",
@@ -403,7 +487,10 @@
     },
     "deleteTypography": {
       "cli": "typography delete",
-      "mcp": ""
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace asset deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
     },
     "auditTypography": {
       "cli": "typography audit",

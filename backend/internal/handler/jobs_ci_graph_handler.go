@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/GeWuYou/GForge/internal/api/generated"
 	"github.com/GeWuYou/GForge/internal/app"
@@ -192,6 +193,7 @@ func mapJobItem(j jobs.Job) generated.JobItem {
 		ID:            j.ID,
 		WorkspaceSlug: j.WorkspaceSlug,
 		Kind:          generated.JobItemKind(j.Kind),
+		TargetID:      ptrString(j.TargetID),
 		Status:        generated.JobItemStatus(j.Status),
 		ProgressPct:   j.ProgressPct,
 		Message:       ptrString(j.Message),
@@ -201,11 +203,58 @@ func mapJobItem(j jobs.Job) generated.JobItem {
 		StartedAt:     j.StartedAt,
 		FinishedAt:    j.FinishedAt,
 	}
+	if len(j.Params) > 0 {
+		scrubbed := scrubJobParamsMap(j.Params)
+		item.Params = &scrubbed
+	}
 	if j.Result != nil {
 		res := j.Result
 		item.Result = &res
 	}
 	return item
+}
+
+func scrubJobParamsMap(in map[string]any) map[string]any {
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		if isSensitiveJobParamKey(k) {
+			out[k] = "[REDACTED]"
+			continue
+		}
+		out[k] = scrubJobParamValue(v)
+	}
+	return out
+}
+
+func scrubJobParamValue(v any) any {
+	switch typed := v.(type) {
+	case map[string]any:
+		return scrubJobParamsMap(typed)
+	case []any:
+		cp := make([]any, len(typed))
+		for i, item := range typed {
+			cp[i] = scrubJobParamValue(item)
+		}
+		return cp
+	default:
+		return v
+	}
+}
+
+func isSensitiveJobParamKey(key string) bool {
+	upper := strings.ToUpper(strings.TrimSpace(key))
+	if upper == "" {
+		return false
+	}
+	for _, frag := range []string{
+		"TOKEN", "SECRET", "PASSWORD", "PASSWD", "API_KEY", "APIKEY",
+		"ACCESS_KEY", "PRIVATE_KEY", "CREDENTIAL", "AUTHORIZATION", "BEARER",
+	} {
+		if strings.Contains(upper, frag) {
+			return true
+		}
+	}
+	return false
 }
 
 func mapGraphReport(rep graph.Report) generated.AssetGraphReport {

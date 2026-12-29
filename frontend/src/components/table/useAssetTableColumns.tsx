@@ -105,19 +105,12 @@ export function useAssetTableColumns({
         headerClassName: 'min-w-[180px]',
         cellClassName: 'py-2',
         render: (row) => (
-          <div
-            role="group"
-            tabIndex={0}
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
-            <InlineNoteInput
-              value={row.notes}
-              placeholder={t.table.notesPlaceholder}
-              ariaLabel={`${t.table.colNotes} ${row.name}`}
-              onCommit={(nextNote) => onNoteCommit(row, nextNote)}
-            />
-          </div>
+          <InlineNoteInput
+            value={row.notes}
+            placeholder={t.table.notesPlaceholder}
+            ariaLabel={`${t.table.colNotes} ${row.name}`}
+            onCommit={(nextNote) => onNoteCommit(row, nextNote)}
+          />
         ),
       },
       {

@@ -2550,6 +2550,7 @@ export interface components {
             occludedBy?: string[];
             /** Format: double */
             underlapPx?: number;
+            previewUrl?: string;
         };
         PortraitRigSpec: {
             schemaVersion?: number;
@@ -2867,6 +2868,10 @@ export interface components {
             branch?: string;
             styleBible?: string;
             provenance?: string;
+            styleBibleUrl?: string;
+            provenanceUrl?: string;
+            styleBibleContent?: string;
+            provenanceContent?: string;
             theme?: string;
             reviewStoreUri: string;
             previewStoreUri: string;
@@ -2959,7 +2964,11 @@ export interface components {
             id: string;
             workspaceSlug: string;
             /** @enum {string} */
-            kind: "audio_render" | "ui_bake" | "trailer_probe" | "trailer_contact_sheet" | "plugin_exec";
+            kind: "audio_render" | "ui_bake" | "trailer_probe" | "trailer_contact_sheet" | "plugin_exec" | "aseprite_export" | "resvg_rasterize" | "godot_headless" | "blender_render";
+            targetId?: string;
+            params?: {
+                [key: string]: unknown;
+            };
             /** @enum {string} */
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             progressPct: number;
@@ -3239,6 +3248,7 @@ export interface components {
         };
         RollbackSpecSnapshotRequest: {
             author?: string;
+            force?: boolean;
         };
         RollbackSpecSnapshotResponse: {
             restored: components["schemas"]["SpecSnapshotItem"];
@@ -3381,6 +3391,7 @@ export interface components {
             feedback: components["schemas"]["AssetFeedback"];
             filePath: string;
             studioUrl: string;
+            texturePreviewUrl?: string;
         };
         ExportTilesetRequest: {
             targets: ("godot" | "unity" | "all")[];

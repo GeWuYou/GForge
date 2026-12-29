@@ -33,6 +33,7 @@ import {
   deleteWorkspace,
   getDaemonStatus,
   getDoctorReport,
+  getWorkspaceContext,
   listDeliveries,
   listWorkspaces,
   type WorkspaceListResponse,
@@ -40,6 +41,7 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useTabStore } from '@/app/tabStore'
+import { StorageStatusCard } from '@/components/StorageStatusCard'
 import { useI18n } from '@/locales'
 import { DoctorToolsSection } from './DoctorToolsSection'
 import { RegisterWorkspaceModal } from './RegisterWorkspaceModal'
@@ -94,6 +96,14 @@ export function DoctorPage() {
   const doctorQuery = useQuery({
     queryKey: ['doctor'],
     queryFn: ({ signal }) => getDoctorReport(undefined, signal),
+  })
+
+  const activeWsSlug = activeWorkspaceSlug || workspacesQuery.data?.workspaces[0]?.slug || ''
+  const workspaceContextQuery = useQuery({
+    queryKey: ['workspace-context', activeWsSlug],
+    queryFn: ({ signal }) => getWorkspaceContext(activeWsSlug, undefined, signal),
+    enabled: Boolean(activeWsSlug),
+    retry: false,
   })
 
   const deleteMutation = useMutation({
@@ -368,7 +378,17 @@ export function DoctorPage() {
           </Card>
         </div>
 
-        <DoctorToolsSection tools={tools} plugins={plugins} />
+        <StorageStatusCard
+          reviewStoreUri={workspaceContextQuery.data?.reviewStoreUri}
+          previewStoreUri={workspaceContextQuery.data?.previewStoreUri}
+          workspaceName={workspaceContextQuery.data?.name}
+        />
+
+        <DoctorToolsSection
+          tools={tools}
+          plugins={plugins}
+          workspaceSlug={activeWsSlug || undefined}
+        />
       </AppResponsivePage>
 
       <RegisterWorkspaceModal

@@ -20,6 +20,7 @@ import {
   type ExportAudioPackResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
@@ -212,10 +213,90 @@ export function AudioAuditExportPanel({
                   </div>
                 ))}
               </div>
+              {exportResult.loudness ? (
+                <div className="space-y-2 border-t border-[var(--app-border)] pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-semibold text-[var(--app-fg)]">
+                      {t.p2.audioLoudnessTitle}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <Badge variant="info" className="font-mono text-[10px]">
+                        {exportResult.loudness.targetEngine} ·{' '}
+                        {exportResult.loudness.defaultTargetLufs.toFixed(1)} LUFS
+                      </Badge>
+                      <Badge
+                        variant={exportResult.loudness.passed ? 'success' : 'danger'}
+                        className="font-mono text-[10px]"
+                      >
+                        {exportResult.loudness.passed
+                          ? t.p2.audioLoudnessWithinTarget
+                          : t.p2.audioLoudnessOutOfRange}
+                      </Badge>
+                    </div>
+                  </div>
+                  {exportResult.loudness.loudness.map((entry) => (
+                    <div
+                      key={`${entry.cueId}-${entry.filename}`}
+                      className="rounded-xs border border-[var(--app-border)] bg-[var(--app-surface)] px-2 py-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-mono text-[11px] font-medium text-[var(--app-fg)]">
+                          {entry.filename}
+                        </span>
+                        <Badge
+                          variant={entry.withinTarget ? 'success' : 'warning'}
+                          className="font-mono text-[10px]"
+                        >
+                          {entry.integratedLufs.toFixed(1)} LUFS
+                        </Badge>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap gap-2 font-mono text-[10px] text-[var(--app-fg-muted)]">
+                        <span>
+                          {t.p2.audioLoudnessTarget}: {entry.targetLufs.toFixed(1)} LUFS (Δ
+                          {entry.deltaLufs >= 0 ? '+' : ''}
+                          {entry.deltaLufs.toFixed(1)})
+                        </span>
+                        <span>
+                          {t.p2.audioLoudnessTruePeak}: {entry.truePeakDbtp.toFixed(1)} dBTP
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                  {exportResult.loudness.containers.length > 0 ? (
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-medium text-[var(--app-fg-faint)]">
+                        {t.p2.audioLoudnessContainer}
+                      </div>
+                      {exportResult.loudness.containers.map((c) => (
+                        <div
+                          key={`${c.cueId}-${c.filename}-container`}
+                          className="flex flex-wrap items-center justify-between gap-1 rounded-xs border border-[var(--app-border)] bg-[var(--app-surface)] px-2 py-1 font-mono text-[10px]"
+                        >
+                          <span className="truncate text-[var(--app-fg)]">{c.filename}</span>
+                          <span className="text-[var(--app-fg-muted)]">
+                            {c.recommendedDistributionFormat.toUpperCase()} · {c.sampleRate}Hz ·{' '}
+                            {c.channelLayout} · {c.bitDepth}b
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </CardContent>
       </Card>
+
+      <SnapshotHistoryPanel
+        workspaceSlug={workspaceSlug}
+        domain="audio"
+        targetId={packId}
+        invalidateKeys={[
+          ['audio-pack', workspaceSlug, packId],
+          ['audio-packs', workspaceSlug],
+        ]}
+      />
 
       <AssetReviewPanel
         workspaceSlug={workspaceSlug}

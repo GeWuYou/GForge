@@ -225,36 +225,26 @@ func (a *App) collectAllWorkspaceReviewItems(ctx context.Context, ws store.Works
 		}
 	}
 
+	collectors := []struct {
+		domain string
+		fn     func(context.Context, store.WorkspaceRecord, string, map[string]reviewstore.ReviewRecord, string) ([]ReviewItem, []string)
+	}{
+		{DomainPalette, a.collectPaletteReviewsCached},
+		{DomainUIChrome, a.collectUIChromeReviewsCached},
+		{DomainSprite, a.collectSpriteReviewsCached},
+		{DomainAudio, a.collectAudioReviewsCached},
+		{DomainPortrait, a.collectPortraitReviewsCached},
+		{DomainMediaQA, a.collectMediaQAReviewsCached},
+		{DomainTileset, a.collectTilesetReviewsCached},
+		{DomainTypography, a.collectTypographyReviewsCached},
+	}
 	var warnings []string
-	if domFilter == "" || domFilter == DomainPalette {
-		batch, w := a.collectPaletteReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
-		appendUnique(batch)
-		warnings = append(warnings, w...)
-	}
-	if domFilter == "" || domFilter == DomainUIChrome {
-		batch, w := a.collectUIChromeReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
-		appendUnique(batch)
-		warnings = append(warnings, w...)
-	}
-	if domFilter == "" || domFilter == DomainSprite {
-		batch, w := a.collectSpriteReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
-		appendUnique(batch)
-		warnings = append(warnings, w...)
-	}
-	if domFilter == "" || domFilter == DomainAudio {
-		batch, w := a.collectAudioReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
-		appendUnique(batch)
-		warnings = append(warnings, w...)
-	}
-	if domFilter == "" || domFilter == DomainPortrait {
-		batch, w := a.collectPortraitReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
-		appendUnique(batch)
-		warnings = append(warnings, w...)
-	}
-	if domFilter == "" || domFilter == DomainMediaQA {
-		batch, w := a.collectMediaQAReviewsCached(ctx, ws, base, revMap, resolvedStoreURI)
-		appendUnique(batch)
-		warnings = append(warnings, w...)
+	for _, c := range collectors {
+		if domFilter == "" || domFilter == c.domain {
+			batch, w := c.fn(ctx, ws, base, revMap, resolvedStoreURI)
+			appendUnique(batch)
+			warnings = append(warnings, w...)
+		}
 	}
 
 	obsItems, obsWarnings := a.collectObservedAndStagedReviews(ctx, ws, domFilter, base, resolvedStoreURI, revMap, forceRefresh)

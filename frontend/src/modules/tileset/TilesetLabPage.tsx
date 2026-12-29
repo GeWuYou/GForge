@@ -78,6 +78,7 @@ export function TilesetLabPage() {
     specId: detailQuery.data?.spec.id ?? activeId,
     sourceSpec: detailQuery.data?.spec,
     tabPath: location.pathname,
+    onSave: (spec) => saveMutation.mutate(spec),
   })
 
   const sampleMutation = useMutation({
@@ -144,17 +145,19 @@ export function TilesetLabPage() {
         <CardTitle>{t.p2.tileset.seamInspectorTitle}</CardTitle>
         {detail?.audit.atlasIsPot ? (
           <Badge variant="success" className="font-mono">
-            POT
+            {t.p2.tileset.potBadge}
           </Badge>
         ) : (
           <Badge variant="danger" className="font-mono">
-            Non-POT
+            {t.p2.tileset.nonPotBadge}
           </Badge>
         )}
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
         <div className="space-y-1">
-          <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">Mode</span>
+          <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">
+            {t.p2.tileset.modeLabel}
+          </span>
           <AppSelect
             layout="field"
             value={draft.autotileMode}
@@ -173,7 +176,7 @@ export function TilesetLabPage() {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <NumberScrubberInput
-            label="Tile W"
+            label={t.p2.tileset.tileW}
             min={8}
             max={256}
             step={8}
@@ -186,7 +189,7 @@ export function TilesetLabPage() {
             }
           />
           <NumberScrubberInput
-            label="Tile H"
+            label={t.p2.tileset.tileH}
             min={8}
             max={256}
             step={8}
@@ -199,7 +202,7 @@ export function TilesetLabPage() {
             }
           />
           <NumberScrubberInput
-            label="Atlas W"
+            label={t.p2.tileset.atlasW}
             min={16}
             max={4096}
             step={16}
@@ -212,7 +215,7 @@ export function TilesetLabPage() {
             }
           />
           <NumberScrubberInput
-            label="Atlas H"
+            label={t.p2.tileset.atlasH}
             min={16}
             max={4096}
             step={16}
@@ -225,7 +228,7 @@ export function TilesetLabPage() {
             }
           />
           <NumberScrubberInput
-            label="Extrude"
+            label={t.p2.tileset.extrudeShort}
             min={0}
             max={8}
             step={1}
@@ -238,7 +241,7 @@ export function TilesetLabPage() {
             }
           />
           <NumberScrubberInput
-            label="Spacing"
+            label={t.p2.tileset.spacingShort}
             min={0}
             max={16}
             step={1}
@@ -265,7 +268,11 @@ export function TilesetLabPage() {
   ) : null
 
   const stage = draft ? (
-    <TilesetPreviewCanvas spec={draft} onToggleSlotPresent={toggleSlotPresent} />
+    <TilesetPreviewCanvas
+      spec={draft}
+      texturePreviewUrl={detail?.texturePreviewUrl}
+      onToggleSlotPresent={toggleSlotPresent}
+    />
   ) : null
 
   return (

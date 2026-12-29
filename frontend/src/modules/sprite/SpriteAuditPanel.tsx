@@ -25,6 +25,7 @@ import {
   type SpriteWalkGaitReport,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
@@ -376,6 +377,18 @@ export function SpriteAuditPanel({
             </CardContent>
           </Card>
         </>
+      ) : null}
+
+      {showAudit ? (
+        <SnapshotHistoryPanel
+          workspaceSlug={workspaceSlug}
+          domain="sprite"
+          targetId={detail.id}
+          invalidateKeys={[
+            ['sprite', workspaceSlug, detail.id],
+            ['sprites', workspaceSlug],
+          ]}
+        />
       ) : null}
 
       {showFeedback ? (

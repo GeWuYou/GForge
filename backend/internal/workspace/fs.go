@@ -6,14 +6,26 @@ package workspace
 import (
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
 )
+
+var provenancePathStripes [64]sync.Mutex
+
+func lockProvenancePath(sourcePath string) func() {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(filepath.Clean(sourcePath)))
+	mu := &provenancePathStripes[h.Sum32()%uint32(len(provenancePathStripes))]
+	mu.Lock()
+	return mu.Unlock
+}
 
 // ResolveSafePath resolves rel inside root, evaluating symlinks on all existing path
 // segments and rejecting any traversal or symlink escape outside root with domain.ErrPathEscape.
@@ -145,6 +157,14 @@ func UpdateProvenanceEntries(root, section, scopeCol string, entries []Provenanc
 	if err != nil {
 		return "", err
 	}
+
+	unlockMem := lockProvenancePath(sourcePath)
+	defer unlockMem()
+	unlockOS, lockErr := acquireFileLock(sourcePath+".lock", true)
+	if lockErr != nil {
+		return "", fmt.Errorf("lock SOURCE.md: %w", lockErr)
+	}
+	defer unlockOS()
 
 	existing := ""
 	// #nosec G304 -- sourcePath is strictly jailed within root via ResolveSafePath.

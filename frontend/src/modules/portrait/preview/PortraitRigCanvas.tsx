@@ -22,8 +22,15 @@ export interface PortraitRigCanvasProps {
   rig: PortraitRigSpec
   activeLayerId: string
   layerTextures?: Readonly<Record<string, string>>
+  onDragStart?: () => void
+  onDragEnd?: () => void
   onUpdateLayerPin?: (layerId: string, pin: PortraitPinSpec) => void
   onUpdateProtectedPoint?: (index: number, x: number, y: number) => void
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 type DragTarget =
@@ -35,6 +42,8 @@ export function PortraitRigCanvas({
   rig,
   activeLayerId,
   layerTextures,
+  onDragStart,
+  onDragEnd,
   onUpdateLayerPin,
   onUpdateProtectedPoint,
 }: PortraitRigCanvasProps) {
@@ -47,11 +56,12 @@ export function PortraitRigCanvas({
   const activeLayerRef = useRef(activeLayerId)
   activeLayerRef.current = activeLayerId
 
-  const [playing, setPlaying] = useState(true)
+  const [playing, setPlaying] = useState(() => !prefersReducedMotion())
   const [scrubPhase, setScrubPhase] = useState(0)
   const [showMesh, setShowMesh] = useState(true)
   const [showUnderlap, setShowUnderlap] = useState(true)
   const [showMarkers, setShowMarkers] = useState(true)
+  const [textureVersion, setTextureVersion] = useState(0)
 
   const flagsRef = useRef({ showMesh, showUnderlap, showMarkers })
   flagsRef.current = { showMesh, showUnderlap, showMarkers }
@@ -67,23 +77,40 @@ export function PortraitRigCanvas({
   const viewH = aspect >= 1 ? Math.max(240, Math.round(maxDim / aspect)) : maxDim
 
   useEffect(() => {
+    let cancelled = false
     const map = loadedTexturesRef.current
+    const fallbackByLayer = new Map<string, HTMLCanvasElement>()
     rig.layers.forEach((layer, idx) => {
       const tint =
         PORTRAIT_LAYER_TINTS[idx % PORTRAIT_LAYER_TINTS.length] ?? PORTRAIT_LAYER_TINTS[0]
+      const fallback = buildFallbackLayerCanvas(layer.role ?? 'part', tint)
+      fallbackByLayer.set(layer.id, fallback)
+      const url = layerTextures?.[layer.id] || layer.previewUrl
+      if (!url) {
+        map.set(layer.id, fallback)
+        return
+      }
       if (!map.has(layer.id)) {
-        map.set(layer.id, buildFallbackLayerCanvas(layer.role ?? 'part', tint))
+        map.set(layer.id, fallback)
       }
-      const url = layerTextures?.[layer.id]
-      if (url) {
-        const img = new Image()
-        img.crossOrigin = 'anonymous'
-        img.onload = () => {
-          map.set(layer.id, img)
-        }
-        img.src = url
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => {
+        if (cancelled) return
+        map.set(layer.id, img)
+        setTextureVersion((v) => v + 1)
       }
+      img.onerror = () => {
+        if (cancelled) return
+        map.set(layer.id, fallbackByLayer.get(layer.id) ?? fallback)
+        setTextureVersion((v) => v + 1)
+      }
+      img.src = url
     })
+    setTextureVersion((v) => v + 1)
+    return () => {
+      cancelled = true
+    }
   }, [rig.layers, layerTextures])
 
   const drawFrame = useCallback(
@@ -133,7 +160,7 @@ export function PortraitRigCanvas({
 
   useEffect(() => {
     drawFrame(phaseRef.current)
-  }, [rig, activeLayerId, showMesh, showUnderlap, showMarkers, drawFrame])
+  }, [rig, activeLayerId, showMesh, showUnderlap, showMarkers, textureVersion, drawFrame])
 
   const canvasCoordsNorm = (clientX: number, clientY: number): [number, number] | null => {
     const canvas = canvasRef.current
@@ -156,11 +183,13 @@ export function PortraitRigCanvas({
     if (activeLayer?.pin && onUpdateLayerPin) {
       if (Math.hypot(nx - activeLayer.pin.x0, ny - activeLayer.pin.y0) < hitTol) {
         dragRef.current = { kind: 'pin0', layerId: activeLayer.id }
+        onDragStart?.()
         e.currentTarget.setPointerCapture?.(e.pointerId)
         return
       }
       if (Math.hypot(nx - activeLayer.pin.x1, ny - activeLayer.pin.y1) < hitTol) {
         dragRef.current = { kind: 'pin1', layerId: activeLayer.id }
+        onDragStart?.()
         e.currentTarget.setPointerCapture?.(e.pointerId)
         return
       }
@@ -171,6 +200,7 @@ export function PortraitRigCanvas({
         const pp = rig.qa.protectedPoints[i]!
         if (Math.hypot(nx - pp.x, ny - pp.y) < hitTol) {
           dragRef.current = { kind: 'protected', index: i }
+          onDragStart?.()
           e.currentTarget.setPointerCapture?.(e.pointerId)
           return
         }
@@ -200,7 +230,10 @@ export function PortraitRigCanvas({
   }
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    dragRef.current = null
+    if (dragRef.current) {
+      dragRef.current = null
+      onDragEnd?.()
+    }
     e.currentTarget.releasePointerCapture?.(e.pointerId)
   }
 
@@ -239,6 +272,7 @@ export function PortraitRigCanvas({
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
             style={{ aspectRatio: `${rigW} / ${rigH}` }}
             className="w-full max-w-[540px] cursor-crosshair rounded-xl border border-[var(--app-border)]"
           />

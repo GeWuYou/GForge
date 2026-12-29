@@ -39,7 +39,7 @@ func ListTilesets(root string) ([]TilesetFileInfo, error) {
 
 // ListTilesetsWithWarnings scans the tilesets directory and collects warnings for invalid files.
 func ListTilesetsWithWarnings(root string) ([]TilesetFileInfo, []string, error) {
-	dir, err := resolveTilesetsDir(root)
+	dir, err := ResolveTilesetsDir(root)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -49,6 +49,10 @@ func ListTilesetsWithWarnings(root string) ([]TilesetFileInfo, []string, error) 
 			return []TilesetFileInfo{}, nil, nil
 		}
 		return nil, nil, fmt.Errorf("read tilesets dir: %w", err)
+	}
+	validator, err := NewValidator()
+	if err != nil {
+		return nil, nil, err
 	}
 	out := make([]TilesetFileInfo, 0, len(entries))
 	var warnings []string
@@ -61,7 +65,7 @@ func ListTilesetsWithWarnings(root string) ([]TilesetFileInfo, []string, error) 
 			warnings = append(warnings, fmt.Sprintf("tileset %s: %v", entry.Name(), pErr))
 			continue
 		}
-		spec, rErr := readTilesetFile(fullPath)
+		spec, rErr := readTilesetFile(fullPath, validator)
 		if rErr != nil {
 			warnings = append(warnings, fmt.Sprintf("tileset %s: %v", entry.Name(), rErr))
 			continue
@@ -81,12 +85,12 @@ func ListTilesetsWithWarnings(root string) ([]TilesetFileInfo, []string, error) 
 	return out, warnings, nil
 }
 
-// LoadTileset reads a single tileset spec by ID.
+// LoadTileset reads and schema-validates a single tileset spec by ID.
 func LoadTileset(root, id string) (tileset.TilesetSpec, string, error) {
 	if !validPaletteIDPattern.MatchString(id) {
 		return tileset.TilesetSpec{}, "", domain.InvalidInputError(fmt.Sprintf("invalid tileset id %q", id), nil)
 	}
-	dir, err := resolveTilesetsDir(root)
+	dir, err := ResolveTilesetsDir(root)
 	if err != nil {
 		return tileset.TilesetSpec{}, "", err
 	}
@@ -94,14 +98,18 @@ func LoadTileset(root, id string) (tileset.TilesetSpec, string, error) {
 	if err != nil {
 		return tileset.TilesetSpec{}, "", err
 	}
-	spec, err := readTilesetFile(filePath)
+	validator, err := NewValidator()
+	if err != nil {
+		return tileset.TilesetSpec{}, "", err
+	}
+	spec, err := readTilesetFile(filePath, validator)
 	if err != nil {
 		return tileset.TilesetSpec{}, "", err
 	}
 	return spec, filePath, nil
 }
 
-// SaveTileset validates basic invariants and atomically writes <tilesets>/<spec.ID>.json.
+// SaveTileset validates against tileset.v1.schema.json and atomically writes <tilesets>/<spec.ID>.json.
 func SaveTileset(root string, spec tileset.TilesetSpec) (string, error) {
 	if !validPaletteIDPattern.MatchString(spec.ID) {
 		return "", domain.InvalidInputError(fmt.Sprintf("invalid tileset id %q", spec.ID), nil)
@@ -115,7 +123,17 @@ func SaveTileset(root string, spec tileset.TilesetSpec) (string, error) {
 	if spec.AutotileMode == "" {
 		spec.AutotileMode = tileset.ModeBlob47
 	}
-	dir, err := resolveTilesetsDir(root)
+	if spec.Tiles == nil {
+		spec.Tiles = []tileset.TileSlot{}
+	}
+	validator, err := NewValidator()
+	if err != nil {
+		return "", err
+	}
+	if err := validator.ValidateTileset(spec); err != nil {
+		return "", err
+	}
+	dir, err := ResolveTilesetsDir(root)
 	if err != nil {
 		return "", err
 	}
@@ -138,7 +156,7 @@ func DeleteTileset(root, id string) error {
 	if !validPaletteIDPattern.MatchString(id) {
 		return domain.InvalidInputError(fmt.Sprintf("invalid tileset id %q", id), nil)
 	}
-	dir, err := resolveTilesetsDir(root)
+	dir, err := ResolveTilesetsDir(root)
 	if err != nil {
 		return err
 	}
@@ -155,7 +173,8 @@ func DeleteTileset(root, id string) error {
 	return nil
 }
 
-func resolveTilesetsDir(root string) (string, error) {
+// ResolveTilesetsDir returns the jailed absolute directory storing tileset specs.
+func ResolveTilesetsDir(root string) (string, error) {
 	rel := DefaultTilesetsDir
 	cfg, err := LoadConfig(root)
 	if err == nil {
@@ -168,7 +187,7 @@ func resolveTilesetsDir(root string) (string, error) {
 	return ResolveSafePath(root, rel)
 }
 
-func readTilesetFile(filePath string) (tileset.TilesetSpec, error) {
+func readTilesetFile(filePath string, validator *Validator) (tileset.TilesetSpec, error) {
 	// #nosec G304 -- filePath is strictly jailed via ResolveSafePath.
 	raw, err := os.ReadFile(filePath)
 	if err != nil {
@@ -176,6 +195,9 @@ func readTilesetFile(filePath string) (tileset.TilesetSpec, error) {
 			return tileset.TilesetSpec{}, domain.NotFoundError("tileset file not found", map[string]string{"path": filePath})
 		}
 		return tileset.TilesetSpec{}, fmt.Errorf("read tileset: %w", err)
+	}
+	if err := validator.ValidateTileset(raw); err != nil {
+		return tileset.TilesetSpec{}, err
 	}
 	var spec tileset.TilesetSpec
 	if err := json.Unmarshal(raw, &spec); err != nil {

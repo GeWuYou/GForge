@@ -1,5 +1,5 @@
 import { formatApiError } from '@/api/formatError'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -66,6 +66,10 @@ export function PaletteLabPage() {
   const [compactTab, setCompactTab] = useState('anchors')
   const [wideTab, setWideTab] = useState('edit')
 
+  useEffect(() => {
+    setExtracted(null)
+  }, [slug])
+
   const palettesQuery = useQuery({
     queryKey: ['palettes', slug],
     queryFn: ({ signal }) => listPalettes(slug, signal),
@@ -86,6 +90,7 @@ export function PaletteLabPage() {
     sourceSpec: detailQuery.data?.spec,
     newBiomeDefaultName: t.palette.newBiomeDefaultName,
     copySuffix: t.palette.copySuffix,
+    onSave: (spec) => saveMutation.mutate(spec),
   })
 
   const createSampleMutation = useMutation({
@@ -238,7 +243,12 @@ export function PaletteLabPage() {
     draft.activeBiome && draft.draftSpec ? (
       <>
         <DioramaPreview biome={draft.activeBiome} baselineBiome={draft.baselineBiome} />
-        <OklchGamutInspector biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
+        <OklchGamutInspector
+          biome={draft.activeBiome}
+          onAnchorChange={draft.updateAnchor}
+          onDragStart={draft.beginTransaction}
+          onDragEnd={draft.commitTransaction}
+        />
         <ExtractedClustersCard clusters={extractedClusters} />
       </>
     ) : null

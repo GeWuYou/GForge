@@ -19,7 +19,7 @@ import (
 
 var (
 	provSectionRe = regexp.MustCompile(`^<!--\s*gforge:provenance:([a-zA-Z0-9_.:-]+):start\s*-->`)
-	provRowRe     = regexp.MustCompile(`^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*` + "`([^`]+)`" + `\s*\|\s*` + "`([0-9a-fA-F]{64})`" + `\s*\|`)
+	provRowRe     = regexp.MustCompile(`^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*` + "`([^`]+)`" + `(?:\s*\|\s*[^|]+?)?\s*\|\s*` + "`([0-9a-fA-F]{64})`" + `\s*\|`)
 )
 
 func (b *builder) indexObserved(observed []workspace.ObservedAsset) {
@@ -71,7 +71,7 @@ func (b *builder) indexObserved(observed []workspace.ObservedAsset) {
 	}
 }
 
-func (b *builder) indexProvenance(palFiles, chromeFiles, audioFiles map[string]string) {
+func (b *builder) indexProvenance(specFiles map[string]map[string]string) {
 	provRel := "SOURCE.md"
 	if cfg, err := workspace.LoadConfig(b.root); err == nil && strings.TrimSpace(cfg.Project.Provenance) != "" {
 		provRel = filepath.ToSlash(strings.TrimSpace(cfg.Project.Provenance))
@@ -112,16 +112,16 @@ func (b *builder) indexProvenance(palFiles, chromeFiles, audioFiles map[string]s
 		}
 		artRel := filepath.ToSlash(strings.TrimSpace(row[3]))
 		wantSHA := strings.ToLower(strings.TrimSpace(row[4]))
-		b.indexProvenanceEntry(section, provNodeID, exportBase, artRel, wantSHA, palFiles, chromeFiles, audioFiles)
+		b.indexProvenanceEntry(section, provNodeID, exportBase, artRel, wantSHA, specFiles)
 	}
 }
 
 func (b *builder) indexProvenanceEntry(
 	section, provNodeID, exportBase, artRel, wantSHA string,
-	palFiles, chromeFiles, audioFiles map[string]string,
+	specFiles map[string]map[string]string,
 ) {
-	specNodeID, specAbs, domainName := resolveSpecForProvenanceSection(section, palFiles, chromeFiles, audioFiles)
-	expAbs, exists := resolveProvenanceArtifact(b.root, exportBase, domainName, artRel)
+	specNodeID, specID, specAbs, domainName := resolveSpecForProvenanceSection(section, specFiles)
+	expAbs, exists := resolveProvenanceArtifact(b.root, exportBase, domainName, specID, artRel)
 	expRel := artRel
 	if exists {
 		expRel = b.relPath(expAbs)
@@ -191,40 +191,54 @@ func isSpecNewerThanExport(specAbs, expAbs string) bool {
 	return specInfo.ModTime().After(expInfo.ModTime())
 }
 
-func resolveSpecForProvenanceSection(section string, palFiles, chromeFiles, audioFiles map[string]string) (string, string, string) {
-	switch {
-	case strings.HasPrefix(section, "palette-exports:"):
-		id := strings.TrimPrefix(section, "palette-exports:")
-		return "palette:" + id, palFiles[id], "palette"
-	case strings.HasPrefix(section, "uichrome-exports:"):
-		id := strings.TrimPrefix(section, "uichrome-exports:")
-		return "uichrome:" + id, chromeFiles[id], "uichrome"
-	case strings.HasPrefix(section, "audio-exports:"):
-		id := strings.TrimPrefix(section, "audio-exports:")
-		return "audio:" + id, audioFiles[id], "audio"
-	case section == "palette-exports":
-		return "", "", "palette"
-	case section == "uichrome-exports":
-		return "", "", "uichrome"
-	case section == "audio-exports":
-		return "", "", "audio"
-	default:
-		return "", "", "workspace"
-	}
+var provenanceSectionDomains = map[string]string{
+	"palette-exports":      "palette",
+	"uichrome-exports":     "uichrome",
+	"sprite-exports":       "sprite",
+	"audio-exports":        "audio",
+	"audio-engine-exports": "audio",
+	"portrait-exports":     "portrait",
+	"tileset-exports":      "tileset",
+	"typography-exports":   "typography",
 }
 
-func resolveProvenanceArtifact(root, exportBase, domainName, artRel string) (string, bool) {
+func resolveSpecForProvenanceSection(section string, specFiles map[string]map[string]string) (specNodeID, specID, specAbs, domainName string) {
+	prefix, id, hasID := strings.Cut(section, ":")
+	dom, ok := provenanceSectionDomains[prefix]
+	if !ok {
+		return "", "", "", "workspace"
+	}
+	if !hasID || strings.TrimSpace(id) == "" {
+		return "", "", "", dom
+	}
+	cleanID := strings.TrimSpace(id)
+	var abs string
+	if byID := specFiles[dom]; byID != nil {
+		abs = byID[cleanID]
+	}
+	return dom + ":" + cleanID, cleanID, abs, dom
+}
+
+var domainExportSubdirs = map[string]string{
+	"palette":    "palettes",
+	"uichrome":   "ui-chrome",
+	"sprite":     "sprites",
+	"audio":      "audio",
+	"portrait":   "portraits",
+	"tileset":    "tilesets",
+	"typography": "typography",
+}
+
+func resolveProvenanceArtifact(root, exportBase, domainName, specID, artRel string) (string, bool) {
 	cands := []string{
 		filepath.FromSlash(artRel),
 		filepath.Join(filepath.FromSlash(exportBase), filepath.FromSlash(artRel)),
 	}
-	switch domainName {
-	case "palette":
-		cands = append(cands, filepath.Join(filepath.FromSlash(exportBase), "palettes", filepath.FromSlash(artRel)))
-	case "uichrome":
-		cands = append(cands, filepath.Join(filepath.FromSlash(exportBase), "ui-chrome", filepath.FromSlash(artRel)))
-	case "audio":
-		cands = append(cands, filepath.Join(filepath.FromSlash(exportBase), "audio", filepath.FromSlash(artRel)))
+	if sub, ok := domainExportSubdirs[domainName]; ok {
+		cands = append(cands, filepath.Join(filepath.FromSlash(exportBase), sub, filepath.FromSlash(artRel)))
+		if domainName == "audio" && specID != "" {
+			cands = append(cands, filepath.Join(filepath.FromSlash(exportBase), sub, specID, filepath.FromSlash(artRel)))
+		}
 	}
 	return resolveExistingCandidate(root, cands...)
 }

@@ -48,6 +48,10 @@ func ListTypographyWithWarnings(root string) ([]TypographyFileInfo, []string, er
 		}
 		return nil, nil, fmt.Errorf("read typography dir: %w", err)
 	}
+	validator, err := NewValidator()
+	if err != nil {
+		return nil, nil, err
+	}
 	out := make([]TypographyFileInfo, 0, len(entries))
 	var warnings []string
 	for _, entry := range entries {
@@ -59,7 +63,7 @@ func ListTypographyWithWarnings(root string) ([]TypographyFileInfo, []string, er
 			warnings = append(warnings, fmt.Sprintf("typography %s: %v", entry.Name(), pErr))
 			continue
 		}
-		spec, rErr := readTypographyFile(fullPath)
+		spec, rErr := readTypographyFile(fullPath, validator)
 		if rErr != nil {
 			warnings = append(warnings, fmt.Sprintf("typography %s: %v", entry.Name(), rErr))
 			continue
@@ -77,7 +81,7 @@ func ListTypographyWithWarnings(root string) ([]TypographyFileInfo, []string, er
 	return out, warnings, nil
 }
 
-// LoadTypography reads a single typography spec by ID.
+// LoadTypography reads and schema-validates a single typography spec by ID.
 func LoadTypography(root, id string) (typography.TypographySpec, string, error) {
 	if !validPaletteIDPattern.MatchString(id) {
 		return typography.TypographySpec{}, "", domain.InvalidInputError(fmt.Sprintf("invalid typography id %q", id), nil)
@@ -90,14 +94,18 @@ func LoadTypography(root, id string) (typography.TypographySpec, string, error) 
 	if err != nil {
 		return typography.TypographySpec{}, "", err
 	}
-	spec, err := readTypographyFile(filePath)
+	validator, err := NewValidator()
+	if err != nil {
+		return typography.TypographySpec{}, "", err
+	}
+	spec, err := readTypographyFile(filePath, validator)
 	if err != nil {
 		return typography.TypographySpec{}, "", err
 	}
 	return spec, filePath, nil
 }
 
-// SaveTypography validates basic invariants and atomically writes <typography>/<spec.ID>.json.
+// SaveTypography validates against typography.v1.schema.json and atomically writes <typography>/<spec.ID>.json.
 func SaveTypography(root string, spec typography.TypographySpec) (string, error) {
 	if !validPaletteIDPattern.MatchString(spec.ID) {
 		return "", domain.InvalidInputError(fmt.Sprintf("invalid typography id %q", spec.ID), nil)
@@ -113,6 +121,24 @@ func SaveTypography(root string, spec typography.TypographySpec) (string, error)
 	}
 	if spec.LineHeight <= 0 {
 		spec.LineHeight = 1.4
+	}
+	if spec.TargetCharsets == nil {
+		spec.TargetCharsets = []string{}
+	}
+	if spec.Locales == nil {
+		spec.Locales = []typography.LocaleStrings{}
+	}
+	for i := range spec.Locales {
+		if spec.Locales[i].Strings == nil {
+			spec.Locales[i].Strings = map[string]string{}
+		}
+	}
+	validator, err := NewValidator()
+	if err != nil {
+		return "", err
+	}
+	if err := validator.ValidateTypography(spec); err != nil {
+		return "", err
 	}
 	dir, err := resolveTypographyDir(root)
 	if err != nil {
@@ -167,7 +193,7 @@ func resolveTypographyDir(root string) (string, error) {
 	return ResolveSafePath(root, rel)
 }
 
-func readTypographyFile(filePath string) (typography.TypographySpec, error) {
+func readTypographyFile(filePath string, validator *Validator) (typography.TypographySpec, error) {
 	// #nosec G304 -- filePath is strictly jailed via ResolveSafePath.
 	raw, err := os.ReadFile(filePath)
 	if err != nil {
@@ -175,6 +201,9 @@ func readTypographyFile(filePath string) (typography.TypographySpec, error) {
 			return typography.TypographySpec{}, domain.NotFoundError("typography file not found", map[string]string{"path": filePath})
 		}
 		return typography.TypographySpec{}, fmt.Errorf("read typography: %w", err)
+	}
+	if err := validator.ValidateTypography(raw); err != nil {
+		return typography.TypographySpec{}, err
 	}
 	var spec typography.TypographySpec
 	if err := json.Unmarshal(raw, &spec); err != nil {

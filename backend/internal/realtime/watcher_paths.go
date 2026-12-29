@@ -6,7 +6,6 @@ package realtime
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -15,13 +14,15 @@ import (
 )
 
 const (
-	defaultPalettesRelDir  = ".gforge/palettes"
-	defaultUIChromeRelDir  = ".gforge/ui-chrome"
-	defaultSpritesRelDir   = ".gforge/sprites"
-	defaultAudioRelDir     = ".gforge/audio"
-	defaultPortraitsRelDir = ".gforge/portraits"
-	defaultVfxRelDir       = ".gforge/vfx"
-	defaultTrailersRelDir  = ".gforge/trailers"
+	defaultPalettesRelDir   = ".gforge/palettes"
+	defaultUIChromeRelDir   = ".gforge/ui-chrome"
+	defaultSpritesRelDir    = ".gforge/sprites"
+	defaultAudioRelDir      = ".gforge/audio"
+	defaultPortraitsRelDir  = ".gforge/portraits"
+	defaultVfxRelDir        = ".gforge/vfx"
+	defaultTrailersRelDir   = ".gforge/trailers"
+	defaultTilesetsRelDir   = ".gforge/tilesets"
+	defaultTypographyRelDir = ".gforge/typography"
 )
 
 var legacyPaletteRelDirs = []string{
@@ -45,13 +46,15 @@ type gforgeWatchSourceTOML struct {
 type gforgeWatchTOML struct {
 	SchemaVersion int `toml:"schemaVersion"`
 	Paths         struct {
-		Palettes  string `toml:"palettes"`
-		UIChrome  string `toml:"uiChrome"`
-		Sprites   string `toml:"sprites"`
-		Audio     string `toml:"audio"`
-		Portraits string `toml:"portraits"`
-		Vfx       string `toml:"vfx"`
-		Trailers  string `toml:"trailers"`
+		Palettes   string `toml:"palettes"`
+		UIChrome   string `toml:"uiChrome"`
+		Sprites    string `toml:"sprites"`
+		Audio      string `toml:"audio"`
+		Portraits  string `toml:"portraits"`
+		Vfx        string `toml:"vfx"`
+		Trailers   string `toml:"trailers"`
+		Tilesets   string `toml:"tilesets"`
+		Typography string `toml:"typography"`
 	} `toml:"paths"`
 	Sources []gforgeWatchSourceTOML `toml:"sources"`
 }
@@ -72,6 +75,8 @@ type watchSpec struct {
 	portraitsDir  string
 	vfxDir        string
 	trailersDir   string
+	tilesetsDir   string
+	typographyDir string
 	watchDirs     []string
 	recursiveDirs []string
 	sources       []watchSourceRule
@@ -140,6 +145,8 @@ func resolveWatchSpec(root string) watchSpec {
 	configuredPortraits := defaultPortraitsRelDir
 	configuredVfx := defaultVfxRelDir
 	configuredTrailers := defaultTrailersRelDir
+	configuredTilesets := defaultTilesetsRelDir
+	configuredTypography := defaultTypographyRelDir
 
 	cfg, hasCfg := loadWatchTOML(root)
 	if hasCfg {
@@ -150,15 +157,19 @@ func resolveWatchSpec(root string) watchSpec {
 		configuredPortraits = pickWatchDir(cfg.Paths.Portraits, configuredPortraits)
 		configuredVfx = pickWatchDir(cfg.Paths.Vfx, configuredVfx)
 		configuredTrailers = pickWatchDir(cfg.Paths.Trailers, configuredTrailers)
+		configuredTilesets = pickWatchDir(cfg.Paths.Tilesets, configuredTilesets)
+		configuredTypography = pickWatchDir(cfg.Paths.Typography, configuredTypography)
 	}
 
 	spec := watchSpec{
-		uiChromeDir:  configuredUIChrome,
-		spritesDir:   configuredSprites,
-		audioDir:     configuredAudio,
-		portraitsDir: configuredPortraits,
-		vfxDir:       configuredVfx,
-		trailersDir:  configuredTrailers,
+		uiChromeDir:   configuredUIChrome,
+		spritesDir:    configuredSprites,
+		audioDir:      configuredAudio,
+		portraitsDir:  configuredPortraits,
+		vfxDir:        configuredVfx,
+		trailersDir:   configuredTrailers,
+		tilesetsDir:   configuredTilesets,
+		typographyDir: configuredTypography,
 	}
 	spec.paletteDirs = appendUniqueStrings(spec.paletteDirs, configuredPalette)
 	for _, legacy := range legacyPaletteRelDirs {
@@ -238,6 +249,10 @@ func topicForWatchDomain(domainName string) (Topic, bool) {
 		return TopicPortrait, true
 	case "mediaqa":
 		return TopicMediaQA, true
+	case "tileset":
+		return TopicTileset, true
+	case "typography":
+		return TopicTypography, true
 	default:
 		return "", false
 	}
@@ -257,6 +272,10 @@ func domainForTopic(t Topic) string {
 		return "portrait"
 	case TopicMediaQA:
 		return "mediaqa"
+	case TopicTileset:
+		return "tileset"
+	case TopicTypography:
+		return "typography"
 	case TopicJob:
 		return "job"
 	default:
@@ -285,24 +304,31 @@ func loadWatchTOML(root string) (gforgeWatchTOML, bool) {
 }
 
 func (s watchSpec) scanDirs() []string {
-	out := make([]string, 0, len(s.paletteDirs)+6)
+	out := make([]string, 0, len(s.paletteDirs)+8)
 	out = append(out, s.paletteDirs...)
-	for _, d := range []string{s.uiChromeDir, s.spritesDir, s.audioDir, s.portraitsDir, s.vfxDir, s.trailersDir} {
+	for _, d := range []string{
+		s.uiChromeDir, s.spritesDir, s.audioDir, s.portraitsDir,
+		s.vfxDir, s.trailersDir, s.tilesetsDir, s.typographyDir,
+	} {
 		out = appendUniqueStrings(out, d)
 	}
 	return out
 }
 
-func (s watchSpec) hasWatchDir(relSlash string) bool {
-	if slices.Contains(s.watchDirs, relSlash) {
-		return true
-	}
+func (s watchSpec) isRecursiveDir(relSlash string) bool {
 	for _, rdir := range s.recursiveDirs {
 		if relSlash == rdir || isUnderDir(relSlash, rdir) {
 			return true
 		}
 	}
 	return false
+}
+
+func (s watchSpec) hasWatchDir(relSlash string) bool {
+	if slices.Contains(s.watchDirs, relSlash) {
+		return true
+	}
+	return s.isRecursiveDir(relSlash)
 }
 
 func (s watchSpec) classifyRelPath(relSlash string) (Topic, bool) {
@@ -358,6 +384,10 @@ func (s watchSpec) classifyJSONPath(relSlash string) (Topic, bool) {
 		return TopicPortrait, true
 	case s.trailersDir != "" && isDirectChildOf(relSlash, s.trailersDir):
 		return TopicMediaQA, true
+	case s.tilesetsDir != "" && isDirectChildOf(relSlash, s.tilesetsDir):
+		return TopicTileset, true
+	case s.typographyDir != "" && isDirectChildOf(relSlash, s.typographyDir):
+		return TopicTypography, true
 	default:
 		return "", false
 	}
@@ -419,62 +449,4 @@ func isDirectChildOf(relSlash, dir string) bool {
 func isUnderDir(relSlash, dir string) bool {
 	prefix := dir + "/"
 	return strings.HasPrefix(relSlash, prefix) && len(relSlash) > len(prefix)
-}
-
-// isDrvFSOr9p detects WSL DrvFS (/mnt/<drive>/...) and 9p mounts on Linux where
-// inotify events from the host OS are not reliably delivered.
-func isDrvFSOr9p(absRoot string) bool {
-	if runtime.GOOS != "linux" {
-		return false
-	}
-	if isWSLDriveMountPath(absRoot) {
-		return true
-	}
-	return isMountedAs9pOrDrvFS(absRoot, "/proc/self/mounts")
-}
-
-func isWSLDriveMountPath(p string) bool {
-	cleaned := filepath.ToSlash(filepath.Clean(p))
-	if !strings.HasPrefix(cleaned, "/mnt/") || len(cleaned) < 6 {
-		return false
-	}
-	drive := cleaned[5]
-	isLetter := (drive >= 'a' && drive <= 'z') || (drive >= 'A' && drive <= 'Z')
-	if !isLetter {
-		return false
-	}
-	return len(cleaned) == 6 || cleaned[6] == '/'
-}
-
-func isMountedAs9pOrDrvFS(absRoot, mountsFile string) bool {
-	raw, err := os.ReadFile(mountsFile) //nolint:gosec // G304: reads Linux /proc/self/mounts
-	if err != nil {
-		return false
-	}
-	cleanedRoot := filepath.ToSlash(filepath.Clean(absRoot))
-	bestLen := -1
-	bestFS := ""
-	for _, line := range strings.Split(string(raw), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) < 3 {
-			continue
-		}
-		mountPoint := filepath.ToSlash(filepath.Clean(fields[1]))
-		fsType := strings.ToLower(fields[2])
-		if !pathWithinMount(cleanedRoot, mountPoint) {
-			continue
-		}
-		if len(mountPoint) > bestLen {
-			bestLen = len(mountPoint)
-			bestFS = fsType
-		}
-	}
-	return bestFS == "9p" || bestFS == "drvfs"
-}
-
-func pathWithinMount(target, mountPoint string) bool {
-	if mountPoint == "/" {
-		return strings.HasPrefix(target, "/")
-	}
-	return target == mountPoint || strings.HasPrefix(target, mountPoint+"/")
 }

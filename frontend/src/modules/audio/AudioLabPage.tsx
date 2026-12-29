@@ -1,5 +1,5 @@
 import { formatApiError } from '@/api/formatError'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -49,6 +49,11 @@ export function AudioLabPage() {
   const [compactTab, setCompactTab] = useState('editor')
   const [wideTab, setWideTab] = useState('editor')
 
+  useEffect(() => {
+    setViewMode('auto')
+    setActiveCueIndex(0)
+  }, [slug])
+
   const packsQuery = useQuery({
     queryKey: ['audio-packs', slug],
     queryFn: ({ signal }) => listAudioPacks(slug, signal),
@@ -97,6 +102,7 @@ export function AudioLabPage() {
     workspaceSlug: slug,
     specId: detailQuery.data?.spec.id ?? selectedPackId,
     sourceSpec: detailQuery.data?.spec,
+    onSave: (spec) => saveMutation.mutate(spec),
     onSync: (cloned) => setActiveCueIndex((prev) => (prev < cloned.cues.length ? prev : 0)),
     onClear: () => setActiveCueIndex(0),
   })

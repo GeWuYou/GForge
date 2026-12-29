@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
@@ -121,22 +122,42 @@ func (rt *Runtime) runPaletteExtract(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	images := make([]app.ExtractImageInput, 0, len(pos))
-	for _, p := range pos {
-		images = append(images, app.ExtractImageInput{Path: p})
-	}
 	ws := defaultWorkspaceArg(*wsFlag)
-	res, err := rt.App.ExtractPalette(ctx, ws, app.ExtractPaletteInput{
-		PaletteID:    *idFlag,
-		PaletteName:  *nameFlag,
-		ClusterCount: *kFlag,
-		Images:       images,
-	})
+	var res app.ExtractPaletteResult
+	if rt.Remote != nil {
+		remoteImages, buildErr := buildRemoteExtractImages(pos)
+		if buildErr != nil {
+			return buildErr
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/palettes/extract", url.PathEscape(ws)), map[string]any{
+			"paletteId":    *idFlag,
+			"paletteName":  *nameFlag,
+			"clusterCount": *kFlag,
+			"images":       remoteImages,
+		}, &res)
+	} else {
+		images := make([]app.ExtractImageInput, 0, len(pos))
+		for _, p := range pos {
+			images = append(images, app.ExtractImageInput{Path: p})
+		}
+		res, err = rt.App.ExtractPalette(ctx, ws, app.ExtractPaletteInput{
+			PaletteID:    *idFlag,
+			PaletteName:  *nameFlag,
+			ClusterCount: *kFlag,
+			Images:       images,
+		})
+	}
 	if err != nil {
 		return err
 	}
 	if *saveFlag {
-		if _, saveErr := rt.App.SavePalette(ctx, ws, res.SuggestedSpec.ID, res.SuggestedSpec); saveErr != nil {
+		if rt.Remote != nil {
+			if saveErr := rt.Remote.DecodeJSON(ctx, http.MethodPut,
+				fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s", url.PathEscape(ws), url.PathEscape(res.SuggestedSpec.ID)),
+				res.SuggestedSpec, nil); saveErr != nil {
+				return saveErr
+			}
+		} else if _, saveErr := rt.App.SavePalette(ctx, ws, res.SuggestedSpec.ID, res.SuggestedSpec); saveErr != nil {
 			return saveErr
 		}
 	}
@@ -267,7 +288,14 @@ func (rt *Runtime) runPaletteSample(ctx context.Context, args []string) error {
 		return err
 	}
 	spec := app.DefaultSamplePalette(*idFlag, *nameFlag)
-	detail, err := rt.App.SavePalette(ctx, defaultWorkspaceArg(*wsFlag), spec.ID, spec)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.PaletteDetail
+	var err error
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s", url.PathEscape(ws), url.PathEscape(spec.ID)), spec, &detail)
+	} else {
+		detail, err = rt.App.SavePalette(ctx, ws, spec.ID, spec)
+	}
 	if err != nil {
 		return err
 	}
@@ -332,4 +360,24 @@ func (rt *Runtime) runPaletteFeedbackSet(ctx context.Context, args []string) err
 	}
 	_, err = fmt.Fprintf(rt.Stdout, "Saved feedback for %s: status=%s\n", saved.PaletteID, saved.Status)
 	return err
+}
+
+func buildRemoteExtractImages(paths []string) ([]map[string]any, error) {
+	out := make([]map[string]any, 0, len(paths))
+	for _, p := range paths {
+		b64, relPath, err := resolveRemoteImageArg(p)
+		if err != nil {
+			return nil, err
+		}
+		item := map[string]any{
+			"filename": filepath.Base(p),
+		}
+		if b64 != "" {
+			item["dataBase64"] = b64
+		} else if relPath != "" {
+			item["path"] = relPath
+		}
+		out = append(out, item)
+	}
+	return out, nil
 }

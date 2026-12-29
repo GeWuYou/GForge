@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -34,6 +34,7 @@ import {
   buildStudioNavGroups,
   buildStudioRouteLinks,
   deriveStudioRouteMeta,
+  extractWorkspaceSection,
   safeDecodeURIComponent,
 } from './AppShellExtras'
 import { appToastChannel, useAppStore } from './store'
@@ -150,6 +151,8 @@ function AppShellInner() {
   const pendingReviewCount = (reviewSummary?.pending ?? 0) + (reviewSummary?.revise ?? 0)
   const warningCount = workspaceContextQuery.data?.warnings?.length ?? 0
 
+  const prevSlugRef = useRef<string>(effectiveSlug)
+
   useEffect(() => {
     if (params.slug && params.slug !== activeWorkspaceSlug) {
       setActiveWorkspaceSlug(params.slug)
@@ -158,19 +161,32 @@ function AppShellInner() {
     }
   }, [params.slug, activeWorkspaceSlug, workspaces, setActiveWorkspaceSlug])
 
+  useEffect(() => {
+    if (prevSlugRef.current && prevSlugRef.current !== effectiveSlug) {
+      setContextDrawer(null)
+    }
+    prevSlugRef.current = effectiveSlug
+  }, [effectiveSlug, setContextDrawer])
+
   const handleWorkspaceSelect = (slug: string) => {
     setActiveWorkspaceSlug(slug)
+    setContextDrawer(null)
     const encoded = encodeURIComponent(slug)
-    if (location.pathname.includes('/overview')) navigate(`/w/${encoded}/overview`)
-    else if (location.pathname.includes('/ui-chrome')) navigate(`/w/${encoded}/ui-chrome`)
-    else if (location.pathname.includes('/sprites')) navigate(`/w/${encoded}/sprites`)
-    else if (location.pathname.includes('/audio')) navigate(`/w/${encoded}/audio`)
-    else if (location.pathname.includes('/portraits')) navigate(`/w/${encoded}/portraits`)
-    else if (location.pathname.includes('/media-qa')) navigate(`/w/${encoded}/media-qa`)
-    else if (location.pathname.includes('/tilesets')) navigate(`/w/${encoded}/tilesets`)
-    else if (location.pathname.includes('/typography')) navigate(`/w/${encoded}/typography`)
-    else if (location.pathname.includes('/reviews')) navigate(`/w/${encoded}/reviews`)
-    else navigate(`/w/${encoded}/palette`)
+    const section = extractWorkspaceSection(location.pathname)
+    const validSections = new Set([
+      'overview',
+      'palette',
+      'ui-chrome',
+      'sprites',
+      'audio',
+      'portraits',
+      'media-qa',
+      'tilesets',
+      'typography',
+      'reviews',
+    ])
+    const nextSection = validSections.has(section) ? section : 'palette'
+    navigate(`/w/${encoded}/${nextSection}`)
   }
 
   const currentVersion = healthQuery.data?.version ?? daemonQuery.data?.version ?? 'dev'

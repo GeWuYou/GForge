@@ -26,6 +26,7 @@ export interface UsePaletteDraftOptions {
   sourceSpec?: BiomeThemeSpec
   newBiomeDefaultName: string
   copySuffix: string
+  onSave?: (draft: BiomeThemeSpec) => void
 }
 
 export function usePaletteDraft({
@@ -33,6 +34,7 @@ export function usePaletteDraft({
   sourceSpec,
   newBiomeDefaultName,
   copySuffix,
+  onSave,
 }: UsePaletteDraftOptions) {
   const [activeBiomeId, setActiveBiomeId] = useState<string>('')
 
@@ -41,6 +43,7 @@ export function usePaletteDraft({
     specId: sourceSpec?.id ?? '',
     sourceSpec,
     maxHistory: 80,
+    onSave,
     onSync: (cloned) => {
       setActiveBiomeId((prev) =>
         cloned.biomes.some((b) => b.id === prev) ? prev : (cloned.biomes[0]?.id ?? ''),
@@ -203,6 +206,9 @@ export function usePaletteDraft({
     restoreHistoryEntry: studioDraft.restoreHistoryEntry,
     undo: studioDraft.undo,
     redo: studioDraft.redo,
+    beginTransaction: studioDraft.beginTransaction,
+    commitTransaction: studioDraft.commitTransaction,
+    cancelTransaction: studioDraft.cancelTransaction,
     reset: studioDraft.reloadDisk,
     syncSavedSpec: studioDraft.syncSaved,
     updateAnchor,

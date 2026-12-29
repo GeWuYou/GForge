@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
@@ -23,7 +24,7 @@ var CoreFacadeToolNames = []string{
 	"gf_schema",
 }
 
-func coreFacadeTools(ro, rw *toolAnnotations) []toolDefinition {
+func coreFacadeTools(ro, rw, rwNonIdem *toolAnnotations) []toolDefinition {
 	objOut := map[string]any{"type": "object"}
 	s := func(d string) map[string]any { return strProp(d) }
 	return []toolDefinition{
@@ -81,12 +82,15 @@ func coreFacadeTools(ro, rw *toolAnnotations) []toolDefinition {
 			Name:        "gf_audit",
 			Description: "Run asset gates or workspace CI.",
 			InputSchema: objSchema(map[string]any{
-				"workspace":     s("WS"),
-				"scope":         s("asset|workspace"),
-				"domain":        s("Domain"),
-				"id":            s("ID"),
-				"checkDarkHalo": boolProp("S5"),
-				"walkRow":       intProp("Row"),
+				"workspace":        s("WS"),
+				"scope":            s("asset|workspace"),
+				"domain":           s("Domain"),
+				"id":               s("ID"),
+				"checkDarkHalo":    boolProp("S5"),
+				"walkRow":          intProp("Row"),
+				"failOnWarnings":   boolProp("Warn"),
+				"checkProvenance":  boolProp("Prov"),
+				"checkCrossDomain": boolProp("XDom"),
 			}, []string{"workspace"}),
 			OutputSchema: objOut,
 			Annotations:  ro,
@@ -107,7 +111,7 @@ func coreFacadeTools(ro, rw *toolAnnotations) []toolDefinition {
 				"previewStore": s("PrevURI"),
 			}, []string{"workspace"}),
 			OutputSchema: objOut,
-			Annotations:  rw,
+			Annotations:  rwNonIdem,
 		},
 		{
 			Name:        "gf_schema",
@@ -214,7 +218,7 @@ func (s *Server) toolFacadeInbox(ctx context.Context, rawArgs json.RawMessage) t
 		}
 		return okResult(page)
 	default:
-		return errResult(fmt.Errorf("unsupported gf_inbox mode %q (expected: reviews|summary|observed|staged)", a.Mode))
+		return errResult(domain.InvalidInputError(fmt.Sprintf("unsupported gf_inbox mode %q (expected: reviews|summary|observed|staged)", a.Mode), nil))
 	}
 }
 
@@ -245,12 +249,15 @@ func (s *Server) toolFacadeFeedback(ctx context.Context, rawArgs json.RawMessage
 
 func (s *Server) toolFacadeAudit(ctx context.Context, rawArgs json.RawMessage) toolCallResult {
 	var a struct {
-		Workspace     string `json:"workspace"`
-		Scope         string `json:"scope"`
-		Domain        string `json:"domain"`
-		ID            string `json:"id"`
-		CheckDarkHalo bool   `json:"checkDarkHalo"`
-		WalkRow       *int   `json:"walkRow"`
+		Workspace        string `json:"workspace"`
+		Scope            string `json:"scope"`
+		Domain           string `json:"domain"`
+		ID               string `json:"id"`
+		CheckDarkHalo    bool   `json:"checkDarkHalo"`
+		WalkRow          *int   `json:"walkRow"`
+		FailOnWarnings   bool   `json:"failOnWarnings"`
+		CheckProvenance  *bool  `json:"checkProvenance"`
+		CheckCrossDomain *bool  `json:"checkCrossDomain"`
 	}
 	if err := unmarshalOptional(rawArgs, &a); err != nil {
 		return errResult(err)
@@ -262,7 +269,12 @@ func (s *Server) toolFacadeAudit(ctx context.Context, rawArgs json.RawMessage) t
 		if dom != "" && dom != "workspace" {
 			domains = []string{dom}
 		}
-		return resultOrErr(s.app.RunWorkspaceCI(ctx, a.Workspace, app.CIOptions{Domains: domains}))
+		return resultOrErr(s.app.RunWorkspaceCI(ctx, a.Workspace, app.CIOptions{
+			Domains:          domains,
+			FailOnWarnings:   a.FailOnWarnings,
+			CheckProvenance:  a.CheckProvenance,
+			CheckCrossDomain: a.CheckCrossDomain,
+		}))
 	}
 	switch dom {
 	case "palette":
@@ -287,7 +299,7 @@ func (s *Server) toolFacadeAudit(ctx context.Context, rawArgs json.RawMessage) t
 	case "typography":
 		return resultOrErr(s.app.AuditTypography(ctx, a.Workspace, a.ID))
 	default:
-		return errResult(fmt.Errorf("unsupported gf_audit domain %q (expected: palette|uichrome|sprite|audio|portrait|vfx|trailer|tileset|typography or scope=workspace)", a.Domain))
+		return errResult(domain.InvalidInputError(fmt.Sprintf("unsupported gf_audit domain %q (expected: palette|uichrome|sprite|audio|portrait|vfx|trailer|tileset|typography or scope=workspace)", a.Domain), nil))
 	}
 }
 
@@ -349,14 +361,16 @@ func (s *Server) toolFacadeSchema(ctx context.Context, rawArgs json.RawMessage) 
 				"gforge graph [--workspace <slug|path>] [--format json|dot]",
 				"gforge gc [--workspace <slug|path>] [--dry-run|--execute] --json",
 				"gforge tag list|set --json",
+				"gforge snapshot list|create|diff|rollback --json",
+				"gforge pack export|import|merge --json",
 				"gforge stage <files...> [--domain <d>] [--preview-store <uri>] [--mode copy|ref] --json",
 				"gforge staged list --json",
-				"gforge palette|ui|sprite|audio|portrait|vfx|trailer <action> --json",
+				"gforge palette|ui|sprite|audio|portrait|tileset|typography|vfx|trailer <action> --json",
 				"gforge workspace list|register|checkouts|switch-checkout --json",
 				"gforge mcp [--profile <csv>] [--all-tools]",
 			},
 			"globalFlags": []string{"--json", "--server <url>", "--token <tok>", "--review-store <uri>", "--preview-store <uri>"},
-			"profiles":    []string{"core", "system", "palette", "uichrome", "sprite", "audio", "portrait", "mediaqa", "review", "jobs"},
+			"profiles":    []string{"core", "system", "palette", "uichrome", "sprite", "audio", "portrait", "tileset", "typography", "mediaqa", "review", "jobs"},
 		})
 	case "stores":
 		return okResult(map[string]any{
@@ -380,6 +394,6 @@ func (s *Server) toolFacadeSchema(ctx context.Context, rawArgs json.RawMessage) 
 	case "doctor":
 		return okResult(s.app.Doctor(ctx, a.Workspace))
 	default:
-		return errResult(fmt.Errorf("unsupported gf_schema topic %q (expected: cli|stores|schemas|doctor)", a.Topic))
+		return errResult(domain.InvalidInputError(fmt.Sprintf("unsupported gf_schema topic %q (expected: cli|stores|schemas|doctor)", a.Topic), nil))
 	}
 }

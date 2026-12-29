@@ -1,5 +1,5 @@
 import { formatApiError } from '@/api/formatError'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -18,7 +18,7 @@ import {
   useCopyWithFeedback,
   usePageBounds,
 } from '@gewuyou/gkit-ui'
-import { Check, Copy, ExternalLink, Link2 } from 'lucide-react'
+import { Check, Copy, ExternalLink, Link2, Package } from 'lucide-react'
 import {
   batchSaveAssetFeedback,
   getWorkspaceReviewSummary,
@@ -30,6 +30,7 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useTabStore } from '@/app/tabStore'
+import { ReviewPackModal } from '@/components/review/ReviewPackModal'
 import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import {
   createInitialTableQuery,
@@ -58,6 +59,12 @@ export function ReviewInboxPage() {
   const { slug = '' } = useParams<{ slug: string }>()
   const { copiedKey, copy } = useCopyWithFeedback()
   const [query, setQuery] = useState<AssetTableQueryState>(() => createInitialTableQuery())
+  const [packModalOpen, setPackModalOpen] = useState(false)
+
+  useEffect(() => {
+    setQuery(createInitialTableQuery())
+    setPackModalOpen(false)
+  }, [slug])
 
   const summaryQuery = useQuery({
     queryKey: ['review-summary', slug],
@@ -269,11 +276,17 @@ export function ReviewInboxPage() {
       measure="wide"
       header={<PageHeader title={t.reviews.title} description={t.reviews.subtitle} />}
       actions={
-        summaryQuery.data?.storeUri ? (
-          <Badge variant="neutral" className="font-mono text-[10px]">
-            {summaryQuery.data.storeUri}
-          </Badge>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          {summaryQuery.data?.storeUri ? (
+            <Badge variant="neutral" className="font-mono text-[10px]">
+              {summaryQuery.data.storeUri}
+            </Badge>
+          ) : null}
+          <Button size="sm" variant="secondary" onClick={() => setPackModalOpen(true)}>
+            <Package className="h-3.5 w-3.5" />
+            {t.p2.packButton}
+          </Button>
+        </div>
       }
     >
       {reviewsQuery.isError ? (
@@ -394,6 +407,8 @@ export function ReviewInboxPage() {
           )}
         </CardContent>
       </Card>
+
+      <ReviewPackModal workspaceSlug={slug} open={packModalOpen} onOpenChange={setPackModalOpen} />
     </AppResponsivePage>
   )
 }

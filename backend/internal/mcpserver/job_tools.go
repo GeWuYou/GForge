@@ -11,7 +11,7 @@ import (
 	"github.com/GeWuYou/GForge/internal/jobs"
 )
 
-func jobTools(ro, rw, del *toolAnnotations) []toolDefinition {
+func jobTools(ro, rwNonIdem, del *toolAnnotations) []toolDefinition {
 	return []toolDefinition{
 		{
 			Name:        "gf_jobs",
@@ -26,7 +26,7 @@ func jobTools(ro, rw, del *toolAnnotations) []toolDefinition {
 				"timeoutSec": intProp("Optional per-job timeout in seconds"),
 				"params":     map[string]any{"type": "object", "description": "Optional job parameters"},
 			}, nil),
-			Annotations: rw,
+			Annotations: rwNonIdem,
 		},
 		{
 			Name:        "gf_job_status",

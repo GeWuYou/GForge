@@ -19,6 +19,7 @@ export interface UseStudioDraftOptions<T> {
   maxHistory?: number
   historyDebounceMs?: number
   enableShortcuts?: boolean
+  onSave?: (draft: T) => void
   onSync?: (cloned: T) => void
   onClear?: () => void
 }
@@ -41,6 +42,7 @@ export function useStudioDraft<T>({
   maxHistory = DEFAULT_MAX_HISTORY,
   historyDebounceMs = DEFAULT_DEBOUNCE_MS,
   enableShortcuts = true,
+  onSave,
   onSync,
   onClear,
 }: UseStudioDraftOptions<T>) {
@@ -60,6 +62,8 @@ export function useStudioDraft<T>({
   onSyncRef.current = onSync
   const onClearRef = useRef(onClear)
   onClearRef.current = onClear
+  const onSaveRef = useRef(onSave)
+  onSaveRef.current = onSave
   const draftStateRef = useRef(draftState)
   draftStateRef.current = draftState
   const draftRef = useRef<T | null>(draftState.draft)
@@ -158,10 +162,17 @@ export function useStudioDraft<T>({
   useEffect(() => {
     if (!enableShortcuts) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) return
       const mod = event.metaKey || event.ctrlKey
       if (!mod) return
       const key = event.key.toLowerCase()
+      if (key === 's' && onSaveRef.current && draftRef.current != null) {
+        event.preventDefault()
+        if (draftStateRef.current.isDirty) {
+          onSaveRef.current(draftRef.current)
+        }
+        return
+      }
+      if (isEditableTarget(event.target)) return
       const current = draftStateRef.current
       if (key === 'z' && !event.shiftKey && current.canUndo) {
         event.preventDefault()

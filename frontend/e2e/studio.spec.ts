@@ -3,8 +3,19 @@ import { expectNoSeriousAxeViolations, RealApiFaults } from '@gewuyou/gkit-ui/te
 
 const WORKSPACE_SLUG = process.env.GFORGE_E2E_WORKSPACE || 'e2e-fixture'
 
+const ALL_LAB_ROUTES = [
+  'palette',
+  'ui-chrome',
+  'audio',
+  'portraits',
+  'media-qa',
+  'tilesets',
+  'typography',
+  'reviews',
+] as const
+
 test.describe('GForge Studio E2E Smoke, Accessibility & Pixel-Crispness', () => {
-  test('calibrated D65 surface, core Studio navigation, and Axe WCAG AA checks', async ({
+  test('calibrated D65 surface, all Studio labs navigation, and Axe WCAG AA checks', async ({
     page,
   }) => {
     const faults = new RealApiFaults(page)
@@ -25,28 +36,50 @@ test.describe('GForge Studio E2E Smoke, Accessibility & Pixel-Crispness', () => 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
 
-    // Navigate through key Studio labs including new Tileset & Typography QA labs.
-    for (const route of [
-      'palette',
-      'ui-chrome',
-      'audio',
-      'portraits',
-      'media-qa',
-      'tilesets',
-      'typography',
-      'reviews',
-    ]) {
+    // Navigate through ALL Studio labs and audit every lab with Axe WCAG AA.
+    for (const route of ALL_LAB_ROUTES) {
       await page.goto(`/w/${encodeURIComponent(WORKSPACE_SLUG)}/${route}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-      if (route === 'tilesets' || route === 'typography') {
-        await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
-      }
+      await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
     }
 
     // Verify Shortcuts dialog (?) opens cleanly.
     await page.keyboard.press('?')
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
+
+    monitor.assertNoUnexpected()
+    monitor.detach()
+    faults.verify()
+  })
+
+  test('dark mode theme passes Axe WCAG AA across Doctor, Overview, Palette, Reviews, and Tilesets', async ({
+    page,
+  }) => {
+    const faults = new RealApiFaults(page)
+    const monitor = faults.attachToPage()
+
+    await page.addInitScript(() => {
+      window.localStorage.setItem('gforge_theme', 'dark')
+    })
+
+    for (const path of [
+      '/doctor',
+      `/w/${encodeURIComponent(WORKSPACE_SLUG)}/overview`,
+      `/w/${encodeURIComponent(WORKSPACE_SLUG)}/palette`,
+      `/w/${encodeURIComponent(WORKSPACE_SLUG)}/reviews`,
+      `/w/${encodeURIComponent(WORKSPACE_SLUG)}/tilesets`,
+    ]) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      const resolvedTheme = await page.evaluate(
+        () =>
+          document.documentElement.dataset.theme ||
+          (document.documentElement.classList.contains('dark') ? 'dark' : 'light'),
+      )
+      expect(resolvedTheme).toBe('dark')
+      await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+    }
 
     monitor.assertNoUnexpected()
     monitor.detach()

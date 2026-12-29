@@ -31,6 +31,8 @@ import {
   listPalettes,
   listPortraits,
   listSprites,
+  listTilesets,
+  listTypography,
   listUiChromes,
   listWorkspaceReviews,
   type WorkspaceSummary,
@@ -121,6 +123,18 @@ export function CommandPalette({
   const mediaQaQuery = useQuery({
     queryKey: ['media-qa', activeSlug],
     queryFn: ({ signal }) => listMediaQa(activeSlug, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
+  const tilesetsQuery = useQuery({
+    queryKey: ['tilesets', activeSlug],
+    queryFn: ({ signal }) => listTilesets(activeSlug, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
+  const typographyQuery = useQuery({
+    queryKey: ['typography-list', activeSlug],
+    queryFn: ({ signal }) => listTypography(activeSlug, signal),
     enabled: open && Boolean(activeSlug),
     staleTime: 30_000,
   })
@@ -385,6 +399,24 @@ export function CommandPalette({
           'mediaqa',
         )
       }
+      for (const ts of tilesetsQuery.data?.tilesets ?? []) {
+        pushAsset(
+          `tileset:${ts.id}`,
+          `${ts.name} (${ts.id})`,
+          `/w/${encoded}/tilesets/${encodeURIComponent(ts.id)}`,
+          Grid3x3,
+          'tileset',
+        )
+      }
+      for (const ty of typographyQuery.data?.typography ?? []) {
+        pushAsset(
+          `typography:${ty.id}`,
+          `${ty.name} (${ty.id})`,
+          `/w/${encoded}/typography/${encodeURIComponent(ty.id)}`,
+          Type,
+          'typography',
+        )
+      }
       for (const r of reviewsQuery.data?.reviews ?? []) {
         const href = r.studioPath || buildLabHrefForRow(activeSlug, r.domain, r.targetId)
         pushAsset(
@@ -420,6 +452,8 @@ export function CommandPalette({
     audioQuery.data,
     portraitsQuery.data,
     mediaQaQuery.data,
+    tilesetsQuery.data,
+    typographyQuery.data,
     reviewsQuery.data,
     navigate,
     queryClient,

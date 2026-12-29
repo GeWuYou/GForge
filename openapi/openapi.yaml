@@ -3904,6 +3904,7 @@ components:
           type: array
           items: { type: string }
         underlapPx: { type: number, format: double }
+        previewUrl: { type: string }
 
     PortraitRigSpec:
       type: object
@@ -4325,6 +4326,10 @@ components:
         branch: { type: string }
         styleBible: { type: string }
         provenance: { type: string }
+        styleBibleUrl: { type: string }
+        provenanceUrl: { type: string }
+        styleBibleContent: { type: string }
+        provenanceContent: { type: string }
         theme: { type: string }
         reviewStoreUri: { type: string }
         previewStoreUri: { type: string }
@@ -4455,7 +4460,20 @@ components:
         workspaceSlug: { type: string }
         kind:
           type: string
-          enum: [audio_render, ui_bake, trailer_probe, trailer_contact_sheet, plugin_exec]
+          enum:
+            - audio_render
+            - ui_bake
+            - trailer_probe
+            - trailer_contact_sheet
+            - plugin_exec
+            - aseprite_export
+            - resvg_rasterize
+            - godot_headless
+            - blender_render
+        targetId: { type: string }
+        params:
+          type: object
+          additionalProperties: true
         status:
           type: string
           enum: [queued, running, succeeded, failed, cancelled]
@@ -4890,6 +4908,7 @@ components:
       type: object
       properties:
         author: { type: string }
+        force: { type: boolean }
 
     RollbackSpecSnapshotResponse:
       type: object
@@ -5077,6 +5096,7 @@ components:
         feedback: { $ref: '#/components/schemas/AssetFeedback' }
         filePath: { type: string }
         studioUrl: { type: string }
+        texturePreviewUrl: { type: string }
 
     ExportTilesetRequest:
       type: object

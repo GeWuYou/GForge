@@ -33,7 +33,9 @@ type WorkspaceContext struct {
 	ActiveCheckout  string                        `json:"activeCheckout"`
 	Branch          string                        `json:"branch,omitempty"`
 	StyleBible      string                        `json:"styleBible,omitempty"`
+	StyleBibleURL   string                        `json:"styleBibleUrl,omitempty"`
 	Provenance      string                        `json:"provenance,omitempty"`
+	ProvenanceURL   string                        `json:"provenanceUrl,omitempty"`
 	Theme           string                        `json:"theme,omitempty"`
 	ReviewStoreURI  string                        `json:"reviewStoreUri"`
 	PreviewStoreURI string                        `json:"previewStoreUri"`
@@ -112,12 +114,6 @@ func (a *App) GetWorkspaceContext(ctx context.Context, slugOrPath, reviewStoreUR
 	for _, it := range items {
 		counts[it.Domain]++
 	}
-	if ts, tErr := workspace.ListTilesets(ws.Path); tErr == nil {
-		counts[DomainTileset] += len(ts)
-	}
-	if ty, yErr := workspace.ListTypography(ws.Path); yErr == nil {
-		counts[DomainTypography] += len(ty)
-	}
 	checkouts, _ := a.ListProjectCheckouts(ctx, ws.Slug)
 	activeCheckout := "primary"
 	for _, c := range checkouts {
@@ -131,6 +127,12 @@ func (a *App) GetWorkspaceContext(ctx context.Context, slugOrPath, reviewStoreUR
 		stagedCount = len(batches)
 	}
 	studioPath := RelativeStudioPath(ws.Slug, DomainPalette, "", "")
+	styleBibleURL := resolveWorkspaceDocBlobURL(ws.Slug, ws.Path, cfg.Project.StyleBible)
+	provRel := cfg.Project.Provenance
+	if strings.TrimSpace(provRel) == "" {
+		provRel = "SOURCE.md"
+	}
+	provenanceURL := resolveWorkspaceDocBlobURL(ws.Slug, ws.Path, provRel)
 	return WorkspaceContext{
 		ProjectID:       ws.Slug,
 		Name:            ws.Name,
@@ -138,7 +140,9 @@ func (a *App) GetWorkspaceContext(ctx context.Context, slugOrPath, reviewStoreUR
 		ActiveCheckout:  activeCheckout,
 		Branch:          workspace.CurrentGitBranch(ctx, ws.Path),
 		StyleBible:      cfg.Project.StyleBible,
+		StyleBibleURL:   styleBibleURL,
 		Provenance:      cfg.Project.Provenance,
+		ProvenanceURL:   provenanceURL,
 		Theme:           cfg.Project.Theme,
 		ReviewStoreURI:  resolvedReviewURI,
 		PreviewStoreURI: resolvedPreviewURI,

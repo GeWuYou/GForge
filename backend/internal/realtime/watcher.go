@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,11 +18,13 @@ import (
 )
 
 const (
-	defaultPollInterval    = 500 * time.Millisecond
-	defaultDebounceWindow  = 30 * time.Millisecond
-	maxAdaptivePollFactor  = 4
-	maxAdaptivePollCap     = 4 * time.Second
-	adaptiveIdleBackoffMin = 4
+	defaultPollInterval       = 500 * time.Millisecond
+	defaultDebounceWindow     = 30 * time.Millisecond
+	maxAdaptivePollFactor     = 4
+	maxAdaptivePollCap        = 4 * time.Second
+	adaptiveIdleBackoffMin    = 4
+	defaultMaxPollWalkDepth   = 16
+	defaultMaxPollWalkEntries = 20000
 )
 
 // WatcherOption configures a HybridWatcher instance.
@@ -61,6 +62,18 @@ func WithOnWorkspaceChange(fn func(slug, root string)) WatcherOption {
 	}
 }
 
+// WithMaxPollBounds overrides maximum recursive directory depth and scanned entry budget.
+func WithMaxPollBounds(maxDepth, maxEntries int) WatcherOption {
+	return func(w *HybridWatcher) {
+		if maxDepth > 0 {
+			w.maxPollDepth = maxDepth
+		}
+		if maxEntries > 0 {
+			w.maxPollEntries = maxEntries
+		}
+	}
+}
+
 type watchedEntry struct {
 	slug   string
 	root   string
@@ -77,12 +90,15 @@ type fileStamp struct {
 // reliable and adaptive stat(mtime+size) polling on DrvFS/9p mounts or when inotify
 // watch limits (ENOSPC/EMFILE) are reached.
 type HybridWatcher struct {
-	broker         *Broker
-	forcePoll      bool
-	pollInterval   time.Duration
-	debounceWindow time.Duration
-	specCache      *watchSpecCache
-	addWatchHook   func(fsw *fsnotify.Watcher, dir string) error
+	broker          *Broker
+	forcePoll       bool
+	pollInterval    time.Duration
+	debounceWindow  time.Duration
+	maxPollDepth    int
+	maxPollEntries  int
+	specCache       *watchSpecCache
+	addWatchHook    func(fsw *fsnotify.Watcher, dir string) error
+	removeWatchHook func(fsw *fsnotify.Watcher, dir string) error
 
 	mu       sync.Mutex
 	closed   bool
@@ -115,6 +131,8 @@ func NewHybridWatcher(broker *Broker, opts ...WatcherOption) (*HybridWatcher, er
 		broker:         broker,
 		pollInterval:   defaultPollInterval,
 		debounceWindow: defaultDebounceWindow,
+		maxPollDepth:   defaultMaxPollWalkDepth,
+		maxPollEntries: defaultMaxPollWalkEntries,
 		specCache:      newWatchSpecCache(),
 		entries:        make(map[string]*watchedEntry),
 	}
@@ -241,159 +259,13 @@ func (w *HybridWatcher) startEntryLocked(slug, absRoot string) *watchedEntry {
 		go w.runPollLoop(ctx, slug, absRoot, initialSnap, entry.done)
 		return entry
 	}
-	if err := w.addWorkspaceWatches(fsw, absRoot); err != nil {
+	watched := make(map[string]struct{})
+	if err := w.reconcileWorkspaceWatches(fsw, absRoot, watched); err != nil {
 		_ = fsw.Close()
 		initialSnap := w.snapshotWorkspace(absRoot)
 		go w.runPollLoop(ctx, slug, absRoot, initialSnap, entry.done)
 		return entry
 	}
-	go w.runNativeLoop(ctx, fsw, slug, absRoot, entry.done)
+	go w.runNativeLoop(ctx, fsw, slug, absRoot, watched, entry.done)
 	return entry
-}
-
-func (w *HybridWatcher) addWatchDir(fsw *fsnotify.Watcher, dir string) error {
-	if w.addWatchHook != nil {
-		return w.addWatchHook(fsw, dir)
-	}
-	return fsw.Add(dir)
-}
-
-func (w *HybridWatcher) addWorkspaceWatches(fsw *fsnotify.Watcher, root string) error {
-	if err := w.addWatchDir(fsw, root); err != nil {
-		return err
-	}
-	spec := w.specCache.get(root)
-	for _, rel := range spec.watchDirs {
-		dir := filepath.Join(root, filepath.FromSlash(rel))
-		if info, err := os.Stat(dir); err == nil && info.IsDir() {
-			if addErr := w.addWatchDir(fsw, dir); isWatchLimitError(addErr) {
-				return addErr
-			}
-		}
-	}
-	for _, rel := range spec.recursiveDirs {
-		dir := filepath.Join(root, filepath.FromSlash(rel))
-		if err := w.watchRecursiveSubdirs(fsw, dir); isWatchLimitError(err) {
-			return err
-		}
-	}
-	return nil
-}
-
-func (w *HybridWatcher) watchRecursiveSubdirs(fsw *fsnotify.Watcher, dir string) error {
-	if !isExistingDir(dir) {
-		return nil
-	}
-	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return nil //nolint:nilerr // best-effort recursive watch skips transient/unreadable subdirs
-		}
-		if !d.IsDir() {
-			return nil
-		}
-		if p != dir && isIgnoredWatchDirName(d.Name()) {
-			return filepath.SkipDir
-		}
-		if addErr := w.addWatchDir(fsw, p); isWatchLimitError(addErr) {
-			return addErr
-		}
-		return nil
-	})
-}
-
-func (w *HybridWatcher) runNativeLoop(ctx context.Context, fsw *fsnotify.Watcher, slug, root string, done chan struct{}) {
-	debouncer := newSlugDebouncer(w.debounceWindow, func(topics []Topic) {
-		w.notifyChange(slug, root)
-		w.publishWorkspaceTopics(slug, topics)
-	})
-
-	for {
-		select {
-		case <-ctx.Done():
-			debouncer.stop()
-			_ = fsw.Close()
-			close(done)
-			return
-		case ev, ok := <-fsw.Events:
-			if !ok {
-				debouncer.stop()
-				_ = fsw.Close()
-				close(done)
-				return
-			}
-			if fallback := w.handleNativeEvent(fsw, root, ev, debouncer); fallback {
-				debouncer.stop()
-				_ = fsw.Close()
-				initialSnap := w.snapshotWorkspace(root)
-				w.runPollLoop(ctx, slug, root, initialSnap, done)
-				return
-			}
-		case watchErr, ok := <-fsw.Errors:
-			if !ok {
-				debouncer.stop()
-				_ = fsw.Close()
-				close(done)
-				return
-			}
-			if isWatchLimitError(watchErr) {
-				debouncer.stop()
-				_ = fsw.Close()
-				initialSnap := w.snapshotWorkspace(root)
-				w.runPollLoop(ctx, slug, root, initialSnap, done)
-				return
-			}
-		}
-	}
-}
-
-func (w *HybridWatcher) handleNativeEvent(fsw *fsnotify.Watcher, root string, ev fsnotify.Event, debouncer *slugDebouncer) bool {
-	if ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Remove|fsnotify.Rename) == 0 {
-		return false
-	}
-	if ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Rename) != 0 && isWorkspaceConfigPath(root, ev.Name) {
-		if err := w.addWorkspaceWatches(fsw, root); isWatchLimitError(err) {
-			return true
-		}
-	}
-	if ev.Op&fsnotify.Create != 0 {
-		if err := w.maybeWatchSubdir(fsw, root, ev.Name); isWatchLimitError(err) {
-			return true
-		}
-	}
-	topic, ok := w.classifyWorkspacePath(root, ev.Name)
-	debouncer.push(topic, ok)
-	return false
-}
-
-func isWorkspaceConfigPath(root, changedPath string) bool {
-	rel, err := filepath.Rel(root, changedPath)
-	if err != nil {
-		return false
-	}
-	return filepath.ToSlash(filepath.Clean(rel)) == "gforge.toml"
-}
-
-func (w *HybridWatcher) maybeWatchSubdir(fsw *fsnotify.Watcher, root, changedPath string) error {
-	rel, ok := workspaceRelSlash(root, changedPath)
-	if !ok {
-		return nil
-	}
-	spec := w.specCache.get(root)
-	if !spec.hasWatchDir(rel) || !isExistingDir(changedPath) {
-		return nil
-	}
-	return w.watchRecursiveSubdirs(fsw, changedPath)
-}
-
-func isExistingDir(dir string) bool {
-	info, err := os.Stat(dir)
-	return err == nil && info.IsDir()
-}
-
-func workspaceRelSlash(root, target string) (string, bool) {
-	rel, err := filepath.Rel(root, target)
-	if err != nil {
-		return "", false
-	}
-	return filepath.ToSlash(filepath.Clean(rel)), true
 }

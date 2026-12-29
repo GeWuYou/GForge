@@ -811,8 +811,12 @@ func (e ImportSpriteRequestMode) Valid() bool {
 
 // Defines values for JobItemKind.
 const (
+	JobItemKindAsepriteExport      JobItemKind = "aseprite_export"
 	JobItemKindAudioRender         JobItemKind = "audio_render"
+	JobItemKindBlenderRender       JobItemKind = "blender_render"
+	JobItemKindGodotHeadless       JobItemKind = "godot_headless"
 	JobItemKindPluginExec          JobItemKind = "plugin_exec"
+	JobItemKindResvgRasterize      JobItemKind = "resvg_rasterize"
 	JobItemKindTrailerContactSheet JobItemKind = "trailer_contact_sheet"
 	JobItemKindTrailerProbe        JobItemKind = "trailer_probe"
 	JobItemKindUIBake              JobItemKind = "ui_bake"
@@ -821,9 +825,17 @@ const (
 // Valid indicates whether the value is a known member of the JobItemKind enum.
 func (e JobItemKind) Valid() bool {
 	switch e {
+	case JobItemKindAsepriteExport:
+		return true
 	case JobItemKindAudioRender:
 		return true
+	case JobItemKindBlenderRender:
+		return true
+	case JobItemKindGodotHeadless:
+		return true
 	case JobItemKindPluginExec:
+		return true
+	case JobItemKindResvgRasterize:
 		return true
 	case JobItemKindTrailerContactSheet:
 		return true
@@ -3182,18 +3194,20 @@ type ImportSpriteRequestMode string
 
 // JobItem defines model for JobItem.
 type JobItem struct {
-	CreatedAt     time.Time     `json:"createdAt"`
-	Error         *string       `json:"error,omitempty"`
-	FinishedAt    *time.Time    `json:"finishedAt,omitempty"`
-	ID            string        `json:"id"`
-	Kind          JobItemKind   `json:"kind"`
-	Logs          []string      `json:"logs"`
-	Message       *string       `json:"message,omitempty"`
-	ProgressPct   int           `json:"progressPct"`
-	Result        any           `json:"result"`
-	StartedAt     *time.Time    `json:"startedAt,omitempty"`
-	Status        JobItemStatus `json:"status"`
-	WorkspaceSlug string        `json:"workspaceSlug"`
+	CreatedAt     time.Time       `json:"createdAt"`
+	Error         *string         `json:"error,omitempty"`
+	FinishedAt    *time.Time      `json:"finishedAt,omitempty"`
+	ID            string          `json:"id"`
+	Kind          JobItemKind     `json:"kind"`
+	Logs          []string        `json:"logs"`
+	Message       *string         `json:"message,omitempty"`
+	Params        *map[string]any `json:"params,omitempty"`
+	ProgressPct   int             `json:"progressPct"`
+	Result        any             `json:"result"`
+	StartedAt     *time.Time      `json:"startedAt,omitempty"`
+	Status        JobItemStatus   `json:"status"`
+	TargetID      *string         `json:"targetId,omitempty"`
+	WorkspaceSlug string          `json:"workspaceSlug"`
 }
 
 // JobItemKind defines model for JobItem.Kind.
@@ -3526,6 +3540,7 @@ type PortraitLayerSpec struct {
 	OccludedBy  *[]string                `json:"occludedBy,omitempty"`
 	ParentPivot *PortraitParentPivotSpec `json:"parentPivot,omitempty"`
 	Pin         *PortraitPinSpec         `json:"pin,omitempty"`
+	PreviewURL  *string                  `json:"previewUrl,omitempty"`
 	Pulse       *PortraitPulseSpec       `json:"pulse,omitempty"`
 	Role        *string                  `json:"role,omitempty"`
 	Sway        *PortraitSwaySpec        `json:"sway,omitempty"`
@@ -3805,6 +3820,7 @@ type ReviewSummary struct {
 // RollbackSpecSnapshotRequest defines model for RollbackSpecSnapshotRequest.
 type RollbackSpecSnapshotRequest struct {
 	Author *string `json:"author,omitempty"`
+	Force  *bool   `json:"force,omitempty"`
 }
 
 // RollbackSpecSnapshotResponse defines model for RollbackSpecSnapshotResponse.
@@ -4086,11 +4102,12 @@ type TilesetAuditReport struct {
 
 // TilesetDetailResponse defines model for TilesetDetailResponse.
 type TilesetDetailResponse struct {
-	Audit     TilesetAuditReport `json:"audit"`
-	Feedback  AssetFeedback      `json:"feedback"`
-	FilePath  string             `json:"filePath"`
-	Spec      TilesetSpec        `json:"spec"`
-	StudioURL string             `json:"studioUrl"`
+	Audit             TilesetAuditReport `json:"audit"`
+	Feedback          AssetFeedback      `json:"feedback"`
+	FilePath          string             `json:"filePath"`
+	Spec              TilesetSpec        `json:"spec"`
+	StudioURL         string             `json:"studioUrl"`
+	TexturePreviewURL *string            `json:"texturePreviewUrl,omitempty"`
 }
 
 // TilesetListResponse defines model for TilesetListResponse.
@@ -4617,23 +4634,27 @@ type WorkspaceCiReport struct {
 
 // WorkspaceContextResponse defines model for WorkspaceContextResponse.
 type WorkspaceContextResponse struct {
-	ActiveCheckout  string                 `json:"activeCheckout"`
-	Branch          *string                `json:"branch,omitempty"`
-	Checkouts       *[]ProjectCheckoutItem `json:"checkouts,omitempty"`
-	CountsByDomain  map[string]int         `json:"countsByDomain"`
-	Engine          string                 `json:"engine"`
-	Name            string                 `json:"name"`
-	PreviewStoreURI string                 `json:"previewStoreUri"`
-	ProjectID       string                 `json:"projectId"`
-	Provenance      *string                `json:"provenance,omitempty"`
-	ReviewStoreURI  string                 `json:"reviewStoreUri"`
-	ReviewSummary   ReviewSummary          `json:"reviewSummary"`
-	StagedBatches   int                    `json:"stagedBatches"`
-	StudioPath      string                 `json:"studioPath"`
-	StudioURL       string                 `json:"studioUrl"`
-	StyleBible      *string                `json:"styleBible,omitempty"`
-	Theme           *string                `json:"theme,omitempty"`
-	Warnings        *[]string              `json:"warnings,omitempty"`
+	ActiveCheckout    string                 `json:"activeCheckout"`
+	Branch            *string                `json:"branch,omitempty"`
+	Checkouts         *[]ProjectCheckoutItem `json:"checkouts,omitempty"`
+	CountsByDomain    map[string]int         `json:"countsByDomain"`
+	Engine            string                 `json:"engine"`
+	Name              string                 `json:"name"`
+	PreviewStoreURI   string                 `json:"previewStoreUri"`
+	ProjectID         string                 `json:"projectId"`
+	Provenance        *string                `json:"provenance,omitempty"`
+	ProvenanceContent *string                `json:"provenanceContent,omitempty"`
+	ProvenanceURL     *string                `json:"provenanceUrl,omitempty"`
+	ReviewStoreURI    string                 `json:"reviewStoreUri"`
+	ReviewSummary     ReviewSummary          `json:"reviewSummary"`
+	StagedBatches     int                    `json:"stagedBatches"`
+	StudioPath        string                 `json:"studioPath"`
+	StudioURL         string                 `json:"studioUrl"`
+	StyleBible        *string                `json:"styleBible,omitempty"`
+	StyleBibleContent *string                `json:"styleBibleContent,omitempty"`
+	StyleBibleURL     *string                `json:"styleBibleUrl,omitempty"`
+	Theme             *string                `json:"theme,omitempty"`
+	Warnings          *[]string              `json:"warnings,omitempty"`
 }
 
 // WorkspaceGcResult defines model for WorkspaceGcResult.

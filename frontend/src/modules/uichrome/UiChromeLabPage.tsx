@@ -46,6 +46,11 @@ export function UiChromeLabPage() {
   const [compactTab, setCompactTab] = useState('props')
   const [wideTab, setWideTab] = useState('props')
 
+  useEffect(() => {
+    setViewMode('auto')
+    setActivePlateId('')
+  }, [slug])
+
   const chromesQuery = useQuery({
     queryKey: ['ui-chromes', slug],
     queryFn: ({ signal }) => listUiChromes(slug, signal),
@@ -89,6 +94,8 @@ export function UiChromeLabPage() {
     canUndo,
     canRedo,
     historyEntries,
+    beginTransaction,
+    commitTransaction,
     undo,
     redo,
     restoreHistoryEntry,
@@ -100,6 +107,7 @@ export function UiChromeLabPage() {
     workspaceSlug: slug,
     specId: detailQuery.data?.spec.id ?? selectedChromeId,
     sourceSpec: detailQuery.data?.spec,
+    onSave: (spec) => saveMutation.mutate(spec),
     onSync: (cloned) =>
       setActivePlateId((prev) =>
         cloned.plates.some((p) => p.id === prev) ? prev : (cloned.plates[0]?.id ?? ''),
@@ -329,6 +337,8 @@ export function UiChromeLabPage() {
         bakedPlates={detailQuery.data?.bakedPlates ?? []}
         activeState={activeState}
         onActiveStateChange={setActiveState}
+        onDragStart={beginTransaction}
+        onDragEnd={commitTransaction}
         onUpdateMargins={(margins) => updateActivePlate({ margins })}
       />
     ) : null

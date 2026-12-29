@@ -25,6 +25,7 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
+import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { StudioLabHeader, type StudioLabHeaderAction } from '@/components/layout/StudioLabHeader'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
@@ -80,6 +81,8 @@ export function MediaQaPage() {
 
   useEffect(() => {
     autoSwitchedSlugRef.current = null
+    setLiveVfxAudit(null)
+    setLiveTrailerAudit(undefined)
   }, [slug])
 
   useEffect(() => {
@@ -404,6 +407,17 @@ export function MediaQaPage() {
           </div>
 
           <div className="min-w-0 space-y-4">
+            <SnapshotHistoryPanel
+              workspaceSlug={slug}
+              domain={mode === 'vfx' ? 'vfx' : 'trailer'}
+              targetId={activeTargetId}
+              invalidateKeys={[
+                ['media-qa', slug],
+                mode === 'vfx'
+                  ? ['vfx-manifest', slug, selectedVfxId]
+                  : ['trailer-manifest', slug, selectedTrailerId],
+              ]}
+            />
             <AssetReviewPanel
               workspaceSlug={slug}
               domain="mediaqa"
