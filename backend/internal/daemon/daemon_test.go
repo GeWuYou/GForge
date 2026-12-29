@@ -146,8 +146,8 @@ func TestRenderAndInstallSystemdUserService(t *testing.T) {
 		"EnvironmentFile=-" + quoteSystemdArg(filepath.Join(xdg, "gforge", "daemon.env")),
 		"RestartForceExitStatus=42",
 		"ExecStart=/usr/local/bin/gforge daemon run --foreground --host 127.0.0.1 --port 4173",
-		`--data-dir "/tmp/gforge data"`,
-		"--state-dir /tmp/gforge-state",
+		"--data-dir " + quoteSystemdArg(paths.DataDir),
+		"--state-dir " + quoteSystemdArg(paths.StateDir),
 		"WantedBy=default.target",
 	} {
 		if !strings.Contains(unit, want) {

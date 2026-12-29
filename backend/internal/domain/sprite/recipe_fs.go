@@ -38,9 +38,6 @@ func resolveJailedRecipePath(jailRoot, candidate string) (string, error) {
 	if err != nil {
 		return "", domain.PathEscapeError(candidate)
 	}
-	if !pathWithinRoot(absRoot, absCand) {
-		return "", domain.PathEscapeError(candidate)
-	}
 	realRoot := absRoot
 	if evalRoot, rErr := filepath.EvalSymlinks(absRoot); rErr == nil {
 		realRoot = evalRoot
@@ -59,13 +56,24 @@ func resolveJailedRecipePath(jailRoot, candidate string) (string, error) {
 			if !pathWithinRoot(realRoot, realAnc) {
 				return "", domain.PathEscapeError(candidate)
 			}
-			break
+			relTail, relErr := filepath.Rel(probe, absCand)
+			if relErr != nil || relTail == ".." || strings.HasPrefix(relTail, ".."+string(os.PathSeparator)) || filepath.IsAbs(relTail) {
+				return "", domain.PathEscapeError(candidate)
+			}
+			resolved := filepath.Join(realAnc, relTail)
+			if !pathWithinRoot(realRoot, resolved) {
+				return "", domain.PathEscapeError(candidate)
+			}
+			return resolved, nil
 		}
 		parent := filepath.Dir(probe)
 		if parent == probe {
 			break
 		}
 		probe = parent
+	}
+	if !pathWithinRoot(absRoot, absCand) && !pathWithinRoot(realRoot, absCand) {
+		return "", domain.PathEscapeError(candidate)
 	}
 	return absCand, nil
 }
