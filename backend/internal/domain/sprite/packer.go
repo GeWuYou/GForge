@@ -4,8 +4,6 @@
 package sprite
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"image"
 	"math"
@@ -29,16 +27,20 @@ type PackInputFrame struct {
 	PivotY   float64 // normalized [0, 1] top-left Y (0 -> default 0.5 when !HasPivot)
 	HasPivot bool
 	Img      *image.NRGBA
+	Channels map[string]*image.NRGBA // optional synced companion channels (normal, emission, specular, mask)
 }
 
-// PackAtlasOptions configures 2D MaxRects-BSSF bin packing, alpha trimming, padding, and extrusion.
+// PackAtlasOptions configures 2D MaxRects-BSSF bin packing, alpha trimming, padding, extrusion,
+// multi-page overflow, and synced companion channels.
 type PackAtlasOptions struct {
 	MaxWidth   int
 	MaxHeight  int
+	MaxPages   int
 	PaddingPx  int
 	ExtrudePx  int
 	TrimAlpha  bool
 	PowerOfTwo bool
+	Channels   []string
 }
 
 // DefaultPackAtlasOptions returns production-ready defaults for 2D sprite atlas packing.
@@ -46,6 +48,7 @@ func DefaultPackAtlasOptions() PackAtlasOptions {
 	return PackAtlasOptions{
 		MaxWidth:   defaultAtlasMaxDim,
 		MaxHeight:  defaultAtlasMaxDim,
+		MaxPages:   1,
 		PaddingPx:  2,
 		ExtrudePx:  1,
 		TrimAlpha:  true,
@@ -61,6 +64,7 @@ type PackedFrame struct {
 	PivotX   float64 `json:"pivotX,omitempty"`
 	PivotY   float64 `json:"pivotY,omitempty"`
 	HasPivot bool    `json:"-"`
+	Page     int     `json:"page,omitempty"`
 	X        int     `json:"x"`
 	Y        int     `json:"y"`
 	W        int     `json:"w"`
@@ -74,17 +78,19 @@ type PackedFrame struct {
 
 // PackedAtlas holds a deterministically packed 2D sprite atlas image, metadata, and PNG bytes.
 type PackedAtlas struct {
-	AtlasID    string        `json:"atlasId"`
-	Width      int           `json:"width"`
-	Height     int           `json:"height"`
-	PaddingPx  int           `json:"paddingPx"`
-	ExtrudePx  int           `json:"extrudePx"`
-	PowerOfTwo bool          `json:"powerOfTwo"`
-	Efficiency float64       `json:"efficiency"`
-	Frames     []PackedFrame `json:"frames"`
-	Image      *image.NRGBA  `json:"-"`
-	PNGBytes   []byte        `json:"-"`
-	SHA256     string        `json:"sha256"`
+	AtlasID    string            `json:"atlasId"`
+	Width      int               `json:"width"`
+	Height     int               `json:"height"`
+	PaddingPx  int               `json:"paddingPx"`
+	ExtrudePx  int               `json:"extrudePx"`
+	PowerOfTwo bool              `json:"powerOfTwo"`
+	Efficiency float64           `json:"efficiency"`
+	Channels   []string          `json:"channels,omitempty"`
+	Pages      []PackedAtlasPage `json:"pages,omitempty"`
+	Frames     []PackedFrame     `json:"frames"`
+	Image      *image.NRGBA      `json:"-"`
+	PNGBytes   []byte            `json:"-"`
+	SHA256     string            `json:"sha256"`
 }
 
 type packItem struct {
@@ -96,6 +102,7 @@ type packItem struct {
 	pivotY   float64
 	hasPivot bool
 	img      *image.NRGBA
+	channels map[string]*image.NRGBA
 	crop     image.Rectangle
 	trimmed  bool
 	srcW     int
@@ -106,7 +113,7 @@ type packItem struct {
 
 // PackAtlasMaxRects packs frames into a deterministic 2D atlas using the MaxRects-BSSF
 // (Best Short Side Fit) algorithm with optional alpha trimming, padding, edge extrusion,
-// and power-of-two sizing.
+// power-of-two sizing, multi-page overflow, and synced companion channels.
 func PackAtlasMaxRects(atlasID string, frames []PackInputFrame, opts PackAtlasOptions) (PackedAtlas, error) {
 	id := strings.TrimSpace(atlasID)
 	if id == "" {
@@ -116,66 +123,38 @@ func PackAtlasMaxRects(atlasID string, frames []PackInputFrame, opts PackAtlasOp
 		return PackedAtlas{}, domain.InvalidInputError("at least one frame is required for atlas packing", nil)
 	}
 	opts = normalizePackAtlasOptions(opts)
+	channels, err := normalizeAtlasChannels(opts.Channels, frames)
+	if err != nil {
+		return PackedAtlas{}, err
+	}
 
 	items, err := preparePackItems(frames, opts)
 	if err != nil {
 		return PackedAtlas{}, err
 	}
-
-	width, height, placements, err := chooseAtlasPlacement(items, opts)
+	assignments, err := packAtlasPages(items, opts)
 	if err != nil {
 		return PackedAtlas{}, err
 	}
-
-	canvas := renderPackedAtlasImage(width, height, items, placements, opts.ExtrudePx)
-	pngBytes, err := EncodePNG(canvas)
+	pages, outFrames, efficiency, err := buildPackedAtlasPages(id, assignments, len(items), channels, opts)
 	if err != nil {
 		return PackedAtlas{}, err
 	}
-	sum := sha256.Sum256(pngBytes)
-
-	outFrames := make([]PackedFrame, len(items))
-	usedArea := 0
-	for i, it := range items {
-		pt := placements[i]
-		pf := PackedFrame{
-			Name:     it.name,
-			Anim:     it.anim,
-			FPS:      it.fps,
-			PivotX:   it.pivotX,
-			PivotY:   it.pivotY,
-			HasPivot: it.hasPivot,
-			X:        pt.X + opts.ExtrudePx,
-			Y:        pt.Y + opts.ExtrudePx,
-			W:        it.crop.Dx(),
-			H:        it.crop.Dy(),
-			Trimmed:  it.trimmed,
-			SourceX:  it.crop.Min.X,
-			SourceY:  it.crop.Min.Y,
-			SourceW:  it.srcW,
-			SourceH:  it.srcH,
-		}
-		outFrames[it.origIdx] = pf
-		usedArea += pf.W * pf.H
-	}
-
-	efficiency := 0.0
-	if width*height > 0 {
-		efficiency = roundTo(float64(usedArea)/float64(width*height), 4)
-	}
-
+	first := pages[0]
 	return PackedAtlas{
 		AtlasID:    id,
-		Width:      width,
-		Height:     height,
+		Width:      first.Width,
+		Height:     first.Height,
 		PaddingPx:  opts.PaddingPx,
 		ExtrudePx:  opts.ExtrudePx,
 		PowerOfTwo: opts.PowerOfTwo,
 		Efficiency: efficiency,
+		Channels:   channels,
+		Pages:      pages,
 		Frames:     outFrames,
-		Image:      canvas,
-		PNGBytes:   pngBytes,
-		SHA256:     hex.EncodeToString(sum[:]),
+		Image:      first.Image,
+		PNGBytes:   first.PNGBytes,
+		SHA256:     first.SHA256,
 	}, nil
 }
 
@@ -185,6 +164,9 @@ func normalizePackAtlasOptions(opts PackAtlasOptions) PackAtlasOptions {
 	}
 	if opts.MaxHeight <= 0 {
 		opts.MaxHeight = defaultAtlasMaxDim
+	}
+	if opts.MaxPages <= 0 {
+		opts.MaxPages = 1
 	}
 	if opts.PaddingPx < 0 {
 		opts.PaddingPx = 0
@@ -212,6 +194,10 @@ func preparePackItems(frames []PackInputFrame, opts PackAtlasOptions) ([]packIte
 		}
 		norm := ToNRGBA(f.Img)
 		b := norm.Bounds()
+		chMap, chErr := normalizedFrameChannels(f, b.Dx(), b.Dy())
+		if chErr != nil {
+			return nil, chErr
+		}
 		crop := b
 		trimmed := false
 		if opts.TrimAlpha {
@@ -233,6 +219,7 @@ func preparePackItems(frames []PackInputFrame, opts PackAtlasOptions) ([]packIte
 			pivotY:   f.PivotY,
 			hasPivot: f.HasPivot,
 			img:      norm,
+			channels: chMap,
 			crop:     crop,
 			trimmed:  trimmed,
 			srcW:     b.Dx(),

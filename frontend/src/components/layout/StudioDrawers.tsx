@@ -1,11 +1,14 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ActivityQueueDrawer,
+  AppAnsiLogViewer,
   AppDrawer,
   AppErrorFeedback,
   AppHistoryList,
+  AppSelect,
   AppShortcutDialog,
+  Badge,
   Button,
   type ActivityJobItem,
 } from '@gewuyou/gkit-ui'
@@ -31,6 +34,7 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
+  const [selectedLogJobId, setSelectedLogJobId] = useState<string>('')
 
   const jobsQuery = useQuery({
     queryKey: ['jobs', workspaceSlug || 'all'],
@@ -64,6 +68,14 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
 
   const rawJobs = useMemo(() => jobsQuery.data?.jobs ?? [], [jobsQuery.data?.jobs])
   const jobsById = useMemo(() => new Map(rawJobs.map((job) => [job.id, job])), [rawJobs])
+  const jobsWithLogs = useMemo(
+    () => rawJobs.filter((job) => (job.logs?.length ?? 0) > 0),
+    [rawJobs],
+  )
+  const inspectedJob = useMemo(
+    () => jobsWithLogs.find((j) => j.id === selectedLogJobId) ?? jobsWithLogs[0] ?? null,
+    [jobsWithLogs, selectedLogJobId],
+  )
 
   const items = useMemo<ActivityJobItem[]>(
     () =>
@@ -79,7 +91,7 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
           statusLabel,
           progress: job.status === 'running' ? job.progressPct : undefined,
           createdAt: job.createdAt,
-          logs: job.logs ?? [],
+          logs: [],
           errorMessage: job.error || undefined,
           canCancel: job.status === 'queued' || job.status === 'running',
           canRetry: job.status === 'failed' || job.status === 'cancelled',
@@ -87,6 +99,11 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
       }),
     [rawJobs, t],
   )
+
+  const inspectedKindLabel = inspectedJob
+    ? ((t.p1.jobsKindLabels as Record<string, string | undefined>)[inspectedJob.kind] ??
+      inspectedJob.kind)
+    : ''
 
   return (
     <ActivityQueueDrawer
@@ -107,7 +124,49 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
           />
         ) : undefined
       }
-      topSlot={<StudioJobLauncher workspaceSlug={workspaceSlug} />}
+      topSlot={
+        <div className="space-y-3">
+          <StudioJobLauncher workspaceSlug={workspaceSlug} />
+          {inspectedJob ? (
+            <div className="space-y-1.5" data-testid="job-ansi-log-section">
+              {jobsWithLogs.length > 1 ? (
+                <AppSelect
+                  layout="field"
+                  value={inspectedJob.id}
+                  onValueChange={setSelectedLogJobId}
+                  ariaLabel={t.wave3.jobLogSelectAria}
+                  options={jobsWithLogs.map((job) => {
+                    const kindLabel =
+                      (t.p1.jobsKindLabels as Record<string, string | undefined>)[job.kind] ??
+                      job.kind
+                    return {
+                      value: job.id,
+                      label: `${kindLabel} · ${job.targetId || job.workspaceSlug}`,
+                    }
+                  })}
+                />
+              ) : null}
+              <AppAnsiLogViewer
+                testId="job-ansi-log-viewer"
+                title={`${inspectedKindLabel} · ${inspectedJob.targetId || inspectedJob.workspaceSlug}`}
+                badge={
+                  <Badge variant={inspectedJob.status === 'failed' ? 'danger' : 'neutral'}>
+                    {t.wave3.jobStatusLabels[inspectedJob.status] ?? inspectedJob.status}
+                  </Badge>
+                }
+                content={(inspectedJob.logs ?? []).join('\n')}
+                showLineNumbers
+                searchable
+                copyable
+                collapsible
+                defaultExpanded
+                maxHeightClassName="max-h-56"
+                onCopySuccess={() => showToast('success', t.app.copied)}
+              />
+            </div>
+          ) : null}
+        </div>
+      }
       onCancel={(id) => {
         if (!cancelMutation.isPending) cancelMutation.mutate(id)
       }}

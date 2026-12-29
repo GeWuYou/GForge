@@ -84,14 +84,20 @@ type ImportSpriteInput struct {
 	CreateDelivery bool
 }
 
-// AdjustSpriteInput configures frame nudging, frame exclusion, alpha bleed, and optional collision boxes.
+// AdjustSpriteInput configures frame nudging, frame exclusion, alpha bleed, pivot, timing/events, and collision boxes.
 type AdjustSpriteInput struct {
-	Offsets   map[string][2]int
-	Excluded  []string
-	BleedPx   *int
-	Hitboxes  []sprite.BoxRegion
-	Hurtboxes []sprite.BoxRegion
-	Colliders []sprite.BoxRegion
+	Offsets          map[string][2]int
+	Excluded         []string
+	BleedPx          *int
+	Hitboxes         []sprite.BoxRegion
+	Hurtboxes        []sprite.BoxRegion
+	Colliders        []sprite.BoxRegion
+	AnchorXRatio     *float64
+	BottomPadRatio   *float64
+	AnchorMode       string
+	FPS              *float64
+	FrameDurationsMs map[string]int
+	FrameEvents      []sprite.FrameEvent
 }
 
 // MirrorSpriteRowInput configures mirroring a sprite-sheet row around its horizontal anchor.
@@ -292,6 +298,21 @@ func (a *App) AdjustSprite(ctx context.Context, slugOrPath, id string, in Adjust
 	}
 	if in.Colliders != nil {
 		newMeta.Colliders = in.Colliders
+	}
+	var fePtr *[]sprite.FrameEvent
+	if in.FrameEvents != nil {
+		fe := in.FrameEvents
+		fePtr = &fe
+	}
+	if err := applySpriteMetaPatch(&newMeta, UpdateSpriteMetaInput{
+		AnchorXRatio:     in.AnchorXRatio,
+		BottomPadRatio:   in.BottomPadRatio,
+		AnchorMode:       in.AnchorMode,
+		FPS:              in.FPS,
+		FrameDurationsMs: in.FrameDurationsMs,
+		FrameEvents:      fePtr,
+	}); err != nil {
+		return SpriteDetail{}, err
 	}
 	return a.saveAndRefreshSprite(ctx, ws, id, adjusted, newMeta)
 }

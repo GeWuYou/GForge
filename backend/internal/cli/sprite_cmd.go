@@ -30,6 +30,10 @@ func (rt *Runtime) runSprite(ctx context.Context, args []string) error {
 		return rt.runSpriteSample(ctx, rest)
 	case "import":
 		return rt.runSpriteImport(ctx, rest)
+	case "import-aseprite":
+		return rt.runSpriteImportAseprite(ctx, rest)
+	case "meta":
+		return rt.runSpriteMeta(ctx, rest)
 	case "adjust":
 		return rt.runSpriteAdjust(ctx, rest)
 	case "mirror-row":
@@ -373,6 +377,10 @@ func (rt *Runtime) runSpriteExport(ctx context.Context, args []string) error {
 	targetFlag := fs.String("target", "godot", "comma-separated targets: godot|unity|texturepacker|all")
 	outFlag := fs.String("out", "", "optional relative export directory")
 	resPrefixFlag := fs.String("godot-res-prefix", "", "optional Godot res:// prefix")
+	texFmtFlag := fs.String("texture-format", "png", "optional GPU texture format: png|webp|ktx2")
+	texQualFlag := fs.Int("texture-quality", 85, "optional encoder quality for webp/ktx2")
+	texLosslessFlag := fs.Bool("texture-lossless", false, "use lossless encoding for webp")
+	ktx2ModeFlag := fs.String("ktx2-mode", "etc1s", "KTX2 mode: etc1s|uastc")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link")
 	pos, err := requirePositionals(fs, args, 1, "sprite export requires <id>")
 	if err != nil {
@@ -383,17 +391,25 @@ func (rt *Runtime) runSpriteExport(ctx context.Context, args []string) error {
 	var res app.ExportSpriteResult
 	if rt.Remote != nil {
 		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/sprites/%s/export", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
-			"targets":        targets,
-			"outDir":         *outFlag,
-			"godotResPrefix": *resPrefixFlag,
-			"createDelivery": *deliverFlag,
+			"targets":         targets,
+			"outDir":          *outFlag,
+			"godotResPrefix":  *resPrefixFlag,
+			"textureFormat":   *texFmtFlag,
+			"textureQuality":  *texQualFlag,
+			"textureLossless": *texLosslessFlag,
+			"ktx2Mode":        *ktx2ModeFlag,
+			"createDelivery":  *deliverFlag,
 		}, &res)
 	} else {
 		res, err = rt.App.ExportSprite(ctx, ws, pos[0], app.ExportSpriteInput{
-			Targets:        targets,
-			OutDir:         *outFlag,
-			GodotResPrefix: *resPrefixFlag,
-			CreateDelivery: *deliverFlag,
+			Targets:         targets,
+			OutDir:          *outFlag,
+			GodotResPrefix:  *resPrefixFlag,
+			TextureFormat:   *texFmtFlag,
+			TextureQuality:  *texQualFlag,
+			TextureLossless: *texLosslessFlag,
+			KTX2Mode:        *ktx2ModeFlag,
+			CreateDelivery:  *deliverFlag,
 		})
 	}
 	if err != nil {

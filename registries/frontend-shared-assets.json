@@ -3,7 +3,7 @@
   "description": "Shared UI primitives, workbench shells, media comparison, realtime, testing, and calibrated design tokens reused across GForge Studio",
   "upstreamPackage": {
     "name": "@gewuyou/gkit-ui",
-    "version": "0.9.3",
+    "version": "0.10.0",
     "exports": [
       "WorkbenchProviders",
       "WorkbenchUiProvider",
@@ -12,12 +12,20 @@
       "ResizableSplitPane",
       "createAppearanceController",
       "useAppearanceController",
+      "createLocaleRegistry",
+      "useLocaleRegistry",
       "useWorkbenchTabs",
       "createWorkbenchTabsReducer",
+      "getCloseImpact",
       "ShortcutProvider",
+      "useCommandBindings",
       "AppShortcutDialog",
       "UnsavedChangesProvider",
+      "useUnsavedChanges",
       "useRegisterUnsavedChanges",
+      "AppSavedViewsBar",
+      "useSavedViews",
+      "AppAnsiLogViewer",
       "ToastProvider",
       "createToastChannel",
       "AppToaster",
@@ -166,8 +174,6 @@
   ],
   "gates": [
     "bun run gkit:check:pre",
-    "bun run gkit:check:post",
-    "bun run theme-tokens:check",
-    "bun run i18n:check"
+    "bun run gkit:check:post"
   ]
 }

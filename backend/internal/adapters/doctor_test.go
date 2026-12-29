@@ -46,6 +46,9 @@ func TestProbeToolsReturnsExpectedMetadata(t *testing.T) {
 		{"ffprobe", "LGPL/GPL"},
 		{"resvg", "MPL-2.0"},
 		{"msdf-atlas-gen", "MIT"},
+		{"cwebp", "BSD-3-Clause"},
+		{"toktx", "Apache-2.0"},
+		{"basisu", "Apache-2.0"},
 		{"python3", "PSF"},
 		{"dotnet", "MIT"},
 	}

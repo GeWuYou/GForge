@@ -1,63 +1,43 @@
 import { create } from 'zustand'
+import { createLocaleRegistry } from '@gewuyou/gkit-ui'
 import { en, type LocaleMessages } from './en'
 
 export type Locale = 'en' | 'zh-CN'
 
 export const LOCALE_STORAGE_KEY = 'gforge_locale'
 
+export const localeRegistry = createLocaleRegistry<Locale, LocaleMessages>({
+  supportedLocales: ['en', 'zh-CN'] as const,
+  defaultLocale: 'en',
+  storageKey: LOCALE_STORAGE_KEY,
+  syncDocumentLang: true,
+  detectBrowserLocale: true,
+  initialCatalogs: {
+    en,
+  },
+  loaders: {
+    'zh-CN': () => import('./zh-CN').then((mod) => mod.zhCN),
+  },
+})
+
 export function normalizeLocale(value: string | null | undefined): Locale {
-  return value === 'zh-CN' ? 'zh-CN' : 'en'
+  return localeRegistry.normalizeLocale(value) ?? 'en'
 }
-
-const loadedLocales: Partial<Record<Locale, LocaleMessages>> = {
-  en,
-}
-
-let zhLoadPromise: Promise<LocaleMessages> | null = null
 
 export async function ensureLocaleLoaded(locale: Locale): Promise<LocaleMessages> {
-  const existing = loadedLocales[locale]
-  if (existing) return existing
-  if (locale === 'zh-CN') {
-    if (!zhLoadPromise) {
-      zhLoadPromise = import('./zh-CN')
-        .then((mod) => {
-          loadedLocales['zh-CN'] = mod.zhCN
-          useLocaleStore.setState((state) => ({
-            messages: state.locale === 'zh-CN' ? mod.zhCN : state.messages,
-          }))
-          return mod.zhCN
-        })
-        .catch((err) => {
-          zhLoadPromise = null
-          throw err
-        })
-    }
-    return zhLoadPromise
-  }
-  return en
+  const loaded = await localeRegistry.loadLocale(locale)
+  useLocaleStore.setState((state) => ({
+    messages: state.locale === locale ? loaded : state.messages,
+  }))
+  return loaded
 }
 
 export function getLoadedMessages(locale: Locale): LocaleMessages {
-  return loadedLocales[locale] ?? en
+  return localeRegistry.getMessages(locale) ?? en
 }
 
 export function detectInitialLocale(): Locale {
-  if (typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY)
-      if (saved === 'en' || saved === 'zh-CN') {
-        return saved
-      }
-    } catch {
-      // Ignore storage access errors.
-    }
-    const navLang = window.navigator?.language?.toLowerCase() ?? ''
-    if (navLang.startsWith('zh')) {
-      return 'zh-CN'
-    }
-  }
-  return 'en'
+  return localeRegistry.getLocale()
 }
 
 interface LocaleState {
@@ -71,30 +51,20 @@ function syncLocaleDocument(locale: Locale): void {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = locale
   }
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, locale)
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
 }
 
-const initialLocale = detectInitialLocale()
+const initialSnap = localeRegistry.getSnapshot()
 
 export const useLocaleStore = create<LocaleState>((set, get) => ({
-  locale: initialLocale,
-  messages: getLoadedMessages(initialLocale),
+  locale: initialSnap.locale,
+  messages: initialSnap.messages ?? en,
   setLocale: (locale) => {
-    syncLocaleDocument(locale)
-    const cached = loadedLocales[locale]
-    if (cached) {
-      set({ locale, messages: cached })
-      return
-    }
-    set({ locale })
-    void ensureLocaleLoaded(locale).catch(() => {
-      // Fallback to already-loaded messages if the async locale bundle fails to load.
+    const resolved = normalizeLocale(locale)
+    syncLocaleDocument(resolved)
+    const cached = localeRegistry.getMessages(resolved)
+    set({ locale: resolved, messages: cached ?? get().messages })
+    void localeRegistry.setLocale(resolved).catch(() => {
+      // Keep current loaded catalog if async locale chunk fails.
     })
   },
   toggleLocale: () => {
@@ -102,6 +72,18 @@ export const useLocaleStore = create<LocaleState>((set, get) => ({
     get().setLocale(next)
   },
 }))
+
+localeRegistry.subscribe(() => {
+  const snap = localeRegistry.getSnapshot()
+  useLocaleStore.setState((prev) =>
+    prev.locale === snap.locale && prev.messages === (snap.messages ?? en)
+      ? prev
+      : {
+          locale: snap.locale,
+          messages: snap.messages ?? en,
+        },
+  )
+})
 
 export function useI18n(): {
   locale: Locale

@@ -1,6 +1,13 @@
 import { useMemo, useState, type ComponentType } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ConfirmDialog, Tooltip, WorkbenchTabStrip, type WorkbenchTabItem } from '@gewuyou/gkit-ui'
+import {
+  ConfirmDialog,
+  Tooltip,
+  WorkbenchTabStrip,
+  useUnsavedChanges,
+  type WorkbenchTabCloseAction,
+  type WorkbenchTabItem,
+} from '@gewuyou/gkit-ui'
 import {
   Activity,
   Clapperboard,
@@ -39,16 +46,15 @@ const DOMAIN_ICONS: Record<NonNullable<WorkbenchTab['domain']>, DomainIcon> = {
   doctor: Activity,
 }
 
-type PendingCloseAction =
-  | { kind: 'single'; targetId: string; dirtyCount: number }
-  | { kind: 'left'; targetId: string; dirtyCount: number }
-  | { kind: 'right'; targetId: string; dirtyCount: number }
-  | { kind: 'others'; targetId: string; dirtyCount: number }
-  | { kind: 'all'; dirtyCount: number }
+interface PendingCloseRequest {
+  action: WorkbenchTabCloseAction
+  dirtyIds: readonly string[]
+}
 
 export function WorkbenchTabBar({ reviewsHref }: WorkbenchTabBarProps) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const { discardEntries } = useUnsavedChanges()
   const pageTabsEnabled = useAppStore((s) => s.pageTabsEnabled)
   const tabs = useTabStore((s) => s.tabs)
   const activeTabId = useTabStore((s) => s.activeTabId)
@@ -59,9 +65,10 @@ export function WorkbenchTabBar({ reviewsHref }: WorkbenchTabBarProps) {
   const closeRightTabs = useTabStore((s) => s.closeRightTabs)
   const closeOtherTabs = useTabStore((s) => s.closeOtherTabs)
   const closeAllClosableTabs = useTabStore((s) => s.closeAllClosableTabs)
+  const getCloseImpact = useTabStore((s) => s.getCloseImpact)
   const reopenLastClosed = useTabStore((s) => s.reopenLastClosed)
   const togglePinTab = useTabStore((s) => s.togglePinTab)
-  const [pendingClose, setPendingClose] = useState<PendingCloseAction | null>(null)
+  const [pendingClose, setPendingClose] = useState<PendingCloseRequest | null>(null)
 
   const multiWorkspace = useMemo(() => {
     const slugs = new Set<string>()
@@ -108,23 +115,29 @@ export function WorkbenchTabBar({ reviewsHref }: WorkbenchTabBarProps) {
 
   if (!pageTabsEnabled || tabs.length === 0) return null
 
-  const executeCloseAction = (action: PendingCloseAction) => {
+  const executeCloseAction = (action: WorkbenchTabCloseAction, dirtyIds: readonly string[]) => {
+    if (dirtyIds.length > 0) {
+      discardEntries(dirtyIds)
+    }
     let fallbackPath: string | null = null
-    if (action.kind === 'single') fallbackPath = closeTab(action.targetId)
-    else if (action.kind === 'left') fallbackPath = closeLeftTabs(action.targetId)
-    else if (action.kind === 'right') fallbackPath = closeRightTabs(action.targetId)
-    else if (action.kind === 'others') fallbackPath = closeOtherTabs(action.targetId)
-    else if (action.kind === 'all') fallbackPath = closeAllClosableTabs()
+    if (action.type === 'close') fallbackPath = closeTab(action.id)
+    else if (action.type === 'closeLeft') fallbackPath = closeLeftTabs(action.id)
+    else if (action.type === 'closeRight') fallbackPath = closeRightTabs(action.id)
+    else if (action.type === 'closeOthers') fallbackPath = closeOtherTabs(action.id)
+    else if (action.type === 'closeAll') fallbackPath = closeAllClosableTabs()
     if (fallbackPath) {
       navigate(fallbackPath)
     }
   }
 
-  const requestClose = (action: PendingCloseAction) => {
-    if (action.dirtyCount > 0) {
-      setPendingClose(action)
+  const requestClose = (action: WorkbenchTabCloseAction) => {
+    const impact = getCloseImpact(action)
+    if (impact.closedTabs.length === 0) return
+    const dirtyIds = impact.closedDirtyTabs.map((tab) => tab.id)
+    if (dirtyIds.length > 0) {
+      setPendingClose({ action, dirtyIds })
     } else {
-      executeCloseAction(action)
+      executeCloseAction(action, [])
     }
   }
 
@@ -133,40 +146,6 @@ export function WorkbenchTabBar({ reviewsHref }: WorkbenchTabBarProps) {
     if (!tab) return
     focusTab(tab.id)
     navigate(tab.path)
-  }
-
-  const handleClose = (id: string) => {
-    const tab = tabs.find((item) => item.id === id)
-    if (!tab || tab.pinned) return
-    requestClose({ kind: 'single', targetId: id, dirtyCount: tab.dirty ? 1 : 0 })
-  }
-
-  const handleCloseLeft = (id: string) => {
-    const idx = tabs.findIndex((item) => item.id === id)
-    if (idx <= 0) return
-    const dirtyCount = tabs.slice(0, idx).filter((item) => !item.pinned && item.dirty).length
-    requestClose({ kind: 'left', targetId: id, dirtyCount })
-  }
-
-  const handleCloseRight = (id: string) => {
-    const idx = tabs.findIndex((item) => item.id === id)
-    if (idx < 0 || idx >= tabs.length - 1) return
-    const dirtyCount = tabs.slice(idx + 1).filter((item) => !item.pinned && item.dirty).length
-    requestClose({ kind: 'right', targetId: id, dirtyCount })
-  }
-
-  const handleCloseOthers = (id: string) => {
-    const dirtyCount = tabs.filter((item) => item.id !== id && !item.pinned && item.dirty).length
-    requestClose({ kind: 'others', targetId: id, dirtyCount })
-  }
-
-  const handleCloseAll = () => {
-    const hasPinned = tabs.some((item) => item.pinned)
-    const keptUnpinnedId = !hasPinned ? (activeTabId ?? tabs[0]?.id) : null
-    const dirtyCount = tabs.filter(
-      (item) => !item.pinned && item.id !== keptUnpinnedId && item.dirty,
-    ).length
-    requestClose({ kind: 'all', dirtyCount })
   }
 
   const handleReopenClosed = () => {
@@ -184,12 +163,12 @@ export function WorkbenchTabBar({ reviewsHref }: WorkbenchTabBarProps) {
         tabs={tabItems}
         activeId={activeTabId}
         onSelect={handleSelect}
-        onClose={handleClose}
+        onClose={(id) => requestClose({ type: 'close', id })}
         onTogglePin={togglePinTab}
-        onCloseLeft={handleCloseLeft}
-        onCloseRight={handleCloseRight}
-        onCloseOthers={handleCloseOthers}
-        onCloseAll={handleCloseAll}
+        onCloseLeft={(id) => requestClose({ type: 'closeLeft', id })}
+        onCloseRight={(id) => requestClose({ type: 'closeRight', id })}
+        onCloseOthers={(id) => requestClose({ type: 'closeOthers', id })}
+        onCloseAll={() => requestClose({ type: 'closeAll' })}
         onReopenClosed={handleReopenClosed}
         canReopenClosed={closedHistory.length > 0}
         trailing={
@@ -213,7 +192,7 @@ export function WorkbenchTabBar({ reviewsHref }: WorkbenchTabBarProps) {
         }}
         title={t.tabs.dirtyCloseTitle}
         description={
-          pendingClose && pendingClose.dirtyCount > 1
+          pendingClose && pendingClose.dirtyIds.length > 1
             ? t.tabs.dirtyCloseManyDescription
             : t.tabs.dirtyCloseDescription
         }
@@ -222,7 +201,7 @@ export function WorkbenchTabBar({ reviewsHref }: WorkbenchTabBarProps) {
         danger
         onConfirm={() => {
           if (pendingClose) {
-            executeCloseAction(pendingClose)
+            executeCloseAction(pendingClose.action, pendingClose.dirtyIds)
             setPendingClose(null)
           }
         }}

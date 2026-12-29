@@ -24,8 +24,10 @@ import {
   type VfxAuditReport,
   type WorkspaceContextResponse,
 } from '@/api/client'
+import { nextSequentialId } from '@/app/slugHelper'
 import { useAppStore } from '@/app/store'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
+import { StagedUploadTrigger } from '@/components/StagedUploadDialog'
 import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { StudioLabHeader, type StudioLabHeaderAction } from '@/components/layout/StudioLabHeader'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
@@ -161,7 +163,10 @@ export function MediaQaPage() {
   const sampleVfxMutation = useMutation({
     mutationFn: () =>
       createSampleVfx(slug, {
-        id: `vfx-${Date.now().toString(36).slice(-4)}`,
+        id: nextSequentialId(
+          'vfx',
+          vfxList.map((m) => m.id),
+        ),
         name: 'Starter VFX Craft Specimens',
       }),
     onSuccess: (created) => {
@@ -293,6 +298,11 @@ export function MediaQaPage() {
         }
         inlineControls={
           <div className="flex items-center gap-1.5">
+            <StagedUploadTrigger
+              workspaceSlug={slug}
+              domain="mediaqa"
+              accept="image/png,image/webp,video/mp4,video/webm,.png,.webp,.mp4,.webm"
+            />
             {mode === 'vfx' && vfxList.length > 0 ? (
               <AppSelect
                 layout="compact"

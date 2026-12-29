@@ -24,6 +24,7 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
+import { StagedUploadTrigger } from '@/components/StagedUploadDialog'
 import { RawJsonSpecModal } from '@/components/RawJsonSpecModal'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
@@ -325,6 +326,11 @@ export function TilesetLabPage() {
         }
         headerActions={
           <div className="flex items-center gap-1.5">
+            <StagedUploadTrigger
+              workspaceSlug={slug}
+              domain="tileset"
+              accept="image/png,image/webp,.png,.webp,.tmx,.tsx,.json"
+            />
             {draft ? (
               <Button size="sm" variant="secondary" onClick={() => setRawJsonOpen(true)}>
                 <Code2 className="h-3.5 w-3.5" />

@@ -92,6 +92,27 @@ var defaultToolSpecs = []toolSpec{
 		notes:       "Optional multi-channel signed distance field font atlas generator for typography exports.",
 	},
 	{
+		name:        "cwebp",
+		candidates:  []string{"cwebp"},
+		versionArgs: []string{"-version"},
+		license:     "BSD-3-Clause",
+		notes:       "Optional libwebp encoder for lossy/lossless WebP sprite and atlas exports (pure-Go VP8L fallback built in).",
+	},
+	{
+		name:        "toktx",
+		candidates:  []string{"toktx"},
+		versionArgs: []string{"--version"},
+		license:     "Apache-2.0",
+		notes:       "Optional KTX-Software encoder for Basis Universal ETC1S/UASTC KTX2 GPU textures with mipmaps.",
+	},
+	{
+		name:        "basisu",
+		candidates:  []string{"basisu"},
+		versionArgs: []string{"-version"},
+		license:     "Apache-2.0",
+		notes:       "Optional Basis Universal CLI encoder for KTX2 GPU textures.",
+	},
+	{
 		name:        "python3",
 		candidates:  []string{"python3"},
 		versionArgs: []string{"--version"},

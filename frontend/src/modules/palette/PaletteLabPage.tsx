@@ -20,6 +20,7 @@ import {
   type ExtractPaletteResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { nextSequentialId } from '@/app/slugHelper'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { ReviewVerdictBar } from '@/components/ReviewVerdictBar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
@@ -95,7 +96,10 @@ export function PaletteLabPage() {
 
   const createSampleMutation = useMutation({
     mutationFn: () => {
-      const id = `sample-theme-${Date.now().toString(36).slice(-4)}`
+      const id = nextSequentialId(
+        'sample-theme',
+        palettes.map((p) => p.id),
+      )
       const spec = buildDefaultSamplePalette(id, 'Sample Stylized Biomes')
       return savePalette(slug, id, spec)
     },

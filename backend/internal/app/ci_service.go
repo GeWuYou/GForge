@@ -25,10 +25,15 @@ import (
 
 // CIOptions configures a unified workspace asset CI validation run.
 type CIOptions struct {
-	Domains          []string
-	FailOnWarnings   bool
-	CheckProvenance  *bool
-	CheckCrossDomain *bool
+	Domains            []string
+	FailOnWarnings     bool
+	CheckProvenance    *bool
+	CheckCrossDomain   *bool
+	BaselinePath       string
+	WriteBaselinePath  string
+	IncludePRComment   bool
+	VramRegressionPct  float64
+	AudioRegressionPct float64
 }
 
 // CIFinding represents one machine-readable validation failure or warning.
@@ -43,14 +48,17 @@ type CIFinding struct {
 
 // CIReport aggregates all managed, observed, cross-domain, and provenance checks for a workspace.
 type CIReport struct {
-	WorkspaceSlug string      `json:"workspaceSlug"`
-	Passed        bool        `json:"passed"`
-	ErrorCount    int         `json:"errorCount"`
-	WarningCount  int         `json:"warningCount"`
-	AssetsChecked int         `json:"assetsChecked"`
-	Findings      []CIFinding `json:"findings"`
-	DurationMs    int64       `json:"durationMs"`
-	CheckedAt     time.Time   `json:"checkedAt"`
+	WorkspaceSlug       string          `json:"workspaceSlug"`
+	Passed              bool            `json:"passed"`
+	ErrorCount          int             `json:"errorCount"`
+	WarningCount        int             `json:"warningCount"`
+	AssetsChecked       int             `json:"assetsChecked"`
+	Findings            []CIFinding     `json:"findings"`
+	DurationMs          int64           `json:"durationMs"`
+	CheckedAt           time.Time       `json:"checkedAt"`
+	BaselineDiff        *CIBaselineDiff `json:"baselineDiff,omitempty"`
+	PRCommentMarkdown   string          `json:"prCommentMarkdown,omitempty"`
+	BaselineWrittenPath string          `json:"baselineWrittenPath,omitempty"`
 }
 
 // RunWorkspaceCI validates all managed assets, observed assets, cross-domain references,
@@ -110,7 +118,7 @@ func (a *App) RunWorkspaceCI(ctx context.Context, slugOrPath string, opts CIOpti
 	}
 	passed := errCount == 0 && (!opts.FailOnWarnings || warnCount == 0)
 
-	return CIReport{
+	report := CIReport{
 		WorkspaceSlug: ws.Slug,
 		Passed:        passed,
 		ErrorCount:    errCount,
@@ -119,7 +127,12 @@ func (a *App) RunWorkspaceCI(ctx context.Context, slugOrPath string, opts CIOpti
 		Findings:      findings,
 		DurationMs:    time.Since(start).Milliseconds(),
 		CheckedAt:     time.Now().UTC(),
-	}, nil
+	}
+	if err := a.applyCIBaselineAndComment(ctx, ws.Slug, ws.Path, opts, &report); err != nil {
+		return CIReport{}, err
+	}
+	report.DurationMs = time.Since(start).Milliseconds()
+	return report, nil
 }
 
 func parseCIDomainFilter(domains []string) (map[string]bool, error) {

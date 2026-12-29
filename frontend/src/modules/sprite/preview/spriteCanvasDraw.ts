@@ -1,5 +1,13 @@
 import type { SpriteBoxRegion, SpriteDetailResponse, SpriteSheetMeta } from '@/api/client'
 import type { MediaBackdropId } from '@gewuyou/gkit-ui/media'
+import {
+  computeSpriteFrameLayout,
+  getHandlePositions,
+  makeBoxKey,
+  type BoxKind,
+  type SpriteCanvasTool,
+  type SpriteMetaDraft,
+} from './spriteBoxGeometry'
 
 export type SpriteBackdropId = MediaBackdropId
 export type SpriteSandboxMode = 'inspect' | 'scroll' | 'wasd_side' | 'wasd_top'
@@ -32,27 +40,38 @@ const BOX_KIND_STYLES: Record<
   },
 }
 
+export interface KeyedBoxRegion {
+  key: string
+  box: SpriteBoxRegion
+}
+
 /**
  * Collects hitboxes, hurtboxes, and colliders matching the active `row:col` frame
  * (plus frame-agnostic regions whose `frame` is omitted or empty).
  */
 export function collectFrameBoxRegions(
-  meta: SpriteSheetMeta,
+  meta: Pick<SpriteSheetMeta, 'hitboxes' | 'hurtboxes' | 'colliders'>,
   activeRow: number,
   activeCol: number,
 ): SpriteBoxRegion[] {
+  return collectKeyedFrameBoxRegions(meta, activeRow, activeCol).map((entry) => entry.box)
+}
+
+export function collectKeyedFrameBoxRegions(
+  meta: Pick<SpriteSheetMeta, 'hitboxes' | 'hurtboxes' | 'colliders'>,
+  activeRow: number,
+  activeCol: number,
+): KeyedBoxRegion[] {
   const frameKey = `${activeRow}:${activeCol}`
-  const merged: SpriteBoxRegion[] = []
-  const appendList = (
-    list: readonly SpriteBoxRegion[] | undefined,
-    fallbackKind: SpriteBoxRegion['kind'],
-  ) => {
+  const merged: KeyedBoxRegion[] = []
+  const appendList = (list: readonly SpriteBoxRegion[] | undefined, fallbackKind: BoxKind) => {
     if (!list) return
-    for (const region of list) {
+    list.forEach((region, index) => {
       const targetFrame = region.frame?.trim() ?? ''
-      if (targetFrame !== '' && targetFrame !== frameKey) continue
-      merged.push({ ...region, kind: region.kind || fallbackKind })
-    }
+      if (targetFrame !== '' && targetFrame !== frameKey) return
+      const kind = (region.kind || fallbackKind) as BoxKind
+      merged.push({ key: makeBoxKey(kind, index), box: { ...region, kind } })
+    })
   }
   appendList(meta.colliders, 'collider')
   appendList(meta.hurtboxes, 'hurtbox')
@@ -62,6 +81,7 @@ export function collectFrameBoxRegions(
 
 export interface SpriteRenderState {
   detail: SpriteDetailResponse
+  metaDraft?: SpriteMetaDraft
   img: HTMLImageElement | null
   activeRow: number
   activeFrame: number
@@ -77,6 +97,9 @@ export interface SpriteRenderState {
   playerX: number
   playerY: number
   facing: number
+  selectedBoxKey?: string | null
+  draftRect?: { kind: BoxKind; x: number; y: number; w: number; h: number } | null
+  canvasTool?: SpriteCanvasTool
 }
 
 let cachedTintCanvas: HTMLCanvasElement | null = null
@@ -136,7 +159,17 @@ export function renderSpriteCanvasFrame(
   height: number,
   state: SpriteRenderState,
 ): void {
-  const { detail, img, activeRow, activeFrame, rowFrameCount, zoom, backdrop, sandboxMode } = state
+  const {
+    detail,
+    metaDraft,
+    img,
+    activeRow,
+    activeFrame,
+    rowFrameCount,
+    zoom,
+    backdrop,
+    sandboxMode,
+  } = state
   ctx.imageSmoothingEnabled = false
 
   if (backdrop === 'checker') {
@@ -154,10 +187,8 @@ export function renderSpriteCanvasFrame(
 
   const cw = detail.meta.cellWidth
   const ch = detail.meta.cellHeight
-  const drawW = Math.round(cw * zoom)
-  const drawH = Math.round(ch * zoom)
-  const anchorXRatio = detail.meta.anchorXRatio ?? 0.5
-  const bottomPadRatio = detail.meta.bottomPadRatio ?? 0.08
+  const anchorXRatio = metaDraft?.anchorXRatio ?? detail.meta.anchorXRatio ?? 0.5
+  const bottomPadRatio = metaDraft?.bottomPadRatio ?? detail.meta.bottomPadRatio ?? 0.08
   const standingRatio = detail.meta.standingHeightRatio ?? 0.72
   const groundY = Math.round(height * 0.78)
 
@@ -195,17 +226,23 @@ export function renderSpriteCanvasFrame(
     }
   }
 
-  const baseX = Math.round(
-    width / 2 -
-      drawW * anchorXRatio +
-      (sandboxMode === 'wasd_side' || sandboxMode === 'wasd_top' ? state.playerX : 0),
-  )
-  const baseY = Math.round(
-    (sandboxMode === 'inspect' ? (height - drawH) / 2 : groundY - drawH * (1 - bottomPadRatio)) +
-      (sandboxMode === 'wasd_top' ? state.playerY : 0),
-  )
-
+  const [activeDx, activeDy] = state.offsets[`${activeRow}:${activeFrame}`] ?? [0, 0]
   const flip = sandboxMode === 'wasd_side' && state.facing < 0
+  const layout = computeSpriteFrameLayout({
+    width,
+    height,
+    cw,
+    ch,
+    zoom,
+    anchorXRatio,
+    bottomPadRatio,
+    sandboxMode,
+    offsetX: flip ? -activeDx : activeDx,
+    offsetY: activeDy,
+    playerX: state.playerX,
+    playerY: state.playerY,
+  })
+  const { drawW, drawH, baseX, baseY, anchorX: ax, anchorY: ay } = layout
 
   const drawCell = (col: number, alpha: number, tint?: string) => {
     if (!img) return
@@ -243,7 +280,6 @@ export function renderSpriteCanvasFrame(
     ctx.restore()
   }
 
-  // Red/Blue Onion-Skin: red = previous frame, blue = next frame
   if (state.onionSkin && rowFrameCount > 1) {
     const prevCol = (activeFrame - 1 + rowFrameCount) % rowFrameCount
     const nextCol = (activeFrame + 1) % rowFrameCount
@@ -254,13 +290,12 @@ export function renderSpriteCanvasFrame(
   }
   drawCell(activeFrame, 1)
 
-  const ax = Math.round(baseX + drawW * anchorXRatio)
-  const ay = Math.round(baseY + drawH * (1 - bottomPadRatio))
-
-  // Pivot, Hitbox / Hurtbox / Collider Overlay
   if (state.showHitbox) {
-    const [activeDx, activeDy] = state.offsets[`${activeRow}:${activeFrame}`] ?? [0, 0]
-    const frameRegions = collectFrameBoxRegions(detail.meta, activeRow, activeFrame)
+    const frameRegions = collectKeyedFrameBoxRegions(
+      metaDraft ?? detail.meta,
+      activeRow,
+      activeFrame,
+    )
 
     ctx.save()
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)'
@@ -270,19 +305,18 @@ export function renderSpriteCanvasFrame(
     ctx.setLineDash([])
 
     if (frameRegions.length > 0) {
-      const originX = baseX + (flip ? -activeDx : activeDx) * zoom
-      const originY = baseY + activeDy * zoom
       ctx.font = '10px monospace'
-      for (const box of frameRegions) {
+      for (const { key, box } of frameRegions) {
         const style = BOX_KIND_STYLES[box.kind] ?? BOX_KIND_STYLES.hitbox
         const localX = flip ? cw - (box.x + box.w) : box.x
-        const rx = Math.round(originX + localX * zoom)
-        const ry = Math.round(originY + box.y * zoom)
+        const rx = Math.round(layout.originX + localX * zoom)
+        const ry = Math.round(layout.originY + box.y * zoom)
         const rw = Math.max(1, Math.round(box.w * zoom))
         const rh = Math.max(1, Math.round(box.h * zoom))
+        const isSelected = key === state.selectedBoxKey
         ctx.fillStyle = style.fill
-        ctx.strokeStyle = style.stroke
-        ctx.lineWidth = 1.5
+        ctx.strokeStyle = isSelected ? '#ffffff' : style.stroke
+        ctx.lineWidth = isSelected ? 2 : 1.5
         ctx.fillRect(rx, ry, rw, rh)
         ctx.strokeRect(rx + 0.5, ry + 0.5, rw, rh)
         if (zoom >= 2 && box.name) {
@@ -291,6 +325,16 @@ export function renderSpriteCanvasFrame(
           ctx.fillRect(rx, Math.max(0, ry - 13), textW, 13)
           ctx.fillStyle = '#ffffff'
           ctx.fillText(box.name, rx + 3, Math.max(10, ry - 3))
+        }
+        if (isSelected && !flip) {
+          const handles = getHandlePositions(box, layout.originX, layout.originY, zoom)
+          ctx.fillStyle = '#ffffff'
+          ctx.strokeStyle = style.stroke
+          ctx.lineWidth = 1.5
+          for (const pos of Object.values(handles)) {
+            ctx.fillRect(Math.round(pos.x - 3), Math.round(pos.y - 3), 6, 6)
+            ctx.strokeRect(Math.round(pos.x - 3) + 0.5, Math.round(pos.y - 3) + 0.5, 6, 6)
+          }
         }
       }
     } else {
@@ -304,10 +348,32 @@ export function renderSpriteCanvasFrame(
       ctx.fillRect(hbX, hbY, hbW, hbH)
       ctx.strokeRect(hbX + 0.5, hbY + 0.5, hbW, hbH)
     }
+
+    if (state.draftRect) {
+      const d = state.draftRect
+      const style = BOX_KIND_STYLES[d.kind] ?? BOX_KIND_STYLES.hitbox
+      ctx.strokeStyle = style.stroke
+      ctx.fillStyle = style.fill
+      ctx.lineWidth = 1.5
+      ctx.setLineDash([4, 2])
+      ctx.fillRect(
+        Math.round(layout.originX + d.x * zoom),
+        Math.round(layout.originY + d.y * zoom),
+        Math.max(1, Math.round(d.w * zoom)),
+        Math.max(1, Math.round(d.h * zoom)),
+      )
+      ctx.strokeRect(
+        Math.round(layout.originX + d.x * zoom) + 0.5,
+        Math.round(layout.originY + d.y * zoom) + 0.5,
+        Math.max(1, Math.round(d.w * zoom)),
+        Math.max(1, Math.round(d.h * zoom)),
+      )
+      ctx.setLineDash([])
+    }
     ctx.restore()
   }
 
-  if (state.showCrosshair) {
+  if (state.showCrosshair || state.canvasTool === 'pivot') {
     ctx.strokeStyle = '#38bdf8'
     ctx.lineWidth = 1
     ctx.setLineDash([4, 3])
@@ -320,5 +386,12 @@ export function renderSpriteCanvasFrame(
     ctx.setLineDash([])
     ctx.fillStyle = '#f59e0b'
     ctx.fillRect(ax - 3, ay - 3, 6, 6)
+    if (state.canvasTool === 'pivot') {
+      ctx.strokeStyle = '#f59e0b'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(ax, ay, 8, 0, Math.PI * 2)
+      ctx.stroke()
+    }
   }
 }

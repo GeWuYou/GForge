@@ -123,3 +123,20 @@ func WriteAudioEngineExports(root, outDir, packID string, artifacts []audio.Engi
 	}
 	return writeGenericExports(root, outDir, filepath.Join("audio", packID), "audio-engine-exports", "Audio", packID, items)
 }
+
+// TextureExportArtifact describes one compiled GPU texture file (PNG, WebP, or KTX2).
+type TextureExportArtifact struct {
+	Target  string
+	RelPath string
+	Data    []byte
+	SHA256  string
+}
+
+// WriteTextureExports persists compiled GPU texture artifacts and updates SOURCE.md provenance.
+func WriteTextureExports(root, outDir, assetID string, artifacts []TextureExportArtifact) ([]WrittenArtifact, string, error) {
+	items := make([]genericExportItem, 0, len(artifacts))
+	for _, a := range artifacts {
+		items = append(items, genericExportItem{Target: a.Target, Scope: assetID, RelPath: a.RelPath, Data: a.Data, SHA256: a.SHA256})
+	}
+	return writeGenericExports(root, outDir, "textures", "texture-exports", "Texture", assetID, items)
+}
