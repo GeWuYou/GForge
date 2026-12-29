@@ -30,14 +30,25 @@ func TestWave2P0SecurityAndIntegrityRegressions(t *testing.T) {
 
 	// 1. P0 #4: Registration symlink escape with non-existent leaf directory must be rejected.
 	allowedParent := t.TempDir()
-	symlinkToEtc := filepath.Join(allowedParent, "link-etc")
-	if err := os.Symlink("/etc", symlinkToEtc); err == nil {
+	outsideTarget := t.TempDir()
+	symlinkOutside := filepath.Join(allowedParent, "link-outside")
+	if err := os.Symlink(outsideTarget, symlinkOutside); err == nil {
 		t.Setenv("GFORGE_ALLOWED_WORKSPACE_ROOTS", allowedParent)
 		if _, err := application.RegisterWorkspace(ctx, RegisterWorkspaceInput{
-			Path:          filepath.Join(symlinkToEtc, "new-nested-dir"),
+			Path:          filepath.Join(symlinkOutside, "new-nested-dir"),
 			InitIfMissing: true,
 		}); !errors.Is(err, domain.ErrPathEscape) {
-			t.Fatalf("expected symlinked non-existent leaf under /etc to be rejected with ErrPathEscape, got %v", err)
+			t.Fatalf("expected symlinked non-existent leaf outside allowed root to be rejected with ErrPathEscape, got %v", err)
+		}
+		// Also reject dangling symlinks pointing outside the allowed root.
+		danglingOutside := filepath.Join(allowedParent, "link-dangling")
+		if dErr := os.Symlink(filepath.Join(outsideTarget, "missing-dir"), danglingOutside); dErr == nil {
+			if _, err := application.RegisterWorkspace(ctx, RegisterWorkspaceInput{
+				Path:          filepath.Join(danglingOutside, "leaf"),
+				InitIfMissing: true,
+			}); !errors.Is(err, domain.ErrPathEscape) {
+				t.Fatalf("expected dangling symlink outside allowed root to be rejected with ErrPathEscape, got %v", err)
+			}
 		}
 		t.Setenv("GFORGE_ALLOWED_WORKSPACE_ROOTS", "")
 	}

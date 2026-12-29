@@ -363,6 +363,13 @@ func defaultLockStateDir() string {
 }
 
 func resolveExistingPath(target string) (string, error) {
+	return resolveExistingPathDepth(target, 0)
+}
+
+func resolveExistingPathDepth(target string, depth int) (string, error) {
+	if depth > 16 {
+		return "", domain.PathEscapeError("too many symlink hops: " + target)
+	}
 	cleaned := filepath.Clean(target)
 	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil {
 		return resolved, nil
@@ -373,6 +380,21 @@ func resolveExistingPath(target string) (string, error) {
 	var tail []string
 	cur := cleaned
 	for {
+		if info, lErr := os.Lstat(cur); lErr == nil && info.Mode()&os.ModeSymlink != 0 {
+			linkTarget, rErr := os.Readlink(cur)
+			if rErr != nil {
+				return "", rErr
+			}
+			if !filepath.IsAbs(linkTarget) {
+				linkTarget = filepath.Join(filepath.Dir(cur), linkTarget)
+			}
+			parts := make([]string, 0, len(tail)+1)
+			parts = append(parts, linkTarget)
+			for i := len(tail) - 1; i >= 0; i-- {
+				parts = append(parts, tail[i])
+			}
+			return resolveExistingPathDepth(filepath.Join(parts...), depth+1)
+		}
 		parent := filepath.Dir(cur)
 		if parent == cur {
 			return cleaned, nil
