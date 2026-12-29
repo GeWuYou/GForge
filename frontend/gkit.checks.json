@@ -1,0 +1,51 @@
+{
+  "allowInputTypes": ["file", "color"],
+  "includeGKitBaseTokens": true,
+  "requireLocalSkeletonFile": false,
+  "exemptColorDirs": [
+    "src/modules/palette/preview/",
+    "src/modules/uichrome/preview/",
+    "src/modules/sprite/preview/",
+    "src/modules/audio/preview/",
+    "src/modules/portrait/preview/",
+    "src/modules/mediaqa/preview/"
+  ],
+  "ui": {
+    "uiStorePath": "src/locales/index.ts",
+    "checkDocumentLangSync": true,
+    "checkI18n": true
+  },
+  "a11y": {
+    "forbidNativeTitle": true,
+    "forbidNestedTooltipProvider": true,
+    "tooltipProviderRootFiles": ["src/app/AppShell.tsx"]
+  },
+  "designTokens": {
+    "exemptPatterns": [
+      "src/modules/palette/preview/",
+      "src/modules/uichrome/preview/",
+      "src/modules/sprite/preview/",
+      "src/modules/audio/preview/",
+      "src/modules/portrait/preview/",
+      "src/modules/mediaqa/preview/"
+    ]
+  },
+  "boundaries": {
+    "rules": [
+      {
+        "name": "components-no-modules",
+        "from": "src/components/",
+        "forbidImportsFrom": ["src/modules/", "@/modules/"],
+        "message": "src/components/ must not import from src/modules/"
+      }
+    ],
+    "detectCycles": true,
+    "generatedDirs": ["src/api/generated"],
+    "allowedGeneratedImporters": ["src/api/"]
+  },
+  "fileSize": {
+    "defaultMaxLines": 500,
+    "includeTests": false,
+    "exemptPrefixes": ["src/api/generated/"]
+  }
+}

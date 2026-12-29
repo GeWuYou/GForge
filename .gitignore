@@ -16,3 +16,6 @@ __pycache__/
 # Keep embedded SPA placeholder tracked cleanly; ignore Vite hashed assets
 backend/internal/webui/dist/*
 !backend/internal/webui/dist/index.html
+
+frontend/test-results/
+frontend/playwright-report/

@@ -1,32 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  MessageSquare,
-  RefreshCw,
-  ShieldCheck,
-  XCircle,
-} from 'lucide-react'
+import { AppCheckbox } from '@gewuyou/gkit-ui'
+import { CheckCircle2, Download, ExternalLink, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import {
   auditAudioPack,
   exportAudioPack,
-  saveAssetFeedback,
   type AssetFeedback,
   type AudioPackAuditReport,
   type ExportAudioPackResponse,
-  type FeedbackStatus,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSelect } from '@/components/AppSelect'
+import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
-
-const FEEDBACK_STATUSES: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
 
 export interface AudioAuditExportPanelProps {
   workspaceSlug: string
@@ -48,18 +36,10 @@ export function AudioAuditExportPanel({
   const [liveAudit, setLiveAudit] = useState<AudioPackAuditReport>(audit)
   const [createDelivery, setCreateDelivery] = useState(true)
   const [exportResult, setExportResult] = useState<ExportAudioPackResponse | null>(null)
-  const [fbStatus, setFbStatus] = useState<FeedbackStatus>(feedback.status)
-  const [fbNotes, setFbNotes] = useState(feedback.notes ?? '')
-  const [fbSavedTick, setFbSavedTick] = useState(false)
 
   useEffect(() => {
     setLiveAudit(audit)
   }, [audit])
-
-  useEffect(() => {
-    setFbStatus(feedback.status)
-    setFbNotes(feedback.notes ?? '')
-  }, [feedback.targetId, feedback.status, feedback.notes])
 
   const reAuditMutation = useMutation({
     mutationFn: () => auditAudioPack(workspaceSlug, packId),
@@ -71,31 +51,11 @@ export function AudioAuditExportPanel({
   })
 
   const exportMutation = useMutation({
-    mutationFn: () =>
-      exportAudioPack(workspaceSlug, packId, {
-        createDelivery,
-      }),
+    mutationFn: () => exportAudioPack(workspaceSlug, packId, { createDelivery }),
     onSuccess: (res) => {
       setExportResult(res)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
       showToast('success', `${t.audio.exportArtifactsTitle}: ${res.artifacts.length}`)
-    },
-    onError: (err: Error) => showToast('error', err.message),
-  })
-
-  const feedbackMutation = useMutation({
-    mutationFn: () =>
-      saveAssetFeedback(workspaceSlug, 'audio', packId, {
-        status: fbStatus,
-        notes: fbNotes.trim() || undefined,
-      }),
-    onSuccess: () => {
-      setFbSavedTick(true)
-      setTimeout(() => setFbSavedTick(false), 2000)
-      showToast('success', t.palette.feedbackSaved)
-      void queryClient.invalidateQueries({ queryKey: ['audio-pack', workspaceSlug, packId] })
-      void queryClient.invalidateQueries({ queryKey: ['audio-packs', workspaceSlug] })
-      void queryClient.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
     },
     onError: (err: Error) => showToast('error', err.message),
   })
@@ -180,6 +140,7 @@ export function AudioAuditExportPanel({
 
           <AppButton
             variant="primary"
+            data-action-layout="block"
             className="w-full"
             disabled={exportMutation.isPending}
             onClick={() => exportMutation.mutate()}
@@ -230,48 +191,18 @@ export function AudioAuditExportPanel({
         </AppCardContent>
       </AppCard>
 
-      <AppCard>
-        <AppCardHeader>
-          <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.audio.feedbackTitle}</AppCardTitle>
-          </div>
-          {fbSavedTick ? (
-            <AppBadge tone="success">
-              <CheckCircle2 className="h-3 w-3" />
-              {t.palette.feedbackSaved}
-            </AppBadge>
-          ) : null}
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
-          <AppSelect
-            layout="field"
-            value={fbStatus}
-            onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
-            ariaLabel={t.palette.feedbackStatus}
-            options={FEEDBACK_STATUSES.map((status) => ({
-              value: status,
-              label: t.palette.feedbackStatuses[status],
-            }))}
-          />
-          <textarea
-            rows={3}
-            aria-label={t.palette.feedbackNotes}
-            value={fbNotes}
-            onChange={(e) => setFbNotes(e.target.value)}
-            placeholder={t.audio.feedbackNotesPlaceholder}
-            className="w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] p-2.5 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
-          />
-          <AppButton
-            variant="soft"
-            className="w-full"
-            disabled={feedbackMutation.isPending}
-            onClick={() => feedbackMutation.mutate()}
-          >
-            {feedbackMutation.isPending ? t.palette.feedbackSaving : t.palette.feedbackSave}
-          </AppButton>
-        </AppCardContent>
-      </AppCard>
+      <AssetReviewPanel
+        workspaceSlug={workspaceSlug}
+        domain="audio"
+        targetId={packId}
+        title={t.audio.feedbackTitle}
+        notesPlaceholder={t.audio.feedbackNotesPlaceholder}
+        feedback={feedback}
+        invalidateKeys={[
+          ['audio-pack', workspaceSlug, packId],
+          ['audio-packs', workspaceSlug],
+        ]}
+      />
     </div>
   )
 }

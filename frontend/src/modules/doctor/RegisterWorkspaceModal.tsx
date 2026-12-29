@@ -1,6 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AppFormValidationFeedback, Input } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  AppFormValidationFeedback,
+  AppSelect,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from '@gewuyou/gkit-ui'
 import {
   registerWorkspace,
   type RegisterWorkspaceRequest,
@@ -9,16 +20,6 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AppButton } from '@/components/AppButton'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import {
-  AppDialog,
-  AppDialogContent,
-  AppDialogDescription,
-  AppDialogFooter,
-  AppDialogHeader,
-  AppDialogTitle,
-} from '@/components/AppDialog'
-import { AppSelect } from '@/components/AppSelect'
 import { useI18n } from '@/locales'
 
 export interface RegisterWorkspaceModalProps {
@@ -71,12 +72,12 @@ export function RegisterWorkspaceModal({
   }
 
   return (
-    <AppDialog open={open} onOpenChange={onOpenChange}>
-      <AppDialogContent closeLabel={t.app.close}>
-        <AppDialogHeader>
-          <AppDialogTitle>{t.doctor.registerModalTitle}</AppDialogTitle>
-          <AppDialogDescription>{t.doctor.registerModalDesc}</AppDialogDescription>
-        </AppDialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent closeLabel={t.app.close}>
+        <DialogHeader>
+          <DialogTitle>{t.doctor.registerModalTitle}</DialogTitle>
+          <DialogDescription>{t.doctor.registerModalDesc}</DialogDescription>
+        </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-3">
           <div className="space-y-4">
@@ -150,7 +151,7 @@ export function RegisterWorkspaceModal({
             />
           </div>
 
-          <AppDialogFooter>
+          <DialogFooter>
             <AppButton variant="secondary" onClick={() => onOpenChange(false)}>
               {t.app.cancel}
             </AppButton>
@@ -161,9 +162,9 @@ export function RegisterWorkspaceModal({
             >
               {t.doctor.registerWorkspace}
             </AppButton>
-          </AppDialogFooter>
+          </DialogFooter>
         </form>
-      </AppDialogContent>
-    </AppDialog>
+      </DialogContent>
+    </Dialog>
   )
 }

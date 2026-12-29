@@ -3,7 +3,7 @@ import type { SpriteSheetMeta } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppHorizontalScroll } from '@/components/AppScrollArea'
+import { AppHorizontalScroll } from '@gewuyou/gkit-ui'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 

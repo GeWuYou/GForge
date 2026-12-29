@@ -1,3 +1,4 @@
+import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -64,13 +65,15 @@ function renderPortraitLab(width = 1600) {
   mockViewport(width)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/w/demo-game/portraits/commander-bust']}>
-        <Routes>
-          <Route path="/w/:slug/portraits/:portraitId" element={<PortraitLabPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <WorkbenchUiProvider locale="en">
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/w/demo-game/portraits/commander-bust']}>
+          <Routes>
+            <Route path="/w/:slug/portraits/:portraitId" element={<PortraitLabPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </WorkbenchUiProvider>,
   )
 }
 
@@ -145,6 +148,7 @@ describe('PortraitLabPage', () => {
     expect(await screen.findByLabelText(/Portrait rig canvas commander-bust/i)).toBeInTheDocument()
     const underlapInput = screen.getByLabelText('Painted Underlap (px)')
     fireEvent.change(underlapInput, { target: { value: '48' } })
+    fireEvent.blur(underlapInput)
     fireEvent.click(screen.getByRole('button', { name: /Save to Disk/i }))
 
     await waitFor(() => {

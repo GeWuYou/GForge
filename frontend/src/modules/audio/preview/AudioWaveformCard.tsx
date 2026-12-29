@@ -1,11 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Play, Repeat, Shuffle, Square, Volume2, XCircle, Zap } from 'lucide-react'
+import { NumberScrubberInput } from '@gewuyou/gkit-ui'
+import {
+  CheckCircle2,
+  Play,
+  Radio,
+  Repeat,
+  Shuffle,
+  Square,
+  Volume2,
+  XCircle,
+  Zap,
+} from 'lucide-react'
 import type { AudioAuditMetrics, AudioCueSpec, RenderedVariantPreview } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
+import {
+  estimateLufsFromRms,
+  playCueWithWebAudio,
+  registerExclusiveAudition,
+  stopExclusiveAudition,
+} from './audioEngine'
 
 export interface AudioWaveformCardProps {
   cue: AudioCueSpec
@@ -13,12 +30,18 @@ export interface AudioWaveformCardProps {
   auditMetrics: readonly AudioAuditMetrics[]
 }
 
-function WaveformCanvas({
+function WaveformSpectrogramCanvas({
   waveform,
+  durationMs,
+  vfxBeatMs,
+  peakTimeMs,
   active,
   passed,
 }: {
   waveform: readonly number[]
+  durationMs: number
+  vfxBeatMs: number
+  peakTimeMs?: number
   active: boolean
   passed: boolean
 }) {
@@ -32,17 +55,20 @@ function WaveformCanvas({
 
     const width = canvas.width
     const height = canvas.height
-    ctx.clearRect(0, 0, width, height)
+    const waveH = Math.round(height * 0.62)
+    const specY = waveH + 2
+    const specH = height - specY
 
-    ctx.fillStyle = '#0f172a'
+    ctx.clearRect(0, 0, width, height)
+    ctx.fillStyle = '#181818'
     ctx.fillRect(0, 0, width, height)
 
-    // Center zero line
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'
+    // Center zero line for waveform
+    ctx.strokeStyle = 'rgba(200, 200, 200, 0.2)'
     ctx.lineWidth = 1
     ctx.beginPath()
-    ctx.moveTo(0, height / 2)
-    ctx.lineTo(width, height / 2)
+    ctx.moveTo(0, waveH / 2)
+    ctx.lineTo(width, waveH / 2)
     ctx.stroke()
 
     const bins = waveform.length > 0 ? waveform : new Array<number>(64).fill(0)
@@ -52,19 +78,59 @@ function WaveformCanvas({
 
     for (let i = 0; i < bins.length; i++) {
       const amp = Math.max(0.03, Math.min(1, Math.abs(bins[i] ?? 0)))
-      const barH = amp * (height - 10)
+      const barH = amp * (waveH - 8)
       const x = i * barSlot + (barSlot - barW) / 2
-      const y = (height - barH) / 2
+      const y = (waveH - barH) / 2
       ctx.fillRect(x, y, barW, barH)
+
+      // Pseudo-spectrogram bands derived from local envelope & transient gradient
+      const prevAmp = Math.abs(bins[Math.max(0, i - 1)] ?? 0)
+      const transient = Math.min(1, Math.abs(amp - prevAmp) * 3.5)
+      for (let band = 0; band < 4; band++) {
+        const energy =
+          band === 0 ? amp * 0.9 : band === 1 ? amp * 0.7 : band === 2 ? transient * 0.8 : transient
+        const lum = Math.round(28 + energy * 190)
+        const r = Math.min(255, Math.round(lum * 1.15))
+        const g = Math.min(255, Math.round(lum * 0.85))
+        const b = Math.min(255, Math.round(45 + lum * 0.5))
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`
+        const bh = specH / 4
+        ctx.fillRect(i * barSlot, specY + (3 - band) * bh, Math.ceil(barSlot), Math.ceil(bh))
+      }
+      ctx.fillStyle = active ? '#38bdf8' : passed ? '#34d399' : '#f87171'
     }
-  }, [waveform, active, passed])
+
+    // Peak transient marker
+    if (typeof peakTimeMs === 'number' && durationMs > 0) {
+      const px = Math.max(1, Math.min(width - 1, (peakTimeMs / durationMs) * width))
+      ctx.strokeStyle = '#38bdf8'
+      ctx.lineWidth = 1.2
+      ctx.setLineDash([2, 2])
+      ctx.beginPath()
+      ctx.moveTo(px, 0)
+      ctx.lineTo(px, height)
+      ctx.stroke()
+      ctx.setLineDash([])
+    }
+
+    // VFX Beat marker line
+    if (vfxBeatMs > 0 && durationMs > 0) {
+      const bx = Math.max(1, Math.min(width - 1, (vfxBeatMs / durationMs) * width))
+      ctx.strokeStyle = '#f59e0b'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(bx, 0)
+      ctx.lineTo(bx, height)
+      ctx.stroke()
+    }
+  }, [waveform, durationMs, vfxBeatMs, peakTimeMs, active, passed])
 
   return (
     <canvas
       ref={canvasRef}
       width={320}
-      height={64}
-      className="h-16 w-full rounded-md border border-[var(--app-border)]"
+      height={96}
+      className="h-24 w-full rounded-md border border-[var(--app-border)]"
     />
   )
 }
@@ -72,15 +138,15 @@ function WaveformCanvas({
 export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveformCardProps) {
   const { t } = useI18n()
   const [playingFilename, setPlayingFilename] = useState<string | null>(null)
+  const [synthPlaying, setSynthPlaying] = useState(false)
   const [loopingSeam, setLoopingSeam] = useState(false)
+  const [vfxBeatMs, setVfxBeatMs] = useState(() => Math.round(cue.durationMs * 0.25))
   const lastShuffleIdxRef = useRef<number>(-1)
   const activeAudiosRef = useRef<Set<HTMLAudioElement>>(new Set())
   const rapidTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
 
-  const stopAll = useCallback(() => {
-    for (const timer of rapidTimersRef.current) {
-      clearTimeout(timer)
-    }
+  const stopLocal = useCallback(() => {
+    for (const timer of rapidTimersRef.current) clearTimeout(timer)
     rapidTimersRef.current = []
     for (const audio of activeAudiosRef.current) {
       audio.pause()
@@ -89,17 +155,24 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
     }
     activeAudiosRef.current.clear()
     setPlayingFilename(null)
+    setSynthPlaying(false)
     setLoopingSeam(false)
   }, [])
 
+  const stopAll = useCallback(() => {
+    stopLocal()
+    stopExclusiveAudition()
+  }, [stopLocal])
+
   useEffect(() => {
-    return () => stopAll()
-  }, [cue.id, stopAll])
+    return () => stopLocal()
+  }, [cue.id, stopLocal])
 
   const playVariant = useCallback(
     (variant: RenderedVariantPreview, opts?: { stopExisting?: boolean; loopSeam?: boolean }) => {
       if (opts?.stopExisting !== false) {
-        stopAll()
+        stopLocal()
+        registerExclusiveAudition(stopLocal)
       }
       const src = variant.previewUrl || variant.dataUrl
       if (typeof Audio === 'undefined' || !src) return
@@ -119,9 +192,8 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
           el.currentTime = Math.max(0, durSec - 1.5)
           void el.play().catch(() => {})
         }
-        if (el.readyState >= 1) {
-          startLoop()
-        } else {
+        if (el.readyState >= 1) startLoop()
+        else {
           el.addEventListener('loadedmetadata', startLoop, { once: true })
           void el.play().catch(() => {})
         }
@@ -130,17 +202,21 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
           'ended',
           () => {
             activeAudiosRef.current.delete(el)
-            if (activeAudiosRef.current.size === 0) {
-              setPlayingFilename(null)
-            }
+            if (activeAudiosRef.current.size === 0) setPlayingFilename(null)
           },
           { once: true },
         )
         void el.play().catch(() => {})
       }
     },
-    [stopAll],
+    [stopLocal],
   )
+
+  const handleSynthPreview = () => {
+    stopLocal()
+    const handle = playCueWithWebAudio(cue, () => setSynthPlaying(false))
+    if (handle) setSynthPlaying(true)
+  }
 
   const handlePlayShuffle = () => {
     if (variants.length === 0) return
@@ -156,7 +232,8 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
 
   const handleRapidFour = () => {
     if (variants.length === 0) return
-    stopAll()
+    stopLocal()
+    registerExclusiveAudition(stopLocal)
     for (let hit = 0; hit < 4; hit++) {
       const timer = setTimeout(() => {
         const picked = variants[hit % variants.length]
@@ -195,6 +272,14 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
           </AppBadge>
           <AppButton
             size="sm"
+            variant={synthPlaying ? 'soft' : 'secondary'}
+            onClick={handleSynthPreview}
+          >
+            <Radio className="h-3.5 w-3.5" />
+            {t.p1.audioWebAudioPreview}
+          </AppButton>
+          <AppButton
+            size="sm"
             variant="primary"
             disabled={variants.length === 0}
             onClick={handlePlayShuffle}
@@ -222,7 +307,7 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
               {t.audio.loopSeam}
             </AppButton>
           ) : null}
-          {playingFilename ? (
+          {playingFilename || synthPlaying ? (
             <AppButton size="sm" variant="ghost" onClick={stopAll}>
               <Square className="h-3 w-3" />
               {t.audio.stopPlayback}
@@ -232,6 +317,24 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
       </AppCardHeader>
 
       <AppCardContent className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-2.5 py-1.5 text-[11px]">
+          <span className="text-[var(--app-fg-muted)]">
+            {t.p1.audioSpectrogram} · {t.p1.audioVfxBeatMs}
+          </span>
+          <div className="w-32">
+            <NumberScrubberInput
+              label="Beat"
+              unit="ms"
+              min={0}
+              max={Math.max(50, Math.round(cue.durationMs))}
+              step={5}
+              value={vfxBeatMs}
+              ariaLabel={t.p1.audioVfxBeatMs}
+              onChange={setVfxBeatMs}
+            />
+          </div>
+        </div>
+
         {variants.length === 0 ? (
           <div className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-4 text-center text-xs text-[var(--app-fg-muted)]">
             {t.audio.noRenderedVariants}
@@ -243,6 +346,8 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                 metricByFile.get(variant.filename) ?? auditMetrics[variant.variantIndex - 1]
               const passed = metrics ? metrics.passed : true
               const active = playingFilename === variant.filename
+              const lufs = estimateLufsFromRms(metrics?.rmsDb)
+              const lufsPct = Math.max(0, Math.min(100, ((lufs + 48) / 48) * 100))
               const edgeVal =
                 metrics?.loopSeamDelta !== undefined
                   ? `Δ${metrics.loopSeamDelta.toFixed(4)}`
@@ -279,7 +384,32 @@ export function AudioWaveformCard({ cue, variants, auditMetrics }: AudioWaveform
                     </AppButton>
                   </div>
 
-                  <WaveformCanvas waveform={variant.waveform} active={active} passed={passed} />
+                  <WaveformSpectrogramCanvas
+                    waveform={variant.waveform}
+                    durationMs={variant.durationMs}
+                    vfxBeatMs={vfxBeatMs}
+                    peakTimeMs={metrics?.peakTimeMs}
+                    active={active}
+                    passed={passed}
+                  />
+
+                  {/* LUFS Loudness Meter */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between font-mono text-[10px]">
+                      <span className="text-[var(--app-fg-faint)]">{t.p1.audioLufsMeter}</span>
+                      <span className="text-[var(--app-fg)]">{lufs.toFixed(1)} LUFS</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-surface)]">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${lufsPct.toFixed(0)}%`,
+                          backgroundColor:
+                            lufs > -6 ? '#ef4444' : lufs > -16 ? '#f59e0b' : '#22c55e',
+                        }}
+                      />
+                    </div>
+                  </div>
 
                   {metrics ? (
                     <div className="space-y-1.5">

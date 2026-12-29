@@ -106,7 +106,8 @@ export function useAssetTableColumns({
         cellClassName: 'py-2',
         render: (row) => (
           <div
-            role="presentation"
+            role="group"
+            tabIndex={0}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >

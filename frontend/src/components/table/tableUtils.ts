@@ -300,6 +300,19 @@ export function sortKeyToColumnKey(sortKey: TableSortKey): string {
   return sortKey === 'name' ? 'asset' : sortKey
 }
 
+export function buildAssetQuickFilters(
+  presetCounts: Readonly<Record<string, number>>,
+  labels: Readonly<Record<TablePreset, string>>,
+): { id: TablePreset; label: string }[] {
+  return (['all', 'changed', 'unreviewed', 'revise', 'failed', 'staged'] as const).map((id) => {
+    const count = presetCounts[id]
+    return {
+      id,
+      label: typeof count === 'number' ? `${labels[id]} (${count})` : labels[id],
+    }
+  })
+}
+
 export function buildAiRevisionCommand(slug: string, selected: readonly AssetTableRow[]): string {
   const lines = [
     `gforge review inbox --workspace ${slug} --status revise --json`,

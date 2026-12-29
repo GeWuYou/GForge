@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
+import { AppSlider } from '@gewuyou/gkit-ui'
+import {
+  AppBackdropSwitcher,
+  getMediaBackdropStyle,
+  type MediaBackdropId,
+} from '@gewuyou/gkit-ui/media'
 import { Eye, Pause, Play, ScanFace } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSlider } from '@/components/AppSlider'
-import {
-  BackdropSwitcher,
-  getBackdropStyle,
-  type PreviewBackdrop,
-} from '@/components/compare/BackdropSwitcher'
 import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import type { AssetTableRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
@@ -40,7 +40,7 @@ export function ObservedCelStripPanel({
 }: ObservedCelStripPanelProps) {
   const { t } = useI18n()
   const [selected, setSelected] = useState<AssetTableRow | null>(rows[0] ?? null)
-  const [backdrop, setBackdrop] = useState<PreviewBackdrop>('dark')
+  const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
   const [playing, setPlaying] = useState(true)
   const [fps, setFps] = useState(6)
   const [frameIdx, setFrameIdx] = useState(0)
@@ -104,7 +104,7 @@ export function ObservedCelStripPanel({
             <ScanFace className="h-4 w-4 text-[var(--app-primary)]" />
             <AppCardTitle>{t.observed.celStripTitle}</AppCardTitle>
           </div>
-          <BackdropSwitcher value={backdrop} onChange={setBackdrop} />
+          <AppBackdropSwitcher value={backdrop} onChange={setBackdrop} size="xs" />
         </AppCardHeader>
         <AppCardContent className="space-y-3">
           {active?.previewUrl ? (
@@ -145,7 +145,7 @@ export function ObservedCelStripPanel({
 
               <div
                 className="flex min-h-[200px] items-center justify-center rounded-lg border border-[var(--app-border)] p-4"
-                style={getBackdropStyle(backdrop)}
+                style={getMediaBackdropStyle(backdrop)}
               >
                 {holdMaster && masterRefUrl ? (
                   <img

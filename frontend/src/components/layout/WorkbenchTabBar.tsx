@@ -7,6 +7,7 @@ import {
   Film,
   Inbox,
   Layers,
+  LayoutDashboard,
   Palette,
   Plus,
   ScanFace,
@@ -29,6 +30,7 @@ const DOMAIN_ICONS: Record<NonNullable<WorkbenchTab['domain']>, DomainIcon> = {
   audio: Volume2,
   portrait: ScanFace,
   mediaqa: Clapperboard,
+  overview: LayoutDashboard,
   reviews: Inbox,
   doctor: Activity,
 }

@@ -4,11 +4,11 @@ import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/reac
 import {
   AppResponsivePage,
   AppSegmentedControl,
+  AppSelect,
   AppSkeletonSection,
   Skeleton,
-  Textarea,
 } from '@gewuyou/gkit-ui'
-import { CheckCircle2, Clapperboard, Link2, MessageSquare, RefreshCw, Sparkles } from 'lucide-react'
+import { Clapperboard, Link2, RefreshCw, Sparkles } from 'lucide-react'
 import {
   auditTrailerManifest,
   auditVfxManifest,
@@ -17,19 +17,15 @@ import {
   getTrailerManifest,
   getVfxManifest,
   listMediaQa,
-  saveAssetFeedback,
-  type FeedbackStatus,
   type TrailerAuditReport,
   type VfxAuditReport,
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
-import { AppButton } from '@/components/AppButton'
-import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSelect } from '@/components/AppSelect'
+import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { StudioLabHeader, type StudioLabHeaderAction } from '@/components/layout/StudioLabHeader'
+import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
 import { useI18n } from '@/locales'
@@ -38,7 +34,6 @@ import { TrailerAuditPanel } from './TrailerAuditPanel'
 import { VfxSpecimenGrid } from './preview/VfxSpecimenGrid'
 
 type QaMode = 'vfx' | 'trailer' | 'observed'
-const FEEDBACK_STATUSES: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
 
 export function MediaQaPage() {
   const { t } = useI18n()
@@ -59,9 +54,6 @@ export function MediaQaPage() {
   const [liveTrailerAudit, setLiveTrailerAudit] = useState<TrailerAuditReport | undefined>(
     undefined,
   )
-  const [fbStatus, setFbStatus] = useState<FeedbackStatus>('pending')
-  const [fbNotes, setFbNotes] = useState('')
-  const [fbSavedTick, setFbSavedTick] = useState(false)
 
   const workspaceContextQuery = useQuery<WorkspaceContextResponse | undefined>({
     queryKey: ['workspace-context', slug],
@@ -89,7 +81,6 @@ export function MediaQaPage() {
     autoSwitchedSlugRef.current = null
   }, [slug])
 
-  // Sync mode from explicit route params, or auto-select observed ONCE per workspace when manifests are empty.
   useEffect(() => {
     if (routeKind === 'trailer' || routeKind === 'trailers') {
       setMode('trailer')
@@ -162,12 +153,6 @@ export function MediaQaPage() {
       ? (vfxDetailQuery.data?.manifest.name ?? activeTargetId)
       : (trailerDetailQuery.data?.manifest.name ?? activeTargetId)
 
-  useEffect(() => {
-    if (!activeFeedback) return
-    setFbStatus(activeFeedback.status)
-    setFbNotes(activeFeedback.notes ?? '')
-  }, [activeFeedback])
-
   const sampleVfxMutation = useMutation({
     mutationFn: () =>
       createSampleVfx(slug, {
@@ -221,29 +206,6 @@ export function MediaQaPage() {
     onError: (err: Error) => showToast('error', err.message),
   })
 
-  const feedbackMutation = useMutation({
-    mutationFn: () =>
-      saveAssetFeedback(slug, 'mediaqa', activeTargetId, {
-        status: fbStatus,
-        notes: fbNotes.trim() || undefined,
-      }),
-    onSuccess: () => {
-      setFbSavedTick(true)
-      setTimeout(() => setFbSavedTick(false), 2000)
-      showToast('success', t.palette.feedbackSaved)
-      void queryClient.invalidateQueries({ queryKey: ['media-qa', slug] })
-      void queryClient.invalidateQueries({ queryKey: ['reviews', slug] })
-      if (mode === 'vfx') {
-        void queryClient.invalidateQueries({ queryKey: ['vfx-manifest', slug, selectedVfxId] })
-      } else {
-        void queryClient.invalidateQueries({
-          queryKey: ['trailer-manifest', slug, selectedTrailerId],
-        })
-      }
-    },
-    onError: (err: Error) => showToast('error', err.message),
-  })
-
   const handleSelectVfx = (id: string) =>
     navigate(`/w/${encodeURIComponent(slug)}/media-qa/vfx/${encodeURIComponent(id)}`)
 
@@ -290,7 +252,6 @@ export function MediaQaPage() {
 
   return (
     <AppResponsivePage measure="wide">
-      {/* Top Mode Switcher & Manifest Selector */}
       <StudioLabHeader
         icon={Clapperboard}
         title={t.mediaQa.title}
@@ -309,31 +270,49 @@ export function MediaQaPage() {
           />
         }
         inlineControls={
-          mode === 'vfx' && vfxList.length > 0 ? (
-            <AppSelect
-              layout="compact"
-              value={selectedVfxId}
-              onValueChange={handleSelectVfx}
-              ariaLabel={t.mediaQa.selectVfx}
-              options={vfxList.map((m) => ({
-                value: m.id,
-                label: m.name,
-                hint: `${m.specimenCount}`,
-              }))}
-            />
-          ) : mode === 'trailer' && trailerList.length > 0 ? (
-            <AppSelect
-              layout="compact"
-              value={selectedTrailerId}
-              onValueChange={handleSelectTrailer}
-              ariaLabel={t.mediaQa.selectTrailer}
-              options={trailerList.map((m) => ({
-                value: m.id,
-                label: m.name,
-                hint: `${m.deliverableCount}`,
-              }))}
-            />
-          ) : undefined
+          <div className="flex items-center gap-1.5">
+            {mode === 'vfx' && vfxList.length > 0 ? (
+              <AppSelect
+                layout="compact"
+                value={selectedVfxId}
+                onValueChange={handleSelectVfx}
+                ariaLabel={t.mediaQa.selectVfx}
+                options={vfxList.map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                  hint: `${m.specimenCount}`,
+                }))}
+              />
+            ) : mode === 'trailer' && trailerList.length > 0 ? (
+              <AppSelect
+                layout="compact"
+                value={selectedTrailerId}
+                onValueChange={handleSelectTrailer}
+                ariaLabel={t.mediaQa.selectTrailer}
+                options={trailerList.map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                  hint: `${m.deliverableCount}`,
+                }))}
+              />
+            ) : null}
+            {activeTargetId && mode !== 'observed' ? (
+              <AssetCrudActions
+                workspaceSlug={slug}
+                domain={mode === 'vfx' ? 'vfx' : 'trailer'}
+                assetId={activeTargetId}
+                assetName={activeTitle}
+                invalidateKeys={[['media-qa', slug]]}
+                onRenamed={(nextId) =>
+                  mode === 'vfx' ? handleSelectVfx(nextId) : handleSelectTrailer(nextId)
+                }
+                onDuplicated={(nextId) =>
+                  mode === 'vfx' ? handleSelectVfx(nextId) : handleSelectTrailer(nextId)
+                }
+                onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/media-qa`)}
+              />
+            ) : null}
+          </div>
         }
         primaryAction={
           mode === 'vfx'
@@ -372,7 +351,6 @@ export function MediaQaPage() {
         />
       ) : null}
 
-      {/* Main Content */}
       {mode === 'observed' ? (
         <AssetDataTable
           workspaceSlug={slug}
@@ -406,9 +384,14 @@ export function MediaQaPage() {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
             {mode === 'vfx' && vfxDetailQuery.data && liveVfxAudit ? (
-              <VfxSpecimenGrid specimens={vfxDetailQuery.data.specimens} audit={liveVfxAudit} />
+              <VfxSpecimenGrid
+                workspaceSlug={slug}
+                specimens={vfxDetailQuery.data.specimens}
+                audit={liveVfxAudit}
+              />
             ) : mode === 'trailer' && trailerDetailQuery.data ? (
               <TrailerAuditPanel
+                workspaceSlug={slug}
                 manifest={trailerDetailQuery.data.manifest}
                 audit={liveTrailerAudit}
                 auditing={runTrailerAuditMutation.isPending}
@@ -417,50 +400,21 @@ export function MediaQaPage() {
             ) : null}
           </div>
 
-          {/* Review Feedback Sidebar */}
           <div className="min-w-0 space-y-4">
-            <AppCard>
-              <AppCardHeader>
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-[var(--app-primary)]" />
-                  <AppCardTitle as="h2">{t.mediaQa.feedbackTitle}</AppCardTitle>
-                </div>
-                {fbSavedTick ? (
-                  <AppBadge tone="success">
-                    <CheckCircle2 className="h-3 w-3" />
-                    {t.palette.feedbackSaved}
-                  </AppBadge>
-                ) : null}
-              </AppCardHeader>
-              <AppCardContent className="space-y-3">
-                <AppSelect
-                  layout="field"
-                  value={fbStatus}
-                  onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
-                  ariaLabel={t.palette.feedbackStatus}
-                  options={FEEDBACK_STATUSES.map((status) => ({
-                    value: status,
-                    label: t.palette.feedbackStatuses[status],
-                  }))}
-                />
-                <Textarea
-                  rows={4}
-                  aria-label={t.palette.feedbackNotes}
-                  value={fbNotes}
-                  onChange={(e) => setFbNotes(e.target.value)}
-                  placeholder={t.mediaQa.feedbackNotesPlaceholder}
-                  className="text-xs"
-                />
-                <AppButton
-                  variant="soft"
-                  className="w-full"
-                  disabled={feedbackMutation.isPending}
-                  onClick={() => feedbackMutation.mutate()}
-                >
-                  {feedbackMutation.isPending ? t.palette.feedbackSaving : t.palette.feedbackSave}
-                </AppButton>
-              </AppCardContent>
-            </AppCard>
+            <AssetReviewPanel
+              workspaceSlug={slug}
+              domain="mediaqa"
+              targetId={activeTargetId}
+              title={t.mediaQa.feedbackTitle}
+              notesPlaceholder={t.mediaQa.feedbackNotesPlaceholder}
+              feedback={activeFeedback}
+              invalidateKeys={[
+                ['media-qa', slug],
+                mode === 'vfx'
+                  ? ['vfx-manifest', slug, selectedVfxId]
+                  : ['trailer-manifest', slug, selectedTrailerId],
+              ]}
+            />
           </div>
         </div>
       )}

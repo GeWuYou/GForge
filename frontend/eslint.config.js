@@ -9,7 +9,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/**/*.{ts,tsx}', 'checks/**/*.ts', 'scripts/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}', 'checks/**/*.ts', 'scripts/**/*.ts', 'e2e/**/*.ts'],
     plugins: {
       'react-hooks': reactHooks,
     },

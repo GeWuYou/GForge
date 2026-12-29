@@ -224,12 +224,9 @@ describe('UiChromeLabPage', () => {
     expect(await screen.findByText('HUD Elevated Panel')).toBeInTheDocument()
     expect(screen.getByAltText(/HUD Elevated Panel \(normal\) 1x/i)).toBeInTheDocument()
 
-    // Switch backdrop to Pure White
-    fireEvent.click(screen.getByRole('button', { name: 'Pure White' }))
-    expect(screen.getByRole('button', { name: 'Pure White' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    // Switch calibrated D65 backdrop to Light
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }))
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
 
     // Edit plate name and save
     const nameInput = screen.getByLabelText('Plate Name')

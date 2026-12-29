@@ -15,8 +15,8 @@ import {
 import type { FeedbackStatus } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSelect } from '@/components/AppSelect'
+import { AppCheckbox } from '@gewuyou/gkit-ui'
+import { AppSelect } from '@gewuyou/gkit-ui'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { InlineNoteInput } from './InlineNoteInput'
@@ -57,7 +57,8 @@ export const AssetSelectCell = memo(function AssetSelectCell({
   const shiftPressedRef = useRef(false)
   return (
     <div
-      role="presentation"
+      role="group"
+      tabIndex={0}
       onClickCapture={(e: MouseEvent) => {
         shiftPressedRef.current = e.shiftKey
       }}
@@ -237,7 +238,8 @@ export const AssetStatusCell = memo(function AssetStatusCell({
   const { t } = useI18n()
   return (
     <div
-      role="presentation"
+      role="group"
+      tabIndex={0}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     >
@@ -270,7 +272,8 @@ export const AssetActionsCell = memo(function AssetActionsCell({
   const { t } = useI18n()
   return (
     <div
-      role="presentation"
+      role="group"
+      tabIndex={0}
       className="inline-flex items-center gap-1"
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
@@ -392,7 +395,8 @@ export const AssetMobileCard = memo(function AssetMobileCard({
 
       {/* Tier 3: Progressive Note Area + Compare / Open-in-Lab Actions */}
       <div
-        role="presentation"
+        role="group"
+        tabIndex={0}
         className="flex items-center justify-between gap-2 border-t border-[var(--app-border)]/60 pt-2"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}

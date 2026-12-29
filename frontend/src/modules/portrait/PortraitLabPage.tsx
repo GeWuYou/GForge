@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
-import { Plus, RotateCcw, Save, ScanFace, Sparkles, Table2, Trash2 } from 'lucide-react'
+import { AppResponsivePage, AppSelect, EmptyState } from '@gewuyou/gkit-ui'
+import { Plus, ScanFace, Sparkles, Table2, Trash2 } from 'lucide-react'
 import {
   getPortrait,
   listPortraits,
@@ -12,11 +12,11 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
-import { AppSelect } from '@/components/AppSelect'
-import { ConflictBanner } from '@/components/ConflictBanner'
+import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
+import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
@@ -42,6 +42,7 @@ export function PortraitLabPage() {
 
   const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activeLayerIdx, setActiveLayerIdx] = useState(1)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState('editor')
   const [compactTab, setCompactTab] = useState('editor')
   const [wideTab, setWideTab] = useState('editor')
@@ -76,19 +77,32 @@ export function PortraitLabPage() {
     enabled: Boolean(slug && selectedPortraitId),
   })
 
-  const { draftSpec, isDirty, hasConflict, mutateSpec, syncSaved, keepLocal, reloadDisk } =
-    useSpecDraft<PortraitRigSpec>({
-      workspaceSlug: slug,
-      specId: detailQuery.data?.spec.id || selectedPortraitId,
-      sourceSpec: detailQuery.data?.spec,
-      onSync: (cloned) =>
-        setActiveLayerIdx((prev) => {
-          if (prev < cloned.layers.length) return prev
-          const firstPart = cloned.layers.findIndex((l) => l.kind !== 'background')
-          return firstPart >= 0 ? firstPart : 0
-        }),
-      onClear: () => setActiveLayerIdx(0),
-    })
+  const {
+    draftSpec,
+    isDirty,
+    hasConflict,
+    canUndo,
+    canRedo,
+    historyEntries,
+    undo,
+    redo,
+    restoreHistoryEntry,
+    mutateSpec,
+    syncSaved,
+    keepLocal,
+    reloadDisk,
+  } = useSpecDraft<PortraitRigSpec>({
+    workspaceSlug: slug,
+    specId: detailQuery.data?.spec.id || selectedPortraitId,
+    sourceSpec: detailQuery.data?.spec,
+    onSync: (cloned) =>
+      setActiveLayerIdx((prev) => {
+        if (prev > 0 && prev < cloned.layers.length) return prev
+        const firstPart = cloned.layers.findIndex((l) => l.kind !== 'background')
+        return firstPart >= 0 ? firstPart : 0
+      }),
+    onClear: () => setActiveLayerIdx(0),
+  })
 
   const activeLayer = useMemo(
     () => draftSpec?.layers[activeLayerIdx] ?? draftSpec?.layers[0] ?? null,
@@ -220,34 +234,26 @@ export function PortraitLabPage() {
     ) : null
 
   const toolbar = draftSpec ? (
-    <div className="space-y-2">
-      {hasConflict ? <ConflictBanner onKeepLocal={keepLocal} onReloadDisk={reloadDisk} /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
-        <AppBadge tone={isDirty ? 'warning' : 'success'}>
-          {isDirty ? t.portrait.unsavedChanges : t.portrait.savedToDisk}
-        </AppBadge>
-        <div className="flex items-center gap-1.5">
-          <AppButton
-            size="sm"
-            variant="ghost"
-            disabled={!isDirty || !detailQuery.data}
-            onClick={reloadDisk}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {t.portrait.resetDraft}
-          </AppButton>
-          <AppButton
-            size="sm"
-            variant="primary"
-            disabled={saveMutation.isPending}
-            onClick={() => saveMutation.mutate(draftSpec)}
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saveMutation.isPending ? t.portrait.saving : t.portrait.saveToDisk}
-          </AppButton>
-        </div>
-      </div>
-    </div>
+    <LabDraftToolbar
+      isDirty={isDirty}
+      hasConflict={hasConflict}
+      canUndo={canUndo}
+      canRedo={canRedo}
+      canReset={isDirty && Boolean(detailQuery.data)}
+      saving={saveMutation.isPending}
+      historyCount={historyEntries.length}
+      unsavedLabel={t.portrait.unsavedChanges}
+      savedLabel={t.portrait.savedToDisk}
+      resetLabel={t.portrait.resetDraft}
+      saveLabel={t.portrait.saveToDisk}
+      savingLabel={t.portrait.saving}
+      onKeepLocal={keepLocal}
+      onReloadDisk={reloadDisk}
+      onUndo={undo}
+      onRedo={redo}
+      onOpenHistory={() => setHistoryOpen(true)}
+      onSave={() => saveMutation.mutate(draftSpec)}
+    />
   ) : null
 
   const layerSidebar = (
@@ -297,6 +303,7 @@ export function PortraitLabPage() {
                 >
                   <button
                     type="button"
+                    data-action-layout="block"
                     onClick={() => setActiveLayerIdx(idx)}
                     className="min-w-0 flex-1 cursor-pointer text-left"
                   >
@@ -325,7 +332,27 @@ export function PortraitLabPage() {
   )
 
   const stageSection = draftSpec ? (
-    <PortraitRigCanvas rig={draftSpec} activeLayerId={activeLayer?.id ?? ''} />
+    <PortraitRigCanvas
+      rig={draftSpec}
+      activeLayerId={activeLayer?.id ?? ''}
+      onUpdateLayerPin={(layerId, pin) =>
+        mutateSpec((prev) => ({
+          ...prev,
+          layers: prev.layers.map((l) => (l.id === layerId ? { ...l, pin } : l)),
+        }))
+      }
+      onUpdateProtectedPoint={(index, x, y) =>
+        mutateSpec((prev) => ({
+          ...prev,
+          qa: {
+            ...prev.qa,
+            protectedPoints: (prev.qa?.protectedPoints ?? []).map((pp, idx) =>
+              idx === index ? { ...pp, x, y } : pp,
+            ),
+          },
+        }))
+      }
+    />
   ) : null
 
   const editorSection = activeLayer ? (
@@ -348,75 +375,100 @@ export function PortraitLabPage() {
     ) : null
 
   return (
-    <StudioLabShell
-      title={t.portrait.title}
-      icon={ScanFace}
-      headerControls={modeSwitcher}
-      headerActions={
-        <AppButton
-          size="sm"
-          variant="soft"
-          disabled={!slug || createSampleMutation.isPending}
-          onClick={() => createSampleMutation.mutate()}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
-        </AppButton>
-      }
-      errorBanner={errorBanner}
-      isLoading={portraitsQuery.isLoading || (Boolean(selectedPortraitId) && detailQuery.isLoading)}
-      isEmpty={!draftSpec}
-      emptyState={
-        <EmptyState
-          size="lg"
-          tone="primary"
-          reserve
-          icon={ScanFace}
-          title={t.portrait.noRigs}
-          description={t.portrait.noRigsDesc}
-          action={
+    <>
+      <StudioLabShell
+        title={t.portrait.title}
+        icon={ScanFace}
+        storageKey="gforge.split.portrait"
+        headerControls={modeSwitcher}
+        headerActions={
+          <div className="flex items-center gap-1.5">
+            {draftSpec ? (
+              <AssetCrudActions
+                workspaceSlug={slug}
+                domain="portrait"
+                assetId={draftSpec.id || selectedPortraitId}
+                assetName={draftSpec.name}
+                invalidateKeys={[['portraits', slug]]}
+                onRenamed={handleSelectPortrait}
+                onDuplicated={handleSelectPortrait}
+                onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/portraits`)}
+              />
+            ) : null}
             <AppButton
               size="sm"
-              variant="primary"
+              variant="soft"
               disabled={!slug || createSampleMutation.isPending}
               onClick={() => createSampleMutation.mutate()}
             >
               <Sparkles className="h-3.5 w-3.5" />
               {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
             </AppButton>
-          }
-          secondaryAction={
-            observed.observedCount > 0 ? (
-              <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
-                <Table2 className="h-3.5 w-3.5" />
-                {`${t.observed.switchToObserved} (${observed.observedCount})`}
+          </div>
+        }
+        errorBanner={errorBanner}
+        isLoading={
+          portraitsQuery.isLoading || (Boolean(selectedPortraitId) && detailQuery.isLoading)
+        }
+        isEmpty={!draftSpec}
+        emptyState={
+          <EmptyState
+            size="lg"
+            tone="primary"
+            reserve
+            icon={ScanFace}
+            title={t.portrait.noRigs}
+            description={t.portrait.noRigsDesc}
+            action={
+              <AppButton
+                size="sm"
+                variant="primary"
+                disabled={!slug || createSampleMutation.isPending}
+                onClick={() => createSampleMutation.mutate()}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {createSampleMutation.isPending ? t.portrait.creatingSample : t.portrait.newSample}
               </AppButton>
-            ) : undefined
-          }
-        />
-      }
-      sidebar={layerSidebar}
-      stage={stageSection}
-      toolbar={toolbar}
-      mobileTabValue={mobileTab}
-      onMobileTabChange={setMobileTab}
-      mobileTabs={[
-        { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
-        { value: 'gates', label: t.portrait.tabGates, content: gateSection },
-      ]}
-      compactTabValue={compactTab}
-      onCompactTabChange={setCompactTab}
-      compactTabs={[
-        { value: 'layers', label: t.portrait.tabLayers, content: layerSidebar },
-        { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
-        { value: 'gates', label: t.portrait.tabGates, content: gateSection },
-      ]}
-      wideTabValue={wideTab}
-      onWideTabChange={setWideTab}
-      wideTabs={[
-        { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
-        { value: 'gates', label: t.portrait.tabGates, content: gateSection },
-      ]}
-    />
+            }
+            secondaryAction={
+              observed.observedCount > 0 ? (
+                <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
+                  <Table2 className="h-3.5 w-3.5" />
+                  {`${t.observed.switchToObserved} (${observed.observedCount})`}
+                </AppButton>
+              ) : undefined
+            }
+          />
+        }
+        sidebar={layerSidebar}
+        stage={stageSection}
+        toolbar={toolbar}
+        mobileTabValue={mobileTab}
+        onMobileTabChange={setMobileTab}
+        mobileTabs={[
+          { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
+          { value: 'gates', label: t.portrait.tabGates, content: gateSection },
+        ]}
+        compactTabValue={compactTab}
+        onCompactTabChange={setCompactTab}
+        compactTabs={[
+          { value: 'layers', label: t.portrait.tabLayers, content: layerSidebar },
+          { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
+          { value: 'gates', label: t.portrait.tabGates, content: gateSection },
+        ]}
+        wideTabValue={wideTab}
+        onWideTabChange={setWideTab}
+        wideTabs={[
+          { value: 'editor', label: t.portrait.tabEditor, content: editorSection },
+          { value: 'gates', label: t.portrait.tabGates, content: gateSection },
+        ]}
+      />
+      <DraftHistoryDrawer
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        entries={historyEntries}
+        onRestore={restoreHistoryEntry}
+      />
+    </>
   )
 }

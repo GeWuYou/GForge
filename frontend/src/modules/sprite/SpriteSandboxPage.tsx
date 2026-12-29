@@ -14,6 +14,7 @@ import {
 import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
+import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
@@ -148,6 +149,17 @@ export function SpriteSandboxPage() {
 
   const headerActions = (
     <>
+      {detail ? (
+        <AssetCrudActions
+          workspaceSlug={slug}
+          domain="sprite"
+          assetId={detail.id}
+          invalidateKeys={[['sprites', slug]]}
+          onRenamed={handleSelectSprite}
+          onDuplicated={handleSelectSprite}
+          onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/sprites`)}
+        />
+      ) : null}
       <AppButton
         size="sm"
         variant="soft"
@@ -241,6 +253,7 @@ export function SpriteSandboxPage() {
             <button
               key={sp.id}
               type="button"
+              data-action-layout="block"
               onClick={() => handleSelectSprite(sp.id)}
               className={cn(
                 'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors',
@@ -311,6 +324,7 @@ export function SpriteSandboxPage() {
       <StudioLabShell
         title={t.sprite.title}
         icon={Film}
+        storageKey="gforge.split.sprite"
         headerControls={modeSwitcher}
         headerActions={headerActions}
         errorBanner={errorBanner}

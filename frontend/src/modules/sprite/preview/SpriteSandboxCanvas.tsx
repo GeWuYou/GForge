@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AppSelect, AppSlider } from '@gewuyou/gkit-ui'
+import { AppBackdropSwitcher, type MediaBackdropId } from '@gewuyou/gkit-ui/media'
 import {
+  BoxSelect,
   ChevronLeft,
   ChevronRight,
   Crosshair,
@@ -13,20 +16,14 @@ import type { SpriteDetailResponse } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSelect } from '@/components/AppSelect'
-import { AppSlider } from '@/components/AppSlider'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
-import {
-  renderSpriteCanvasFrame,
-  type SpriteBackdropId,
-  type SpriteSandboxMode,
-} from './spriteCanvasDraw'
+import { renderSpriteCanvasFrame, type SpriteSandboxMode } from './spriteCanvasDraw'
 import { SpriteFilmstrip } from './SpriteFilmstrip'
 
-const BACKDROP_IDS: readonly SpriteBackdropId[] = ['dark', 'mid', 'light', 'white', 'checker']
 const SANDBOX_MODES: readonly SpriteSandboxMode[] = ['inspect', 'scroll', 'wasd_side', 'wasd_top']
-const ZOOM_LEVELS = [1, 2, 4] as const
+const ZOOM_LEVELS = [1, 2, 3, 4, 6, 8, 12, 16] as const
+const CANVAS_CSS_W = 640
+const CANVAS_CSS_H = 340
 
 export interface SpriteSandboxCanvasProps {
   detail: SpriteDetailResponse
@@ -72,21 +69,19 @@ export function SpriteSandboxCanvas({
   const [zoom, setZoom] = useState<(typeof ZOOM_LEVELS)[number]>(2)
   const [onionSkin, setOnionSkin] = useState(false)
   const [showCrosshair, setShowCrosshair] = useState(true)
-  const [backdrop, setBackdrop] = useState<SpriteBackdropId>('dark')
+  const [showHitbox, setShowHitbox] = useState(true)
+  const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
   const [sandboxMode, setSandboxMode] = useState<SpriteSandboxMode>('inspect')
 
   const scrollOffsetRef = useRef(0)
   const playerRef = useRef({ x: 0, y: 0, facing: 1, moving: false })
   const keysRef = useRef<Set<string>>(new Set())
+  const dragNudgeRef = useRef({ active: false, lastX: 0, lastY: 0, accumX: 0, accumY: 0 })
 
   const rawPngSrc = detail.previewUrl || detail.pngDataUrl || ''
-  const pngSrc =
-    rawPngSrc.startsWith('data:') ||
-    rawPngSrc.startsWith('/') ||
-    rawPngSrc.startsWith('http://') ||
-    rawPngSrc.startsWith('https://')
-      ? rawPngSrc
-      : `data:image/png;base64,${rawPngSrc}`
+  const pngSrc = /^(?:data:|\/|https?:\/\/)/.test(rawPngSrc)
+    ? rawPngSrc
+    : `data:image/png;base64,${rawPngSrc}`
 
   const rowFrameCount = getRowFrameCount(detail, activeRow)
 
@@ -156,12 +151,8 @@ export function SpriteSandboxCanvas({
         setActiveFrame((prev) => (prev + 1) % rowFrameCount)
       }
     }
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(e.key.toLowerCase())
-    }
-    const onBlur = () => {
-      keysRef.current.clear()
-    }
+    const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase())
+    const onBlur = () => keysRef.current.clear()
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
@@ -176,18 +167,12 @@ export function SpriteSandboxCanvas({
     if (!playing || rowFrameCount <= 1) return
     const ms = Math.max(30, Math.round(1000 / Math.max(1, fps)))
     const timer = setInterval(() => {
-      if (
-        (sandboxMode === 'wasd_side' || sandboxMode === 'wasd_top') &&
-        !playerRef.current.moving
-      ) {
+      if ((sandboxMode === 'wasd_side' || sandboxMode === 'wasd_top') && !playerRef.current.moving)
         return
-      }
       setActiveFrame((prev) => {
         for (let step = 1; step <= rowFrameCount; step++) {
           const candidate = (prev + step) % rowFrameCount
-          if (!excluded.includes(`${activeRow}:${candidate}`)) {
-            return candidate
-          }
+          if (!excluded.includes(`${activeRow}:${candidate}`)) return candidate
         }
         return (prev + 1) % rowFrameCount
       })
@@ -195,6 +180,7 @@ export function SpriteSandboxCanvas({
     return () => clearInterval(timer)
   }, [playing, fps, rowFrameCount, excluded, activeRow, sandboxMode])
 
+  // DPR-aware crisp integer backing store rendering
   useEffect(() => {
     let rafId = 0
     let lastTs = performance.now()
@@ -202,6 +188,14 @@ export function SpriteSandboxCanvas({
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+
+    const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1))
+    const backingW = CANVAS_CSS_W * dpr
+    const backingH = CANVAS_CSS_H * dpr
+    if (canvas.width !== backingW || canvas.height !== backingH) {
+      canvas.width = backingW
+      canvas.height = backingH
+    }
 
     const draw = (ts: number) => {
       const dt = Math.min(0.1, (ts - lastTs) / 1000)
@@ -222,16 +216,19 @@ export function SpriteSandboxCanvas({
         playerRef.current.moving = vx !== 0 || vy !== 0
         if (vx !== 0) playerRef.current.facing = vx > 0 ? 1 : -1
         playerRef.current.x = Math.max(
-          -canvas.width * 0.38,
-          Math.min(canvas.width * 0.38, playerRef.current.x + vx * 135 * dt),
+          -CANVAS_CSS_W * 0.38,
+          Math.min(CANVAS_CSS_W * 0.38, playerRef.current.x + vx * 135 * dt),
         )
         playerRef.current.y = Math.max(
-          -canvas.height * 0.32,
-          Math.min(canvas.height * 0.16, playerRef.current.y + vy * 135 * dt),
+          -CANVAS_CSS_H * 0.32,
+          Math.min(CANVAS_CSS_H * 0.16, playerRef.current.y + vy * 135 * dt),
         )
       }
 
-      renderSpriteCanvasFrame(ctx, canvas.width, canvas.height, {
+      ctx.save()
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.imageSmoothingEnabled = false
+      renderSpriteCanvasFrame(ctx, CANVAS_CSS_W, CANVAS_CSS_H, {
         detail,
         img: imageRef.current,
         activeRow,
@@ -240,6 +237,7 @@ export function SpriteSandboxCanvas({
         zoom,
         onionSkin,
         showCrosshair,
+        showHitbox,
         backdrop,
         sandboxMode,
         offsets,
@@ -248,6 +246,7 @@ export function SpriteSandboxCanvas({
         playerY: playerRef.current.y,
         facing: playerRef.current.facing,
       })
+      ctx.restore()
 
       if (sandboxMode !== 'inspect') {
         rafId = requestAnimationFrame(draw)
@@ -263,6 +262,7 @@ export function SpriteSandboxCanvas({
     zoom,
     onionSkin,
     showCrosshair,
+    showHitbox,
     backdrop,
     sandboxMode,
     playing,
@@ -271,6 +271,15 @@ export function SpriteSandboxCanvas({
     rowFrameCount,
     imageReady,
   ])
+
+  const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    const idx = ZOOM_LEVELS.indexOf(zoom)
+    if (e.deltaY < 0 && idx < ZOOM_LEVELS.length - 1) {
+      setZoom(ZOOM_LEVELS[idx + 1]!)
+    } else if (e.deltaY > 0 && idx > 0) {
+      setZoom(ZOOM_LEVELS[idx - 1]!)
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -358,18 +367,14 @@ export function SpriteSandboxCanvas({
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
-              {ZOOM_LEVELS.map((z) => (
-                <AppButton
-                  key={z}
-                  size="sm"
-                  variant={zoom === z ? 'primary' : 'secondary'}
-                  onClick={() => setZoom(z)}
-                >
-                  {z}×
-                </AppButton>
-              ))}
-            </div>
+            <AppSelect
+              layout="compact"
+              value={String(zoom)}
+              onValueChange={(v) => setZoom(Number(v) as (typeof ZOOM_LEVELS)[number])}
+              ariaLabel={t.p1.mediaVfxZoom}
+              className="h-8 w-20 font-mono text-xs"
+              options={ZOOM_LEVELS.map((z) => ({ value: String(z), label: `${z}×` }))}
+            />
 
             <AppButton
               size="sm"
@@ -388,34 +393,65 @@ export function SpriteSandboxCanvas({
               <Crosshair className="h-3.5 w-3.5" />
               {t.sprite.crosshair}
             </AppButton>
+
+            <AppButton
+              size="sm"
+              variant={showHitbox ? 'soft' : 'secondary'}
+              onClick={() => setShowHitbox((prev) => !prev)}
+            >
+              <BoxSelect className="h-3.5 w-3.5" />
+              {t.p1.spriteHitbox}
+            </AppButton>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {BACKDROP_IDS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={backdrop === id}
-                onClick={() => setBackdrop(id)}
-                className={cn(
-                  'cursor-pointer rounded-md border px-2 py-1 text-xs font-medium transition-colors',
-                  backdrop === id
-                    ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                    : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-                )}
-              >
-                {t.sprite.backdrops[id]}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <AppBackdropSwitcher value={backdrop} onChange={setBackdrop} size="xs" />
+            <span className="text-[11px] text-[var(--app-fg-muted)]">
+              {onionSkin ? t.p1.spriteOnionHint : t.p1.spriteDragNudgeHint}
+            </span>
           </div>
 
           <div className="overflow-hidden rounded-[var(--app-radius-control)] border border-[var(--app-border)]">
             <canvas
               ref={canvasRef}
-              width={640}
-              height={320}
+              width={CANVAS_CSS_W}
+              height={CANVAS_CSS_H}
+              data-testid="sprite-sandbox-canvas"
+              data-integer-zoom={zoom}
               aria-label={`Sprite sandbox canvas ${detail.id}`}
-              className="block h-[320px] w-full object-contain"
+              onWheel={handleCanvasWheel}
+              onPointerDown={(e) => {
+                if (sandboxMode !== 'inspect') return
+                setPlaying(false)
+                e.currentTarget.setPointerCapture?.(e.pointerId)
+                dragNudgeRef.current = {
+                  active: true,
+                  lastX: e.clientX,
+                  lastY: e.clientY,
+                  accumX: 0,
+                  accumY: 0,
+                }
+              }}
+              onPointerMove={(e) => {
+                const st = dragNudgeRef.current
+                if (!st.active) return
+                st.accumX += (e.clientX - st.lastX) / zoom
+                st.accumY += (e.clientY - st.lastY) / zoom
+                st.lastX = e.clientX
+                st.lastY = e.clientY
+                const stepX = Math.trunc(st.accumX)
+                const stepY = Math.trunc(st.accumY)
+                if (stepX !== 0 || stepY !== 0) {
+                  st.accumX -= stepX
+                  st.accumY -= stepY
+                  onNudge(activeRow, activeFrame, stepX, stepY)
+                }
+              }}
+              onPointerUp={(e) => {
+                dragNudgeRef.current.active = false
+                e.currentTarget.releasePointerCapture?.(e.pointerId)
+              }}
+              className="block h-[340px] w-full cursor-grab object-contain active:cursor-grabbing"
               style={{ imageRendering: 'pixelated' }}
             />
           </div>

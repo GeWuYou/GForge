@@ -5,6 +5,7 @@ import { useI18n } from '@/locales'
 import { AudioLabPage } from '@/modules/audio/AudioLabPage'
 import { DoctorPage } from '@/modules/doctor/DoctorPage'
 import { MediaQaPage } from '@/modules/mediaqa/MediaQaPage'
+import { WorkspaceOverviewPage } from '@/modules/overview/WorkspaceOverviewPage'
 import { PaletteLabPage } from '@/modules/palette/PaletteLabPage'
 import { PortraitLabPage } from '@/modules/portrait/PortraitLabPage'
 import { ReviewInboxPage } from '@/modules/reviews/ReviewInboxPage'
@@ -34,7 +35,7 @@ function HomeRedirect() {
     workspaces.find((w) => w.slug === activeWorkspaceSlug)?.slug ?? workspaces[0]?.slug
 
   if (targetSlug) {
-    return <Navigate to={`/w/${encodeURIComponent(targetSlug)}/palette`} replace />
+    return <Navigate to={`/w/${encodeURIComponent(targetSlug)}/overview`} replace />
   }
 
   return <Navigate to="/doctor" replace />
@@ -46,6 +47,7 @@ export function AppRouter() {
       <Route element={<AppShell />}>
         <Route index element={<HomeRedirect />} />
         <Route path="/doctor" element={<DoctorPage />} />
+        <Route path="/w/:slug/overview" element={<WorkspaceOverviewPage />} />
         <Route path="/w/:slug/palette" element={<PaletteLabPage />} />
         <Route path="/w/:slug/palette/:paletteId" element={<PaletteLabPage />} />
         <Route path="/w/:slug/ui-chrome" element={<UiChromeLabPage />} />

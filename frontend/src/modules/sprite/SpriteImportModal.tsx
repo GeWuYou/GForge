@@ -1,5 +1,17 @@
 import { useState, type ChangeEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import {
+  AppCheckbox,
+  AppSelect,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  NumberScrubberInput,
+} from '@gewuyou/gkit-ui'
 import { Upload } from 'lucide-react'
 import {
   importSprite,
@@ -11,16 +23,6 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AppButton } from '@/components/AppButton'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import {
-  AppDialog,
-  AppDialogContent,
-  AppDialogDescription,
-  AppDialogFooter,
-  AppDialogHeader,
-  AppDialogTitle,
-} from '@/components/AppDialog'
-import { AppSelect } from '@/components/AppSelect'
 import { useI18n } from '@/locales'
 
 const IMPORT_MODES: readonly SpriteImportMode[] = [
@@ -83,15 +85,11 @@ export function SpriteImportModal({
         createDelivery,
       }
       if (mode === 'double_bg_matte') {
-        if (!blackFile || !whiteFile) {
-          throw new Error(t.sprite.importNeedFile)
-        }
+        if (!blackFile || !whiteFile) throw new Error(t.sprite.importNeedFile)
         payload.blackBase64 = await readFileAsBase64(blackFile)
         payload.whiteBase64 = await readFileAsBase64(whiteFile)
       } else {
-        if (!singleFile) {
-          throw new Error(t.sprite.importNeedFile)
-        }
+        if (!singleFile) throw new Error(t.sprite.importNeedFile)
         payload.dataBase64 = await readFileAsBase64(singleFile)
       }
       if (mode === 'spritesheet') {
@@ -132,12 +130,12 @@ export function SpriteImportModal({
     (mode === 'double_bg_matte' ? Boolean(blackFile && whiteFile) : Boolean(singleFile))
 
   return (
-    <AppDialog open={open} onOpenChange={onOpenChange}>
-      <AppDialogContent closeLabel={t.app.close}>
-        <AppDialogHeader>
-          <AppDialogTitle>{t.sprite.importTitle}</AppDialogTitle>
-          <AppDialogDescription>{t.sprite.importDesc}</AppDialogDescription>
-        </AppDialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent closeLabel={t.app.close}>
+        <DialogHeader>
+          <DialogTitle>{t.sprite.importTitle}</DialogTitle>
+          <DialogDescription>{t.sprite.importDesc}</DialogDescription>
+        </DialogHeader>
 
         <div className="space-y-3 pt-3 text-xs">
           <div className="space-y-1">
@@ -155,13 +153,13 @@ export function SpriteImportModal({
             <label htmlFor="sprite-import-id" className="font-medium text-[var(--app-fg-muted)]">
               {t.sprite.importId}
             </label>
-            <input
+            <Input
               id="sprite-import-id"
               type="text"
               value={spriteId}
               onChange={(e) => setSpriteId(e.target.value)}
               placeholder={t.sprite.importIdPlaceholder}
-              className="h-9 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-3 font-mono text-xs text-[var(--app-fg)]"
+              className="h-9 font-mono text-xs"
             />
           </div>
 
@@ -210,48 +208,34 @@ export function SpriteImportModal({
 
           {mode === 'spritesheet' ? (
             <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
-                <label htmlFor="sprite-cols" className="text-[11px] text-[var(--app-fg-muted)]">
-                  {t.sprite.importCols}
-                </label>
-                <input
-                  id="sprite-cols"
-                  type="number"
-                  min={1}
-                  max={32}
-                  value={cols}
-                  onChange={(e) => setCols(Math.max(1, Number(e.target.value) || 1))}
-                  className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="sprite-rows" className="text-[11px] text-[var(--app-fg-muted)]">
-                  {t.sprite.importRows}
-                </label>
-                <input
-                  id="sprite-rows"
-                  type="number"
-                  min={1}
-                  max={16}
-                  value={rows}
-                  onChange={(e) => setRows(Math.max(1, Number(e.target.value) || 1))}
-                  className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="sprite-target-h" className="text-[11px] text-[var(--app-fg-muted)]">
-                  {t.sprite.importTargetHeight}
-                </label>
-                <input
-                  id="sprite-target-h"
-                  type="number"
-                  min={16}
-                  max={512}
-                  value={targetHeight}
-                  onChange={(e) => setTargetHeight(Math.max(16, Number(e.target.value) || 64))}
-                  className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
-                />
-              </div>
+              <NumberScrubberInput
+                label="Cols"
+                min={1}
+                max={32}
+                step={1}
+                value={cols}
+                ariaLabel={t.sprite.importCols}
+                onChange={(v) => setCols(Math.max(1, Math.round(v)))}
+              />
+              <NumberScrubberInput
+                label="Rows"
+                min={1}
+                max={16}
+                step={1}
+                value={rows}
+                ariaLabel={t.sprite.importRows}
+                onChange={(v) => setRows(Math.max(1, Math.round(v)))}
+              />
+              <NumberScrubberInput
+                label="H"
+                unit="px"
+                min={16}
+                max={512}
+                step={4}
+                value={targetHeight}
+                ariaLabel={t.sprite.importTargetHeight}
+                onChange={(v) => setTargetHeight(Math.max(16, Math.round(v)))}
+              />
             </div>
           ) : null}
 
@@ -294,7 +278,7 @@ export function SpriteImportModal({
           </label>
         </div>
 
-        <AppDialogFooter>
+        <DialogFooter>
           <AppButton variant="secondary" onClick={() => onOpenChange(false)}>
             {t.app.cancel}
           </AppButton>
@@ -305,8 +289,8 @@ export function SpriteImportModal({
           >
             {importMutation.isPending ? t.sprite.importing : t.sprite.importSubmit}
           </AppButton>
-        </AppDialogFooter>
-      </AppDialogContent>
-    </AppDialog>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

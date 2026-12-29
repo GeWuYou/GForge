@@ -78,15 +78,14 @@ describe('UpdateDialog', () => {
   it('uses gold-shimmer emphasis without NEW badge, sticky header/body/footer, and applies update', async () => {
     renderUpdateDialog()
 
-    expect(await screen.findByText('Manifest Verified')).toBeInTheDocument()
+    expect(await screen.findByText('Verified')).toBeInTheDocument()
     expect(screen.getByText(/Added systemd user service/)).toBeInTheDocument()
-    expect(screen.getByText('Asset SHA-256')).toBeInTheDocument()
+    expect(screen.getByText('SHA-256')).toBeInTheDocument()
 
-    // Latest version uses gold-shimmer emphasis with keyboard-focusable tooltip and no NEW badge
+    // Latest version uses gold-shimmer emphasis and no NEW badge
     expect(screen.queryByText('NEW')).not.toBeInTheDocument()
     const shimmerValue = document.querySelector('[data-emphasis="gold-shimmer"]')
     expect(shimmerValue).toHaveTextContent('v0.2.0')
-    expect(shimmerValue?.closest('[tabindex="0"]')).toBeInTheDocument()
 
     // Sticky header, scrollable dialog body, sticky footer
     expect(document.querySelectorAll('[data-sticky="true"]').length).toBe(2)
@@ -127,10 +126,10 @@ describe('UpdateDialog', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('HTTP 403 rate limit')
     expect(screen.getByText(/Cached notes from earlier check/)).toBeInTheDocument()
-    expect(screen.getByText('Cached Metadata')).toBeInTheDocument()
-    expect(screen.queryByText('Up to Date')).not.toBeInTheDocument()
+    expect(screen.getByText('Cached')).toBeInTheDocument()
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument()
 
-    const checkButtons = screen.getAllByRole('button', { name: /Check updates/i })
+    const checkButtons = screen.getAllByRole('button', { name: /Check now/i })
     fireEvent.click(checkButtons[0])
     await waitFor(() => {
       expect(apiClient.checkUpdate).toHaveBeenCalledWith('stable', undefined, true)
@@ -143,7 +142,7 @@ describe('UpdateDialog', () => {
   it('resets transient apply state when closed and reopened', async () => {
     const { rerenderOpen } = renderUpdateDialog()
 
-    await screen.findByText('Manifest Verified')
+    await screen.findByText('Verified')
     fireEvent.click(screen.getByRole('button', { name: /Apply Update v0\.2\.0/i }))
     expect(await screen.findByRole('button', { name: /Reload Studio/i })).toBeInTheDocument()
 

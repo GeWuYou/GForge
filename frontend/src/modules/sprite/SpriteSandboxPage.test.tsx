@@ -162,7 +162,8 @@ describe('SpriteSandboxPage', () => {
     expect(screen.getByText('Bipedal Walk Gait Audit')).toBeInTheDocument()
     expect(screen.getByText('Alternating')).toBeInTheDocument()
 
-    // Nudge frame #0 by dX +1 and save adjustments
+    // Pause playback and select frame #0 before nudging by dX +1
+    fireEvent.click(screen.getByRole('button', { name: /#0/i }))
     fireEvent.click(screen.getByRole('button', { name: /dX \+1/i }))
     fireEvent.click(screen.getByRole('button', { name: /Save Adjustments/i }))
 

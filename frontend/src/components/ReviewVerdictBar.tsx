@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, MessageSquare, RotateCcw, X } from 'lucide-react'
-import { saveAssetFeedback, type AssetDomain, type FeedbackStatus } from '@/api/client'
+import { Input } from '@gewuyou/gkit-ui'
+import { Check, MessageSquare, RotateCcw, ShieldAlert, X } from 'lucide-react'
+import { ApiError, saveAssetFeedback, type AssetDomain, type FeedbackStatus } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useI18n } from '@/locales'
 import { AppButton } from './AppButton'
@@ -29,33 +30,45 @@ export function ReviewVerdictBar({
   const showToast = useAppStore((s) => s.showToast)
   const [status, setStatus] = useState<FeedbackStatus>(initialStatus)
   const [notes, setNotes] = useState(initialNotes)
+  const [blockedConflict, setBlockedConflict] = useState(false)
 
   useEffect(() => {
     setStatus(initialStatus)
     setNotes(initialNotes)
+    setBlockedConflict(false)
   }, [initialStatus, initialNotes, targetId])
 
   const saveMutation = useMutation({
-    mutationFn: (next: { status: FeedbackStatus; notes: string }) =>
+    mutationFn: (next: { status: FeedbackStatus; notes: string; force?: boolean }) =>
       saveAssetFeedback(workspaceSlug, domain, targetId, {
         status: next.status,
         notes: next.notes.trim() || undefined,
         contentSha256,
+        blockApproveOnGateFail: next.status === 'approved' && !next.force,
+        force: next.force,
       }),
     onSuccess: (saved) => {
       setStatus(saved.status)
+      setBlockedConflict(false)
       showToast('success', t.palette.feedbackSaved)
       void queryClient.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
       void queryClient.invalidateQueries({ queryKey: ['review-summary', workspaceSlug] })
       void queryClient.invalidateQueries({ queryKey: ['observed', workspaceSlug] })
     },
-    onError: (err: Error) => showToast('error', err.message),
+    onError: (err: Error) => {
+      if (err instanceof ApiError && err.status === 409) {
+        setBlockedConflict(true)
+        return
+      }
+      showToast('error', err.message)
+    },
   })
 
   if (!workspaceSlug || !targetId) return null
 
   const applyVerdict = (nextStatus: FeedbackStatus) => {
     setStatus(nextStatus)
+    setBlockedConflict(false)
     saveMutation.mutate({ status: nextStatus, notes })
   }
 
@@ -100,8 +113,23 @@ export function ReviewVerdictBar({
           })}
         </div>
       </div>
+
+      {blockedConflict ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-soft)] px-2 py-1.5 text-[11px] text-[var(--app-warning)]">
+          <span>{t.p1.reviewGateBlockConflict}</span>
+          <AppButton
+            size="sm"
+            variant="danger"
+            onClick={() => saveMutation.mutate({ status: 'approved', notes, force: true })}
+          >
+            <ShieldAlert className="h-3 w-3" />
+            {t.p1.reviewForceApprove}
+          </AppButton>
+        </div>
+      ) : null}
+
       <div className="flex items-center gap-1.5">
-        <input
+        <Input
           type="text"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -113,7 +141,7 @@ export function ReviewVerdictBar({
           }}
           placeholder={t.verdictBar.notePlaceholder}
           aria-label={t.verdictBar.notePlaceholder}
-          className="h-7 min-w-0 flex-1 rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface-muted)] px-2 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
+          className="h-7 min-w-0 flex-1 text-xs"
         />
         <AppButton
           size="sm"

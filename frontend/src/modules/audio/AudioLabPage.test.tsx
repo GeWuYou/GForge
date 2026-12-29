@@ -1,3 +1,4 @@
+import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -44,13 +45,15 @@ function renderAudioLab(width = 1600) {
   mockViewport(width)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/w/demo-game/audio/starter-sfx']}>
-        <Routes>
-          <Route path="/w/:slug/audio/:audioId" element={<AudioLabPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <WorkbenchUiProvider locale="en">
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/w/demo-game/audio/starter-sfx']}>
+          <Routes>
+            <Route path="/w/:slug/audio/:audioId" element={<AudioLabPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </WorkbenchUiProvider>,
   )
 }
 
@@ -193,6 +196,7 @@ describe('AudioLabPage', () => {
 
     const durInput = screen.getByLabelText('Duration (ms)')
     fireEvent.change(durInput, { target: { value: '95' } })
+    fireEvent.blur(durInput)
     fireEvent.click(screen.getByRole('button', { name: /Save to Disk/i }))
 
     await waitFor(() => {

@@ -1,4 +1,4 @@
-import { requestJson } from './client'
+import { requestJson } from './http'
 import type { components } from './generated/schema'
 
 export type AudioEnvelopeSpec = components['schemas']['AudioEnvelopeSpec']

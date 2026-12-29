@@ -1,13 +1,11 @@
-import { useEffect, useState } from 'react'
-import { AppIdentifier, Textarea } from '@gewuyou/gkit-ui'
+import { useState } from 'react'
+import { AppCheckbox, AppIdentifier } from '@gewuyou/gkit-ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Download, ExternalLink, MessageSquare, ShieldCheck } from 'lucide-react'
+import { Download, ExternalLink, ShieldCheck } from 'lucide-react'
 import {
   exportPalette,
-  savePaletteFeedback,
   type ExportPaletteResponse,
   type ExportTarget,
-  type FeedbackStatus,
   type PaletteAuditReport,
   type PaletteFeedback,
 } from '@/api/client'
@@ -15,9 +13,8 @@ import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSelect } from '@/components/AppSelect'
 import { GateBadge } from '@/components/GateBadge'
+import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
 export interface ExportFeedbackPanelProps {
@@ -36,13 +33,6 @@ const ALL_EXPORT_TARGETS: readonly ExportTarget[] = [
   'godot',
   'aseprite',
   'gframework',
-] as const
-
-const FEEDBACK_STATUSES: readonly FeedbackStatus[] = [
-  'pending',
-  'approved',
-  'revise',
-  'dropped',
 ] as const
 
 export function ExportFeedbackPanel({
@@ -68,22 +58,6 @@ export function ExportFeedbackPanel({
   const [createDelivery, setCreateDelivery] = useState(true)
   const [exportResult, setExportResult] = useState<ExportPaletteResponse | null>(null)
 
-  const [fbStatus, setFbStatus] = useState<FeedbackStatus>(feedback.status)
-  const [fbNotes, setFbNotes] = useState(feedback.notes ?? '')
-  const [biomeNote, setBiomeNote] = useState(
-    () => feedback.biomeNotes?.find((n) => n.biomeId === activeBiomeId)?.note ?? '',
-  )
-  const [fbSavedTick, setFbSavedTick] = useState(false)
-
-  useEffect(() => {
-    setFbStatus(feedback.status)
-    setFbNotes(feedback.notes ?? '')
-  }, [feedback.paletteId, feedback.status, feedback.notes])
-
-  useEffect(() => {
-    setBiomeNote(feedback.biomeNotes?.find((n) => n.biomeId === activeBiomeId)?.note ?? '')
-  }, [feedback.paletteId, feedback.biomeNotes, activeBiomeId])
-
   const exportMutation = useMutation({
     mutationFn: () =>
       exportPalette(workspaceSlug, paletteId, {
@@ -94,31 +68,6 @@ export function ExportFeedbackPanel({
       setExportResult(res)
       void queryClient.invalidateQueries({ queryKey: ['deliveries'] })
       showToast('success', `${t.palette.exportArtifactsTitle}: ${res.artifacts.length}`)
-    },
-    onError: (err: Error) => showToast('error', err.message),
-  })
-
-  const feedbackMutation = useMutation({
-    mutationFn: () => {
-      const existingOthers = (feedback.biomeNotes ?? []).filter(
-        (entry) => entry.biomeId !== activeBiomeId,
-      )
-      const trimmedBiomeNote = biomeNote.trim()
-      const nextBiomeNotes = trimmedBiomeNote
-        ? [...existingOthers, { biomeId: activeBiomeId, status: fbStatus, note: trimmedBiomeNote }]
-        : existingOthers
-      return savePaletteFeedback(workspaceSlug, paletteId, {
-        status: fbStatus,
-        notes: fbNotes.trim() || undefined,
-        ...(nextBiomeNotes.length > 0 ? { biomeNotes: nextBiomeNotes } : {}),
-      })
-    },
-    onSuccess: () => {
-      setFbSavedTick(true)
-      setTimeout(() => setFbSavedTick(false), 2000)
-      showToast('success', t.palette.feedbackSaved)
-      void queryClient.invalidateQueries({ queryKey: ['palette', workspaceSlug, paletteId] })
-      void queryClient.invalidateQueries({ queryKey: ['palettes', workspaceSlug] })
     },
     onError: (err: Error) => showToast('error', err.message),
   })
@@ -138,7 +87,6 @@ export function ExportFeedbackPanel({
 
   return (
     <div className="space-y-4">
-      {/* PAL001-PAL004 Gate Status */}
       {showGatesAndExport ? (
         <AppCard>
           <AppCardHeader>
@@ -187,7 +135,6 @@ export function ExportFeedbackPanel({
         </AppCard>
       ) : null}
 
-      {/* Export Assets */}
       {showGatesAndExport ? (
         <AppCard>
           <AppCardHeader>
@@ -224,6 +171,7 @@ export function ExportFeedbackPanel({
 
             <AppButton
               variant="primary"
+              data-action-layout="block"
               className="w-full"
               disabled={selectedTargets.length === 0 || exportMutation.isPending}
               onClick={() => exportMutation.mutate()}
@@ -284,93 +232,20 @@ export function ExportFeedbackPanel({
         </AppCard>
       ) : null}
 
-      {/* Human Review Feedback */}
       {showFeedback ? (
-        <AppCard>
-          <AppCardHeader>
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.palette.feedbackTitle}</AppCardTitle>
-            </div>
-            {fbSavedTick ? (
-              <AppBadge tone="success">
-                <CheckCircle2 className="h-3 w-3" />
-                {t.palette.feedbackSaved}
-              </AppBadge>
-            ) : null}
-          </AppCardHeader>
-          <AppCardContent className="space-y-3">
-            <p className="text-xs text-[var(--app-fg-muted)]">{t.palette.feedbackSubtitle}</p>
-
-            <div className="space-y-1">
-              <span className="text-xs font-medium text-[var(--app-fg-muted)]">
-                {t.palette.feedbackStatus}
-              </span>
-              <AppSelect
-                layout="field"
-                value={fbStatus}
-                onValueChange={(val) => {
-                  if (
-                    val === 'pending' ||
-                    val === 'approved' ||
-                    val === 'revise' ||
-                    val === 'dropped'
-                  ) {
-                    setFbStatus(val)
-                  }
-                }}
-                ariaLabel={t.palette.feedbackStatus}
-                options={FEEDBACK_STATUSES.map((status) => ({
-                  value: status,
-                  label: t.palette.feedbackStatuses[status],
-                }))}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="palette-feedback-notes"
-                className="text-xs font-medium text-[var(--app-fg-muted)]"
-              >
-                {t.palette.feedbackNotes}
-              </label>
-              <Textarea
-                id="palette-feedback-notes"
-                rows={3}
-                value={fbNotes}
-                onChange={(e) => setFbNotes(e.target.value)}
-                placeholder={t.palette.feedbackNotesPlaceholder}
-                className="text-xs"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="palette-biome-note"
-                className="text-xs font-medium text-[var(--app-fg-muted)]"
-              >
-                {t.palette.biomeNoteLabel} ({activeBiomeId})
-              </label>
-              <Textarea
-                id="palette-biome-note"
-                rows={2}
-                value={biomeNote}
-                onChange={(e) => setBiomeNote(e.target.value)}
-                placeholder={t.palette.biomeNotePlaceholder}
-                className="text-xs"
-              />
-            </div>
-
-            <AppButton
-              variant="soft"
-              className="w-full"
-              disabled={feedbackMutation.isPending}
-              onClick={() => feedbackMutation.mutate()}
-            >
-              {feedbackMutation.isPending ? t.palette.feedbackSaving : t.palette.feedbackSave}
-            </AppButton>
-          </AppCardContent>
-        </AppCard>
+        <AssetReviewPanel
+          workspaceSlug={workspaceSlug}
+          domain="palette"
+          targetId={paletteId}
+          title={t.palette.feedbackTitle}
+          notesPlaceholder={t.palette.feedbackNotesPlaceholder}
+          feedback={feedback}
+          activeBiomeId={activeBiomeId}
+          invalidateKeys={[
+            ['palette', workspaceSlug, paletteId],
+            ['palettes', workspaceSlug],
+          ]}
+        />
       ) : null}
     </div>
   )

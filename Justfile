@@ -76,6 +76,10 @@ test-backend:
 check-frontend:
     cd frontend && bun run check:all
 
+# Run Playwright real-browser E2E + Axe + pixel-crispness smoke suite against a temp fixture workspace.
+check-e2e-smoke: build
+    bash scripts/run-e2e-smoke.sh
+
 # Run Go Studio backend in foreground development mode.
 dev-backend port="4173":
     cd backend && go run ./cmd/gforge daemon run --foreground --port {{port}}

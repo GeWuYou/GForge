@@ -1,13 +1,13 @@
 import { useState } from 'react'
+import { AppSlider } from '@gewuyou/gkit-ui'
+import {
+  AppBackdropSwitcher,
+  getMediaBackdropStyle,
+  type MediaBackdropId,
+} from '@gewuyou/gkit-ui/media'
 import { Layers } from 'lucide-react'
 import type { FeedbackStatus } from '@/api/client'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSlider } from '@/components/AppSlider'
-import {
-  BackdropSwitcher,
-  getBackdropStyle,
-  type PreviewBackdrop,
-} from '@/components/compare/BackdropSwitcher'
 import { AssetDataTable, type AssetTableServerMode } from '@/components/table/AssetDataTable'
 import type { AssetTableRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
@@ -33,7 +33,7 @@ export function ObservedNineSlicePanel({
 }: ObservedNineSlicePanelProps) {
   const { t } = useI18n()
   const [selected, setSelected] = useState<AssetTableRow | null>(rows[0] ?? null)
-  const [backdrop, setBackdrop] = useState<PreviewBackdrop>('dark')
+  const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
   const [widthPx, setWidthPx] = useState(260)
   const [heightPx, setHeightPx] = useState(96)
   const [slicePx, setSlicePx] = useState(12)
@@ -48,7 +48,7 @@ export function ObservedNineSlicePanel({
             <Layers className="h-4 w-4 text-[var(--app-primary)]" />
             <AppCardTitle>{t.observed.nineSliceTitle}</AppCardTitle>
           </div>
-          <BackdropSwitcher value={backdrop} onChange={setBackdrop} />
+          <AppBackdropSwitcher value={backdrop} onChange={setBackdrop} size="xs" />
         </AppCardHeader>
         <AppCardContent className="space-y-3">
           {active?.previewUrl ? (
@@ -99,7 +99,7 @@ export function ObservedNineSlicePanel({
               </div>
               <div
                 className="flex min-h-[160px] flex-wrap items-center justify-center gap-6 rounded-lg border border-[var(--app-border)] p-6"
-                style={getBackdropStyle(backdrop)}
+                style={getMediaBackdropStyle(backdrop)}
               >
                 <div
                   style={{

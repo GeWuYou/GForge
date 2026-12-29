@@ -1,10 +1,22 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { AppSkeletonSection, Skeleton, useMediaQuery } from '@gewuyou/gkit-ui'
-import { ChevronDown, ChevronRight, List } from 'lucide-react'
+import {
+  AppScrollArea,
+  AppSkeletonSection,
+  AppSplitWorkbenchShell,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Tooltip,
+  useMediaQuery,
+} from '@gewuyou/gkit-ui'
+import { ChevronDown, ChevronRight, List, Maximize2, Minimize2 } from 'lucide-react'
+import { useAppStore } from '@/app/store'
+import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent } from '@/components/AppCard'
-import { AppScrollArea } from '@/components/AppScrollArea'
-import { AppTabs, AppTabsContent, AppTabsList, AppTabsTrigger } from '@/components/AppTabs'
 import { cn } from '@/components/cn'
+import { useI18n } from '@/locales'
 
 export interface StudioLabTab {
   value: string
@@ -26,6 +38,7 @@ export interface StudioLabShellProps {
   sidebar: ReactNode
   stage: ReactNode
   toolbar?: ReactNode
+  storageKey?: string
   mobileTabs?: readonly StudioLabTab[]
   mobileTabValue?: string
   onMobileTabChange?: (next: string) => void
@@ -39,10 +52,9 @@ export interface StudioLabShellProps {
 }
 
 /**
- * Shared 3-tier responsive studio workbench layout for GForge authoring labs.
- * Guarantees a persistent semantic `<h1>` + mode-switcher bar (preventing P0 mode-switch traps)
- * and collapses empty/loading states to a centered single-column onboarding surface without
- * rendering phantom blank inspector columns.
+ * StudioLabShell v2 built on GKit `AppSplitWorkbenchShell` + `ResizableSplitPane`.
+ * Defaults to a spacious `>= 70%` center canvas stage with collapsible/resizable rails,
+ * `\` Zen mode toggle, and centered empty/loading states.
  */
 export function StudioLabShell({
   title,
@@ -57,6 +69,7 @@ export function StudioLabShell({
   sidebar,
   stage,
   toolbar,
+  storageKey = 'gforge.studio-split',
   mobileTabs,
   mobileTabValue,
   onMobileTabChange,
@@ -68,8 +81,11 @@ export function StudioLabShell({
   onWideTabChange,
   wideInspector,
 }: StudioLabShellProps) {
+  const { t } = useI18n()
   const isLg = useMediaQuery('(min-width: 1024px)', true)
   const is2xl = useMediaQuery('(min-width: 1440px)', true)
+  const zenMode = useAppStore((s) => s.zenMode)
+  const setZenMode = useAppStore((s) => s.setZenMode)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const mobileSidebarLabel = compactTabs?.[0]?.label ?? title
 
@@ -84,9 +100,27 @@ export function StudioLabShell({
         </h1>
         {headerControls ? <div className="min-w-0 max-w-full">{headerControls}</div> : null}
       </div>
-      {headerActions ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">{headerActions}</div>
-      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {headerActions}
+        {!isEmpty && isLg ? (
+          <Tooltip content={t.p1.zenModeHint} side="bottom">
+            <AppButton
+              size="sm"
+              variant={zenMode ? 'primary' : 'ghost'}
+              onClick={() => setZenMode(!zenMode)}
+              aria-pressed={zenMode}
+              aria-label={t.p1.zenMode}
+            >
+              {zenMode ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden xl:inline">{t.p1.zenMode}</span>
+            </AppButton>
+          </Tooltip>
+        ) : null}
+      </div>
     </div>
   )
 
@@ -128,7 +162,7 @@ export function StudioLabShell({
   const gridColsClass = (count: number) =>
     count >= 4 ? 'grid-cols-4' : count === 3 ? 'grid-cols-3' : 'grid-cols-2'
 
-  // Tier 1: < 1024px
+  // Mobile / Tablet (< 1024px)
   if (!isLg) {
     return (
       <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
@@ -140,6 +174,7 @@ export function StudioLabShell({
               <AppCard>
                 <button
                   type="button"
+                  data-action-layout="block"
                   aria-expanded={mobileSidebarOpen}
                   onClick={() => setMobileSidebarOpen((prev) => !prev)}
                   className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left text-xs font-semibold text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)]"
@@ -173,24 +208,20 @@ export function StudioLabShell({
             {toolbar}
             {stage}
             {mobileTabs && mobileTabs.length > 0 && mobileTabValue && onMobileTabChange ? (
-              <AppTabs
-                value={mobileTabValue}
-                onValueChange={onMobileTabChange}
-                className="space-y-3"
-              >
-                <AppTabsList className="w-max min-w-full">
+              <Tabs value={mobileTabValue} onValueChange={onMobileTabChange} className="space-y-3">
+                <TabsList className="w-max min-w-full">
                   {mobileTabs.map((tab) => (
-                    <AppTabsTrigger key={tab.value} value={tab.value}>
+                    <TabsTrigger key={tab.value} value={tab.value}>
                       {tab.label}
-                    </AppTabsTrigger>
+                    </TabsTrigger>
                   ))}
-                </AppTabsList>
+                </TabsList>
                 {mobileTabs.map((tab) => (
-                  <AppTabsContent key={tab.value} value={tab.value}>
+                  <TabsContent key={tab.value} value={tab.value}>
                     {tab.content}
-                  </AppTabsContent>
+                  </TabsContent>
                 ))}
-              </AppTabs>
+              </Tabs>
             ) : null}
           </div>
         </AppScrollArea>
@@ -198,89 +229,73 @@ export function StudioLabShell({
     )
   }
 
-  // Tier 2: 1024px..1439px
-  if (!is2xl) {
-    return (
-      <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
-        {topBar}
-        <div className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_348px] overflow-hidden">
-          <AppScrollArea className="h-full min-w-0 bg-[var(--app-bg)]">
-            <div className="min-w-0 space-y-4 p-4">
-              {errorBanner}
-              {compactHeaderStrip}
-              {stage}
-            </div>
-          </AppScrollArea>
-          <AppScrollArea className="h-full min-w-0 border-l border-[var(--app-border)] bg-[var(--app-surface)]">
-            <div className="min-w-0 space-y-4 p-4">
-              {toolbar}
-              {compactTabs && compactTabs.length > 0 && compactTabValue && onCompactTabChange ? (
-                <AppTabs
-                  value={compactTabValue}
-                  onValueChange={onCompactTabChange}
-                  className="space-y-3"
-                >
-                  <AppTabsList className={cn('grid w-full', gridColsClass(compactTabs.length))}>
-                    {compactTabs.map((tab) => (
-                      <AppTabsTrigger key={tab.value} value={tab.value}>
-                        {tab.label}
-                      </AppTabsTrigger>
-                    ))}
-                  </AppTabsList>
-                  {compactTabs.map((tab) => (
-                    <AppTabsContent key={tab.value} value={tab.value}>
-                      {tab.content}
-                    </AppTabsContent>
-                  ))}
-                </AppTabs>
-              ) : (
-                wideInspector
-              )}
-            </div>
-          </AppScrollArea>
-        </div>
-      </div>
-    )
-  }
+  const activeRightTabs = is2xl ? wideTabs : compactTabs
+  const activeRightTabValue = is2xl ? wideTabValue : compactTabValue
+  const handleRightTabChange = is2xl ? onWideTabChange : onCompactTabChange
 
-  // Tier 3: >= 1440px (3-pane desktop studio)
-  return (
-    <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--app-bg)]">
-      {topBar}
-      <div className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-[256px_minmax(0,1fr)_368px] overflow-hidden">
-        <AppScrollArea className="h-full min-w-0 border-r border-[var(--app-border)] bg-[var(--app-surface)]">
-          <div className="min-w-0 p-4">{sidebar}</div>
-        </AppScrollArea>
-        <AppScrollArea className="h-full min-w-0 bg-[var(--app-bg)]">
-          <div className="min-w-0 space-y-4 p-4">
-            {errorBanner}
-            {stage}
-          </div>
-        </AppScrollArea>
-        <AppScrollArea className="h-full min-w-0 border-l border-[var(--app-border)] bg-[var(--app-surface)]">
-          <div className="min-w-0 space-y-4 p-4">
-            {toolbar}
-            {wideTabs && wideTabs.length > 0 && wideTabValue && onWideTabChange ? (
-              <AppTabs value={wideTabValue} onValueChange={onWideTabChange} className="space-y-3">
-                <AppTabsList className={cn('grid w-full', gridColsClass(wideTabs.length))}>
-                  {wideTabs.map((tab) => (
-                    <AppTabsTrigger key={tab.value} value={tab.value}>
-                      {tab.label}
-                    </AppTabsTrigger>
-                  ))}
-                </AppTabsList>
-                {wideTabs.map((tab) => (
-                  <AppTabsContent key={tab.value} value={tab.value} className="space-y-4">
-                    {tab.content}
-                  </AppTabsContent>
-                ))}
-              </AppTabs>
-            ) : (
-              wideInspector
-            )}
-          </div>
-        </AppScrollArea>
+  const rightInspectorNode = (
+    <AppScrollArea className="h-full min-w-0 bg-[var(--app-surface)]">
+      <div className="min-w-0 space-y-4 p-3.5">
+        {toolbar}
+        {activeRightTabs &&
+        activeRightTabs.length > 0 &&
+        activeRightTabValue &&
+        handleRightTabChange ? (
+          <Tabs
+            value={activeRightTabValue}
+            onValueChange={handleRightTabChange}
+            className="space-y-3"
+          >
+            <TabsList className={cn('grid w-full', gridColsClass(activeRightTabs.length))}>
+              {activeRightTabs.map((tab) => (
+                <TabsTrigger key={tab.value} value={tab.value}>
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {activeRightTabs.map((tab) => (
+              <TabsContent key={tab.value} value={tab.value} className="space-y-4">
+                {tab.content}
+              </TabsContent>
+            ))}
+          </Tabs>
+        ) : (
+          wideInspector
+        )}
       </div>
-    </div>
+    </AppScrollArea>
+  )
+
+  return (
+    <AppSplitWorkbenchShell
+      header={topBar}
+      zenMode={zenMode}
+      onZenModeChange={setZenMode}
+      storageKey={storageKey}
+      defaultLeftSize={220}
+      minLeftSize={180}
+      maxLeftSize={320}
+      defaultRightSize={320}
+      minRightSize={260}
+      maxRightSize={440}
+      defaultLeftOpen={is2xl}
+      defaultRightOpen
+      leftRail={
+        <AppScrollArea className="h-full min-w-0 bg-[var(--app-surface)]">
+          <div className="min-w-0 p-3.5">{sidebar}</div>
+        </AppScrollArea>
+      }
+      rightInspector={rightInspectorNode}
+      stageClassName="bg-[var(--app-bg)]"
+      className="h-full w-full min-w-0"
+    >
+      <AppScrollArea className="h-full min-w-0 bg-[var(--app-bg)]">
+        <div className="min-w-0 space-y-4 p-4">
+          {errorBanner}
+          {!is2xl ? compactHeaderStrip : null}
+          {stage}
+        </div>
+      </AppScrollArea>
+    </AppSplitWorkbenchShell>
   )
 }

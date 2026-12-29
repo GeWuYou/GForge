@@ -1,240 +1,202 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AppCheckbox, AppSlider } from '@gewuyou/gkit-ui'
 import { Pause, Play, ScanFace } from 'lucide-react'
-import type { PortraitRigSpec } from '@/api/client'
+import type { PortraitPinSpec, PortraitRigSpec } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSlider } from '@/components/AppSlider'
 import { useI18n } from '@/locales'
-import { computeLayerMaxDispPx, evalPortraitVertex, getLayerBounds } from './portraitMath'
-
-const LAYER_TINTS = [
-  { stroke: '#38bdf8', fill: 'rgba(56, 189, 248, 0.14)' },
-  { stroke: '#a78bfa', fill: 'rgba(167, 139, 250, 0.14)' },
-  { stroke: '#34d399', fill: 'rgba(52, 211, 153, 0.14)' },
-  { stroke: '#fbbf24', fill: 'rgba(251, 191, 36, 0.14)' },
-  { stroke: '#fb7185', fill: 'rgba(251, 113, 133, 0.14)' },
-  { stroke: '#22d3ee', fill: 'rgba(34, 211, 238, 0.14)' },
-] as const
+import {
+  buildFallbackLayerCanvas,
+  PORTRAIT_LAYER_TINTS,
+  renderPortraitRigFrame,
+} from './portraitCanvasDraw'
 
 export interface PortraitRigCanvasProps {
   rig: PortraitRigSpec
   activeLayerId: string
+  layerTextures?: Readonly<Record<string, string>>
+  onUpdateLayerPin?: (layerId: string, pin: PortraitPinSpec) => void
+  onUpdateProtectedPoint?: (index: number, x: number, y: number) => void
 }
 
-export function PortraitRigCanvas({ rig, activeLayerId }: PortraitRigCanvasProps) {
+type DragTarget =
+  | { kind: 'pin0'; layerId: string }
+  | { kind: 'pin1'; layerId: string }
+  | { kind: 'protected'; index: number }
+
+export function PortraitRigCanvas({
+  rig,
+  activeLayerId,
+  layerTextures,
+  onUpdateLayerPin,
+  onUpdateProtectedPoint,
+}: PortraitRigCanvasProps) {
   const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const phaseReadoutRef = useRef<HTMLSpanElement | null>(null)
+  const phaseRef = useRef(0)
+  const rigRef = useRef(rig)
+  rigRef.current = rig
+  const activeLayerRef = useRef(activeLayerId)
+  activeLayerRef.current = activeLayerId
+
   const [playing, setPlaying] = useState(true)
-  const [phase, setPhase] = useState(0)
+  const [scrubPhase, setScrubPhase] = useState(0)
   const [showMesh, setShowMesh] = useState(true)
   const [showUnderlap, setShowUnderlap] = useState(true)
   const [showMarkers, setShowMarkers] = useState(true)
 
+  const flagsRef = useRef({ showMesh, showUnderlap, showMarkers })
+  flagsRef.current = { showMesh, showUnderlap, showMarkers }
+
+  const loadedTexturesRef = useRef<Map<string, CanvasImageSource>>(new Map())
+  const dragRef = useRef<DragTarget | null>(null)
+
+  const rigW = rig.canvasWidth > 0 ? rig.canvasWidth : 1024
+  const rigH = rig.canvasHeight > 0 ? rig.canvasHeight : 1024
+  const maxDim = 540
+  const aspect = rigW / rigH
+  const viewW = aspect >= 1 ? maxDim : Math.max(240, Math.round(maxDim * aspect))
+  const viewH = aspect >= 1 ? Math.max(240, Math.round(maxDim / aspect)) : maxDim
+
   useEffect(() => {
+    const map = loadedTexturesRef.current
+    rig.layers.forEach((layer, idx) => {
+      const tint =
+        PORTRAIT_LAYER_TINTS[idx % PORTRAIT_LAYER_TINTS.length] ?? PORTRAIT_LAYER_TINTS[0]
+      if (!map.has(layer.id)) {
+        map.set(layer.id, buildFallbackLayerCanvas(layer.role ?? 'part', tint))
+      }
+      const url = layerTextures?.[layer.id]
+      if (url) {
+        const img = new Image()
+        img.crossOrigin = 'anonymous'
+        img.onload = () => {
+          map.set(layer.id, img)
+        }
+        img.src = url
+      }
+    })
+  }, [rig.layers, layerTextures])
+
+  const drawFrame = useCallback(
+    (phase: number) => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const {
+        showMesh: meshOn,
+        showUnderlap: underlapOn,
+        showMarkers: markersOn,
+      } = flagsRef.current
+      renderPortraitRigFrame(ctx, {
+        rig: rigRef.current,
+        activeLayerId: activeLayerRef.current,
+        phase,
+        viewW,
+        viewH,
+        showMesh: meshOn,
+        showUnderlap: underlapOn,
+        showMarkers: markersOn,
+        textures: loadedTexturesRef.current,
+      })
+      if (phaseReadoutRef.current) {
+        phaseReadoutRef.current.textContent = phase.toFixed(2)
+      }
+    },
+    [viewW, viewH],
+  )
+
+  useEffect(() => {
+    drawFrame(phaseRef.current)
     if (!playing) return
     let rafId = 0
     let lastTs = performance.now()
     const tick = (now: number) => {
       const dtSec = Math.min(0.1, (now - lastTs) / 1000)
       lastTs = now
-      setPhase((prev) => (prev + dtSec / 3.2) % 1)
+      phaseRef.current = (phaseRef.current + dtSec / 3.2) % 1
+      drawFrame(phaseRef.current)
       rafId = requestAnimationFrame(tick)
     }
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
-  }, [playing])
+  }, [playing, drawFrame])
 
   useEffect(() => {
+    drawFrame(phaseRef.current)
+  }, [rig, activeLayerId, showMesh, showUnderlap, showMarkers, drawFrame])
+
+  const canvasCoordsNorm = (clientX: number, clientY: number): [number, number] | null => {
     const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
+    if (!canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    return [
+      Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+      Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)),
+    ]
+  }
 
-    const viewW = canvas.width
-    const viewH = canvas.height
-    const rigW = rig.canvasWidth > 0 ? rig.canvasWidth : 1024
-    const rigH = rig.canvasHeight > 0 ? rig.canvasHeight : 1024
-    const scaleX = viewW / rigW
-    const scaleY = viewH / rigH
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const pos = canvasCoordsNorm(e.clientX, e.clientY)
+    if (!pos) return
+    const [nx, ny] = pos
+    const hitTol = 0.045
 
-    ctx.clearRect(0, 0, viewW, viewH)
-    ctx.fillStyle = '#0f172a'
-    ctx.fillRect(0, 0, viewW, viewH)
-
-    // Subtle 8x8 reference grid
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)'
-    ctx.lineWidth = 1
-    for (let i = 1; i < 8; i++) {
-      const gx = (viewW * i) / 8
-      const gy = (viewH * i) / 8
-      ctx.beginPath()
-      ctx.moveTo(gx, 0)
-      ctx.lineTo(gx, viewH)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(0, gy)
-      ctx.lineTo(viewW, gy)
-      ctx.stroke()
-    }
-
-    const sortedLayers = [...rig.layers].sort((a, b) => (a.zDepth ?? 0) - (b.zDepth ?? 0))
-    const gridSteps = 8
-
-    sortedLayers.forEach((layer, layerIdx) => {
-      if (layer.kind === 'background') return
-      const bounds = getLayerBounds(layer)
-      const [bx0, by0, bx1, by1] = bounds
-      const tint = LAYER_TINTS[layerIdx % LAYER_TINTS.length] ?? LAYER_TINTS[0]
-      const isSelected = layer.id === activeLayerId
-
-      const cols = gridSteps + 1
-      const pts: [number, number][] = []
-      for (let j = 0; j < cols; j++) {
-        const v = by0 + (by1 - by0) * (j / gridSteps)
-        for (let i = 0; i < cols; i++) {
-          const u = bx0 + (bx1 - bx0) * (i / gridSteps)
-          const [px, py] = evalPortraitVertex(layer, u, v, phase, rigW, rigH)
-          pts.push([px * scaleX, py * scaleY])
-        }
+    const activeLayer = rig.layers.find((l) => l.id === activeLayerId)
+    if (activeLayer?.pin && onUpdateLayerPin) {
+      if (Math.hypot(nx - activeLayer.pin.x0, ny - activeLayer.pin.y0) < hitTol) {
+        dragRef.current = { kind: 'pin0', layerId: activeLayer.id }
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        return
       }
-
-      // Filled deformed silhouette quad perimeter
-      ctx.fillStyle = isSelected ? 'rgba(56, 189, 248, 0.24)' : tint.fill
-      ctx.beginPath()
-      for (let i = 0; i < cols; i++) {
-        const p = pts[i]!
-        if (i === 0) ctx.moveTo(p[0], p[1])
-        else ctx.lineTo(p[0], p[1])
-      }
-      for (let j = 1; j < cols; j++) {
-        const p = pts[j * cols + (cols - 1)]!
-        ctx.lineTo(p[0], p[1])
-      }
-      for (let i = cols - 2; i >= 0; i--) {
-        const p = pts[(cols - 1) * cols + i]!
-        ctx.lineTo(p[0], p[1])
-      }
-      for (let j = cols - 2; j >= 1; j--) {
-        const p = pts[j * cols]!
-        ctx.lineTo(p[0], p[1])
-      }
-      ctx.closePath()
-      ctx.fill()
-
-      // Deformed grid mesh lines
-      if (showMesh) {
-        ctx.strokeStyle = isSelected ? '#ffffff' : tint.stroke
-        ctx.lineWidth = isSelected ? 1.5 : 1
-        for (let j = 0; j < cols; j++) {
-          ctx.beginPath()
-          for (let i = 0; i < cols; i++) {
-            const p = pts[j * cols + i]!
-            if (i === 0) ctx.moveTo(p[0], p[1])
-            else ctx.lineTo(p[0], p[1])
-          }
-          ctx.stroke()
-        }
-        for (let i = 0; i < cols; i++) {
-          ctx.beginPath()
-          for (let j = 0; j < cols; j++) {
-            const p = pts[j * cols + i]!
-            if (j === 0) ctx.moveTo(p[0], p[1])
-            else ctx.lineTo(p[0], p[1])
-          }
-          ctx.stroke()
-        }
-      }
-
-      // Underlap displacement budget ring (1.5x maxDispPx around layer center)
-      if (showUnderlap) {
-        const maxDisp = computeLayerMaxDispPx(layer, rigW, rigH)
-        if (maxDisp > 0.5) {
-          const cx = ((bx0 + bx1) / 2) * viewW
-          const cy = ((by0 + by1) / 2) * viewH
-          const budgetR = maxDisp * 1.5 * Math.min(scaleX, scaleY)
-          ctx.save()
-          ctx.setLineDash([4, 3])
-          ctx.strokeStyle = isSelected ? '#f59e0b' : 'rgba(245, 158, 11, 0.5)'
-          ctx.lineWidth = isSelected ? 1.8 : 1
-          ctx.beginPath()
-          ctx.arc(cx, cy, Math.max(4, budgetR), 0, Math.PI * 2)
-          ctx.stroke()
-          ctx.restore()
-        }
-      }
-
-      // Pin root (x0, y0) and axis (x1, y1)
-      if (layer.pin && (isSelected || showMarkers)) {
-        const p0x = layer.pin.x0 * viewW
-        const p0y = layer.pin.y0 * viewH
-        const p1x = layer.pin.x1 * viewW
-        const p1y = layer.pin.y1 * viewH
-        ctx.strokeStyle = isSelected ? '#facc15' : 'rgba(250, 204, 21, 0.55)'
-        ctx.lineWidth = isSelected ? 2 : 1.2
-        ctx.beginPath()
-        ctx.moveTo(p0x, p0y)
-        ctx.lineTo(p1x, p1y)
-        ctx.stroke()
-
-        ctx.fillStyle = '#facc15'
-        ctx.beginPath()
-        ctx.arc(p0x, p0y, isSelected ? 4.5 : 3, 0, Math.PI * 2)
-        ctx.fill()
-      }
-
-      // Eye blink ellipses
-      if (showMarkers && layer.blink?.eyeEllipses?.length) {
-        ctx.strokeStyle = '#f472b6'
-        ctx.lineWidth = 1.8
-        for (const eye of layer.blink.eyeEllipses) {
-          const [ex, ey] = evalPortraitVertex(layer, eye.cx, eye.cy, phase, rigW, rigH)
-          ctx.beginPath()
-          ctx.ellipse(
-            ex * scaleX,
-            ey * scaleY,
-            Math.max(2, eye.rx * viewW),
-            Math.max(2, eye.ry * viewH),
-            0,
-            0,
-            Math.PI * 2,
-          )
-          ctx.stroke()
-        }
-      }
-
-      // Layer label
-      const topLeft = pts[0]!
-      ctx.fillStyle = isSelected ? '#ffffff' : tint.stroke
-      ctx.font = '11px monospace'
-      ctx.fillText(layer.id, topLeft[0] + 4, Math.max(12, topLeft[1] + 12))
-    })
-
-    // Protected breath points (Gate F)
-    if (showMarkers && rig.qa?.protectedPoints?.length) {
-      const layerMap = new Map(rig.layers.map((l) => [l.id, l]))
-      for (const pp of rig.qa.protectedPoints) {
-        const target = pp.layerId ? layerMap.get(pp.layerId) : undefined
-        const [px, py] = target
-          ? evalPortraitVertex(target, pp.x, pp.y, phase, rigW, rigH)
-          : [pp.x * rigW, pp.y * rigH]
-        const sx = px * scaleX
-        const sy = py * scaleY
-        ctx.strokeStyle = '#ef4444'
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(sx - 5, sy)
-        ctx.lineTo(sx + 5, sy)
-        ctx.moveTo(sx, sy - 5)
-        ctx.lineTo(sx, sy + 5)
-        ctx.stroke()
-        ctx.fillStyle = '#fca5a5'
-        ctx.font = '10px monospace'
-        ctx.fillText(pp.name, sx + 7, sy + 3)
+      if (Math.hypot(nx - activeLayer.pin.x1, ny - activeLayer.pin.y1) < hitTol) {
+        dragRef.current = { kind: 'pin1', layerId: activeLayer.id }
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        return
       }
     }
-  }, [rig, activeLayerId, phase, showMesh, showUnderlap, showMarkers])
+
+    if (onUpdateProtectedPoint && rig.qa?.protectedPoints) {
+      for (let i = 0; i < rig.qa.protectedPoints.length; i++) {
+        const pp = rig.qa.protectedPoints[i]!
+        if (Math.hypot(nx - pp.x, ny - pp.y) < hitTol) {
+          dragRef.current = { kind: 'protected', index: i }
+          e.currentTarget.setPointerCapture?.(e.pointerId)
+          return
+        }
+      }
+    }
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const target = dragRef.current
+    if (!target) return
+    const pos = canvasCoordsNorm(e.clientX, e.clientY)
+    if (!pos) return
+    const rx = Number(pos[0].toFixed(3))
+    const ry = Number(pos[1].toFixed(3))
+
+    if (target.kind === 'protected' && onUpdateProtectedPoint) {
+      onUpdateProtectedPoint(target.index, rx, ry)
+    } else if ((target.kind === 'pin0' || target.kind === 'pin1') && onUpdateLayerPin) {
+      const layer = rig.layers.find((l) => l.id === target.layerId)
+      if (!layer?.pin) return
+      if (target.kind === 'pin0') {
+        onUpdateLayerPin(layer.id, { ...layer.pin, x0: rx, y0: ry })
+      } else {
+        onUpdateLayerPin(layer.id, { ...layer.pin, x1: rx, y1: ry })
+      }
+    }
+  }
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    dragRef.current = null
+    e.currentTarget.releasePointerCapture?.(e.pointerId)
+  }
 
   return (
     <AppCard>
@@ -245,12 +207,15 @@ export function PortraitRigCanvas({ rig, activeLayerId }: PortraitRigCanvasProps
         </div>
         <div className="flex items-center gap-2">
           <AppBadge tone="neutral" className="font-mono">
-            {rig.canvasWidth}×{rig.canvasHeight}
+            {rigW}×{rigH} · {t.p1.portraitNativeAspect}
           </AppBadge>
           <AppButton
             size="sm"
             variant={playing ? 'soft' : 'primary'}
-            onClick={() => setPlaying((p) => !p)}
+            onClick={() => {
+              setScrubPhase(phaseRef.current)
+              setPlaying((p) => !p)
+            }}
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {playing ? t.portrait.pause : t.portrait.play}
@@ -262,27 +227,39 @@ export function PortraitRigCanvas({ rig, activeLayerId }: PortraitRigCanvasProps
         <div className="flex justify-center">
           <canvas
             ref={canvasRef}
-            width={520}
-            height={520}
+            width={viewW}
+            height={viewH}
             aria-label={`Portrait rig canvas ${rig.id ?? 'rig'}`}
-            className="aspect-square w-full max-w-[520px] rounded-xl border border-[var(--app-border)]"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            style={{ aspectRatio: `${rigW} / ${rigH}` }}
+            className="w-full max-w-[540px] cursor-crosshair rounded-xl border border-[var(--app-border)]"
           />
         </div>
+
+        <p className="text-center text-[11px] text-[var(--app-fg-muted)]">
+          {t.p1.portraitGizmoHint}
+        </p>
 
         <div className="space-y-2 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-[var(--app-fg-muted)]">{t.portrait.phaseLabel}</span>
-            <span className="font-mono text-[var(--app-fg)]">{phase.toFixed(2)}</span>
+            <span ref={phaseReadoutRef} className="font-mono text-[var(--app-fg)]">
+              {scrubPhase.toFixed(2)}
+            </span>
           </div>
           <AppSlider
-            value={phase}
+            value={scrubPhase}
             min={0}
             max={1}
             step={0.01}
             ariaLabel={t.portrait.phaseLabel}
             onValueChange={(v) => {
               setPlaying(false)
-              setPhase(v)
+              phaseRef.current = v
+              setScrubPhase(v)
+              drawFrame(v)
             }}
           />
 

@@ -1,40 +1,53 @@
-import { useEffect, useMemo, useState } from 'react'
-import { TooltipProvider, WorkbenchUiProvider, useCommandPaletteShortcut } from '@gewuyou/gkit-ui'
-import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  AppShortcutDialog,
+  AppWorkbenchShell,
+  ShortcutProvider,
+  ToastProvider,
+  UnsavedChangesProvider,
+  useMediaQuery,
+  WorkbenchUiProvider,
+} from '@gewuyou/gkit-ui'
+import { ArrowUpCircle, Server } from 'lucide-react'
 import {
   activateWorkspaceCheckout,
   checkUpdate,
   getDaemonStatus,
   getHealth,
   getWorkspaceContext,
+  listJobs,
   listWorkspaces,
 } from '@/api/client'
 import { useRealtimeStream, WORKSPACE_SCOPED_QUERY_PREFIXES } from '@/api/useRealtimeStream'
+import { AppBadge } from '@/components/AppBadge'
+import { AppButton } from '@/components/AppButton'
+import { BrandMark } from '@/components/branding/BrandMark'
+import { cn } from '@/components/cn'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { ToastBanner } from '@/components/ToastBanner'
 import { UpdateDialog } from '@/components/UpdateDialog'
-import { AppShellHeader } from '@/components/layout/AppShellHeader'
-import { AppShellMobileBottomNav } from '@/components/layout/AppShellMobileBottomNav'
-import { AppShellMoreSheet } from '@/components/layout/AppShellMoreSheet'
-import { AppShellSidebar } from '@/components/layout/AppShellSidebar'
+import { AppearanceMenu } from '@/components/layout/AppearanceMenu'
 import { CommandPalette } from '@/components/layout/CommandPalette'
+import { LocaleMenu } from '@/components/layout/LocaleMenu'
+import { StudioJobsDrawer, WorkspaceContextDrawer } from '@/components/layout/StudioDrawers'
 import { WorkbenchTabBar } from '@/components/layout/WorkbenchTabBar'
-import { useMediaQuery } from '@/components/useMediaQuery'
+import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { useI18n } from '@/locales'
-import { useAppStore } from './store'
-import { useTabStore, type WorkbenchTab } from './tabStore'
+import {
+  AppShellHeaderTrailing,
+  GlobalStudioShortcuts,
+  StoreToastBridge,
+  buildStudioNavGroups,
+  buildStudioRouteLinks,
+  deriveStudioRouteMeta,
+  safeDecodeURIComponent,
+} from './AppShellExtras'
+import { applyAppearanceToDocument, useAppStore } from './store'
+import { useTabStore } from './tabStore'
 
-function safeDecodeURIComponent(value: string): string {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
-}
-
-export function AppShell() {
-  const { locale, t } = useI18n()
+function AppShellInner() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -42,6 +55,8 @@ export function AppShell() {
   const showToast = useAppStore((s) => s.showToast)
   const syncRouteTab = useTabStore((s) => s.syncRouteTab)
 
+  const theme = useAppStore((s) => s.theme)
+  const accent = useAppStore((s) => s.accent)
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const activeWorkspaceSlug = useAppStore((s) => s.activeWorkspaceSlug)
@@ -49,40 +64,41 @@ export function AppShell() {
   const updateModalOpen = useAppStore((s) => s.updateModalOpen)
   const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen)
   const setCommandOpen = useAppStore((s) => s.setCommandOpen)
-  const toast = useAppStore((s) => s.toast)
-  const clearToast = useAppStore((s) => s.clearToast)
-
-  const [moreSheetOpen, setMoreSheetOpen] = useState(false)
-  const isDesktop = useMediaQuery('(min-width: 1024px)', true)
-  const isTablet = useMediaQuery('(min-width: 768px) and (max-width: 1023px)', false)
-  const [tabletExpanded, setTabletExpanded] = useState(false)
-
-  useEffect(() => {
-    if (!isTablet) {
-      setTabletExpanded(false)
-    }
-  }, [isTablet])
+  const shortcutDialogOpen = useAppStore((s) => s.shortcutDialogOpen)
+  const setShortcutDialogOpen = useAppStore((s) => s.setShortcutDialogOpen)
+  const jobsDrawerOpen = useAppStore((s) => s.jobsDrawerOpen)
+  const setJobsDrawerOpen = useAppStore((s) => s.setJobsDrawerOpen)
+  const contextDrawer = useAppStore((s) => s.contextDrawer)
+  const setContextDrawer = useAppStore((s) => s.setContextDrawer)
 
   useRealtimeStream(true)
-  useCommandPaletteShortcut(() => setCommandOpen(true))
+
+  useEffect(() => {
+    applyAppearanceToDocument(theme, accent)
+    if (theme !== 'system' || typeof window === 'undefined' || !window.matchMedia) return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => {
+      const resolved = applyAppearanceToDocument('system', useAppStore.getState().accent)
+      useAppStore.setState({ resolvedTheme: resolved })
+    }
+    media.addEventListener?.('change', onChange)
+    return () => media.removeEventListener?.('change', onChange)
+  }, [theme, accent])
 
   const workspacesQuery = useQuery({
     queryKey: ['workspaces'],
     queryFn: ({ signal }) => listWorkspaces(signal),
   })
-
   const healthQuery = useQuery({
     queryKey: ['health'],
     queryFn: ({ signal }) => getHealth(signal),
     retry: false,
   })
-
   const daemonQuery = useQuery({
     queryKey: ['daemon'],
     queryFn: ({ signal }) => getDaemonStatus(signal),
     retry: false,
   })
-
   const updateQuery = useQuery({
     queryKey: ['update', 'stable'],
     queryFn: ({ signal }) => checkUpdate('stable', signal),
@@ -90,6 +106,20 @@ export function AppShell() {
     refetchInterval: 15 * 60_000,
     retry: false,
   })
+  const jobsBadgeQuery = useQuery({
+    queryKey: ['jobs', 'active-badge'],
+    queryFn: ({ signal }) => listJobs({ limit: 20 }, signal),
+    staleTime: 10_000,
+    retry: false,
+  })
+
+  const activeJobsCount = useMemo(
+    () =>
+      (jobsBadgeQuery.data?.jobs ?? []).filter(
+        (j) => j.status === 'queued' || j.status === 'running',
+      ).length,
+    [jobsBadgeQuery.data?.jobs],
+  )
 
   const workspaces = useMemo(
     () => workspacesQuery.data?.workspaces ?? [],
@@ -122,6 +152,7 @@ export function AppShell() {
 
   const reviewSummary = workspaceContextQuery.data?.reviewSummary
   const pendingReviewCount = (reviewSummary?.pending ?? 0) + (reviewSummary?.revise ?? 0)
+  const warningCount = workspaceContextQuery.data?.warnings?.length ?? 0
 
   useEffect(() => {
     if (params.slug && params.slug !== activeWorkspaceSlug) {
@@ -131,42 +162,17 @@ export function AppShell() {
     }
   }, [params.slug, activeWorkspaceSlug, workspaces, setActiveWorkspaceSlug])
 
-  const effectiveSidebarCollapsed = isDesktop ? sidebarCollapsed : !tabletExpanded
-
-  const handleToggleSidebar = () => {
-    if (isDesktop) {
-      toggleSidebar()
-    } else {
-      setTabletExpanded((prev) => !prev)
-    }
-  }
-
   const handleWorkspaceSelect = (slug: string) => {
     setActiveWorkspaceSlug(slug)
     const encoded = encodeURIComponent(slug)
-    if (location.pathname.includes('/ui-chrome')) {
-      navigate(`/w/${encoded}/ui-chrome`)
-    } else if (location.pathname.includes('/sprites')) {
-      navigate(`/w/${encoded}/sprites`)
-    } else if (location.pathname.includes('/audio')) {
-      navigate(`/w/${encoded}/audio`)
-    } else if (location.pathname.includes('/portraits')) {
-      navigate(`/w/${encoded}/portraits`)
-    } else if (location.pathname.includes('/media-qa')) {
-      navigate(`/w/${encoded}/media-qa`)
-    } else if (location.pathname.includes('/reviews')) {
-      navigate(`/w/${encoded}/reviews`)
-    } else {
-      navigate(`/w/${encoded}/palette`)
-    }
-  }
-
-  const handleRegisterWorkspace = () => {
-    navigate('/doctor?register=1')
-  }
-
-  const handleManageWorkspaces = () => {
-    navigate('/doctor')
+    if (location.pathname.includes('/overview')) navigate(`/w/${encoded}/overview`)
+    else if (location.pathname.includes('/ui-chrome')) navigate(`/w/${encoded}/ui-chrome`)
+    else if (location.pathname.includes('/sprites')) navigate(`/w/${encoded}/sprites`)
+    else if (location.pathname.includes('/audio')) navigate(`/w/${encoded}/audio`)
+    else if (location.pathname.includes('/portraits')) navigate(`/w/${encoded}/portraits`)
+    else if (location.pathname.includes('/media-qa')) navigate(`/w/${encoded}/media-qa`)
+    else if (location.pathname.includes('/reviews')) navigate(`/w/${encoded}/reviews`)
+    else navigate(`/w/${encoded}/palette`)
   }
 
   const currentVersion = healthQuery.data?.version ?? daemonQuery.data?.version ?? 'dev'
@@ -174,46 +180,12 @@ export function AppShell() {
   const hasUpdate = Boolean(updateQuery.data?.updateAvailable)
   const latestTag = updateQuery.data?.latestTag
   const encodedSlug = effectiveSlug ? encodeURIComponent(effectiveSlug) : ''
-  const paletteHref = encodedSlug ? `/w/${encodedSlug}/palette` : '/doctor'
-  const uiChromeHref = encodedSlug ? `/w/${encodedSlug}/ui-chrome` : '/doctor'
-  const spriteHref = encodedSlug ? `/w/${encodedSlug}/sprites` : '/doctor'
-  const audioHref = encodedSlug ? `/w/${encodedSlug}/audio` : '/doctor'
-  const portraitHref = encodedSlug ? `/w/${encodedSlug}/portraits` : '/doctor'
-  const mediaQaHref = encodedSlug ? `/w/${encodedSlug}/media-qa` : '/doctor'
-  const reviewsHref = encodedSlug ? `/w/${encodedSlug}/reviews` : '/doctor'
 
-  const currentPageLabel = location.pathname.includes('/ui-chrome')
-    ? t.nav.uiChrome
-    : location.pathname.includes('/sprites')
-      ? t.nav.sprites
-      : location.pathname.includes('/audio')
-        ? t.nav.audio
-        : location.pathname.includes('/portraits')
-          ? t.nav.portraits
-          : location.pathname.includes('/media-qa')
-            ? t.nav.mediaQa
-            : location.pathname.includes('/reviews')
-              ? t.nav.reviews
-              : location.pathname.includes('/palette')
-                ? t.nav.palette
-                : t.nav.doctor
-
-  const currentDomain: WorkbenchTab['domain'] = location.pathname.includes('/ui-chrome')
-    ? 'uichrome'
-    : location.pathname.includes('/sprites')
-      ? 'sprite'
-      : location.pathname.includes('/audio')
-        ? 'audio'
-        : location.pathname.includes('/portraits')
-          ? 'portrait'
-          : location.pathname.includes('/media-qa')
-            ? 'mediaqa'
-            : location.pathname.includes('/reviews')
-              ? 'reviews'
-              : location.pathname.includes('/palette')
-                ? 'palette'
-                : 'doctor'
-
+  const links = useMemo(() => buildStudioRouteLinks(encodedSlug), [encodedSlug])
+  const { label: currentPageLabel, domain: currentDomain } = deriveStudioRouteMeta(
+    location.pathname,
+    t,
+  )
   const isWorkspaceRoute = location.pathname.startsWith('/w/')
 
   useEffect(() => {
@@ -247,114 +219,216 @@ export function AppShell() {
     syncRouteTab,
   ])
 
-  return (
-    <WorkbenchUiProvider locale={locale}>
-      <TooltipProvider delayDuration={200}>
-        <div className="app-canvas-bg flex h-dvh w-full overflow-hidden text-[var(--app-fg)]">
-          <AppShellSidebar
-            collapsed={effectiveSidebarCollapsed}
-            pathname={location.pathname}
-            paletteHref={paletteHref}
-            uiChromeHref={uiChromeHref}
-            spriteHref={spriteHref}
-            audioHref={audioHref}
-            portraitHref={portraitHref}
-            mediaQaHref={mediaQaHref}
-            reviewsHref={reviewsHref}
-            pendingReviewCount={pendingReviewCount}
-            workspaces={workspaces}
-            activeSlug={effectiveSlug}
-            workspaceContext={workspaceContextQuery.data}
-            onSwitchCheckout={(id) => switchCheckoutMutation.mutate(id)}
-            onWorkspaceSelect={handleWorkspaceSelect}
-            onRegisterWorkspace={handleRegisterWorkspace}
-            onManageWorkspaces={handleManageWorkspaces}
-            displayVersion={displayVersion}
-            hasUpdate={hasUpdate}
-            latestTag={latestTag}
-            daemon={daemonQuery.data}
-            onOpenUpdateModal={() => setUpdateModalOpen(true)}
-          />
+  const navGroups = useMemo(
+    () => buildStudioNavGroups(t, links, pendingReviewCount),
+    [t, links, pendingReviewCount],
+  )
+  const isDesktop = useMediaQuery('(min-width: 1024px)', true)
+  const railCollapsed = isDesktop ? sidebarCollapsed : true
+  const navLabelByPath = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const group of navGroups) {
+      for (const item of group.items) map.set(item.to, item.label)
+    }
+    return map
+  }, [navGroups])
 
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <AppShellHeader
-              currentPageLabel={currentPageLabel}
-              isLabRoute={isWorkspaceRoute}
-              activeWorkspace={activeWorkspace}
-              sidebarCollapsed={effectiveSidebarCollapsed}
-              onToggleSidebar={handleToggleSidebar}
-              onOpenMoreSheet={() => setMoreSheetOpen(true)}
-              onOpenCommandPalette={() => setCommandOpen(true)}
-            />
+  const daemon = daemonQuery.data
+  const daemonRunning = Boolean(daemon?.running)
+  const watchedCount = daemon?.watchedWorkspaces?.length ?? 0
 
-            <WorkbenchTabBar reviewsHref={reviewsHref} />
-
-            <main className="min-h-0 flex-1 overflow-hidden">
-              <ErrorBoundary
-                title={t.errorBoundary.title}
-                retryLabel={t.errorBoundary.retry}
-                resetKey={location.pathname}
-              >
-                <Outlet />
-              </ErrorBoundary>
-            </main>
-
-            <AppShellMobileBottomNav
-              pathname={location.pathname}
-              paletteHref={paletteHref}
-              spriteHref={spriteHref}
-              audioHref={audioHref}
-              reviewsHref={reviewsHref}
-              moreOpen={moreSheetOpen}
-              hasUpdate={hasUpdate}
-              pendingReviewCount={pendingReviewCount}
-              onOpenMore={() => setMoreSheetOpen(true)}
-            />
-          </div>
-
-          <AppShellMoreSheet
-            open={moreSheetOpen}
-            onOpenChange={setMoreSheetOpen}
-            pathname={location.pathname}
-            uiChromeHref={uiChromeHref}
-            portraitHref={portraitHref}
-            mediaQaHref={mediaQaHref}
-            workspaces={workspaces}
-            activeSlug={effectiveSlug}
-            workspaceContext={workspaceContextQuery.data}
-            onSwitchCheckout={(id) => switchCheckoutMutation.mutate(id)}
-            onWorkspaceSelect={handleWorkspaceSelect}
-            onRegisterWorkspace={handleRegisterWorkspace}
-            onManageWorkspaces={handleManageWorkspaces}
-            displayVersion={displayVersion}
-            hasUpdate={hasUpdate}
-            latestTag={latestTag}
-            daemon={daemonQuery.data}
-            onOpenUpdateModal={() => setUpdateModalOpen(true)}
-          />
-
-          <CommandPalette
-            workspaces={workspaces}
-            activeSlug={effectiveSlug}
-            paletteHref={paletteHref}
-            uiChromeHref={uiChromeHref}
-            spriteHref={spriteHref}
-            audioHref={audioHref}
-            portraitHref={portraitHref}
-            mediaQaHref={mediaQaHref}
-            reviewsHref={reviewsHref}
-          />
-
-          <UpdateDialog
-            open={updateModalOpen}
-            onOpenChange={setUpdateModalOpen}
-            currentVersion={currentVersion}
-            gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
-          />
-
-          <ToastBanner toast={toast} onDismiss={clearToast} />
+  const brandNode = (
+    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <Link to="/" aria-label={t.app.brand} className="shrink-0">
+        <BrandMark className="h-8 w-8 rounded-lg" />
+      </Link>
+      {!sidebarCollapsed ? (
+        <div className="min-w-0 flex-1">
+          <Link
+            to="/"
+            className="block truncate text-sm font-semibold tracking-tight text-[var(--app-fg)] no-underline hover:text-[var(--app-primary-text)]"
+          >
+            {t.app.brand}
+          </Link>
+          <button
+            type="button"
+            onClick={() => setUpdateModalOpen(true)}
+            className="-ml-1 inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-1 py-px text-[11px] text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)]"
+          >
+            <span className="sr-only">{t.update.title} </span>
+            <span className="truncate font-mono">{displayVersion}</span>
+            {hasUpdate && latestTag ? (
+              <span className="inline-flex items-center gap-0.5 rounded-full border border-[var(--app-primary-border)] bg-[var(--app-primary-soft-strong)] px-1.5 text-[10px] font-semibold text-[var(--app-primary-text)]">
+                <ArrowUpCircle className="h-2.5 w-2.5" />
+                {latestTag}
+              </span>
+            ) : null}
+          </button>
         </div>
-      </TooltipProvider>
+      ) : null}
+    </div>
+  )
+
+  const sidebarFooter = (
+    <div className="space-y-2.5">
+      <WorkspaceSwitcher
+        workspaces={workspaces}
+        activeSlug={effectiveSlug}
+        workspaceContext={workspaceContextQuery.data}
+        onSwitchCheckout={(id) => switchCheckoutMutation.mutate(id)}
+        collapsed={sidebarCollapsed}
+        onSelect={handleWorkspaceSelect}
+        onRegister={() => navigate('/doctor?register=1')}
+        onManageAll={() => navigate('/doctor')}
+      />
+      {!sidebarCollapsed ? (
+        <div className="space-y-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--app-fg)]">
+              <Server className="h-3.5 w-3.5 text-[var(--app-primary)]" />
+              <span>{t.doctor.daemonTitle}</span>
+            </span>
+            <AppBadge tone={daemonRunning ? 'success' : 'warning'}>
+              {daemonRunning ? t.doctor.daemonRunning : t.doctor.daemonStopped}
+            </AppBadge>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--app-fg-muted)]">
+            <span className="font-mono">
+              {watchedCount} {t.nav.watchedShort}
+            </span>
+            {daemon?.pid ? <span className="font-mono">#{daemon.pid}</span> : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+
+  return (
+    <>
+      <GlobalStudioShortcuts />
+      <StoreToastBridge />
+
+      <AppWorkbenchShell
+        navGroups={navGroups}
+        pathname={location.pathname}
+        pageTitle={
+          isWorkspaceRoute && activeWorkspace
+            ? `${activeWorkspace.name} · ${currentPageLabel}`
+            : currentPageLabel
+        }
+        brand={brandNode}
+        sidebarFooter={sidebarFooter}
+        headerTrailing={
+          <AppShellHeaderTrailing
+            effectiveSlug={effectiveSlug}
+            warningCount={warningCount}
+            activeJobsCount={activeJobsCount}
+          />
+        }
+        tabStrip={<WorkbenchTabBar reviewsHref={links.reviewsHref} />}
+        moreSheetFooter={
+          <div className="space-y-3">
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              activeSlug={effectiveSlug}
+              workspaceContext={workspaceContextQuery.data}
+              onSwitchCheckout={(id) => switchCheckoutMutation.mutate(id)}
+              onSelect={handleWorkspaceSelect}
+              onRegister={() => navigate('/doctor?register=1')}
+              onManageAll={() => navigate('/doctor')}
+              triggerTestId="mobile-workspace-switcher"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <AppearanceMenu align="start" />
+                <LocaleMenu />
+              </div>
+              <AppButton size="sm" variant="secondary" onClick={() => setUpdateModalOpen(true)}>
+                <ArrowUpCircle className="h-3.5 w-3.5" />
+                {displayVersion}
+              </AppButton>
+            </div>
+          </div>
+        }
+        sidebarCollapsed={sidebarCollapsed}
+        onToggleSidebar={toggleSidebar}
+        onOpenCommandPalette={() => setCommandOpen(true)}
+        commandPaletteShortcut="⌘K"
+        hasMoreIndicator={hasUpdate}
+        renderLink={({ to, active, className, ariaCurrent, onClick, children }) => (
+          <NavLink
+            to={to}
+            aria-current={ariaCurrent}
+            aria-label={railCollapsed ? navLabelByPath.get(to) : undefined}
+            data-active={active ? 'true' : 'false'}
+            onClick={onClick}
+            className={cn(className)}
+          >
+            {children}
+          </NavLink>
+        )}
+        mainClassName="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+          <ErrorBoundary
+            title={t.errorBoundary.title}
+            retryLabel={t.errorBoundary.retry}
+            resetKey={location.pathname}
+          >
+            <Outlet />
+          </ErrorBoundary>
+        </div>
+      </AppWorkbenchShell>
+
+      <CommandPalette workspaces={workspaces} activeSlug={effectiveSlug} {...links} />
+
+      <UpdateDialog
+        open={updateModalOpen}
+        onOpenChange={setUpdateModalOpen}
+        currentVersion={currentVersion}
+        gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
+      />
+
+      <StudioJobsDrawer
+        open={jobsDrawerOpen}
+        onOpenChange={setJobsDrawerOpen}
+        workspaceSlug={effectiveSlug || undefined}
+      />
+
+      <WorkspaceContextDrawer
+        kind={contextDrawer}
+        onClose={() => setContextDrawer(null)}
+        context={workspaceContextQuery.data}
+      />
+
+      <AppShortcutDialog
+        open={shortcutDialogOpen}
+        onOpenChange={setShortcutDialogOpen}
+        title={t.p1.shortcutsTitle}
+      />
+    </>
+  )
+}
+
+export function AppShell() {
+  const { locale } = useI18n()
+  const workbenchMessages = useMemo(
+    () => ({
+      shell: {
+        commandSearch: locale === 'zh-CN' ? '命令面板 ⌘K' : 'Command palette ⌘K',
+      },
+    }),
+    [locale],
+  )
+  return (
+    <WorkbenchUiProvider locale={locale} messages={workbenchMessages} storagePrefix="gforge">
+      <ShortcutProvider>
+        <UnsavedChangesProvider warnOnBeforeUnload>
+          <ToastProvider renderToaster>
+            <AppShellInner />
+          </ToastProvider>
+        </UnsavedChangesProvider>
+      </ShortcutProvider>
     </WorkbenchUiProvider>
   )
 }

@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
-import { Copy, Layers, Plus, RotateCcw, Save, Sparkles, Table2, Trash2 } from 'lucide-react'
+import { Layers, Sparkles, Table2 } from 'lucide-react'
 import {
   getPalette,
   getUiChrome,
@@ -15,21 +15,21 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
-import { AppSelect } from '@/components/AppSelect'
-import { ConflictBanner } from '@/components/ConflictBanner'
+import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
+import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { ObservedModeSwitch } from '@/components/table/ObservedModeSwitch'
 import { useObservedDomainTable } from '@/components/table/useObservedDomainTable'
-import { cn } from '@/components/cn'
 import { useSpecDraft } from '@/components/useSpecDraft'
 import { useI18n } from '@/locales'
 import { ChromeAuditExportPanel } from './ChromeAuditExportPanel'
 import { ChromePlateEditor } from './ChromePlateEditor'
 import { ObservedNineSlicePanel } from './ObservedNineSlicePanel'
+import { UiChromeSidebar } from './UiChromeSidebar'
 import { ChromePreviewCanvas } from './preview/ChromePreviewCanvas'
 import { buildNewChromePlate, buildSampleUiChromeSpec } from './preview/chromeDefaults'
 
@@ -42,6 +42,7 @@ export function UiChromeLabPage() {
   const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activePlateId, setActivePlateId] = useState('')
   const [activeState, setActiveState] = useState<UiChromePlateState>('normal')
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState('props')
   const [compactTab, setCompactTab] = useState('props')
   const [wideTab, setWideTab] = useState('props')
@@ -82,17 +83,30 @@ export function UiChromeLabPage() {
     enabled: Boolean(slug && selectedChromeId),
   })
 
-  const { draftSpec, isDirty, hasConflict, mutateSpec, syncSaved, keepLocal, reloadDisk } =
-    useSpecDraft<UiChromeSpec>({
-      workspaceSlug: slug,
-      specId: detailQuery.data?.spec.id ?? selectedChromeId,
-      sourceSpec: detailQuery.data?.spec,
-      onSync: (cloned) =>
-        setActivePlateId((prev) =>
-          cloned.plates.some((p) => p.id === prev) ? prev : (cloned.plates[0]?.id ?? ''),
-        ),
-      onClear: () => setActivePlateId(''),
-    })
+  const {
+    draftSpec,
+    isDirty,
+    hasConflict,
+    canUndo,
+    canRedo,
+    historyEntries,
+    undo,
+    redo,
+    restoreHistoryEntry,
+    mutateSpec,
+    syncSaved,
+    keepLocal,
+    reloadDisk,
+  } = useSpecDraft<UiChromeSpec>({
+    workspaceSlug: slug,
+    specId: detailQuery.data?.spec.id ?? selectedChromeId,
+    sourceSpec: detailQuery.data?.spec,
+    onSync: (cloned) =>
+      setActivePlateId((prev) =>
+        cloned.plates.some((p) => p.id === prev) ? prev : (cloned.plates[0]?.id ?? ''),
+      ),
+    onClear: () => setActivePlateId(''),
+  })
 
   const linkedPaletteId = draftSpec?.paletteRef?.paletteId ?? palettes[0]?.id ?? ''
   const linkedPaletteQuery = useQuery({
@@ -110,6 +124,21 @@ export function UiChromeLabPage() {
     () => (linkedPaletteQuery.data?.spec.biomes ?? []).map((b) => ({ id: b.id, name: b.name })),
     [linkedPaletteQuery.data?.spec.biomes],
   )
+
+  // Reconcile stale biomeId whenever the linked palette changes and its biomes finish loading.
+  useEffect(() => {
+    const ref = draftSpec?.paletteRef
+    if (!ref || linkedBiomes.length === 0) return
+    if (linkedPaletteQuery.data?.spec.id !== ref.paletteId) return
+    if (!ref.biomeId || !linkedBiomes.some((b) => b.id === ref.biomeId)) {
+      mutateSpec((prev) => ({
+        ...prev,
+        paletteRef: prev.paletteRef
+          ? { ...prev.paletteRef, biomeId: linkedBiomes[0]!.id }
+          : undefined,
+      }))
+    }
+  }, [draftSpec?.paletteRef, linkedBiomes, linkedPaletteQuery.data?.spec.id, mutateSpec])
 
   const createSampleMutation = useMutation({
     mutationFn: () => {
@@ -252,120 +281,40 @@ export function UiChromeLabPage() {
     ) : null
 
   const toolbar = draftSpec ? (
-    <div className="space-y-2">
-      {hasConflict ? <ConflictBanner onKeepLocal={keepLocal} onReloadDisk={reloadDisk} /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
-        <AppBadge tone={isDirty ? 'warning' : 'success'}>
-          {isDirty ? t.uiChrome.unsavedChanges : t.uiChrome.savedToDisk}
-        </AppBadge>
-        <div className="flex items-center gap-1.5">
-          <AppButton
-            size="sm"
-            variant="ghost"
-            disabled={!isDirty || !detailQuery.data}
-            onClick={reloadDisk}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {t.uiChrome.resetDraft}
-          </AppButton>
-          <AppButton
-            size="sm"
-            variant="primary"
-            disabled={saveMutation.isPending}
-            onClick={() => saveMutation.mutate(draftSpec)}
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saveMutation.isPending ? t.uiChrome.saving : t.uiChrome.saveToDisk}
-          </AppButton>
-        </div>
-      </div>
-    </div>
+    <LabDraftToolbar
+      isDirty={isDirty}
+      hasConflict={hasConflict}
+      canUndo={canUndo}
+      canRedo={canRedo}
+      canReset={isDirty && Boolean(detailQuery.data)}
+      saving={saveMutation.isPending}
+      historyCount={historyEntries.length}
+      unsavedLabel={t.uiChrome.unsavedChanges}
+      savedLabel={t.uiChrome.savedToDisk}
+      resetLabel={t.uiChrome.resetDraft}
+      saveLabel={t.uiChrome.saveToDisk}
+      savingLabel={t.uiChrome.saving}
+      onKeepLocal={keepLocal}
+      onReloadDisk={reloadDisk}
+      onUndo={undo}
+      onRedo={redo}
+      onOpenHistory={() => setHistoryOpen(true)}
+      onSave={() => saveMutation.mutate(draftSpec)}
+    />
   ) : null
 
   const plateSidebar = (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <span className="text-xs font-semibold text-[var(--app-fg-muted)]">
-          {t.uiChrome.selectChrome}
-        </span>
-        {chromes.length > 0 ? (
-          <AppSelect
-            layout="field"
-            value={selectedChromeId}
-            onValueChange={handleSelectChrome}
-            ariaLabel={t.uiChrome.selectChrome}
-            options={chromes.map((c) => ({
-              value: c.id,
-              label: c.name,
-              hint: `${c.plateCount}`,
-            }))}
-          />
-        ) : null}
-      </div>
-
-      {draftSpec ? (
-        <div className="space-y-2 border-t border-[var(--app-border)] pt-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[var(--app-fg)]">
-              {t.uiChrome.platesTitle} ({draftSpec.plates.length})
-            </span>
-            <div className="flex items-center gap-1">
-              <AppButton size="sm" variant="secondary" onClick={addPlate}>
-                <Plus className="h-3 w-3" />
-                {t.uiChrome.addPlate}
-              </AppButton>
-              <AppButton
-                size="sm"
-                variant="ghost"
-                disabled={!activePlate}
-                onClick={duplicatePlate}
-                aria-label={t.uiChrome.duplicatePlate}
-              >
-                <Copy className="h-3 w-3" />
-              </AppButton>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            {draftSpec.plates.map((plate) => {
-              const selected = plate.id === activePlate?.id
-              return (
-                <div
-                  key={plate.id}
-                  className={cn(
-                    'flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors',
-                    selected
-                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                      : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg)] hover:bg-[var(--app-surface-hover)]',
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setActivePlateId(plate.id)}
-                    className="min-w-0 flex-1 cursor-pointer text-left"
-                  >
-                    <div className="truncate font-medium">{plate.name}</div>
-                    <div className="truncate font-mono text-[10px] text-[var(--app-fg-muted)]">
-                      {t.uiChrome.kinds[plate.kind]} · {plate.width}×{plate.height}
-                    </div>
-                  </button>
-                  {draftSpec.plates.length > 1 ? (
-                    <button
-                      type="button"
-                      aria-label={`${t.uiChrome.deletePlate} ${plate.name}`}
-                      onClick={() => deletePlate(plate.id)}
-                      className="cursor-pointer rounded p-1 text-[var(--app-fg-muted)] hover:text-[var(--app-danger)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
+    <UiChromeSidebar
+      chromes={chromes}
+      selectedChromeId={selectedChromeId}
+      draftSpec={draftSpec}
+      activePlate={activePlate}
+      onSelectChrome={handleSelectChrome}
+      onSelectPlate={setActivePlateId}
+      onAddPlate={addPlate}
+      onDuplicatePlate={duplicatePlate}
+      onDeletePlate={deletePlate}
+    />
   )
 
   const previewSection =
@@ -376,6 +325,7 @@ export function UiChromeLabPage() {
         bakedPlates={detailQuery.data?.bakedPlates ?? []}
         activeState={activeState}
         onActiveStateChange={setActiveState}
+        onUpdateMargins={(margins) => updateActivePlate({ margins })}
       />
     ) : null
 
@@ -405,75 +355,98 @@ export function UiChromeLabPage() {
     ) : null
 
   return (
-    <StudioLabShell
-      title={t.uiChrome.title}
-      icon={Layers}
-      headerControls={modeSwitcher}
-      headerActions={
-        <AppButton
-          size="sm"
-          variant="soft"
-          disabled={!slug || createSampleMutation.isPending}
-          onClick={() => createSampleMutation.mutate()}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
-        </AppButton>
-      }
-      errorBanner={errorBanner}
-      isLoading={chromesQuery.isLoading || (Boolean(selectedChromeId) && detailQuery.isLoading)}
-      isEmpty={!draftSpec || !activePlate}
-      emptyState={
-        <EmptyState
-          size="lg"
-          tone="primary"
-          reserve
-          icon={Layers}
-          title={t.uiChrome.noChromes}
-          description={t.uiChrome.noChromesDesc}
-          action={
+    <>
+      <StudioLabShell
+        title={t.uiChrome.title}
+        icon={Layers}
+        storageKey="gforge.split.uichrome"
+        headerControls={modeSwitcher}
+        headerActions={
+          <div className="flex items-center gap-1.5">
+            {draftSpec ? (
+              <AssetCrudActions
+                workspaceSlug={slug}
+                domain="uichrome"
+                assetId={draftSpec.id}
+                assetName={draftSpec.name}
+                invalidateKeys={[['ui-chromes', slug]]}
+                onRenamed={handleSelectChrome}
+                onDuplicated={handleSelectChrome}
+                onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/ui-chrome`)}
+              />
+            ) : null}
             <AppButton
               size="sm"
-              variant="primary"
+              variant="soft"
               disabled={!slug || createSampleMutation.isPending}
               onClick={() => createSampleMutation.mutate()}
             >
               <Sparkles className="h-3.5 w-3.5" />
               {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
             </AppButton>
-          }
-          secondaryAction={
-            observed.observedCount > 0 ? (
-              <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
-                <Table2 className="h-3.5 w-3.5" />
-                {`${t.observed.switchToObserved} (${observed.observedCount})`}
+          </div>
+        }
+        errorBanner={errorBanner}
+        isLoading={chromesQuery.isLoading || (Boolean(selectedChromeId) && detailQuery.isLoading)}
+        isEmpty={!draftSpec || !activePlate}
+        emptyState={
+          <EmptyState
+            size="lg"
+            tone="primary"
+            reserve
+            icon={Layers}
+            title={t.uiChrome.noChromes}
+            description={t.uiChrome.noChromesDesc}
+            action={
+              <AppButton
+                size="sm"
+                variant="primary"
+                disabled={!slug || createSampleMutation.isPending}
+                onClick={() => createSampleMutation.mutate()}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {createSampleMutation.isPending ? t.uiChrome.creatingSample : t.uiChrome.newSample}
               </AppButton>
-            ) : undefined
-          }
-        />
-      }
-      sidebar={plateSidebar}
-      stage={previewSection}
-      toolbar={toolbar}
-      mobileTabValue={mobileTab}
-      onMobileTabChange={setMobileTab}
-      mobileTabs={[
-        { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
-        { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
-      ]}
-      compactTabValue={compactTab}
-      onCompactTabChange={setCompactTab}
-      compactTabs={[
-        { value: 'plates', label: t.uiChrome.tabPlates, content: plateSidebar },
-        { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
-        { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
-      ]}
-      wideTabValue={wideTab}
-      onWideTabChange={setWideTab}
-      wideTabs={[
-        { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
-        { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
-      ]}
-    />
+            }
+            secondaryAction={
+              observed.observedCount > 0 ? (
+                <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
+                  <Table2 className="h-3.5 w-3.5" />
+                  {`${t.observed.switchToObserved} (${observed.observedCount})`}
+                </AppButton>
+              ) : undefined
+            }
+          />
+        }
+        sidebar={plateSidebar}
+        stage={previewSection}
+        toolbar={toolbar}
+        mobileTabValue={mobileTab}
+        onMobileTabChange={setMobileTab}
+        mobileTabs={[
+          { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
+          { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
+        ]}
+        compactTabValue={compactTab}
+        onCompactTabChange={setCompactTab}
+        compactTabs={[
+          { value: 'plates', label: t.uiChrome.tabPlates, content: plateSidebar },
+          { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
+          { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
+        ]}
+        wideTabValue={wideTab}
+        onWideTabChange={setWideTab}
+        wideTabs={[
+          { value: 'props', label: t.uiChrome.tabProps, content: editorSection },
+          { value: 'audit', label: t.uiChrome.tabAuditExport, content: auditExportSection },
+        ]}
+      />
+      <DraftHistoryDrawer
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        entries={historyEntries}
+        onRestore={restoreHistoryEntry}
+      />
+    </>
   )
 }

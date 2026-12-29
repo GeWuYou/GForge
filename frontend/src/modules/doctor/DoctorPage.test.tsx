@@ -141,7 +141,7 @@ describe('DoctorPage', () => {
     fireEvent.click(unregBtn)
 
     expect(apiClient.deleteWorkspace).not.toHaveBeenCalled()
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
 
     // Cancel closes the confirmation without deleting
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -149,7 +149,7 @@ describe('DoctorPage', () => {
 
     // Re-open and confirm triggers deleteWorkspace
     fireEvent.click(unregBtn)
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(
       dialog.querySelector('button[class*="danger"]') ??
         screen.getByRole('button', { name: 'Unregister' }),

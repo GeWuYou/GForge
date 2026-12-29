@@ -1,46 +1,50 @@
-import { useState, type CSSProperties } from 'react'
+import { useMemo, useState } from 'react'
 import { AppIdentifier, AppSegmentedControl, Tooltip } from '@gewuyou/gkit-ui'
-import { CheckCircle2, Sparkles, XCircle } from 'lucide-react'
+import {
+  AppBackdropSwitcher,
+  DEFAULT_MEDIA_BACKDROPS,
+  getMediaBackdropStyle,
+  type MediaBackdropId,
+  type MediaBackdropPreset,
+} from '@gewuyou/gkit-ui/media'
+import { CheckCircle2, Eye, Sparkles, XCircle } from 'lucide-react'
 import type { VfxAuditReport, VfxSpecimenPreview, VfxSpecimenReport } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
+import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { CompareLightbox, type CompareTarget } from '@/components/compare/CompareLightbox'
 import { useI18n } from '@/locales'
 
-type SpecimenBackdrop = 'dark' | 'clay' | 'mid' | 'white' | 'checker'
-
-const BACKDROPS: readonly SpecimenBackdrop[] = ['dark', 'clay', 'mid', 'white', 'checker']
-
-function backdropStyle(backdrop: SpecimenBackdrop): CSSProperties {
-  if (backdrop === 'dark') return { backgroundColor: 'var(--app-backdrop-dark)' }
-  if (backdrop === 'clay') return { backgroundColor: 'var(--app-backdrop-clay)' }
-  if (backdrop === 'mid') return { backgroundColor: 'var(--app-backdrop-mid)' }
-  if (backdrop === 'white') return { backgroundColor: 'var(--app-backdrop-white)' }
-  return {
-    backgroundColor: 'var(--app-backdrop-checker-a)',
-    backgroundImage:
-      'linear-gradient(45deg, var(--app-backdrop-checker-b) 25%, transparent 25%), ' +
-      'linear-gradient(-45deg, var(--app-backdrop-checker-b) 25%, transparent 25%), ' +
-      'linear-gradient(45deg, transparent 75%, var(--app-backdrop-checker-b) 75%), ' +
-      'linear-gradient(-45deg, transparent 75%, var(--app-backdrop-checker-b) 75%)',
-    backgroundSize: '16px 16px',
-    backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
-  }
-}
+type VfxZoom = 'fit' | '1' | '2' | '4'
 
 export interface VfxSpecimenGridProps {
+  workspaceSlug?: string
   specimens: readonly VfxSpecimenPreview[]
   audit: VfxAuditReport
 }
 
-export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
+export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimenGridProps) {
   const { t } = useI18n()
-  const [backdrop, setBackdrop] = useState<SpecimenBackdrop>('dark')
+  const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
+  const [zoom, setZoom] = useState<VfxZoom>('fit')
+  const [compareTarget, setCompareTarget] = useState<CompareTarget | null>(null)
+
+  const presets = useMemo<MediaBackdropPreset[]>(
+    () => [
+      ...DEFAULT_MEDIA_BACKDROPS,
+      {
+        id: 'clay',
+        label: t.mediaQa.backdrops.clay,
+        style: { backgroundColor: 'var(--app-backdrop-clay)' },
+      },
+    ],
+    [t.mediaQa.backdrops.clay],
+  )
 
   const reportByKey = new Map<string, VfxSpecimenReport>(audit.specimens.map((s) => [s.key, s]))
 
   return (
     <div className="space-y-4">
-      {/* 5-Backdrop Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-3">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[var(--app-primary)]" />
@@ -57,25 +61,38 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-[var(--app-fg-muted)]">{t.mediaQa.backdropLabel}:</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <AppBackdropSwitcher
+            value={backdrop}
+            onChange={setBackdrop}
+            presets={presets}
+            size="xs"
+            ariaLabel={t.mediaQa.backdropLabel}
+          />
           <AppSegmentedControl
             size="xs"
-            scrollable
-            value={backdrop}
-            onValueChange={setBackdrop}
-            ariaLabel={t.mediaQa.backdropLabel}
-            options={BACKDROPS.map((bg) => ({ value: bg, label: t.mediaQa.backdrops[bg] }))}
+            value={zoom}
+            onValueChange={(v) => setZoom(v as VfxZoom)}
+            ariaLabel={t.p1.mediaVfxZoom}
+            options={[
+              { value: 'fit', label: t.compare.zoomFit },
+              { value: '1', label: '1×' },
+              { value: '2', label: '2×' },
+              { value: '4', label: '4×' },
+            ]}
           />
         </div>
       </div>
 
-      {/* Specimen Cards */}
       <div className="grid gap-4 md:grid-cols-2">
         {specimens.map((spec) => {
           const rep = reportByKey.get(spec.key)
           const sha = rep?.sha256 || spec.sha256 || ''
           const metrics = rep?.metrics
+          const src = spec.previewUrl || spec.dataUrl
+          const headUrl = workspaceSlug
+            ? `/api/v1/workspaces/${encodeURIComponent(workspaceSlug)}/blobs/head/${encodeURIComponent(spec.path)}`
+            : undefined
           return (
             <AppCard key={spec.key}>
               <AppCardHeader className="flex-wrap">
@@ -86,6 +103,26 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
+                  {src ? (
+                    <AppButton
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setCompareTarget({
+                          id: spec.key,
+                          workspaceSlug,
+                          domain: 'mediaqa',
+                          name: spec.name,
+                          relPath: spec.path,
+                          previewUrl: src,
+                          headPreviewUrl: headUrl,
+                        })
+                      }
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      {t.p1.mediaGoldenDiff}
+                    </AppButton>
+                  ) : null}
                   {rep?.goldenMatch !== undefined ? (
                     <AppBadge tone={rep.goldenMatch ? 'success' : 'danger'}>
                       {rep.goldenMatch ? t.mediaQa.goldenMatched : t.mediaQa.goldenMismatch}
@@ -106,14 +143,23 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
 
               <AppCardContent className="space-y-3">
                 <div
-                  className="flex h-44 items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] p-3"
-                  style={backdropStyle(backdrop)}
+                  className="flex h-48 items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] p-3"
+                  style={getMediaBackdropStyle(backdrop, presets)}
                 >
-                  {spec.previewUrl || spec.dataUrl ? (
+                  {src ? (
                     <img
-                      src={spec.previewUrl || spec.dataUrl}
+                      src={src}
                       alt={spec.name}
-                      className="max-h-full max-w-full object-contain [image-rendering:pixelated]"
+                      style={
+                        zoom === 'fit'
+                          ? { imageRendering: 'pixelated' }
+                          : {
+                              transform: `scale(${zoom})`,
+                              transformOrigin: 'center center',
+                              imageRendering: 'pixelated',
+                            }
+                      }
+                      className="max-h-full max-w-full object-contain"
                     />
                   ) : (
                     <span className="font-mono text-xs text-[var(--app-fg-muted)]">
@@ -122,7 +168,6 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
                   )}
                 </div>
 
-                {/* VFX001-VFX005 Gate Badges */}
                 {rep && rep.findings.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {rep.findings.map((f, idx) => (
@@ -151,7 +196,6 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
                   </div>
                 ) : null}
 
-                {/* Exact Quantitative Metrics */}
                 {metrics ? (
                   <div className="grid grid-cols-5 gap-1 text-center font-mono text-[10px]">
                     <div className="rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-1 py-1">
@@ -193,7 +237,6 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
                   </div>
                 ) : null}
 
-                {/* Failure details */}
                 {rep && rep.failures.length > 0 ? (
                   <div className="space-y-0.5 rounded border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2 text-[11px] text-[var(--app-danger)]">
                     {rep.failures.map((f, idx) => (
@@ -204,7 +247,6 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
                   </div>
                 ) : null}
 
-                {/* Copyable Golden SHA-256 */}
                 {sha ? (
                   <div className="flex items-center justify-between gap-2 rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-2.5 py-1.5 text-[11px]">
                     <span className="shrink-0 text-[var(--app-fg-faint)]">
@@ -218,6 +260,14 @@ export function VfxSpecimenGrid({ specimens, audit }: VfxSpecimenGridProps) {
           )
         })}
       </div>
+
+      <CompareLightbox
+        open={Boolean(compareTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCompareTarget(null)
+        }}
+        target={compareTarget}
+      />
     </div>
   )
 }
