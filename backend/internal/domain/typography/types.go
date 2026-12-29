@@ -24,6 +24,13 @@ const (
 	CharsetCustom    = "custom"
 )
 
+// Supported glyph atlas distance-field rendering modes.
+const (
+	AtlasModeSDF   = "sdf"
+	AtlasModeMSDF  = "msdf"
+	AtlasModeMTSDF = "mtsdf"
+)
+
 // Typography QA gate identifiers.
 const (
 	GateTYP001 = "TYP001" // Glyph coverage across target charsets
@@ -46,22 +53,27 @@ type LocaleStrings struct {
 //
 //nolint:revive // Preserve canonical TypographySpec name matching OpenAPI schema.
 type TypographySpec struct {
-	SchemaVersion    int                    `json:"schemaVersion"`
-	ID               string                 `json:"id"`
-	Name             string                 `json:"name"`
-	FontFamily       string                 `json:"fontFamily"`
-	FontPath         string                 `json:"fontPath,omitempty"`
-	BaseSizePx       int                    `json:"baseSizePx"`
-	LineHeight       float64                `json:"lineHeight"`
-	LetterSpacingPx  float64                `json:"letterSpacingPx,omitempty"`
-	SDFSpreadPx      int                    `json:"sdfSpreadPx,omitempty"`
-	BoxBudgetWidthPx int                    `json:"boxBudgetWidthPx"`
-	BoxBudgetLines   int                    `json:"boxBudgetLines"`
-	TargetCharsets   []string               `json:"targetCharsets"`
-	CustomGlyphs     string                 `json:"customGlyphs,omitempty"`
-	AvailableGlyphs  string                 `json:"availableGlyphs,omitempty"`
-	Provenance       *domain.ProvenanceMeta `json:"provenance,omitempty"`
-	Locales          []LocaleStrings        `json:"locales"`
+	SchemaVersion          int                    `json:"schemaVersion"`
+	ID                     string                 `json:"id"`
+	Name                   string                 `json:"name"`
+	FontFamily             string                 `json:"fontFamily"`
+	FontPath               string                 `json:"fontPath,omitempty"`
+	FallbackFontPaths      []string               `json:"fallbackFontPaths,omitempty"`
+	LocalizationTablePaths []string               `json:"localizationTablePaths,omitempty"`
+	AtlasMode              string                 `json:"atlasMode,omitempty"`
+	MultiPage              bool                   `json:"multiPage,omitempty"`
+	MaxAtlasSize           int                    `json:"maxAtlasSize,omitempty"`
+	BaseSizePx             int                    `json:"baseSizePx"`
+	LineHeight             float64                `json:"lineHeight"`
+	LetterSpacingPx        float64                `json:"letterSpacingPx,omitempty"`
+	SDFSpreadPx            int                    `json:"sdfSpreadPx,omitempty"`
+	BoxBudgetWidthPx       int                    `json:"boxBudgetWidthPx"`
+	BoxBudgetLines         int                    `json:"boxBudgetLines"`
+	TargetCharsets         []string               `json:"targetCharsets"`
+	CustomGlyphs           string                 `json:"customGlyphs,omitempty"`
+	AvailableGlyphs        string                 `json:"availableGlyphs,omitempty"`
+	Provenance             *domain.ProvenanceMeta `json:"provenance,omitempty"`
+	Locales                []LocaleStrings        `json:"locales"`
 }
 
 // OverflowSimulation reports box-fit simulation for one (locale, key) string.

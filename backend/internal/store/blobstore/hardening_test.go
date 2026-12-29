@@ -51,11 +51,12 @@ func TestRefModeDetectsTamperedSourceFile(t *testing.T) {
 }
 
 func TestHTTPStoreOpenRejectsOversizedBlob(t *testing.T) {
+	t.Setenv(blobstore.EnvMaxBlobBytes, "65536")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/octet-stream")
-		chunk := make([]byte, 1<<20)
-		// Stream 65 MiB (> 64 MiB cap).
-		for i := 0; i < 65; i++ {
+		chunk := make([]byte, 32<<10)
+		// Stream 96 KiB (> 64 KiB configured cap).
+		for range 3 {
 			if _, err := w.Write(chunk); err != nil {
 				return
 			}
@@ -68,8 +69,8 @@ func TestHTTPStoreOpenRejectsOversizedBlob(t *testing.T) {
 		t.Fatalf("open http store: %v", err)
 	}
 	_, _, err = st.Open(context.Background(), strings.Repeat("a", 64))
-	if err == nil {
-		t.Fatalf("expected HTTPStore.Open to fail for >64 MiB response")
+	if err == nil || !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("expected HTTPStore.Open to fail with ErrInvalidInput for oversized response, got %v", err)
 	}
 }
 

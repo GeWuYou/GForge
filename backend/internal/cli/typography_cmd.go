@@ -5,12 +5,16 @@ package cli
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/domain/typography"
@@ -18,7 +22,7 @@ import (
 
 func (rt *Runtime) runTypography(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("typography requires a subcommand: list|get|show|sample|save|audit|export|delete|rename|duplicate|tag")
+		return errors.New("typography requires a subcommand: list|get|show|sample|save|audit|export|import-l10n|subset|delete|rename|duplicate|tag")
 	}
 	sub := args[0]
 	rest := args[1:]
@@ -35,6 +39,10 @@ func (rt *Runtime) runTypography(ctx context.Context, args []string) error {
 		return rt.runTypographyAudit(ctx, rest)
 	case "export":
 		return rt.runTypographyExport(ctx, rest)
+	case "import-l10n":
+		return rt.runTypographyImportL10n(ctx, rest)
+	case "subset":
+		return rt.runTypographySubset(ctx, rest)
 	case "delete":
 		return rt.runTypographyDelete(ctx, rest)
 	case "rename":
@@ -253,5 +261,103 @@ func (rt *Runtime) runTypographyDelete(ctx context.Context, args []string) error
 		return writeJSON(rt.Stdout, map[string]any{"deleted": true, "id": pos[0]})
 	}
 	_, err = fmt.Fprintf(rt.Stdout, "Deleted typography %s\n", pos[0])
+	return err
+}
+
+func (rt *Runtime) runTypographyImportL10n(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("typography import-l10n", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	fileFlag := fs.String("file", "", "CSV or JSON localization table file path")
+	replaceFlag := fs.Bool("replace", false, "replace existing locales instead of merging")
+	pos, err := requirePositionals(fs, args, 1, "typography import-l10n requires <id> [file]")
+	if err != nil {
+		return err
+	}
+	filePath := strings.TrimSpace(*fileFlag)
+	if filePath == "" && len(pos) > 1 {
+		filePath = strings.TrimSpace(pos[1])
+	}
+	if filePath == "" {
+		return errors.New("typography import-l10n requires --file <path> or a second positional file path")
+	}
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.ImportTypographyL10nResult
+	if rt.Remote != nil {
+		raw, rErr := os.ReadFile(filePath) //nolint:gosec // G304: explicit CLI localization table argument
+		if rErr != nil {
+			return rErr
+		}
+		ep := fmt.Sprintf("/api/v1/workspaces/%s/typography/%s/import-l10n", url.PathEscape(ws), url.PathEscape(pos[0]))
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, ep, map[string]any{
+			"filename":      filepath.Base(filePath),
+			"contentBase64": base64.StdEncoding.EncodeToString(raw),
+			"replace":       *replaceFlag,
+		}, &res)
+	} else {
+		res, err = rt.App.ImportTypographyL10n(ctx, ws, pos[0], app.ImportTypographyL10nInput{
+			Path:     filePath,
+			Filename: filepath.Base(filePath),
+			Replace:  *replaceFlag,
+		})
+	}
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, res)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Imported %d locale(s) / %d key(s) into typography %s (audit=%v)\n",
+		res.ImportedLocales, res.ImportedKeys, res.Detail.Spec.ID, res.Detail.Audit.Passed)
+	return err
+}
+
+func (rt *Runtime) runTypographySubset(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("typography subset", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	applyFlag := fs.Bool("apply", false, "apply computed subset and atlas options to the typography spec")
+	atlasModeFlag := fs.String("atlas-mode", "", "optional atlas mode to apply: sdf|msdf|mtsdf")
+	multiPageFlag := fs.Bool("multi-page", false, "enable multi-page atlas splitting when --apply is set")
+	maxAtlasFlag := fs.Int("max-atlas-size", 0, "optional max atlas page dimension (256..4096)")
+	pos, err := requirePositionals(fs, args, 1, "typography subset requires <id>")
+	if err != nil {
+		return err
+	}
+	in := app.SubsetTypographyInput{
+		Apply:     *applyFlag,
+		AtlasMode: strings.TrimSpace(*atlasModeFlag),
+	}
+	body := map[string]any{"apply": in.Apply}
+	if in.AtlasMode != "" {
+		body["atlasMode"] = in.AtlasMode
+	}
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "multi-page":
+			v := *multiPageFlag
+			in.MultiPage = &v
+			body["multiPage"] = v
+		case "max-atlas-size":
+			v := *maxAtlasFlag
+			in.MaxAtlasSize = &v
+			body["maxAtlasSize"] = v
+		}
+	})
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.SubsetTypographyResult
+	if rt.Remote != nil {
+		ep := fmt.Sprintf("/api/v1/workspaces/%s/typography/%s/subset", url.PathEscape(ws), url.PathEscape(pos[0]))
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, ep, body, &res)
+	} else {
+		res, err = rt.App.ComputeTypographySubset(ctx, ws, pos[0], in)
+	}
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, res)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Typography subset %s: %d/%d glyphs (reduction=%.1f%%, missing=%d, applied=%v)\n",
+		res.Plan.TypographyID, res.Plan.SubsetGlyphCount, res.Plan.TotalFontGlyphs, res.Plan.ReductionPct,
+		len(res.Plan.MissingRunes), res.Detail != nil)
 	return err
 }

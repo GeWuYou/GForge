@@ -27,6 +27,7 @@ const (
 	DomainMediaQA    = "mediaqa"
 	DomainTileset    = "tileset"
 	DomainTypography = "typography"
+	DomainRecipe     = "recipe"
 )
 
 // AssetFeedback represents unified human review feedback for any asset domain.

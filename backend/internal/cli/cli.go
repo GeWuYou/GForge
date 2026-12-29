@@ -132,6 +132,10 @@ func DispatchCommand(ctx context.Context, rt *Runtime, args []string) error {
 		return rt.runCI(ctx, rest)
 	case "build":
 		return rt.runBuild(ctx, rest)
+	case "cache":
+		return rt.runCache(ctx, rest)
+	case "recipe":
+		return rt.runRecipe(ctx, rest)
 	case "sbom":
 		return rt.runSbom(ctx, rest)
 	case "budgets":
@@ -312,14 +316,15 @@ Commands:
   plugin       Manage external gforge-<name> plugins (list|init|doctor|trust)
   workspace    Manage registered workspaces and checkouts (list|register|show|remove|checkouts|switch-checkout)
   delivery     Manage clickable Studio delivery links (list|create)
-  palette      Multi-biome color pipeline (list|show|extract|save|audit|export|sample|delete|rename|duplicate|tag|feedback-get|feedback-set)
+  palette      Multi-biome color pipeline (list|show|extract|save|audit|export|swap-lut|sample|delete|rename|duplicate|tag|feedback-get|feedback-set)
   ui           Procedural 9-slice UI chrome pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
   sprite       2D sprite & spritesheet pipeline (list|show|sample|import|import-aseprite|meta|adjust|mirror-row|audit|export|pack|delete|rename|duplicate|tag|process|spritesheet|double-bg-matte|splice-row|audit-layers|audit-walk|run-recipe)
   texture      GPU texture compression & VRAM estimation pipeline (export --format png|webp|ktx2)
   audio        Procedural & sample audio pipeline (list|show|sample|save|audit|export|render|delete|rename|duplicate|tag)
   portrait     Layered live portrait rig QA pipeline (list|show|sample|save|audit|export|delete|rename|duplicate|tag)
   tileset      Tileset & autotile QA pipeline (list|get|sample|save|audit|export|delete|rename|duplicate|tag)
-  typography   Typography & localization QA pipeline (list|get|sample|save|audit|export|delete|rename|duplicate|tag)
+  typography   Typography & localization QA pipeline (list|get|sample|save|audit|export|import-l10n|subset|delete|rename|duplicate|tag)
+  recipe       Non-destructive image transform DAG pipeline (list|get|sample|save|delete|execute)
   vfx          2D VFX craft preview QA pipeline (list|show|sample|audit|delete|rename|duplicate|tag)
   trailer      Game trailer deliverable QA & contact-sheet pipeline (list|show|sample|audit|contact-sheet|delete|rename|duplicate|tag)
   snapshot     Versioned spec snapshot history & rollback (list|create|diff|rollback)
@@ -328,6 +333,7 @@ Commands:
   job          Persistent async background jobs (list|get|run|cancel|watch)
   ci           Unified workspace asset CI runner (json|sarif|junit|github, exit 2 on failure)
   build        Deterministic content-addressed asset build pipeline (--dry-run|--no-cache|--target|--plan)
+  cache        Content-addressed build cache & remote CAS sync (status|push|pull|prune)
   sbom         Export asset SBOM & AI-provenance manifest (export --format cyclonedx|spdx|json)
   budgets      Evaluate workspace runtime VRAM & audio-bank resource budgets (BUD001-BUD004)
   engine-kit   Export companion Godot 4 / Unity / Unreal importer & hot-reload bridge kits (list|export)

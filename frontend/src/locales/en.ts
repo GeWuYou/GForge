@@ -4,6 +4,7 @@ import { mediaEn } from './media.en'
 import { p1En } from './p1.en'
 import { p2En } from './p2.en'
 import { wave3En } from './wave3.en'
+import { wave4En } from './wave4.en'
 
 export const en = {
   app: {
@@ -325,6 +326,7 @@ export const en = {
   ...p1En,
   ...p2En,
   ...wave3En,
+  ...wave4En,
 } as const
 
 type DeepStringify<T> = {

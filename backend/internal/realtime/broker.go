@@ -25,6 +25,7 @@ const (
 	TopicMediaQA    Topic = "mediaqa"
 	TopicTileset    Topic = "tileset"
 	TopicTypography Topic = "typography"
+	TopicRecipe     Topic = "recipe"
 	TopicSnapshot   Topic = "snapshot"
 	TopicDelivery   Topic = "delivery"
 	TopicDoctor     Topic = "doctor"
@@ -70,6 +71,7 @@ var allTopics = []Topic{
 	TopicMediaQA,
 	TopicTileset,
 	TopicTypography,
+	TopicRecipe,
 	TopicSnapshot,
 	TopicDelivery,
 	TopicDoctor,

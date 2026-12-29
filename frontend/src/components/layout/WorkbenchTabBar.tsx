@@ -21,6 +21,7 @@ import {
   ScanFace,
   Type,
   Volume2,
+  Workflow,
 } from 'lucide-react'
 import { useAppStore } from '@/app/store'
 import { useTabStore, type WorkbenchTab } from '@/app/tabStore'
@@ -43,6 +44,7 @@ const DOMAIN_ICONS: Record<NonNullable<WorkbenchTab['domain']>, DomainIcon> = {
   typography: Type,
   overview: LayoutDashboard,
   reviews: Inbox,
+  pipeline: Workflow,
   doctor: Activity,
 }
 

@@ -392,20 +392,7 @@ func stageOneFile(ctx context.Context, bs blobstore.BlobStore, ws store.Workspac
 	if info.IsDir() {
 		return blobstore.StagedItem{}, domain.InvalidInputError("stage path must be a file, not a directory: "+rawPath, nil)
 	}
-	var meta blobstore.BlobMeta
-	if mode == "ref" {
-		meta, err = bs.PutRef(ctx, abs, filepath.Base(abs), "")
-	} else {
-		// #nosec G304 -- explicit caller-supplied file path for staging into BlobStore.
-		raw, rErr := os.ReadFile(abs)
-		if rErr != nil {
-			if errors.Is(rErr, os.ErrNotExist) {
-				return blobstore.StagedItem{}, domain.NotFoundError("stage file not found: "+rawPath, nil)
-			}
-			return blobstore.StagedItem{}, domain.InvalidInputError(fmt.Sprintf("read %s: %v", rawPath, rErr), nil)
-		}
-		meta, err = bs.Put(ctx, raw, filepath.Base(abs), "")
-	}
+	meta, err := putStageFileBlob(ctx, bs, mode, abs, rawPath, info.Size())
 	if err != nil {
 		return blobstore.StagedItem{}, err
 	}
@@ -423,6 +410,33 @@ func stageOneFile(ctx context.Context, bs blobstore.BlobStore, ws store.Workspac
 		Mode:       meta.Mode,
 		PreviewURL: blobPreviewURL(ws.Slug, meta.SHA256, storeURI),
 	}, nil
+}
+
+func putStageFileBlob(ctx context.Context, bs blobstore.BlobStore, mode, abs, rawPath string, size int64) (blobstore.BlobMeta, error) {
+	if mode == "ref" {
+		return bs.PutRef(ctx, abs, filepath.Base(abs), "")
+	}
+	if sbs, ok := bs.(blobstore.StreamingBlobStore); ok {
+		// #nosec G304 -- explicit caller-supplied file path (jailed in HTTP/MCP contexts) for streaming into BlobStore.
+		f, oErr := os.Open(abs)
+		if oErr != nil {
+			if errors.Is(oErr, os.ErrNotExist) {
+				return blobstore.BlobMeta{}, domain.NotFoundError("stage file not found: "+rawPath, nil)
+			}
+			return blobstore.BlobMeta{}, domain.InvalidInputError(fmt.Sprintf("open %s: %v", rawPath, oErr), nil)
+		}
+		defer func() { _ = f.Close() }()
+		return sbs.PutReader(ctx, f, size, filepath.Base(abs), "")
+	}
+	// #nosec G304 -- explicit caller-supplied file path for staging into BlobStore.
+	raw, rErr := os.ReadFile(abs)
+	if rErr != nil {
+		if errors.Is(rErr, os.ErrNotExist) {
+			return blobstore.BlobMeta{}, domain.NotFoundError("stage file not found: "+rawPath, nil)
+		}
+		return blobstore.BlobMeta{}, domain.InvalidInputError(fmt.Sprintf("read %s: %v", rawPath, rErr), nil)
+	}
+	return bs.Put(ctx, raw, filepath.Base(abs), "")
 }
 
 func (a *App) persistStagedBatch(ctx context.Context, batch blobstore.StagedBatch) error {

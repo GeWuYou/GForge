@@ -11,9 +11,6 @@ import (
 	"sort"
 	"strings"
 	"unicode"
-
-	"golang.org/x/image/font/opentype"
-	"golang.org/x/image/font/sfnt"
 )
 
 const (
@@ -63,38 +60,11 @@ func AuditTypography(spec TypographySpec) AuditReport {
 // AuditTypographyWithFont executes TYP001-TYP004 checks on spec. When fontBytes is non-empty,
 // TYP001 verifies real font cmap glyph presence via GlyphIndex != 0 instead of trusting AvailableGlyphs.
 func AuditTypographyWithFont(spec TypographySpec, fontBytes []byte) AuditReport {
-	glyphAudit := auditGlyphCoverage(spec, fontBytes)
-	locAudit := auditLocaleStrings(spec)
-	findings := buildTypographyFindings(
-		glyphAudit.coveragePct, glyphAudit.requiredCount, glyphAudit.coveredCount,
-		locAudit.overflowCount, locAudit.missingKeys, locAudit.mismatches,
-	)
-
-	passCount, failCount := 0, 0
-	for _, f := range findings {
-		if f.Passed {
-			passCount++
-		} else {
-			failCount++
-		}
+	var chain [][]byte
+	if len(fontBytes) > 0 {
+		chain = [][]byte{fontBytes}
 	}
-
-	return AuditReport{
-		TypographyID:          spec.ID,
-		Passed:                failCount == 0,
-		GlyphCoveragePct:      glyphAudit.coveragePct,
-		RequiredGlyphCount:    glyphAudit.requiredCount,
-		CoveredGlyphCount:     glyphAudit.coveredCount,
-		MissingGlyphs:         glyphAudit.missingAll,
-		CharsetBreakdown:      glyphAudit.breakdown,
-		MissingKeys:           locAudit.missingKeys,
-		PlaceholderMismatches: locAudit.mismatches,
-		Overflows:             locAudit.overflows,
-		OverflowCount:         locAudit.overflowCount,
-		PassCount:             passCount,
-		FailCount:             failCount,
-		Findings:              findings,
-	}
+	return AuditTypographyWithFontChain(spec, chain)
 }
 
 type glyphCoverageResult struct {
@@ -103,74 +73,6 @@ type glyphCoverageResult struct {
 	coveredCount  int
 	missingAll    []string
 	breakdown     []CharsetCoverage
-}
-
-func auditGlyphCoverage(spec TypographySpec, fontBytes []byte) glyphCoverageResult {
-	var parsed *opentype.Font
-	var idxBuf sfnt.Buffer
-	if len(fontBytes) > 0 {
-		if f, err := opentype.Parse(fontBytes); err == nil {
-			parsed = f
-		}
-	}
-	availSet := make(map[rune]bool)
-	if parsed == nil {
-		for _, r := range spec.AvailableGlyphs {
-			availSet[r] = true
-		}
-	}
-	hasRune := func(r rune) bool {
-		if parsed != nil {
-			if unicode.IsSpace(r) {
-				return true
-			}
-			gi, err := parsed.GlyphIndex(&idxBuf, r)
-			return err == nil && gi != 0
-		}
-		return availSet[r]
-	}
-
-	charsets := spec.TargetCharsets
-	if len(charsets) == 0 {
-		charsets = []string{CharsetASCII}
-	}
-
-	reqTotalMap := make(map[rune]bool)
-	breakdown := make([]CharsetCoverage, 0, len(charsets))
-	for _, cs := range charsets {
-		runes := CharsetRunes(cs, spec.CustomGlyphs)
-		covered, missing := countRuneCoverage(runes, hasRune, reqTotalMap, 32)
-		pct := 100.0
-		if len(runes) > 0 {
-			pct = round2(float64(covered) * 100.0 / float64(len(runes)))
-		}
-		breakdown = append(breakdown, CharsetCoverage{
-			Charset:      cs,
-			Required:     len(runes),
-			Covered:      covered,
-			CoveragePct:  pct,
-			MissingRunes: missing,
-		})
-	}
-	collectLocaleRunes(spec.Locales, reqTotalMap)
-
-	allReq := make([]rune, 0, len(reqTotalMap))
-	for r := range reqTotalMap {
-		allReq = append(allReq, r)
-	}
-	slices.Sort(allReq)
-	coveredTotal, missingAll := countRuneCoverage(allReq, hasRune, nil, 64)
-	covPct := 100.0
-	if len(allReq) > 0 {
-		covPct = round2(float64(coveredTotal) * 100.0 / float64(len(allReq)))
-	}
-	return glyphCoverageResult{
-		coveragePct:   covPct,
-		requiredCount: len(allReq),
-		coveredCount:  coveredTotal,
-		missingAll:    missingAll,
-		breakdown:     breakdown,
-	}
 }
 
 func countRuneCoverage(runes []rune, hasRune func(rune) bool, trackReq map[rune]bool, maxMissing int) (int, []string) {

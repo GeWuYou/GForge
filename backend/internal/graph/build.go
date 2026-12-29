@@ -45,6 +45,7 @@ func Build(slug, root string, observed []workspace.ObservedAsset) (Report, error
 	b.indexMediaQA()
 	tilesetFiles := b.indexTilesets()
 	typographyFiles := b.indexTypography()
+	recipeFiles := b.indexRecipes(palByID, spriteFiles)
 	b.indexObserved(observed)
 	b.indexProvenance(map[string]map[string]string{
 		"palette":    palFiles,
@@ -54,6 +55,7 @@ func Build(slug, root string, observed []workspace.ObservedAsset) (Report, error
 		"portrait":   portraitFiles,
 		"tileset":    tilesetFiles,
 		"typography": typographyFiles,
+		"recipe":     recipeFiles,
 	})
 	orphans := b.detectOrphanFiles()
 
@@ -325,25 +327,6 @@ func (b *builder) indexTilesets() map[string]string {
 		}
 	}
 	return filesByTileset
-}
-
-func (b *builder) indexTypography() map[string]string {
-	filesByTypo := make(map[string]string)
-	items, err := workspace.ListTypography(b.root)
-	if err != nil {
-		return filesByTypo
-	}
-	for _, ty := range items {
-		b.addNode(Node{
-			ID:     "typography:" + ty.ID,
-			Kind:   "spec",
-			Domain: "typography",
-			Name:   ty.Name,
-			Path:   b.relPath(ty.FilePath),
-		})
-		filesByTypo[ty.ID] = ty.FilePath
-	}
-	return filesByTypo
 }
 
 func (b *builder) indexMediaQA() {

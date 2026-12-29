@@ -193,6 +193,7 @@ func isSpecNewerThanExport(specAbs, expAbs string) bool {
 
 var provenanceSectionDomains = map[string]string{
 	"palette-exports":      "palette",
+	"palette-swap":         "palette",
 	"uichrome-exports":     "uichrome",
 	"sprite-exports":       "sprite",
 	"audio-exports":        "audio",
@@ -200,6 +201,7 @@ var provenanceSectionDomains = map[string]string{
 	"portrait-exports":     "portrait",
 	"tileset-exports":      "tileset",
 	"typography-exports":   "typography",
+	"recipe-exports":       "recipe",
 }
 
 func resolveSpecForProvenanceSection(section string, specFiles map[string]map[string]string) (specNodeID, specID, specAbs, domainName string) {
@@ -212,6 +214,9 @@ func resolveSpecForProvenanceSection(section string, specFiles map[string]map[st
 		return "", "", "", dom
 	}
 	cleanID := strings.TrimSpace(id)
+	if prefix == "palette-swap" {
+		cleanID, _, _ = strings.Cut(cleanID, ":")
+	}
 	var abs string
 	if byID := specFiles[dom]; byID != nil {
 		abs = byID[cleanID]
@@ -227,6 +232,7 @@ var domainExportSubdirs = map[string]string{
 	"portrait":   "portraits",
 	"tileset":    "tilesets",
 	"typography": "typography",
+	"recipe":     "recipes",
 }
 
 func resolveProvenanceArtifact(root, exportBase, domainName, specID, artRel string) (string, bool) {

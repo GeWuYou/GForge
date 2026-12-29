@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AppErrorFeedback,
@@ -14,6 +15,7 @@ import {
   CheckCircle2,
   Cpu,
   Download,
+  ExternalLink,
   FileText,
   Gauge,
   Play,
@@ -241,15 +243,26 @@ export function WorkspaceWave3Cards({ workspaceSlug }: WorkspaceWave3CardsProps)
             <Cpu className="h-4 w-4 text-[var(--app-primary)]" />
             <CardTitle as="h2">{t.wave3.buildTitle}</CardTitle>
           </div>
-          <Button
-            size="sm"
-            variant="default"
-            disabled={runBuildMutation.isPending}
-            onClick={() => runBuildMutation.mutate()}
-          >
-            <Play className="h-3 w-3" />
-            {runBuildMutation.isPending ? t.wave3.buildRunning : t.wave3.buildRun}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {workspaceSlug ? (
+              <Link
+                to={`/w/${encodeURIComponent(workspaceSlug)}/pipeline?tab=build`}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--app-primary-text)] no-underline hover:bg-[var(--app-surface-muted)]"
+              >
+                <ExternalLink className="h-3 w-3" />
+                <span>{t.wave4.openVisualInspector}</span>
+              </Link>
+            ) : null}
+            <Button
+              size="sm"
+              variant="default"
+              disabled={runBuildMutation.isPending}
+              onClick={() => runBuildMutation.mutate()}
+            >
+              <Play className="h-3 w-3" />
+              {runBuildMutation.isPending ? t.wave3.buildRunning : t.wave3.buildRun}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-3 text-xs">
           {plan ? (

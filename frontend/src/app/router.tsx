@@ -60,6 +60,13 @@ const ReviewInboxPage = lazyWithChunkRecovery(
   () => import('@/modules/reviews/ReviewInboxPage').then((m) => ({ default: m.ReviewInboxPage })),
   CHUNK_RECOVERY,
 )
+const PipelineInspectorPage = lazyWithChunkRecovery(
+  () =>
+    import('@/modules/pipeline/PipelineInspectorPage').then((m) => ({
+      default: m.PipelineInspectorPage,
+    })),
+  CHUNK_RECOVERY,
+)
 
 function RouteSuspense({ children }: { children: ReactNode }) {
   const { t } = useI18n()
@@ -265,6 +272,22 @@ export function AppRouter() {
           element={
             <RouteSuspense>
               <ReviewInboxPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/pipeline"
+          element={
+            <RouteSuspense>
+              <PipelineInspectorPage />
+            </RouteSuspense>
+          }
+        />
+        <Route
+          path="/w/:slug/pipeline/:recipeId"
+          element={
+            <RouteSuspense>
+              <PipelineInspectorPage />
             </RouteSuspense>
           }
         />

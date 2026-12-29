@@ -352,6 +352,15 @@ describe('Wave 2 Studio Regressions', () => {
       }),
     ).toBe('/w/demo/tilesets/meadow')
 
+    expect(
+      resolveNodeHref('demo', {
+        id: 'recipe:hero-clean',
+        kind: 'spec',
+        domain: 'recipe',
+        name: 'Hero Cleanup',
+      }),
+    ).toBe('/w/demo/pipeline/hero-clean')
+
     for (const nonLab of [
       { id: 'export:palette:exports/p.cube', kind: 'export', domain: 'palette', name: 'p.cube' },
       { id: 'sample:audio/src/hit.wav', kind: 'sample', domain: 'audio', name: 'hit.wav' },

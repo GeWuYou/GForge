@@ -7,11 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/domain/typography"
 	"github.com/GeWuYou/GForge/internal/realtime"
 	"github.com/GeWuYou/GForge/internal/store"
@@ -146,7 +143,8 @@ func (a *App) CreateSampleTypography(ctx context.Context, slugOrPath, id, name s
 	return a.SaveTypography(ctx, slugOrPath, spec.ID, spec)
 }
 
-// AuditTypography runs TYP001-TYP004 checks and records the run.
+// AuditTypography runs TYP001-TYP004 checks across the primary + fallback font chain and
+// any referenced external localization tables, and records the run.
 func (a *App) AuditTypography(ctx context.Context, slugOrPath, id string) (typography.AuditReport, error) {
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
@@ -156,16 +154,18 @@ func (a *App) AuditTypography(ctx context.Context, slugOrPath, id string) (typog
 	if err != nil {
 		return typography.AuditReport{}, err
 	}
-	fontBytes, fontErr := loadTypographyFontBytes(ws.Path, spec)
-	if fontErr != nil {
-		return typography.AuditReport{}, fontErr
+	effectiveSpec, fontChain, _, err := prepareTypographyEvaluation(ws.Path, spec)
+	if err != nil {
+		return typography.AuditReport{}, err
 	}
-	rep := typography.AuditTypographyWithFont(spec, fontBytes)
+	rep := typography.AuditTypographyWithFontChain(effectiveSpec, fontChain)
 	a.recordTypographyAudit(ctx, ws.Slug, rep)
 	return rep, nil
 }
 
-// ExportTypography compiles BMFont / Godot / Unity / CSS typography metrics artifacts.
+// ExportTypography compiles BMFont / Godot / Unity / CSS typography metrics and SDF/MSDF/MTSDF
+// single- or multi-page atlases using fallback fonts, external localization tables, and optional
+// external msdf-atlas-gen with seamless pure-Go fallback.
 func (a *App) ExportTypography(ctx context.Context, slugOrPath, id string, in ExportTypographyInput) (ExportTypographyResult, error) {
 	ws, err := a.ResolveWorkspace(ctx, slugOrPath)
 	if err != nil {
@@ -179,11 +179,7 @@ func (a *App) ExportTypography(ctx context.Context, slugOrPath, id string, in Ex
 	if len(targets) == 0 {
 		targets = []string{typography.TargetBMFont, typography.TargetGodot}
 	}
-	fontBytes, err := loadTypographyFontBytes(ws.Path, spec)
-	if err != nil {
-		return ExportTypographyResult{}, err
-	}
-	arts, err := typography.CompileExportsWithFont(spec, targets, fontBytes)
+	arts, err := compileTypographyInWorkspace(ctx, ws.Path, spec, targets)
 	if err != nil {
 		return ExportTypographyResult{}, err
 	}
@@ -218,35 +214,8 @@ func (a *App) ExportTypography(ctx context.Context, slugOrPath, id string, in Ex
 	return res, nil
 }
 
-func loadTypographyFontBytes(wsRoot string, spec typography.TypographySpec) ([]byte, error) {
-	rawPath := strings.TrimSpace(spec.FontPath)
-	if rawPath == "" {
-		return nil, nil
-	}
-	const maxFontBytes = 32 << 20
-	candidates := []string{rawPath}
-	if typoDir, err := workspace.ResolveTypographyDir(wsRoot); err == nil {
-		candidates = append(candidates, filepath.Join(typoDir, rawPath), filepath.Join(typoDir, spec.ID, rawPath))
-	}
-	for _, cand := range candidates {
-		safe, err := workspace.ResolveSafePath(wsRoot, cand)
-		if err != nil {
-			continue
-		}
-		info, sErr := os.Stat(safe)
-		if sErr != nil || info.IsDir() || info.Size() <= 0 || info.Size() > maxFontBytes {
-			continue
-		}
-		// #nosec G304 -- safe is strictly jailed inside wsRoot.
-		if data, rErr := os.ReadFile(safe); rErr == nil && len(data) > 0 {
-			return data, nil
-		}
-	}
-	return nil, domain.InvalidInputError(fmt.Sprintf("typography fontPath %q could not be loaded", rawPath), nil)
-}
-
 func auditTypographyInWorkspace(wsRoot string, spec typography.TypographySpec) typography.AuditReport {
-	fontBytes, err := loadTypographyFontBytes(wsRoot, spec)
+	effectiveSpec, fontChain, _, err := prepareTypographyEvaluation(wsRoot, spec)
 	if err != nil {
 		rep := typography.AuditTypography(spec)
 		rep.Passed = false
@@ -261,7 +230,7 @@ func auditTypographyInWorkspace(wsRoot string, spec typography.TypographySpec) t
 		})
 		return rep
 	}
-	return typography.AuditTypographyWithFont(spec, fontBytes)
+	return typography.AuditTypographyWithFontChain(effectiveSpec, fontChain)
 }
 
 func (a *App) buildTypographyDetail(ctx context.Context, ws store.WorkspaceRecord, spec typography.TypographySpec, filePath string) TypographyDetail {
