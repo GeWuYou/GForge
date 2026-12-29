@@ -328,7 +328,9 @@ export function DoctorPage() {
                           {item.title}
                         </span>
                         <Badge variant="primary">{item.domain}</Badge>
-                        <Badge variant="neutral">{item.targetId}</Badge>
+                        <Badge variant="neutral" truncate className="max-w-[200px]">
+                          {item.targetId}
+                        </Badge>
                         {item.artifactPaths && item.artifactPaths.length > 0 ? (
                           <Badge variant="info">
                             {item.artifactPaths.length} {t.doctor.deliveryArtifacts}

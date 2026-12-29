@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -8,6 +8,7 @@ import {
   Button,
   WorkbenchProviders,
   cn,
+  lazyWithChunkRecovery,
   useMediaQuery,
 } from '@gewuyou/gkit-ui'
 import { ArrowUpCircle, Server } from 'lucide-react'
@@ -40,20 +41,31 @@ import {
 import { appToastChannel, useAppStore } from './store'
 import { useTabStore } from './tabStore'
 
-const CommandPalette = lazy(() =>
-  import('@/components/layout/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+const SHELL_CHUNK_OPT = { storageKey: 'gforge_chunk_reload' } as const
+
+const CommandPalette = lazyWithChunkRecovery(
+  () => import('@/components/layout/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+  SHELL_CHUNK_OPT,
 )
-const UpdateDialog = lazy(() =>
-  import('@/components/UpdateDialog').then((m) => ({ default: m.UpdateDialog })),
+const UpdateDialog = lazyWithChunkRecovery(
+  () => import('@/components/UpdateDialog').then((m) => ({ default: m.UpdateDialog })),
+  SHELL_CHUNK_OPT,
 )
-const StudioJobsDrawer = lazy(() =>
-  import('@/components/layout/StudioDrawers').then((m) => ({ default: m.StudioJobsDrawer })),
+const StudioJobsDrawer = lazyWithChunkRecovery(
+  () => import('@/components/layout/StudioDrawers').then((m) => ({ default: m.StudioJobsDrawer })),
+  SHELL_CHUNK_OPT,
 )
-const WorkspaceContextDrawer = lazy(() =>
-  import('@/components/layout/StudioDrawers').then((m) => ({ default: m.WorkspaceContextDrawer })),
+const WorkspaceContextDrawer = lazyWithChunkRecovery(
+  () =>
+    import('@/components/layout/StudioDrawers').then((m) => ({
+      default: m.WorkspaceContextDrawer,
+    })),
+  SHELL_CHUNK_OPT,
 )
-const StudioShortcutDialog = lazy(() =>
-  import('@/components/layout/StudioDrawers').then((m) => ({ default: m.StudioShortcutDialog })),
+const StudioShortcutDialog = lazyWithChunkRecovery(
+  () =>
+    import('@/components/layout/StudioDrawers').then((m) => ({ default: m.StudioShortcutDialog })),
+  SHELL_CHUNK_OPT,
 )
 
 function AppShellInner() {
@@ -393,44 +405,46 @@ function AppShellInner() {
         </div>
       </AppWorkbenchShell>
 
-      <Suspense fallback={null}>
-        {commandOpen ? (
-          <CommandPalette workspaces={workspaces} activeSlug={effectiveSlug} {...links} />
-        ) : null}
+      <AppErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          {commandOpen ? (
+            <CommandPalette workspaces={workspaces} activeSlug={effectiveSlug} {...links} />
+          ) : null}
 
-        {updateModalOpen ? (
-          <UpdateDialog
-            open={updateModalOpen}
-            onOpenChange={setUpdateModalOpen}
-            currentVersion={currentVersion}
-            gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
-          />
-        ) : null}
+          {updateModalOpen ? (
+            <UpdateDialog
+              open={updateModalOpen}
+              onOpenChange={setUpdateModalOpen}
+              currentVersion={currentVersion}
+              gitCommit={healthQuery.data?.gitCommit ?? daemonQuery.data?.gitCommit}
+            />
+          ) : null}
 
-        {jobsDrawerOpen ? (
-          <StudioJobsDrawer
-            open={jobsDrawerOpen}
-            onOpenChange={setJobsDrawerOpen}
-            workspaceSlug={effectiveSlug || undefined}
-          />
-        ) : null}
+          {jobsDrawerOpen ? (
+            <StudioJobsDrawer
+              open={jobsDrawerOpen}
+              onOpenChange={setJobsDrawerOpen}
+              workspaceSlug={effectiveSlug || undefined}
+            />
+          ) : null}
 
-        {contextDrawer ? (
-          <WorkspaceContextDrawer
-            kind={contextDrawer}
-            onClose={() => setContextDrawer(null)}
-            context={workspaceContextQuery.data}
-          />
-        ) : null}
+          {contextDrawer ? (
+            <WorkspaceContextDrawer
+              kind={contextDrawer}
+              onClose={() => setContextDrawer(null)}
+              context={workspaceContextQuery.data}
+            />
+          ) : null}
 
-        {shortcutDialogOpen ? (
-          <StudioShortcutDialog
-            open={shortcutDialogOpen}
-            onOpenChange={setShortcutDialogOpen}
-            title={t.p1.shortcutsTitle}
-          />
-        ) : null}
-      </Suspense>
+          {shortcutDialogOpen ? (
+            <StudioShortcutDialog
+              open={shortcutDialogOpen}
+              onOpenChange={setShortcutDialogOpen}
+              title={t.p1.shortcutsTitle}
+            />
+          ) : null}
+        </Suspense>
+      </AppErrorBoundary>
     </>
   )
 }

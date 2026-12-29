@@ -103,17 +103,22 @@ export function AssetGalleryCard({
         )}
       </button>
 
-      <div className="space-y-1.5 p-2.5">
+      <div className="min-w-0 space-y-1.5 p-2.5">
         <div className="truncate text-xs font-semibold text-[var(--app-fg)]">{row.name}</div>
         {row.collection || (row.tags && row.tags.length > 0) ? (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex min-w-0 flex-wrap gap-1">
             {row.collection ? (
-              <Badge variant="info" className="font-mono text-[10px]">
+              <Badge variant="info" truncate className="max-w-full font-mono text-[10px]">
                 {row.collection}
               </Badge>
             ) : null}
             {(row.tags ?? []).slice(0, 3).map((tag) => (
-              <Badge key={tag} variant="neutral" className="font-mono text-[10px]">
+              <Badge
+                key={tag}
+                variant="neutral"
+                truncate
+                className="max-w-full font-mono text-[10px]"
+              >
                 #{tag}
               </Badge>
             ))}

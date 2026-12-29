@@ -1,4 +1,4 @@
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
+import { Badge, Card, CardContent, CardHeader, CardTitle, Tooltip } from '@gewuyou/gkit-ui'
 import { Cloud, Database, HardDrive } from 'lucide-react'
 import { useI18n } from '@/locales'
 
@@ -45,15 +45,15 @@ export function StorageStatusCard({
   return (
     <Card>
       <CardHeader className="flex-wrap">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {isRemoteS3 ? (
-            <Cloud className="h-4 w-4 text-[var(--app-primary)]" />
+            <Cloud className="h-4 w-4 shrink-0 text-[var(--app-primary)]" />
           ) : (
-            <HardDrive className="h-4 w-4 text-[var(--app-primary)]" />
+            <HardDrive className="h-4 w-4 shrink-0 text-[var(--app-primary)]" />
           )}
           <CardTitle as="h2">{t.p1.storageTitle}</CardTitle>
           {workspaceName ? (
-            <Badge variant="neutral" className="font-mono text-[10px]">
+            <Badge variant="neutral" truncate className="max-w-[160px] font-mono text-[10px]">
               {workspaceName}
             </Badge>
           ) : null}
@@ -62,34 +62,38 @@ export function StorageStatusCard({
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
+          <div className="min-w-0 space-y-1 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-[var(--app-fg-muted)]">
-                <Database className="h-3.5 w-3.5" />
+                <Database className="h-3.5 w-3.5 shrink-0" />
                 {t.p1.storageReviewStore}
               </span>
               <Badge variant={badgeVariant(reviewKind)}>{labelForKind(reviewKind)}</Badge>
             </div>
-            <div className="truncate font-mono text-xs text-[var(--app-fg)]">
-              {reviewStoreUri || 'local://project'}
-            </div>
+            <Tooltip content={reviewStoreUri || 'local://project'}>
+              <div className="truncate font-mono text-xs text-[var(--app-fg)]">
+                {reviewStoreUri || 'local://project'}
+              </div>
+            </Tooltip>
           </div>
 
-          <div className="space-y-1 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
+          <div className="min-w-0 space-y-1 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-[var(--app-fg-muted)]">
                 {isRemoteS3 ? (
-                  <Cloud className="h-3.5 w-3.5" />
+                  <Cloud className="h-3.5 w-3.5 shrink-0" />
                 ) : (
-                  <HardDrive className="h-3.5 w-3.5" />
+                  <HardDrive className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {t.p1.storagePreviewStore}
               </span>
               <Badge variant={badgeVariant(previewKind)}>{labelForKind(previewKind)}</Badge>
             </div>
-            <div className="truncate font-mono text-xs text-[var(--app-fg)]">
-              {previewStoreUri || 'cas://local'}
-            </div>
+            <Tooltip content={previewStoreUri || 'cas://local'}>
+              <div className="truncate font-mono text-xs text-[var(--app-fg)]">
+                {previewStoreUri || 'cas://local'}
+              </div>
+            </Tooltip>
           </div>
         </div>
       </CardContent>

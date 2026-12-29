@@ -15,6 +15,7 @@ import {
   cn,
   EmptyState,
   PageHeader,
+  Tooltip,
   useCopyWithFeedback,
   usePageBounds,
 } from '@gewuyou/gkit-ui'
@@ -276,11 +277,15 @@ export function ReviewInboxPage() {
       measure="wide"
       header={<PageHeader title={t.reviews.title} description={t.reviews.subtitle} />}
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {summaryQuery.data?.storeUri ? (
-            <Badge variant="neutral" className="font-mono text-[10px]">
-              {summaryQuery.data.storeUri}
-            </Badge>
+            <Tooltip content={summaryQuery.data.storeUri}>
+              <span className="inline-flex max-w-[260px] min-w-0">
+                <Badge variant="neutral" truncate className="max-w-full font-mono text-[10px]">
+                  {summaryQuery.data.storeUri}
+                </Badge>
+              </span>
+            </Tooltip>
           ) : null}
           <Button size="sm" variant="secondary" onClick={() => setPackModalOpen(true)}>
             <Package className="h-3.5 w-3.5" />
