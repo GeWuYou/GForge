@@ -4,28 +4,20 @@
 package typography
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"image"
-	"image/png"
 	"math"
-	"sort"
-	"strings"
 	"unicode"
 
 	"github.com/GeWuYou/GForge/internal/domain"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
-	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 )
 
 const (
 	edtInfinity     = 1e20
 	minRasterSpread = 2
-	maxAtlasDim     = 4096
 	sdfOversample   = 4
 )
 
@@ -38,121 +30,59 @@ type KerningPair struct {
 
 // GlyphMetrics describes one rasterized glyph's atlas coordinates and typographic advance metrics.
 type GlyphMetrics struct {
-	Rune     rune `json:"rune"`
-	X        int  `json:"x"`
-	Y        int  `json:"y"`
-	Width    int  `json:"width"`
-	Height   int  `json:"height"`
-	XOffset  int  `json:"xOffset"`
-	YOffset  int  `json:"yOffset"`
-	XAdvance int  `json:"xAdvance"`
+	Rune      rune `json:"rune"`
+	X         int  `json:"x"`
+	Y         int  `json:"y"`
+	Width     int  `json:"width"`
+	Height    int  `json:"height"`
+	XOffset   int  `json:"xOffset"`
+	YOffset   int  `json:"yOffset"`
+	XAdvance  int  `json:"xAdvance"`
+	Page      int  `json:"page,omitempty"`
+	FontIndex int  `json:"fontIndex,omitempty"`
 }
 
-// RasterizedAtlas holds a deterministically generated SDF glyph atlas PNG and exact glyph metrics.
+// RasterizedAtlas holds a deterministically generated SDF/MSDF/MTSDF glyph atlas PNG (1 or more pages)
+// and exact glyph metrics. Top-level Width, Height, PNGBytes, and SHA256 mirror Page 0 for compatibility.
 type RasterizedAtlas struct {
-	Width    int            `json:"width"`
-	Height   int            `json:"height"`
-	LineH    int            `json:"lineH"`
-	Base     int            `json:"base"`
-	SpreadPx int            `json:"spreadPx"`
-	UsedFont bool           `json:"usedFont"`
-	Glyphs   []GlyphMetrics `json:"glyphs"`
-	Kernings []KerningPair  `json:"kernings,omitempty"`
-	PNGBytes []byte         `json:"-"`
-	SHA256   string         `json:"sha256"`
+	Width         int            `json:"width"`
+	Height        int            `json:"height"`
+	LineH         int            `json:"lineH"`
+	Base          int            `json:"base"`
+	SpreadPx      int            `json:"spreadPx"`
+	UsedFont      bool           `json:"usedFont"`
+	AtlasMode     string         `json:"atlasMode,omitempty"`
+	Generator     string         `json:"generator,omitempty"`
+	Pages         []AtlasPage    `json:"pages,omitempty"`
+	FallbackFonts []string       `json:"fallbackFonts,omitempty"`
+	Glyphs        []GlyphMetrics `json:"glyphs"`
+	Kernings      []KerningPair  `json:"kernings,omitempty"`
+	PNGBytes      []byte         `json:"-"`
+	SHA256        string         `json:"sha256"`
 }
 
 type rasterizedGlyph struct {
-	r        rune
-	w        int
-	h        int
-	xOffset  int
-	yOffset  int
-	xAdvance int
-	sdf      []uint8
+	r         rune
+	w         int
+	h         int
+	xOffset   int
+	yOffset   int
+	xAdvance  int
+	fontIndex int
+	sdf       []uint8
+	rgba      []uint8
 }
 
 // RasterizeGlyphAtlas parses optional TTF/OTF fontBytes via x/image/font/opentype (or uses a
 // deterministic pure-Go procedural fallback when fontBytes is empty), applies an exact 2D
-// Felzenszwalb-Huttenlocher Euclidean Distance Transform (EDT) to build SDF bitmaps, and packs
-// them into a power-of-two PNG atlas.
+// Felzenszwalb-Huttenlocher Euclidean Distance Transform (EDT) to build SDF/MSDF/MTSDF bitmaps,
+// and packs them into power-of-two PNG atlas page(s).
 func RasterizeGlyphAtlas(spec TypographySpec, fontBytes []byte) (RasterizedAtlas, error) {
-	if strings.TrimSpace(spec.ID) == "" {
-		return RasterizedAtlas{}, domain.InvalidInputError("typography spec id is required", nil)
+	var chain [][]byte
+	if len(fontBytes) > 0 {
+		chain = [][]byte{fontBytes}
 	}
-	size := max(8, spec.BaseSizePx)
-	spread := max(minRasterSpread, spec.SDFSpreadPx)
-	if spec.SDFSpreadPx <= 0 {
-		spread = 4
-	}
-	runes := sortedAvailableRunes(spec)
-
-	parsed, face, hiFace, lineH, base, err := openTypographyFaces(fontBytes, size, spec.LineHeight)
-	if err != nil {
-		return RasterizedAtlas{}, err
-	}
-	if face != nil {
-		defer func() { _ = face.Close() }()
-	}
-	if hiFace != nil {
-		defer func() { _ = hiFace.Close() }()
-	}
-	usedFont := face != nil
-
-	var idxBuf sfnt.Buffer
-	glyphs := make([]rasterizedGlyph, 0, len(runes))
-	for _, r := range runes {
-		if parsed != nil && !unicode.IsSpace(r) {
-			if gi, gErr := parsed.GlyphIndex(&idxBuf, r); gErr != nil || gi == 0 {
-				continue
-			}
-		}
-		glyphs = append(glyphs, rasterizeSingleGlyph(r, face, hiFace, size, base, spread))
-	}
-	kernings := extractFontKernings(face, glyphs)
-
-	atlasW, atlasH, placements, err := shelfPackGlyphs(glyphs)
-	if err != nil {
-		return RasterizedAtlas{}, err
-	}
-
-	canvas := image.NewNRGBA(image.Rect(0, 0, atlasW, atlasH))
-	metrics := make([]GlyphMetrics, len(glyphs))
-	for i, g := range glyphs {
-		pt := placements[i]
-		blitSDFGlyph(canvas, pt.X, pt.Y, g.w, g.h, g.sdf)
-		metrics[i] = GlyphMetrics{
-			Rune:     g.r,
-			X:        pt.X,
-			Y:        pt.Y,
-			Width:    g.w,
-			Height:   g.h,
-			XOffset:  g.xOffset,
-			YOffset:  g.yOffset,
-			XAdvance: g.xAdvance,
-		}
-	}
-	sort.Slice(metrics, func(i, j int) bool { return metrics[i].Rune < metrics[j].Rune })
-
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, canvas); err != nil {
-		return RasterizedAtlas{}, fmt.Errorf("encode sdf glyph atlas png: %w", err)
-	}
-	pngBytes := buf.Bytes()
-	sum := sha256.Sum256(pngBytes)
-
-	return RasterizedAtlas{
-		Width:    atlasW,
-		Height:   atlasH,
-		LineH:    lineH,
-		Base:     base,
-		SpreadPx: spread,
-		UsedFont: usedFont,
-		Glyphs:   metrics,
-		Kernings: kernings,
-		PNGBytes: pngBytes,
-		SHA256:   hex.EncodeToString(sum[:]),
-	}, nil
+	return RasterizeGlyphAtlasWithChain(spec, chain)
 }
 
 func openTypographyFaces(fontBytes []byte, size int, specLineHeight float64) (*opentype.Font, font.Face, font.Face, int, int, error) {

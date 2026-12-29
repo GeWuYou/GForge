@@ -25,6 +25,7 @@ import {
   ScanFace,
   Type,
   Volume2,
+  Workflow,
 } from 'lucide-react'
 import { AppearanceMenu } from '@/components/layout/AppearanceMenu'
 import { LocaleMenu } from '@/components/layout/LocaleMenu'
@@ -110,6 +111,7 @@ export interface StudioRouteLinks {
   mediaQaHref: string
   tilesetHref: string
   typographyHref: string
+  pipelineHref: string
   reviewsHref: string
 }
 
@@ -124,6 +126,7 @@ export function buildStudioRouteLinks(encodedSlug: string): StudioRouteLinks {
     mediaQaHref: encodedSlug ? `/w/${encodedSlug}/media-qa` : '/doctor',
     tilesetHref: encodedSlug ? `/w/${encodedSlug}/tilesets` : '/doctor',
     typographyHref: encodedSlug ? `/w/${encodedSlug}/typography` : '/doctor',
+    pipelineHref: encodedSlug ? `/w/${encodedSlug}/pipeline` : '/doctor',
     reviewsHref: encodedSlug ? `/w/${encodedSlug}/reviews` : '/doctor',
   }
 }
@@ -156,6 +159,8 @@ export function deriveStudioRouteMeta(
       return { label: t.p2.navTilesets, domain: 'tileset' }
     case 'typography':
       return { label: t.p2.navTypography, domain: 'typography' }
+    case 'pipeline':
+      return { label: t.wave4.navPipeline, domain: 'pipeline' }
     case 'reviews':
       return { label: t.nav.reviews, domain: 'reviews' }
     case 'palette':
@@ -208,6 +213,12 @@ export function buildStudioNavGroups(
       id: 'ops',
       title: t.nav.groupOps,
       items: [
+        {
+          id: 'pipeline',
+          to: links.pipelineHref,
+          label: t.wave4.navPipeline,
+          icon: Workflow,
+        },
         {
           id: 'reviews',
           to: links.reviewsHref,

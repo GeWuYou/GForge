@@ -6,8 +6,6 @@ package blobstore
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"mime"
@@ -68,7 +66,8 @@ func (s *HTTPStore) Stat(ctx context.Context, shaHex string) (BlobMeta, bool, er
 	}, true, nil
 }
 
-// Open downloads a remote blob into a seekable memory reader, rejecting payloads > 64 MiB.
+// Open downloads a remote blob into a seekable reader, spilling payloads > 4 MiB to a
+// self-cleaning temporary file while verifying SHA-256 against the requested digest.
 func (s *HTTPStore) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser, BlobMeta, error) {
 	clean, ok := normalizeSHA(shaHex)
 	if !ok {
@@ -92,25 +91,13 @@ func (s *HTTPStore) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser,
 	if resp.StatusCode >= 400 {
 		return nil, BlobMeta{}, fmt.Errorf("remote blob GET %d", resp.StatusCode)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxHTTPBlobBytes+1))
+	rc, total, mt, err := readVerifiedStream(resp.Body, clean, MaxBlobBytes(), resp.Header.Get("Content-Type"))
 	if err != nil {
 		return nil, BlobMeta{}, err
 	}
-	if int64(len(data)) > maxHTTPBlobBytes {
-		return nil, BlobMeta{}, domain.InvalidInputError(fmt.Sprintf("remote blob %s exceeds %d byte limit", clean, maxHTTPBlobBytes), nil)
-	}
-	sum := sha256.Sum256(data)
-	actual := hex.EncodeToString(sum[:])
-	if !strings.EqualFold(actual, clean) {
-		return nil, BlobMeta{}, domain.ConflictError(fmt.Sprintf("remote blob %s sha256 mismatch (got %s)", clean, actual), nil)
-	}
-	mt := resp.Header.Get("Content-Type")
-	if mt == "" {
-		mt = http.DetectContentType(data)
-	}
-	return &bytesReadSeekCloser{Reader: bytes.NewReader(data)}, BlobMeta{
+	return rc, BlobMeta{
 		SHA256:   clean,
-		ByteSize: int64(len(data)),
+		ByteSize: total,
 		MIMEType: mt,
 		StoreURI: s.uri,
 	}, nil

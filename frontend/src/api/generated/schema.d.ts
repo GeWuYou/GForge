@@ -213,6 +213,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/palettes/{id}/swap-lut": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate runtime indexed sprite, palette-swap LUT texture, optional shaders, and baked skin previews */
+        post: operations["generatePaletteSwapLut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{slug}/palettes/{id}/feedback": {
         parameters: {
             query?: never;
@@ -1455,6 +1472,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/typography/{id}/import-l10n": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import and merge a CSV or JSON localization table into a typography spec */
+        post: operations["importTypographyL10n"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/typography/{id}/subset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compute deterministic font glyph subsetting plan across fallback fonts and localization tables */
+        post: operations["subsetTypography"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{slug}/build/plan": {
         parameters: {
             query?: never;
@@ -1568,6 +1619,144 @@ export interface paths {
         put?: never;
         /** Upload candidate Audio, Tileset, Portrait, VFX, or Sprite files via multipart/form-data into the preview blob store */
         post: operations["uploadStagedAssets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/cache/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect local content-addressed build cache usage, entries, and remote CAS configuration */
+        get: operations["getBuildCacheStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/cache/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Push local build cache entries and missing blobs to a remote CAS backend */
+        post: operations["pushBuildCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/cache/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pull build cache entries and blobs for the current build plan or explicit cache keys from a remote CAS backend */
+        post: operations["pullBuildCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/cache/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prune expired or over-budget build cache entries and unreferenced blobs */
+        post: operations["pruneBuildCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List persisted non-destructive recipe transform graphs in a workspace */
+        get: operations["listRecipes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/recipes/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate and save a starter non-destructive sprite cleanup recipe transform graph */
+        post: operations["createSampleRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/recipes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a persisted recipe transform graph and its deterministic topological execution order */
+        get: operations["getRecipe"];
+        /** Validate and atomically save a non-destructive recipe transform graph */
+        put: operations["saveRecipe"];
+        post?: never;
+        /** Delete a recipe transform graph from the workspace */
+        delete: operations["deleteRecipe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/recipes/{id}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Execute a non-destructive recipe transform graph, staging per-node previews and optionally writing outputs */
+        post: operations["executeRecipe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3812,6 +4001,12 @@ export interface components {
             name: string;
             fontFamily: string;
             fontPath?: string;
+            fallbackFontPaths?: string[];
+            localizationTablePaths?: string[];
+            /** @enum {string} */
+            atlasMode?: "sdf" | "msdf" | "mtsdf";
+            multiPage?: boolean;
+            maxAtlasSize?: number;
             baseSizePx: number;
             /** Format: double */
             lineHeight: number;
@@ -4166,6 +4361,276 @@ export interface components {
             failCount: number;
             assets: components["schemas"]["BudgetAssetEstimate"][];
             findings: components["schemas"]["BudgetGateFinding"][];
+        };
+        ImportTypographyL10nRequest: {
+            path?: string;
+            filename?: string;
+            contentBase64?: string;
+            rawText?: string;
+            replace?: boolean;
+        };
+        ImportTypographyL10nResponse: {
+            detail: components["schemas"]["TypographyDetailResponse"];
+            importedLocales: number;
+            importedKeys: number;
+        };
+        SubsetTypographyRequest: {
+            apply?: boolean;
+            /** @enum {string} */
+            atlasMode?: "sdf" | "msdf" | "mtsdf";
+            multiPage?: boolean;
+            maxAtlasSize?: number;
+        };
+        TypographyFontSubsetBucket: {
+            fontIndex: number;
+            fontLabel?: string;
+            glyphCount: number;
+            runes?: string[];
+        };
+        TypographySubsetPlan: {
+            typographyId: string;
+            subsetRunes: string;
+            unicodeRanges: string[];
+            coveredByFont: components["schemas"]["TypographyFontSubsetBucket"][];
+            missingRunes?: string[];
+            totalFontGlyphs: number;
+            subsetGlyphCount: number;
+            /** Format: double */
+            reductionPct: number;
+        };
+        SubsetTypographyResponse: {
+            plan: components["schemas"]["TypographySubsetPlan"];
+            detail?: components["schemas"]["TypographyDetailResponse"];
+        };
+        PaletteSwapSkinSpec: {
+            id: string;
+            name?: string;
+            biomeId?: string;
+            remap?: {
+                [key: string]: string;
+            };
+            /** Format: double */
+            hueShiftDeg?: number;
+            /** Format: double */
+            satMult?: number;
+            /** Format: double */
+            lightShift?: number;
+        };
+        GeneratePaletteSwapLutRequest: {
+            spriteId?: string;
+            inputPath?: string;
+            assetId?: string;
+            maxColors?: number;
+            skins?: components["schemas"]["PaletteSwapSkinSpec"][];
+            includeShaders?: boolean;
+            bakePreviews?: boolean;
+            outDir?: string;
+            createDelivery?: boolean;
+        };
+        PaletteSwapSkinRow: {
+            rowIndex: number;
+            id: string;
+            name: string;
+            biomeId?: string;
+            colors: string[];
+        };
+        PaletteSwapLutManifest: {
+            schemaVersion: number;
+            assetId: string;
+            paletteId?: string;
+            colorCount: number;
+            skinCount: number;
+            lutWidth: number;
+            lutHeight: number;
+            indexedFile: string;
+            lutFile: string;
+            baseColors: string[];
+            rows: components["schemas"]["PaletteSwapSkinRow"][];
+        };
+        PaletteSwapLutPreview: {
+            skinId: string;
+            name: string;
+            previewUrl: string;
+            sha256: string;
+        };
+        GeneratePaletteSwapLutResponse: {
+            paletteId: string;
+            assetId: string;
+            outDir: string;
+            manifest: components["schemas"]["PaletteSwapLutManifest"];
+            indexedPreviewUrl?: string;
+            lutPreviewUrl?: string;
+            skinPreviews?: components["schemas"]["PaletteSwapLutPreview"][];
+            provenancePath?: string;
+            delivery?: components["schemas"]["DeliveryItem"];
+            artifacts: components["schemas"]["GenericExportArtifact"][];
+        };
+        BuildCacheStats: {
+            cacheDir: string;
+            entryCount: number;
+            blobCount: number;
+            /** Format: int64 */
+            totalBytes: number;
+            oldestEntryAt?: string;
+            newestEntryAt?: string;
+        };
+        BuildCacheArtifact: {
+            relPath: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+        };
+        BuildCacheEntry: {
+            cacheKey: string;
+            stepId: string;
+            domain: string;
+            action: string;
+            toolVersion?: string;
+            createdAt: string;
+            artifacts: components["schemas"]["BuildCacheArtifact"][];
+        };
+        BuildCacheStatusResponse: {
+            workspaceSlug: string;
+            stats: components["schemas"]["BuildCacheStats"];
+            entries: components["schemas"]["BuildCacheEntry"][];
+            remoteCasUri?: string;
+            remoteConfigured: boolean;
+        };
+        PushBuildCacheRequest: {
+            remoteUri?: string;
+        };
+        PullBuildCacheRequest: {
+            remoteUri?: string;
+            target?: string;
+            keys?: string[];
+        };
+        BuildCacheSyncReport: {
+            direction: string;
+            entriesScanned: number;
+            entriesSynced: number;
+            blobsUploaded: number;
+            blobsDownloaded: number;
+            blobsSkipped: number;
+            /** Format: int64 */
+            bytesTransferred: number;
+            missingKeys?: string[];
+        };
+        BuildCacheSyncResponse: {
+            workspaceSlug: string;
+            remoteUri: string;
+            report: components["schemas"]["BuildCacheSyncReport"];
+        };
+        PruneBuildCacheRequest: {
+            /** Format: int64 */
+            maxAgeSec?: number;
+            /** Format: int64 */
+            maxBytes?: number;
+            /** @default true */
+            dryRun: boolean;
+        };
+        BuildCachePruneReport: {
+            dryRun: boolean;
+            entriesRemoved: number;
+            blobsRemoved: number;
+            /** Format: int64 */
+            bytesReclaimed: number;
+            /** Format: int64 */
+            remainingBytes: number;
+        };
+        BuildCachePruneResponse: {
+            workspaceSlug: string;
+            report: components["schemas"]["BuildCachePruneReport"];
+        };
+        RecipeNode: {
+            id: string;
+            /** @enum {string} */
+            op: "source_image" | "chroma_key" | "crop_trim" | "resize_nearest" | "resize_bilinear" | "outline" | "palette_remap" | "color_adjust" | "composite" | "flip_mirror" | "spritesheet_grid" | "audit_layers";
+            label?: string;
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        RecipeEdge: {
+            from: string;
+            fromPort?: string;
+            to: string;
+            toPort?: string;
+        };
+        RecipeOutput: {
+            nodeId: string;
+            name: string;
+            /** @enum {string} */
+            format?: "png" | "json";
+        };
+        RecipeGraphSpec: {
+            schemaVersion: number;
+            id: string;
+            name: string;
+            description?: string;
+            nodes: components["schemas"]["RecipeNode"][];
+            edges: components["schemas"]["RecipeEdge"][];
+            outputs: components["schemas"]["RecipeOutput"][];
+            provenance?: components["schemas"]["AssetProvenanceMeta"];
+        };
+        RecipeSummary: {
+            id: string;
+            name: string;
+            description?: string;
+            nodeCount: number;
+            edgeCount: number;
+            outputCount: number;
+            filePath: string;
+            studioUrl: string;
+        };
+        RecipeListResponse: {
+            recipes: components["schemas"]["RecipeSummary"][];
+        };
+        RecipeDetailResponse: {
+            spec: components["schemas"]["RecipeGraphSpec"];
+            topologicalOrder: string[];
+            filePath: string;
+            studioUrl: string;
+        };
+        ExecuteRecipeRequest: {
+            targetNodeId?: string;
+            dryRun?: boolean;
+            previewOnly?: boolean;
+            outDir?: string;
+            createDelivery?: boolean;
+        };
+        RecipeNodeResult: {
+            nodeId: string;
+            op: string;
+            digest: string;
+            width?: number;
+            height?: number;
+            skipped?: boolean;
+            previewUrl?: string;
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        RecipeOutputArtifact: {
+            name: string;
+            nodeId: string;
+            format: string;
+            sha256: string;
+            byteSize: number;
+            width?: number;
+            height?: number;
+            path?: string;
+            previewUrl?: string;
+        };
+        ExecuteRecipeResponse: {
+            recipeId: string;
+            targetNodeId?: string;
+            dryRun: boolean;
+            passed: boolean;
+            topologicalOrder: string[];
+            nodeResults: components["schemas"]["RecipeNodeResult"][];
+            outputs: components["schemas"]["RecipeOutputArtifact"][];
+            provenancePath?: string;
+            delivery?: components["schemas"]["DeliveryItem"];
         };
     };
     responses: {
@@ -4623,6 +5088,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportPaletteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    generatePaletteSwapLut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["PaletteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneratePaletteSwapLutRequest"];
+            };
+        };
+        responses: {
+            /** @description Generated palette-swap LUT artifacts, manifest, and staged preview URLs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratePaletteSwapLutResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -7083,6 +7577,64 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    importTypographyL10n: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportTypographyL10nRequest"];
+            };
+        };
+        responses: {
+            /** @description Imported localization summary and refreshed typography detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportTypographyL10nResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    subsetTypography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubsetTypographyRequest"];
+            };
+        };
+        responses: {
+            /** @description Computed font subset plan and optional updated typography detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubsetTypographyResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getWorkspaceBuildPlan: {
         parameters: {
             query?: {
@@ -7273,6 +7825,274 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StagedBatch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getBuildCacheStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Build cache status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildCacheStatusResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pushBuildCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PushBuildCacheRequest"];
+            };
+        };
+        responses: {
+            /** @description Build cache push report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildCacheSyncResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pullBuildCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PullBuildCacheRequest"];
+            };
+        };
+        responses: {
+            /** @description Build cache pull report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildCacheSyncResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pruneBuildCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PruneBuildCacheRequest"];
+            };
+        };
+        responses: {
+            /** @description Build cache prune report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildCachePruneResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listRecipes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recipe graph list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createSampleRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateSampleAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description Sample recipe detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recipe detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveRecipe: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional optimistic concurrency ETag from a prior GET response. */
+                "If-Match"?: components["parameters"]["IfMatchHeader"];
+            };
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeGraphSpec"];
+            };
+        };
+        responses: {
+            /** @description Saved recipe detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    deleteRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    executeRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecuteRecipeRequest"];
+            };
+        };
+        responses: {
+            /** @description Recipe graph execution report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecuteRecipeResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -25,10 +25,7 @@ import (
 )
 
 // DefaultURI selects the local content-addressed store under <dataDir>/blobs.
-const (
-	DefaultURI       = "cas://local"
-	maxHTTPBlobBytes = 64 << 20
-)
+const DefaultURI = "cas://local"
 
 // BlobMeta describes a stored binary preview artifact.
 type BlobMeta struct {

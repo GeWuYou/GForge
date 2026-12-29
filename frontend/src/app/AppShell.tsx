@@ -26,7 +26,6 @@ import { useRealtimeStream, WORKSPACE_SCOPED_QUERY_PREFIXES } from '@/api/useRea
 import { BrandMark } from '@/components/branding/BrandMark'
 import { AppearanceMenu } from '@/components/layout/AppearanceMenu'
 import { LocaleMenu } from '@/components/layout/LocaleMenu'
-import { WorkbenchTabBar } from '@/components/layout/WorkbenchTabBar'
 import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { useI18n } from '@/locales'
 import {
@@ -44,6 +43,13 @@ import { useTabStore } from './tabStore'
 
 const SHELL_CHUNK_OPT = { storageKey: 'gforge_chunk_reload' } as const
 
+const WorkbenchTabBar = lazyWithChunkRecovery(
+  () =>
+    import('@/components/layout/WorkbenchTabBar').then((m) => ({
+      default: m.WorkbenchTabBar,
+    })),
+  SHELL_CHUNK_OPT,
+)
 const CommandPalette = lazyWithChunkRecovery(
   () => import('@/components/layout/CommandPalette').then((m) => ({ default: m.CommandPalette })),
   SHELL_CHUNK_OPT,
@@ -196,6 +202,7 @@ function AppShellInner() {
       'media-qa',
       'tilesets',
       'typography',
+      'pipeline',
       'reviews',
     ])
     const nextSection = validSections.has(section) ? section : 'palette'
@@ -351,7 +358,11 @@ function AppShellInner() {
             activeJobsCount={activeJobsCount}
           />
         }
-        tabStrip={<WorkbenchTabBar reviewsHref={links.reviewsHref} />}
+        tabStrip={
+          <Suspense fallback={null}>
+            <WorkbenchTabBar reviewsHref={links.reviewsHref} />
+          </Suspense>
+        }
         moreSheetFooter={
           <div className="space-y-3">
             <WorkspaceSwitcher

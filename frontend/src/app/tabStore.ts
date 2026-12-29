@@ -11,7 +11,7 @@ import {
 } from '@gewuyou/gkit-ui'
 import type { AssetDomain } from '@/api/client'
 
-export type WorkbenchTabDomain = AssetDomain | 'overview' | 'reviews' | 'doctor'
+export type WorkbenchTabDomain = AssetDomain | 'overview' | 'reviews' | 'doctor' | 'pipeline'
 
 export interface WorkbenchTab {
   id: string

@@ -29,6 +29,7 @@ import { useI18n } from '@/locales'
 import { AnchorControls } from './AnchorControls'
 import { BiomeAtmosphereEditor } from './BiomeAtmosphereEditor'
 import { ExportFeedbackPanel } from './ExportFeedbackPanel'
+import { PaletteSwapLutPanel } from './PaletteSwapLutPanel'
 import {
   CompactPaletteSelectorStrip,
   ExtractedClustersCard,
@@ -269,6 +270,10 @@ export function PaletteLabPage() {
       />
     ) : null
 
+  const swapLutPanel = draft.draftSpec ? (
+    <PaletteSwapLutPanel workspaceSlug={slug} spec={draft.draftSpec} />
+  ) : null
+
   return (
     <>
       <StudioLabShell
@@ -400,6 +405,7 @@ export function PaletteLabPage() {
                       />
                     ) : null,
                 },
+                { value: 'swapLut', label: t.wave4.swapLutTab, content: swapLutPanel },
               ]
             : undefined
         }
@@ -434,6 +440,7 @@ export function PaletteLabPage() {
                   content: <PaletteSidebarContent {...sidebarProps} hidePaletteHeader />,
                 },
                 { value: 'export', label: t.palette.tabExport, content: exportPanelAll },
+                { value: 'swapLut', label: t.wave4.swapLutTab, content: swapLutPanel },
               ]
             : undefined
         }
@@ -462,6 +469,7 @@ export function PaletteLabPage() {
                   ),
                 },
                 { value: 'export', label: t.palette.tabExport, content: exportPanelAll },
+                { value: 'swapLut', label: t.wave4.swapLutTab, content: swapLutPanel },
               ]
             : undefined
         }

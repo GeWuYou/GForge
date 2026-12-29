@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GeWuYou/GForge/schemas/recipe-graph.v1.schema.json",
+  "title": "GForge Non-Destructive Recipe Transform Graph (v1)",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "nodes",
+    "edges",
+    "outputs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "description": { "type": "string", "maxLength": 2000 },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/recipeNode" }
+    },
+    "edges": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/recipeEdge" }
+    },
+    "outputs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/recipeOutput" }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "licenseSpdx": { "type": "string", "maxLength": 128 },
+        "origin": { "type": "string", "enum": ["human", "ai_assisted", "ai_generated", "third_party", "procedural"] },
+        "author": { "type": "string", "maxLength": 160 },
+        "model": { "type": "string", "maxLength": 160 },
+        "sourceUrls": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "notes": { "type": "string", "maxLength": 2000 }
+      }
+    }
+  },
+  "$defs": {
+    "recipeNode": {
+      "type": "object",
+      "required": ["id", "op"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+        "op": {
+          "type": "string",
+          "enum": [
+            "source_image",
+            "chroma_key",
+            "crop_trim",
+            "resize_nearest",
+            "resize_bilinear",
+            "outline",
+            "palette_remap",
+            "color_adjust",
+            "composite",
+            "flip_mirror",
+            "spritesheet_grid",
+            "audit_layers"
+          ]
+        },
+        "label": { "type": "string", "maxLength": 120 },
+        "params": {
+          "type": "object"
+        }
+      }
+    },
+    "recipeEdge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "fromPort": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "to": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "toPort": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    },
+    "recipeOutput": {
+      "type": "object",
+      "required": ["nodeId", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "nodeId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "format": { "type": "string", "enum": ["png", "json"] }
+      }
+    }
+  }
+}

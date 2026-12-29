@@ -48,11 +48,13 @@ type S3Config struct {
 
 // S3Store implements BlobStore over any S3-compatible object store using AWS Signature Version 4.
 type S3Store struct {
-	cfg         S3Config
-	client      *http.Client
-	nowFn       func() time.Time
-	maxRetries  int
-	baseBackoff time.Duration
+	cfg                S3Config
+	client             *http.Client
+	nowFn              func() time.Time
+	maxRetries         int
+	baseBackoff        time.Duration
+	multipartThreshold int64
+	multipartPartSize  int64
 }
 
 var _ BlobStore = (*S3Store)(nil)
@@ -202,8 +204,8 @@ func (s *S3Store) Stat(ctx context.Context, shaHex string) (BlobMeta, bool, erro
 	}, true, nil
 }
 
-// Open downloads a blob via SigV4-signed GET into a seekable reader, capped at maxHTTPBlobBytes,
-// verifying the downloaded payload SHA-256 against the requested digest before returning.
+// Open downloads a blob via SigV4-signed GET into a seekable reader, spilling payloads > 4 MiB
+// to a self-cleaning temp file while verifying SHA-256 against the requested digest.
 func (s *S3Store) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser, BlobMeta, error) {
 	clean, ok := normalizeSHA(shaHex)
 	if !ok {
@@ -220,28 +222,13 @@ func (s *S3Store) Open(ctx context.Context, shaHex string) (io.ReadSeekCloser, B
 	if resp.StatusCode >= 400 {
 		return nil, BlobMeta{}, fmt.Errorf("s3 GET %s failed (%d)", clean, resp.StatusCode)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxHTTPBlobBytes+1))
+	rc, total, mt, err := readVerifiedStream(resp.Body, clean, MaxBlobBytes(), resp.Header.Get("Content-Type"))
 	if err != nil {
 		return nil, BlobMeta{}, err
 	}
-	if int64(len(data)) > maxHTTPBlobBytes {
-		return nil, BlobMeta{}, domain.InvalidInputError(fmt.Sprintf("s3 blob %s exceeds %d byte limit", clean, maxHTTPBlobBytes), nil)
-	}
-	actualSum := sha256.Sum256(data)
-	actualHex := hex.EncodeToString(actualSum[:])
-	if !strings.EqualFold(actualHex, clean) {
-		return nil, BlobMeta{}, domain.ConflictError(
-			fmt.Sprintf("s3 blob %s integrity check failed (sha256 mismatch)", clean),
-			nil,
-		)
-	}
-	mt := resp.Header.Get("Content-Type")
-	if mt == "" {
-		mt = http.DetectContentType(data)
-	}
-	return &bytesReadSeekCloser{Reader: bytes.NewReader(data)}, BlobMeta{
+	return rc, BlobMeta{
 		SHA256:   clean,
-		ByteSize: int64(len(data)),
+		ByteSize: total,
 		MIMEType: mt,
 		Mode:     "copy",
 		StoreURI: s.cfg.URI,
@@ -254,8 +241,18 @@ func (s *S3Store) doSignedRequestWithRetry(
 	body []byte,
 	payloadSHA256, contentType string,
 ) (*http.Response, error) {
+	return s.doSignedQueryRequestWithRetry(ctx, method, key, nil, body, payloadSHA256, contentType)
+}
+
+func (s *S3Store) doSignedQueryRequestWithRetry(
+	ctx context.Context,
+	method, key string,
+	query url.Values,
+	body []byte,
+	payloadSHA256, contentType string,
+) (*http.Response, error) {
 	for attempt := 0; ; attempt++ {
-		req, err := s.newSignedRequest(ctx, method, key, body, payloadSHA256, contentType)
+		req, err := s.newSignedQueryRequest(ctx, method, key, query, body, payloadSHA256, contentType)
 		if err != nil {
 			return nil, err
 		}
@@ -325,10 +322,19 @@ func (s *S3Store) objectURL(key string) (string, error) {
 	return fmt.Sprintf("https://%s.s3.%s.amazonaws.com/%s", s.cfg.Bucket, s.cfg.Region, cleanKey), nil
 }
 
-func (s *S3Store) newSignedRequest(ctx context.Context, method, key string, body []byte, payloadSHA256, contentType string) (*http.Request, error) {
+func (s *S3Store) newSignedQueryRequest(
+	ctx context.Context,
+	method, key string,
+	query url.Values,
+	body []byte,
+	payloadSHA256, contentType string,
+) (*http.Request, error) {
 	targetURL, err := s.objectURL(key)
 	if err != nil {
 		return nil, err
+	}
+	if len(query) > 0 {
+		targetURL += "?" + canonicalQueryString(query)
 	}
 	var reader io.Reader
 	if len(body) > 0 {

@@ -20,6 +20,10 @@ const (
 	RelSpecToExport      = "spec->export"
 	RelExportToSourceMD  = "export->source_md"
 	RelManifestToMedia   = "manifest->media"
+	RelFontToTypography  = "font->typography"
+	RelL10nToTypography  = "l10n->typography"
+	RelSourceToRecipe    = "source->recipe"
+	RelPaletteToRecipe   = "palette->recipe"
 )
 
 // Node represents one asset, spec, source file, manifest, or export in the workspace graph.

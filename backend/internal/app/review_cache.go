@@ -467,6 +467,8 @@ func topicForDomain(d string) realtime.Topic {
 		return realtime.TopicTileset
 	case DomainTypography:
 		return realtime.TopicTypography
+	case DomainRecipe:
+		return realtime.TopicRecipe
 	default:
 		return realtime.TopicPalette
 	}
@@ -474,7 +476,7 @@ func topicForDomain(d string) realtime.Topic {
 
 func isValidAssetDomain(d string) bool {
 	switch d {
-	case DomainPalette, DomainUIChrome, DomainSprite, DomainAudio, DomainPortrait, DomainMediaQA, DomainTileset, DomainTypography:
+	case DomainPalette, DomainUIChrome, DomainSprite, DomainAudio, DomainPortrait, DomainMediaQA, DomainTileset, DomainTypography, DomainRecipe:
 		return true
 	default:
 		return false

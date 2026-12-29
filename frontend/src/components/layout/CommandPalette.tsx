@@ -26,6 +26,7 @@ import {
   Sun,
   Type,
   Volume2,
+  Workflow,
 } from 'lucide-react'
 import type { WorkspaceSummary } from '@/api/client'
 import { useAppStore } from '@/app/store'
@@ -44,6 +45,7 @@ export interface CommandPaletteProps {
   mediaQaHref: string
   tilesetHref?: string
   typographyHref?: string
+  pipelineHref?: string
   reviewsHref: string
 }
 
@@ -59,6 +61,7 @@ export function CommandPalette({
   mediaQaHref,
   tilesetHref = '/doctor',
   typographyHref = '/doctor',
+  pipelineHref = '/doctor',
   reviewsHref,
 }: CommandPaletteProps) {
   const { t } = useI18n()
@@ -146,6 +149,13 @@ export function CommandPalette({
         label: t.p2.navTypography,
         icon: Type,
         onSelect: () => navigate(typographyHref),
+      },
+      {
+        id: 'nav-pipeline',
+        group: t.command.groupNav,
+        label: t.wave4.navPipeline,
+        icon: Workflow,
+        onSelect: () => navigate(pipelineHref),
       },
       {
         id: 'nav-reviews',
@@ -267,6 +277,7 @@ export function CommandPalette({
     mediaQaHref,
     tilesetHref,
     typographyHref,
+    pipelineHref,
     reviewsHref,
     resolvedTheme,
     navigate,

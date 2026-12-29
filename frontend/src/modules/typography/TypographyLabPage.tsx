@@ -31,6 +31,7 @@ import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { useSpecDraft } from '@/components/useSpecDraft'
 import { useI18n } from '@/locales'
 import { TypographyAuditPanel } from './TypographyAuditPanel'
+import { TypographySubsetPanel } from './TypographySubsetPanel'
 import { TypographyPreviewCanvas } from './preview/TypographyPreviewCanvas'
 
 export function TypographyLabPage() {
@@ -46,6 +47,7 @@ export function TypographyLabPage() {
   const [rawJsonOpen, setRawJsonOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState('strings')
   const [compactTab, setCompactTab] = useState('strings')
+  const [wideTab, setWideTab] = useState('audit')
 
   const listQuery = useQuery({
     queryKey: ['typography-list', slug],
@@ -256,6 +258,17 @@ export function TypographyLabPage() {
     />
   ) : null
 
+  const subsetPanel =
+    draft && detail ? (
+      <TypographySubsetPanel
+        workspaceSlug={slug}
+        typographyId={detail.spec.id}
+        spec={draft}
+        onMutateSpec={(updater, label) => mutateSpec(updater, { label })}
+        onSyncServerSpec={(nextSpec) => syncSaved(nextSpec, nextSpec.id)}
+      />
+    ) : null
+
   const stage =
     draft && detail ? (
       <TypographyPreviewCanvas
@@ -364,16 +377,23 @@ export function TypographyLabPage() {
         sidebar={sidebar}
         stage={stage}
         toolbar={toolbar}
-        wideInspector={auditPanel}
+        wideTabs={[
+          { value: 'audit', label: t.p2.typography.tabAudit, content: auditPanel },
+          { value: 'subset', label: t.wave4.typoSubsetTab, content: subsetPanel },
+        ]}
+        wideTabValue={wideTab}
+        onWideTabChange={setWideTab}
         compactTabs={[
           { value: 'strings', label: t.p2.typography.tabStrings, content: sidebar },
           { value: 'audit', label: t.p2.typography.tabAudit, content: auditPanel },
+          { value: 'subset', label: t.wave4.typoSubsetTab, content: subsetPanel },
         ]}
         compactTabValue={compactTab}
         onCompactTabChange={setCompactTab}
         mobileTabs={[
           { value: 'strings', label: t.p2.typography.tabStrings, content: sidebar },
           { value: 'audit', label: t.p2.typography.tabAudit, content: auditPanel },
+          { value: 'subset', label: t.wave4.typoSubsetTab, content: subsetPanel },
         ]}
         mobileTabValue={mobileTab}
         onMobileTabChange={setMobileTab}

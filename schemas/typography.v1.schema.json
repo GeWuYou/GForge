@@ -22,6 +22,17 @@
     "name": { "type": "string", "minLength": 1, "maxLength": 120 },
     "fontFamily": { "type": "string", "minLength": 1, "maxLength": 160 },
     "fontPath": { "type": "string" },
+    "fallbackFontPaths": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "localizationTablePaths": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "atlasMode": { "type": "string", "enum": ["sdf", "msdf", "mtsdf"] },
+    "multiPage": { "type": "boolean" },
+    "maxAtlasSize": { "type": "integer", "minimum": 256, "maximum": 4096 },
     "baseSizePx": { "type": "integer", "minimum": 1 },
     "lineHeight": { "type": "number", "exclusiveMinimum": 0 },
     "letterSpacingPx": { "type": "number" },

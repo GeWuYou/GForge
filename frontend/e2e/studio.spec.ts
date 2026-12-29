@@ -303,4 +303,42 @@ test.describe('GForge Studio E2E Smoke, Accessibility & Pixel-Crispness', () => 
     monitor.detach()
     faults.verify()
   })
+
+  test('Wave 4 Pipeline Inspector: Dependency Graph, Build DAG & Cache, and Recipe Graph pass Axe & zero horizontal overflow', async ({
+    page,
+  }) => {
+    const faults = new RealApiFaults(page)
+    const monitor = faults.attachToPage()
+
+    const assertNoHorizontalOverflow = async () => {
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      )
+      expect(overflow).toBe(false)
+    }
+
+    // 1. Navigate to /w/:slug/pipeline (Dependency Graph tab)
+    await page.goto(`/w/${encodeURIComponent(WORKSPACE_SLUG)}/pipeline`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('dependency-graph-panel')).toBeVisible()
+    await assertNoHorizontalOverflow()
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+
+    // 2. Switch to Build DAG & Cache tab
+    await page.getByRole('button', { name: /Build DAG & Cache|构建 DAG 与缓存/i }).click()
+    await expect(page.getByTestId('build-dag-panel')).toBeVisible()
+    await expect(page.getByTestId('build-cache-panel')).toBeVisible()
+    await assertNoHorizontalOverflow()
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+
+    // 3. Switch to Recipe Graph tab
+    await page.getByRole('button', { name: /Recipe Graph|配方变换图/i }).click()
+    await expect(page.getByTestId('recipe-graph-panel')).toBeVisible()
+    await assertNoHorizontalOverflow()
+    await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+
+    monitor.assertNoUnexpected()
+    monitor.detach()
+    faults.verify()
+  })
 })

@@ -37,6 +37,8 @@ func (rt *Runtime) runPalette(ctx context.Context, args []string) error {
 		return rt.runPaletteAudit(ctx, rest)
 	case "export":
 		return rt.runPaletteExport(ctx, rest)
+	case "swap-lut":
+		return rt.runPaletteSwapLUT(ctx, rest)
 	case "sample":
 		return rt.runPaletteSample(ctx, rest)
 	case "delete":
@@ -380,4 +382,58 @@ func buildRemoteExtractImages(paths []string) ([]map[string]any, error) {
 		out = append(out, item)
 	}
 	return out, nil
+}
+
+func (rt *Runtime) runPaletteSwapLUT(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("palette swap-lut", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	spriteFlag := fs.String("sprite", "", "workspace sprite ID to index")
+	inputFlag := fs.String("input", "", "workspace-relative PNG path to index")
+	assetIDFlag := fs.String("asset-id", "", "output swap asset ID")
+	maxColorsFlag := fs.Int("max-colors", 64, "maximum indexed base palette colors (2..256)")
+	skinsJSONFlag := fs.String("skins", "", "optional JSON array of SwapSkinSpec definitions")
+	shadersFlag := fs.Bool("shaders", true, "include Godot 4 and Unity URP swap shaders")
+	previewsFlag := fs.Bool("bake-previews", true, "bake skin preview PNGs")
+	outFlag := fs.String("out", "", "optional workspace-relative export output directory")
+	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link")
+	pos, err := requirePositionals(fs, args, 1, "palette swap-lut requires <paletteId>")
+	if err != nil {
+		return err
+	}
+	var skins []palette.SwapSkinSpec
+	if raw := strings.TrimSpace(*skinsJSONFlag); raw != "" {
+		if uErr := json.Unmarshal([]byte(raw), &skins); uErr != nil {
+			return fmt.Errorf("parse --skins json: %w", uErr)
+		}
+	}
+	includeShaders := *shadersFlag
+	bakePreviews := *previewsFlag
+	in := app.GeneratePaletteSwapLUTInput{
+		SpriteID:       strings.TrimSpace(*spriteFlag),
+		InputPath:      strings.TrimSpace(*inputFlag),
+		AssetID:        strings.TrimSpace(*assetIDFlag),
+		MaxColors:      *maxColorsFlag,
+		Skins:          skins,
+		IncludeShaders: &includeShaders,
+		BakePreviews:   &bakePreviews,
+		OutDir:         strings.TrimSpace(*outFlag),
+		CreateDelivery: *deliverFlag,
+	}
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.GeneratePaletteSwapLUTResult
+	if rt.Remote != nil {
+		ep := fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s/swap-lut", url.PathEscape(ws), url.PathEscape(pos[0]))
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, ep, in, &res)
+	} else {
+		res, err = rt.App.GeneratePaletteSwapLUT(ctx, ws, pos[0], in)
+	}
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, res)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Generated palette swap LUT for %s/%s: %d colors x %d rows (%d artifacts)\n",
+		res.PaletteID, res.AssetID, res.Manifest.ColorCount, res.Manifest.LUTHeight, len(res.Artifacts))
+	return err
 }

@@ -1421,6 +1421,72 @@ func (e PortraitSwaySpecMode) Valid() bool {
 	}
 }
 
+// Defines values for RecipeNodeOp.
+const (
+	AuditLayers     RecipeNodeOp = "audit_layers"
+	ChromaKey       RecipeNodeOp = "chroma_key"
+	ColorAdjust     RecipeNodeOp = "color_adjust"
+	Composite       RecipeNodeOp = "composite"
+	CropTrim        RecipeNodeOp = "crop_trim"
+	FlipMirror      RecipeNodeOp = "flip_mirror"
+	Outline         RecipeNodeOp = "outline"
+	PaletteRemap    RecipeNodeOp = "palette_remap"
+	ResizeBilinear  RecipeNodeOp = "resize_bilinear"
+	ResizeNearest   RecipeNodeOp = "resize_nearest"
+	SourceImage     RecipeNodeOp = "source_image"
+	SpritesheetGrid RecipeNodeOp = "spritesheet_grid"
+)
+
+// Valid indicates whether the value is a known member of the RecipeNodeOp enum.
+func (e RecipeNodeOp) Valid() bool {
+	switch e {
+	case AuditLayers:
+		return true
+	case ChromaKey:
+		return true
+	case ColorAdjust:
+		return true
+	case Composite:
+		return true
+	case CropTrim:
+		return true
+	case FlipMirror:
+		return true
+	case Outline:
+		return true
+	case PaletteRemap:
+		return true
+	case ResizeBilinear:
+		return true
+	case ResizeNearest:
+		return true
+	case SourceImage:
+		return true
+	case SpritesheetGrid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeOutputFormat.
+const (
+	RecipeOutputFormatJSON RecipeOutputFormat = "json"
+	RecipeOutputFormatPng  RecipeOutputFormat = "png"
+)
+
+// Valid indicates whether the value is a known member of the RecipeOutputFormat enum.
+func (e RecipeOutputFormat) Valid() bool {
+	switch e {
+	case RecipeOutputFormatJSON:
+		return true
+	case RecipeOutputFormatPng:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RegisterWorkspaceRequestEngine.
 const (
 	RegisterWorkspaceRequestEngineGeneric    RegisterWorkspaceRequestEngine = "generic"
@@ -1724,6 +1790,27 @@ func (e SubmitJobRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for SubsetTypographyRequestAtlasMode.
+const (
+	SubsetTypographyRequestAtlasModeMsdf  SubsetTypographyRequestAtlasMode = "msdf"
+	SubsetTypographyRequestAtlasModeMtsdf SubsetTypographyRequestAtlasMode = "mtsdf"
+	SubsetTypographyRequestAtlasModeSdf   SubsetTypographyRequestAtlasMode = "sdf"
+)
+
+// Valid indicates whether the value is a known member of the SubsetTypographyRequestAtlasMode enum.
+func (e SubsetTypographyRequestAtlasMode) Valid() bool {
+	switch e {
+	case SubsetTypographyRequestAtlasModeMsdf:
+		return true
+	case SubsetTypographyRequestAtlasModeMtsdf:
+		return true
+	case SubsetTypographyRequestAtlasModeSdf:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TilesetSpecAutotileMode.
 const (
 	Blob47 TilesetSpecAutotileMode = "blob47"
@@ -1754,6 +1841,27 @@ func (e ToolProbeStatus) Valid() bool {
 	case Available:
 		return true
 	case Missing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TypographySpecAtlasMode.
+const (
+	TypographySpecAtlasModeMsdf  TypographySpecAtlasMode = "msdf"
+	TypographySpecAtlasModeMtsdf TypographySpecAtlasMode = "mtsdf"
+	TypographySpecAtlasModeSdf   TypographySpecAtlasMode = "sdf"
+)
+
+// Valid indicates whether the value is a known member of the TypographySpecAtlasMode enum.
+func (e TypographySpecAtlasMode) Valid() bool {
+	switch e {
+	case TypographySpecAtlasModeMsdf:
+		return true
+	case TypographySpecAtlasModeMtsdf:
+		return true
+	case TypographySpecAtlasModeSdf:
 		return true
 	default:
 		return false
@@ -3338,6 +3446,77 @@ type BudgetGateFinding struct {
 	Threshold float64 `json:"threshold"`
 }
 
+// BuildCacheArtifact defines model for BuildCacheArtifact.
+type BuildCacheArtifact struct {
+	RelPath string `json:"relPath"`
+	Sha256  string `json:"sha256"`
+	Size    int64  `json:"size"`
+}
+
+// BuildCacheEntry defines model for BuildCacheEntry.
+type BuildCacheEntry struct {
+	Action      string               `json:"action"`
+	Artifacts   []BuildCacheArtifact `json:"artifacts"`
+	CacheKey    string               `json:"cacheKey"`
+	CreatedAt   string               `json:"createdAt"`
+	Domain      string               `json:"domain"`
+	StepID      string               `json:"stepId"`
+	ToolVersion *string              `json:"toolVersion,omitempty"`
+}
+
+// BuildCachePruneReport defines model for BuildCachePruneReport.
+type BuildCachePruneReport struct {
+	BlobsRemoved   int   `json:"blobsRemoved"`
+	BytesReclaimed int64 `json:"bytesReclaimed"`
+	DryRun         bool  `json:"dryRun"`
+	EntriesRemoved int   `json:"entriesRemoved"`
+	RemainingBytes int64 `json:"remainingBytes"`
+}
+
+// BuildCachePruneResponse defines model for BuildCachePruneResponse.
+type BuildCachePruneResponse struct {
+	Report        BuildCachePruneReport `json:"report"`
+	WorkspaceSlug string                `json:"workspaceSlug"`
+}
+
+// BuildCacheStats defines model for BuildCacheStats.
+type BuildCacheStats struct {
+	BlobCount     int     `json:"blobCount"`
+	CacheDir      string  `json:"cacheDir"`
+	EntryCount    int     `json:"entryCount"`
+	NewestEntryAt *string `json:"newestEntryAt,omitempty"`
+	OldestEntryAt *string `json:"oldestEntryAt,omitempty"`
+	TotalBytes    int64   `json:"totalBytes"`
+}
+
+// BuildCacheStatusResponse defines model for BuildCacheStatusResponse.
+type BuildCacheStatusResponse struct {
+	Entries          []BuildCacheEntry `json:"entries"`
+	RemoteCasURI     *string           `json:"remoteCasUri,omitempty"`
+	RemoteConfigured bool              `json:"remoteConfigured"`
+	Stats            BuildCacheStats   `json:"stats"`
+	WorkspaceSlug    string            `json:"workspaceSlug"`
+}
+
+// BuildCacheSyncReport defines model for BuildCacheSyncReport.
+type BuildCacheSyncReport struct {
+	BlobsDownloaded  int       `json:"blobsDownloaded"`
+	BlobsSkipped     int       `json:"blobsSkipped"`
+	BlobsUploaded    int       `json:"blobsUploaded"`
+	BytesTransferred int64     `json:"bytesTransferred"`
+	Direction        string    `json:"direction"`
+	EntriesScanned   int       `json:"entriesScanned"`
+	EntriesSynced    int       `json:"entriesSynced"`
+	MissingKeys      *[]string `json:"missingKeys,omitempty"`
+}
+
+// BuildCacheSyncResponse defines model for BuildCacheSyncResponse.
+type BuildCacheSyncResponse struct {
+	RemoteURI     string               `json:"remoteUri"`
+	Report        BuildCacheSyncReport `json:"report"`
+	WorkspaceSlug string               `json:"workspaceSlug"`
+}
+
 // BuildPlanResponse defines model for BuildPlanResponse.
 type BuildPlanResponse struct {
 	Steps            []BuildPlanStep `json:"steps"`
@@ -3601,6 +3780,28 @@ type ErrorResponse struct {
 	RequestID     *string            `json:"requestId,omitempty"`
 }
 
+// ExecuteRecipeRequest defines model for ExecuteRecipeRequest.
+type ExecuteRecipeRequest struct {
+	CreateDelivery *bool   `json:"createDelivery,omitempty"`
+	DryRun         *bool   `json:"dryRun,omitempty"`
+	OutDir         *string `json:"outDir,omitempty"`
+	PreviewOnly    *bool   `json:"previewOnly,omitempty"`
+	TargetNodeID   *string `json:"targetNodeId,omitempty"`
+}
+
+// ExecuteRecipeResponse defines model for ExecuteRecipeResponse.
+type ExecuteRecipeResponse struct {
+	Delivery         *DeliveryItem          `json:"delivery,omitempty"`
+	DryRun           bool                   `json:"dryRun"`
+	NodeResults      []RecipeNodeResult     `json:"nodeResults"`
+	Outputs          []RecipeOutputArtifact `json:"outputs"`
+	Passed           bool                   `json:"passed"`
+	ProvenancePath   *string                `json:"provenancePath,omitempty"`
+	RecipeID         string                 `json:"recipeId"`
+	TargetNodeID     *string                `json:"targetNodeId,omitempty"`
+	TopologicalOrder []string               `json:"topologicalOrder"`
+}
+
 // ExportAudioPackRequest defines model for ExportAudioPackRequest.
 type ExportAudioPackRequest struct {
 	CreateDelivery *bool                           `json:"createDelivery,omitempty"`
@@ -3859,6 +4060,33 @@ type ExtractedImageResult struct {
 // ExtractedImageResultKeyProfile defines model for ExtractedImageResult.KeyProfile.
 type ExtractedImageResultKeyProfile string
 
+// GeneratePaletteSwapLutRequest defines model for GeneratePaletteSwapLutRequest.
+type GeneratePaletteSwapLutRequest struct {
+	AssetID        *string                `json:"assetId,omitempty"`
+	BakePreviews   *bool                  `json:"bakePreviews,omitempty"`
+	CreateDelivery *bool                  `json:"createDelivery,omitempty"`
+	IncludeShaders *bool                  `json:"includeShaders,omitempty"`
+	InputPath      *string                `json:"inputPath,omitempty"`
+	MaxColors      *int                   `json:"maxColors,omitempty"`
+	OutDir         *string                `json:"outDir,omitempty"`
+	Skins          *[]PaletteSwapSkinSpec `json:"skins,omitempty"`
+	SpriteID       *string                `json:"spriteId,omitempty"`
+}
+
+// GeneratePaletteSwapLutResponse defines model for GeneratePaletteSwapLutResponse.
+type GeneratePaletteSwapLutResponse struct {
+	Artifacts         []GenericExportArtifact  `json:"artifacts"`
+	AssetID           string                   `json:"assetId"`
+	Delivery          *DeliveryItem            `json:"delivery,omitempty"`
+	IndexedPreviewURL *string                  `json:"indexedPreviewUrl,omitempty"`
+	LutPreviewURL     *string                  `json:"lutPreviewUrl,omitempty"`
+	Manifest          PaletteSwapLutManifest   `json:"manifest"`
+	OutDir            string                   `json:"outDir"`
+	PaletteID         string                   `json:"paletteId"`
+	ProvenancePath    *string                  `json:"provenancePath,omitempty"`
+	SkinPreviews      *[]PaletteSwapLutPreview `json:"skinPreviews,omitempty"`
+}
+
 // GenericExportArtifact defines model for GenericExportArtifact.
 type GenericExportArtifact struct {
 	Bytes  int    `json:"bytes"`
@@ -3923,6 +4151,22 @@ type ImportSpriteRequestKeyColor string
 
 // ImportSpriteRequestMode defines model for ImportSpriteRequest.Mode.
 type ImportSpriteRequestMode string
+
+// ImportTypographyL10NRequest defines model for ImportTypographyL10nRequest.
+type ImportTypographyL10NRequest struct {
+	ContentBase64 *string `json:"contentBase64,omitempty"`
+	Filename      *string `json:"filename,omitempty"`
+	Path          *string `json:"path,omitempty"`
+	RawText       *string `json:"rawText,omitempty"`
+	Replace       *bool   `json:"replace,omitempty"`
+}
+
+// ImportTypographyL10NResponse defines model for ImportTypographyL10nResponse.
+type ImportTypographyL10NResponse struct {
+	Detail          TypographyDetailResponse `json:"detail"`
+	ImportedKeys    int                      `json:"importedKeys"`
+	ImportedLocales int                      `json:"importedLocales"`
+}
 
 // JobItem defines model for JobItem.
 type JobItem struct {
@@ -4234,6 +4478,49 @@ type PaletteSummary struct {
 	StyleProfile   string  `json:"styleProfile"`
 }
 
+// PaletteSwapLutManifest defines model for PaletteSwapLutManifest.
+type PaletteSwapLutManifest struct {
+	AssetID       string               `json:"assetId"`
+	BaseColors    []string             `json:"baseColors"`
+	ColorCount    int                  `json:"colorCount"`
+	IndexedFile   string               `json:"indexedFile"`
+	LutFile       string               `json:"lutFile"`
+	LutHeight     int                  `json:"lutHeight"`
+	LutWidth      int                  `json:"lutWidth"`
+	PaletteID     *string              `json:"paletteId,omitempty"`
+	Rows          []PaletteSwapSkinRow `json:"rows"`
+	SchemaVersion int                  `json:"schemaVersion"`
+	SkinCount     int                  `json:"skinCount"`
+}
+
+// PaletteSwapLutPreview defines model for PaletteSwapLutPreview.
+type PaletteSwapLutPreview struct {
+	Name       string `json:"name"`
+	PreviewURL string `json:"previewUrl"`
+	Sha256     string `json:"sha256"`
+	SkinID     string `json:"skinId"`
+}
+
+// PaletteSwapSkinRow defines model for PaletteSwapSkinRow.
+type PaletteSwapSkinRow struct {
+	BiomeID  *string  `json:"biomeId,omitempty"`
+	Colors   []string `json:"colors"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	RowIndex int      `json:"rowIndex"`
+}
+
+// PaletteSwapSkinSpec defines model for PaletteSwapSkinSpec.
+type PaletteSwapSkinSpec struct {
+	BiomeID     *string            `json:"biomeId,omitempty"`
+	HueShiftDeg *float64           `json:"hueShiftDeg,omitempty"`
+	ID          string             `json:"id"`
+	LightShift  *float64           `json:"lightShift,omitempty"`
+	Name        *string            `json:"name,omitempty"`
+	Remap       *map[string]string `json:"remap,omitempty"`
+	SatMult     *float64           `json:"satMult,omitempty"`
+}
+
 // PerceptualDiffReport defines model for PerceptualDiffReport.
 type PerceptualDiffReport struct {
 	DiffPixelRatio float64 `json:"diffPixelRatio"`
@@ -4504,6 +4791,25 @@ type ProjectCheckoutListResponse struct {
 	Checkouts []ProjectCheckoutItem `json:"checkouts"`
 }
 
+// PruneBuildCacheRequest defines model for PruneBuildCacheRequest.
+type PruneBuildCacheRequest struct {
+	DryRun    *bool  `json:"dryRun,omitempty"`
+	MaxAgeSec *int64 `json:"maxAgeSec,omitempty"`
+	MaxBytes  *int64 `json:"maxBytes,omitempty"`
+}
+
+// PullBuildCacheRequest defines model for PullBuildCacheRequest.
+type PullBuildCacheRequest struct {
+	Keys      *[]string `json:"keys,omitempty"`
+	RemoteURI *string   `json:"remoteUri,omitempty"`
+	Target    *string   `json:"target,omitempty"`
+}
+
+// PushBuildCacheRequest defines model for PushBuildCacheRequest.
+type PushBuildCacheRequest struct {
+	RemoteURI *string `json:"remoteUri,omitempty"`
+}
+
 // RampStop defines model for RampStop.
 type RampStop struct {
 	C               float32 `json:"c"`
@@ -4514,6 +4820,97 @@ type RampStop struct {
 	L               float32 `json:"l"`
 	ProtanopiaHex   string  `json:"protanopiaHex"`
 	TritanopiaHex   string  `json:"tritanopiaHex"`
+}
+
+// RecipeDetailResponse defines model for RecipeDetailResponse.
+type RecipeDetailResponse struct {
+	FilePath         string          `json:"filePath"`
+	Spec             RecipeGraphSpec `json:"spec"`
+	StudioURL        string          `json:"studioUrl"`
+	TopologicalOrder []string        `json:"topologicalOrder"`
+}
+
+// RecipeEdge defines model for RecipeEdge.
+type RecipeEdge struct {
+	From     string  `json:"from"`
+	FromPort *string `json:"fromPort,omitempty"`
+	To       string  `json:"to"`
+	ToPort   *string `json:"toPort,omitempty"`
+}
+
+// RecipeGraphSpec defines model for RecipeGraphSpec.
+type RecipeGraphSpec struct {
+	Description   *string              `json:"description,omitempty"`
+	Edges         []RecipeEdge         `json:"edges"`
+	ID            string               `json:"id"`
+	Name          string               `json:"name"`
+	Nodes         []RecipeNode         `json:"nodes"`
+	Outputs       []RecipeOutput       `json:"outputs"`
+	Provenance    *AssetProvenanceMeta `json:"provenance,omitempty"`
+	SchemaVersion int                  `json:"schemaVersion"`
+}
+
+// RecipeListResponse defines model for RecipeListResponse.
+type RecipeListResponse struct {
+	Recipes []RecipeSummary `json:"recipes"`
+}
+
+// RecipeNode defines model for RecipeNode.
+type RecipeNode struct {
+	ID     string          `json:"id"`
+	Label  *string         `json:"label,omitempty"`
+	Op     RecipeNodeOp    `json:"op"`
+	Params *map[string]any `json:"params,omitempty"`
+}
+
+// RecipeNodeOp defines model for RecipeNode.Op.
+type RecipeNodeOp string
+
+// RecipeNodeResult defines model for RecipeNodeResult.
+type RecipeNodeResult struct {
+	Digest     string          `json:"digest"`
+	Height     *int            `json:"height,omitempty"`
+	Metadata   *map[string]any `json:"metadata,omitempty"`
+	NodeID     string          `json:"nodeId"`
+	Op         string          `json:"op"`
+	PreviewURL *string         `json:"previewUrl,omitempty"`
+	Skipped    *bool           `json:"skipped,omitempty"`
+	Width      *int            `json:"width,omitempty"`
+}
+
+// RecipeOutput defines model for RecipeOutput.
+type RecipeOutput struct {
+	Format *RecipeOutputFormat `json:"format,omitempty"`
+	Name   string              `json:"name"`
+	NodeID string              `json:"nodeId"`
+}
+
+// RecipeOutputFormat defines model for RecipeOutput.Format.
+type RecipeOutputFormat string
+
+// RecipeOutputArtifact defines model for RecipeOutputArtifact.
+type RecipeOutputArtifact struct {
+	ByteSize   int     `json:"byteSize"`
+	Format     string  `json:"format"`
+	Height     *int    `json:"height,omitempty"`
+	Name       string  `json:"name"`
+	NodeID     string  `json:"nodeId"`
+	Path       *string `json:"path,omitempty"`
+	PreviewURL *string `json:"previewUrl,omitempty"`
+	Sha256     string  `json:"sha256"`
+	Width      *int    `json:"width,omitempty"`
+}
+
+// RecipeSummary defines model for RecipeSummary.
+type RecipeSummary struct {
+	Description *string `json:"description,omitempty"`
+	EdgeCount   int     `json:"edgeCount"`
+	FilePath    string  `json:"filePath"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	NodeCount   int     `json:"nodeCount"`
+	OutputCount int     `json:"outputCount"`
+	StudioURL   string  `json:"studioUrl"`
 }
 
 // RegisterWorkspaceRequest defines model for RegisterWorkspaceRequest.
@@ -4952,6 +5349,23 @@ type SubmitJobRequest struct {
 // SubmitJobRequestKind defines model for SubmitJobRequest.Kind.
 type SubmitJobRequestKind string
 
+// SubsetTypographyRequest defines model for SubsetTypographyRequest.
+type SubsetTypographyRequest struct {
+	Apply        *bool                             `json:"apply,omitempty"`
+	AtlasMode    *SubsetTypographyRequestAtlasMode `json:"atlasMode,omitempty"`
+	MaxAtlasSize *int                              `json:"maxAtlasSize,omitempty"`
+	MultiPage    *bool                             `json:"multiPage,omitempty"`
+}
+
+// SubsetTypographyRequestAtlasMode defines model for SubsetTypographyRequest.AtlasMode.
+type SubsetTypographyRequestAtlasMode string
+
+// SubsetTypographyResponse defines model for SubsetTypographyResponse.
+type SubsetTypographyResponse struct {
+	Detail *TypographyDetailResponse `json:"detail,omitempty"`
+	Plan   TypographySubsetPlan      `json:"plan"`
+}
+
 // SynthesizedBiome defines model for SynthesizedBiome.
 type SynthesizedBiome struct {
 	BiomeID string                `json:"biomeId"`
@@ -5169,6 +5583,14 @@ type TypographyDetailResponse struct {
 	StudioURL string                `json:"studioUrl"`
 }
 
+// TypographyFontSubsetBucket defines model for TypographyFontSubsetBucket.
+type TypographyFontSubsetBucket struct {
+	FontIndex  int       `json:"fontIndex"`
+	FontLabel  *string   `json:"fontLabel,omitempty"`
+	GlyphCount int       `json:"glyphCount"`
+	Runes      *[]string `json:"runes,omitempty"`
+}
+
 // TypographyListResponse defines model for TypographyListResponse.
 type TypographyListResponse struct {
 	Typography []TypographySummary `json:"typography"`
@@ -5208,22 +5630,42 @@ type TypographyPlaceholderMismatch struct {
 
 // TypographySpec defines model for TypographySpec.
 type TypographySpec struct {
-	AvailableGlyphs  *string                   `json:"availableGlyphs,omitempty"`
-	BaseSizePx       int                       `json:"baseSizePx"`
-	BoxBudgetLines   int                       `json:"boxBudgetLines"`
-	BoxBudgetWidthPx int                       `json:"boxBudgetWidthPx"`
-	CustomGlyphs     *string                   `json:"customGlyphs,omitempty"`
-	FontFamily       string                    `json:"fontFamily"`
-	FontPath         *string                   `json:"fontPath,omitempty"`
-	ID               string                    `json:"id"`
-	LetterSpacingPx  *float64                  `json:"letterSpacingPx,omitempty"`
-	LineHeight       float64                   `json:"lineHeight"`
-	Locales          []TypographyLocaleStrings `json:"locales"`
-	Name             string                    `json:"name"`
-	Provenance       *AssetProvenanceMeta      `json:"provenance,omitempty"`
-	SchemaVersion    int                       `json:"schemaVersion"`
-	SdfSpreadPx      *int                      `json:"sdfSpreadPx,omitempty"`
-	TargetCharsets   []string                  `json:"targetCharsets"`
+	AtlasMode              *TypographySpecAtlasMode  `json:"atlasMode,omitempty"`
+	AvailableGlyphs        *string                   `json:"availableGlyphs,omitempty"`
+	BaseSizePx             int                       `json:"baseSizePx"`
+	BoxBudgetLines         int                       `json:"boxBudgetLines"`
+	BoxBudgetWidthPx       int                       `json:"boxBudgetWidthPx"`
+	CustomGlyphs           *string                   `json:"customGlyphs,omitempty"`
+	FallbackFontPaths      *[]string                 `json:"fallbackFontPaths,omitempty"`
+	FontFamily             string                    `json:"fontFamily"`
+	FontPath               *string                   `json:"fontPath,omitempty"`
+	ID                     string                    `json:"id"`
+	LetterSpacingPx        *float64                  `json:"letterSpacingPx,omitempty"`
+	LineHeight             float64                   `json:"lineHeight"`
+	Locales                []TypographyLocaleStrings `json:"locales"`
+	LocalizationTablePaths *[]string                 `json:"localizationTablePaths,omitempty"`
+	MaxAtlasSize           *int                      `json:"maxAtlasSize,omitempty"`
+	MultiPage              *bool                     `json:"multiPage,omitempty"`
+	Name                   string                    `json:"name"`
+	Provenance             *AssetProvenanceMeta      `json:"provenance,omitempty"`
+	SchemaVersion          int                       `json:"schemaVersion"`
+	SdfSpreadPx            *int                      `json:"sdfSpreadPx,omitempty"`
+	TargetCharsets         []string                  `json:"targetCharsets"`
+}
+
+// TypographySpecAtlasMode defines model for TypographySpec.AtlasMode.
+type TypographySpecAtlasMode string
+
+// TypographySubsetPlan defines model for TypographySubsetPlan.
+type TypographySubsetPlan struct {
+	CoveredByFont    []TypographyFontSubsetBucket `json:"coveredByFont"`
+	MissingRunes     *[]string                    `json:"missingRunes,omitempty"`
+	ReductionPct     float64                      `json:"reductionPct"`
+	SubsetGlyphCount int                          `json:"subsetGlyphCount"`
+	SubsetRunes      string                       `json:"subsetRunes"`
+	TotalFontGlyphs  int                          `json:"totalFontGlyphs"`
+	TypographyID     string                       `json:"typographyId"`
+	UnicodeRanges    []string                     `json:"unicodeRanges"`
 }
 
 // TypographySummary defines model for TypographySummary.
@@ -5815,6 +6257,12 @@ type SavePortraitParams struct {
 	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
 }
 
+// SaveRecipeParams defines parameters for SaveRecipe.
+type SaveRecipeParams struct {
+	// IfMatch Optional optimistic concurrency ETag from a prior GET response.
+	IfMatch *IfMatchHeader `json:"If-Match,omitempty"`
+}
+
 // ListWorkspaceReviewsParams defines parameters for ListWorkspaceReviews.
 type ListWorkspaceReviewsParams struct {
 	Domain      *ListWorkspaceReviewsParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
@@ -5985,6 +6433,15 @@ type ExportAudioPackJSONRequestBody = ExportAudioPackRequest
 // RunWorkspaceBuildJSONRequestBody defines body for RunWorkspaceBuild for application/json ContentType.
 type RunWorkspaceBuildJSONRequestBody = RunBuildRequest
 
+// PruneBuildCacheJSONRequestBody defines body for PruneBuildCache for application/json ContentType.
+type PruneBuildCacheJSONRequestBody = PruneBuildCacheRequest
+
+// PullBuildCacheJSONRequestBody defines body for PullBuildCache for application/json ContentType.
+type PullBuildCacheJSONRequestBody = PullBuildCacheRequest
+
+// PushBuildCacheJSONRequestBody defines body for PushBuildCache for application/json ContentType.
+type PushBuildCacheJSONRequestBody = PushBuildCacheRequest
+
 // ActivateWorkspaceCheckoutJSONRequestBody defines body for ActivateWorkspaceCheckout for application/json ContentType.
 type ActivateWorkspaceCheckoutJSONRequestBody = ActivateCheckoutRequest
 
@@ -6030,6 +6487,9 @@ type ExportPaletteJSONRequestBody = ExportPaletteRequest
 // SavePaletteFeedbackJSONRequestBody defines body for SavePaletteFeedback for application/json ContentType.
 type SavePaletteFeedbackJSONRequestBody = PaletteFeedbackInput
 
+// GeneratePaletteSwapLutJSONRequestBody defines body for GeneratePaletteSwapLut for application/json ContentType.
+type GeneratePaletteSwapLutJSONRequestBody = GeneratePaletteSwapLutRequest
+
 // SavePortraitJSONRequestBody defines body for SavePortrait for application/json ContentType.
 type SavePortraitJSONRequestBody = PortraitRigSpec
 
@@ -6038,6 +6498,15 @@ type AuditPortraitJSONRequestBody = AuditPortraitRequest
 
 // ExportPortraitJSONRequestBody defines body for ExportPortrait for application/json ContentType.
 type ExportPortraitJSONRequestBody = ExportPortraitRequest
+
+// CreateSampleRecipeJSONRequestBody defines body for CreateSampleRecipe for application/json ContentType.
+type CreateSampleRecipeJSONRequestBody = CreateSampleAssetRequest
+
+// SaveRecipeJSONRequestBody defines body for SaveRecipe for application/json ContentType.
+type SaveRecipeJSONRequestBody = RecipeGraphSpec
+
+// ExecuteRecipeJSONRequestBody defines body for ExecuteRecipe for application/json ContentType.
+type ExecuteRecipeJSONRequestBody = ExecuteRecipeRequest
 
 // BatchSaveAssetFeedbackJSONRequestBody defines body for BatchSaveAssetFeedback for application/json ContentType.
 type BatchSaveAssetFeedbackJSONRequestBody = BatchSaveAssetFeedbackRequest
@@ -6116,6 +6585,12 @@ type SaveTypographyJSONRequestBody = TypographySpec
 
 // ExportTypographyJSONRequestBody defines body for ExportTypography for application/json ContentType.
 type ExportTypographyJSONRequestBody = ExportTypographyRequest
+
+// ImportTypographyL10NJSONRequestBody defines body for ImportTypographyL10N for application/json ContentType.
+type ImportTypographyL10NJSONRequestBody = ImportTypographyL10NRequest
+
+// SubsetTypographyJSONRequestBody defines body for SubsetTypography for application/json ContentType.
+type SubsetTypographyJSONRequestBody = SubsetTypographyRequest
 
 // SaveUIChromeJSONRequestBody defines body for SaveUIChrome for application/json ContentType.
 type SaveUIChromeJSONRequestBody = UIChromeSpec
@@ -6212,6 +6687,18 @@ type ServerInterface interface {
 	// GetWorkspaceBuildPlan Resolve deterministic topological build pipeline DAG and cache status for a workspace
 	// (GET /api/v1/workspaces/{slug}/build/plan)
 	GetWorkspaceBuildPlan(c *gin.Context, slug WorkspaceSlug, params GetWorkspaceBuildPlanParams)
+	// PruneBuildCache Prune expired or over-budget build cache entries and unreferenced blobs
+	// (POST /api/v1/workspaces/{slug}/cache/prune)
+	PruneBuildCache(c *gin.Context, slug WorkspaceSlug)
+	// PullBuildCache Pull build cache entries and blobs for the current build plan or explicit cache keys from a remote CAS backend
+	// (POST /api/v1/workspaces/{slug}/cache/pull)
+	PullBuildCache(c *gin.Context, slug WorkspaceSlug)
+	// PushBuildCache Push local build cache entries and missing blobs to a remote CAS backend
+	// (POST /api/v1/workspaces/{slug}/cache/push)
+	PushBuildCache(c *gin.Context, slug WorkspaceSlug)
+	// GetBuildCacheStatus Inspect local content-addressed build cache usage, entries, and remote CAS configuration
+	// (GET /api/v1/workspaces/{slug}/cache/status)
+	GetBuildCacheStatus(c *gin.Context, slug WorkspaceSlug)
 	// ListWorkspaceCheckouts List physical checkouts and git worktrees bound to a logical project
 	// (GET /api/v1/workspaces/{slug}/checkouts)
 	ListWorkspaceCheckouts(c *gin.Context, slug WorkspaceSlug)
@@ -6302,6 +6789,9 @@ type ServerInterface interface {
 	// SavePaletteFeedback Save structured human review feedback (approved/revise/dropped + notes)
 	// (PUT /api/v1/workspaces/{slug}/palettes/{id}/feedback)
 	SavePaletteFeedback(c *gin.Context, slug WorkspaceSlug, id PaletteID)
+	// GeneratePaletteSwapLut Generate runtime indexed sprite, palette-swap LUT texture, optional shaders, and baked skin previews
+	// (POST /api/v1/workspaces/{slug}/palettes/{id}/swap-lut)
+	GeneratePaletteSwapLut(c *gin.Context, slug WorkspaceSlug, id PaletteID)
 	// ListPortraits List layered live portrait rigs in a workspace
 	// (GET /api/v1/workspaces/{slug}/portraits)
 	ListPortraits(c *gin.Context, slug WorkspaceSlug)
@@ -6320,6 +6810,24 @@ type ServerInterface interface {
 	// ExportPortrait Export layered portrait rig to Godot .tres, WebP/PNG layer manifest, Unity, or Unreal
 	// (POST /api/v1/workspaces/{slug}/portraits/{id}/export)
 	ExportPortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// ListRecipes List persisted non-destructive recipe transform graphs in a workspace
+	// (GET /api/v1/workspaces/{slug}/recipes)
+	ListRecipes(c *gin.Context, slug WorkspaceSlug)
+	// CreateSampleRecipe Generate and save a starter non-destructive sprite cleanup recipe transform graph
+	// (POST /api/v1/workspaces/{slug}/recipes/sample)
+	CreateSampleRecipe(c *gin.Context, slug WorkspaceSlug)
+	// DeleteRecipe Delete a recipe transform graph from the workspace
+	// (DELETE /api/v1/workspaces/{slug}/recipes/{id})
+	DeleteRecipe(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// GetRecipe Get a persisted recipe transform graph and its deterministic topological execution order
+	// (GET /api/v1/workspaces/{slug}/recipes/{id})
+	GetRecipe(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// SaveRecipe Validate and atomically save a non-destructive recipe transform graph
+	// (PUT /api/v1/workspaces/{slug}/recipes/{id})
+	SaveRecipe(c *gin.Context, slug WorkspaceSlug, id AssetID, params SaveRecipeParams)
+	// ExecuteRecipe Execute a non-destructive recipe transform graph, staging per-node previews and optionally writing outputs
+	// (POST /api/v1/workspaces/{slug}/recipes/{id}/execute)
+	ExecuteRecipe(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// ListWorkspaceReviews Aggregate review queue items across palette, UI chrome, sprite, audio, portrait, and mediaqa domains
 	// (GET /api/v1/workspaces/{slug}/reviews)
 	ListWorkspaceReviews(c *gin.Context, slug WorkspaceSlug, params ListWorkspaceReviewsParams)
@@ -6449,6 +6957,12 @@ type ServerInterface interface {
 	// ExportTypography Export bitmap/SDF font metrics and locale typography bundles
 	// (POST /api/v1/workspaces/{slug}/typography/{id}/export)
 	ExportTypography(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// ImportTypographyL10N Import and merge a CSV or JSON localization table into a typography spec
+	// (POST /api/v1/workspaces/{slug}/typography/{id}/import-l10n)
+	ImportTypographyL10N(c *gin.Context, slug WorkspaceSlug, id AssetID)
+	// SubsetTypography Compute deterministic font glyph subsetting plan across fallback fonts and localization tables
+	// (POST /api/v1/workspaces/{slug}/typography/{id}/subset)
+	SubsetTypography(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// ListUIChromes List UI chrome 9-slice specifications in a workspace
 	// (GET /api/v1/workspaces/{slug}/ui-chrome)
 	ListUIChromes(c *gin.Context, slug WorkspaceSlug)
@@ -7281,6 +7795,106 @@ func (siw *ServerInterfaceWrapper) GetWorkspaceBuildPlan(c *gin.Context) {
 	}
 
 	siw.Handler.GetWorkspaceBuildPlan(c, slug, params)
+}
+
+// PruneBuildCache operation middleware
+func (siw *ServerInterfaceWrapper) PruneBuildCache(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PruneBuildCache(c, slug)
+}
+
+// PullBuildCache operation middleware
+func (siw *ServerInterfaceWrapper) PullBuildCache(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PullBuildCache(c, slug)
+}
+
+// PushBuildCache operation middleware
+func (siw *ServerInterfaceWrapper) PushBuildCache(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PushBuildCache(c, slug)
+}
+
+// GetBuildCacheStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetBuildCacheStatus(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetBuildCacheStatus(c, slug)
 }
 
 // ListWorkspaceCheckouts operation middleware
@@ -8276,6 +8890,40 @@ func (siw *ServerInterfaceWrapper) SavePaletteFeedback(c *gin.Context) {
 	siw.Handler.SavePaletteFeedback(c, slug, id)
 }
 
+// GeneratePaletteSwapLut operation middleware
+func (siw *ServerInterfaceWrapper) GeneratePaletteSwapLut(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id PaletteID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GeneratePaletteSwapLut(c, slug, id)
+}
+
 // ListPortraits operation middleware
 func (siw *ServerInterfaceWrapper) ListPortraits(c *gin.Context) {
 
@@ -8493,6 +9141,216 @@ func (siw *ServerInterfaceWrapper) ExportPortrait(c *gin.Context) {
 	}
 
 	siw.Handler.ExportPortrait(c, slug, id)
+}
+
+// ListRecipes operation middleware
+func (siw *ServerInterfaceWrapper) ListRecipes(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListRecipes(c, slug)
+}
+
+// CreateSampleRecipe operation middleware
+func (siw *ServerInterfaceWrapper) CreateSampleRecipe(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateSampleRecipe(c, slug)
+}
+
+// DeleteRecipe operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRecipe(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteRecipe(c, slug, id)
+}
+
+// GetRecipe operation middleware
+func (siw *ServerInterfaceWrapper) GetRecipe(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRecipe(c, slug, id)
+}
+
+// SaveRecipe operation middleware
+func (siw *ServerInterfaceWrapper) SaveRecipe(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SaveRecipeParams
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for If-Match, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter If-Match: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SaveRecipe(c, slug, id, params)
+}
+
+// ExecuteRecipe operation middleware
+func (siw *ServerInterfaceWrapper) ExecuteRecipe(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExecuteRecipe(c, slug, id)
 }
 
 // ListWorkspaceReviews operation middleware
@@ -10116,6 +10974,74 @@ func (siw *ServerInterfaceWrapper) ExportTypography(c *gin.Context) {
 	siw.Handler.ExportTypography(c, slug, id)
 }
 
+// ImportTypographyL10N operation middleware
+func (siw *ServerInterfaceWrapper) ImportTypographyL10N(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ImportTypographyL10N(c, slug, id)
+}
+
+// SubsetTypography operation middleware
+func (siw *ServerInterfaceWrapper) SubsetTypography(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SubsetTypography(c, slug, id)
+}
+
 // ListUIChromes operation middleware
 func (siw *ServerInterfaceWrapper) ListUIChromes(c *gin.Context) {
 
@@ -10379,6 +11305,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id", wrapper.SavePalette)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id/audit", wrapper.AuditPalette)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id/export", wrapper.ExportPalette)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id/swap-lut", wrapper.GeneratePaletteSwapLut)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id/feedback", wrapper.GetPaletteFeedback)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id/feedback", wrapper.SavePaletteFeedback)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/ui-chrome", wrapper.ListUIChromes)
@@ -10469,6 +11396,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/typography/:id", wrapper.SaveTypography)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/typography/:id/audit", wrapper.AuditTypography)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/typography/:id/export", wrapper.ExportTypography)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/typography/:id/import-l10n", wrapper.ImportTypographyL10N)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/typography/:id/subset", wrapper.SubsetTypography)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/build/plan", wrapper.GetWorkspaceBuildPlan)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/build", wrapper.RunWorkspaceBuild)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/pack", wrapper.PackSpriteAtlas)
@@ -10476,6 +11405,16 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/budgets", wrapper.GetWorkspaceBudgets)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/textures/export", wrapper.ExportTexture)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/staged/upload", wrapper.UploadStagedAssets)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/cache/status", wrapper.GetBuildCacheStatus)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/cache/push", wrapper.PushBuildCache)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/cache/pull", wrapper.PullBuildCache)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/cache/prune", wrapper.PruneBuildCache)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/recipes", wrapper.ListRecipes)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/recipes/sample", wrapper.CreateSampleRecipe)
+	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/recipes/:id", wrapper.DeleteRecipe)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/recipes/:id", wrapper.GetRecipe)
+	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/recipes/:id", wrapper.SaveRecipe)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/recipes/:id/execute", wrapper.ExecuteRecipe)
 }
 
 type BadRequestJSONResponse ErrorResponse
@@ -11578,6 +12517,195 @@ func (response GetWorkspaceBuildPlan400JSONResponse) VisitGetWorkspaceBuildPlanR
 type GetWorkspaceBuildPlan404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response GetWorkspaceBuildPlan404JSONResponse) VisitGetWorkspaceBuildPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PruneBuildCacheRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *PruneBuildCacheJSONRequestBody
+}
+
+type PruneBuildCacheResponseObject interface {
+	VisitPruneBuildCacheResponse(w http.ResponseWriter) error
+}
+
+type PruneBuildCache200JSONResponse BuildCachePruneResponse
+
+func (response PruneBuildCache200JSONResponse) VisitPruneBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PruneBuildCache400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PruneBuildCache400JSONResponse) VisitPruneBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PruneBuildCache404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PruneBuildCache404JSONResponse) VisitPruneBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullBuildCacheRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *PullBuildCacheJSONRequestBody
+}
+
+type PullBuildCacheResponseObject interface {
+	VisitPullBuildCacheResponse(w http.ResponseWriter) error
+}
+
+type PullBuildCache200JSONResponse BuildCacheSyncResponse
+
+func (response PullBuildCache200JSONResponse) VisitPullBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullBuildCache400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PullBuildCache400JSONResponse) VisitPullBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullBuildCache404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PullBuildCache404JSONResponse) VisitPullBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushBuildCacheRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *PushBuildCacheJSONRequestBody
+}
+
+type PushBuildCacheResponseObject interface {
+	VisitPushBuildCacheResponse(w http.ResponseWriter) error
+}
+
+type PushBuildCache200JSONResponse BuildCacheSyncResponse
+
+func (response PushBuildCache200JSONResponse) VisitPushBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushBuildCache400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PushBuildCache400JSONResponse) VisitPushBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushBuildCache404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PushBuildCache404JSONResponse) VisitPushBuildCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBuildCacheStatusRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+}
+
+type GetBuildCacheStatusResponseObject interface {
+	VisitGetBuildCacheStatusResponse(w http.ResponseWriter) error
+}
+
+type GetBuildCacheStatus200JSONResponse BuildCacheStatusResponse
+
+func (response GetBuildCacheStatus200JSONResponse) VisitGetBuildCacheStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBuildCacheStatus404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetBuildCacheStatus404JSONResponse) VisitGetBuildCacheStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -12952,6 +14080,58 @@ func (response SavePaletteFeedback404JSONResponse) VisitSavePaletteFeedbackRespo
 	return err
 }
 
+type GeneratePaletteSwapLutRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   PaletteID     `json:"id"`
+	Body *GeneratePaletteSwapLutJSONRequestBody
+}
+
+type GeneratePaletteSwapLutResponseObject interface {
+	VisitGeneratePaletteSwapLutResponse(w http.ResponseWriter) error
+}
+
+type GeneratePaletteSwapLut200JSONResponse GeneratePaletteSwapLutResponse
+
+func (response GeneratePaletteSwapLut200JSONResponse) VisitGeneratePaletteSwapLutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GeneratePaletteSwapLut400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GeneratePaletteSwapLut400JSONResponse) VisitGeneratePaletteSwapLutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GeneratePaletteSwapLut404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GeneratePaletteSwapLut404JSONResponse) VisitGeneratePaletteSwapLutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPortraitsRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 }
@@ -13222,6 +14402,286 @@ func (response ExportPortrait400JSONResponse) VisitExportPortraitResponse(w http
 type ExportPortrait404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ExportPortrait404JSONResponse) VisitExportPortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipesRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+}
+
+type ListRecipesResponseObject interface {
+	VisitListRecipesResponse(w http.ResponseWriter) error
+}
+
+type ListRecipes200JSONResponse RecipeListResponse
+
+func (response ListRecipes200JSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipes404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListRecipes404JSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSampleRecipeRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *CreateSampleRecipeJSONRequestBody
+}
+
+type CreateSampleRecipeResponseObject interface {
+	VisitCreateSampleRecipeResponse(w http.ResponseWriter) error
+}
+
+type CreateSampleRecipe200JSONResponse RecipeDetailResponse
+
+func (response CreateSampleRecipe200JSONResponse) VisitCreateSampleRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSampleRecipe400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateSampleRecipe400JSONResponse) VisitCreateSampleRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSampleRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateSampleRecipe404JSONResponse) VisitCreateSampleRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRecipeRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type DeleteRecipeResponseObject interface {
+	VisitDeleteRecipeResponse(w http.ResponseWriter) error
+}
+
+type DeleteRecipe200JSONResponse DeleteResponse
+
+func (response DeleteRecipe200JSONResponse) VisitDeleteRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteRecipe404JSONResponse) VisitDeleteRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type GetRecipeResponseObject interface {
+	VisitGetRecipeResponse(w http.ResponseWriter) error
+}
+
+type GetRecipe200JSONResponse RecipeDetailResponse
+
+func (response GetRecipe200JSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRecipe404JSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecipeRequestObject struct {
+	Slug   WorkspaceSlug `json:"slug"`
+	ID     AssetID       `json:"id"`
+	Params SaveRecipeParams
+	Body   *SaveRecipeJSONRequestBody
+}
+
+type SaveRecipeResponseObject interface {
+	VisitSaveRecipeResponse(w http.ResponseWriter) error
+}
+
+type SaveRecipe200JSONResponse RecipeDetailResponse
+
+func (response SaveRecipe200JSONResponse) VisitSaveRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecipe400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SaveRecipe400JSONResponse) VisitSaveRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SaveRecipe404JSONResponse) VisitSaveRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecipe412JSONResponse struct{ PreconditionFailedJSONResponse }
+
+func (response SaveRecipe412JSONResponse) VisitSaveRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionFailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteRecipeRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *ExecuteRecipeJSONRequestBody
+}
+
+type ExecuteRecipeResponseObject interface {
+	VisitExecuteRecipeResponse(w http.ResponseWriter) error
+}
+
+type ExecuteRecipe200JSONResponse ExecuteRecipeResponse
+
+func (response ExecuteRecipe200JSONResponse) VisitExecuteRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteRecipe400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ExecuteRecipe400JSONResponse) VisitExecuteRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ExecuteRecipe404JSONResponse) VisitExecuteRecipeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -15294,6 +16754,110 @@ func (response ExportTypography404JSONResponse) VisitExportTypographyResponse(w 
 	return err
 }
 
+type ImportTypographyL10NRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *ImportTypographyL10NJSONRequestBody
+}
+
+type ImportTypographyL10NResponseObject interface {
+	VisitImportTypographyL10NResponse(w http.ResponseWriter) error
+}
+
+type ImportTypographyL10N200JSONResponse ImportTypographyL10NResponse
+
+func (response ImportTypographyL10N200JSONResponse) VisitImportTypographyL10NResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportTypographyL10N400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ImportTypographyL10N400JSONResponse) VisitImportTypographyL10NResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportTypographyL10N404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ImportTypographyL10N404JSONResponse) VisitImportTypographyL10NResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubsetTypographyRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+	Body *SubsetTypographyJSONRequestBody
+}
+
+type SubsetTypographyResponseObject interface {
+	VisitSubsetTypographyResponse(w http.ResponseWriter) error
+}
+
+type SubsetTypography200JSONResponse SubsetTypographyResponse
+
+func (response SubsetTypography200JSONResponse) VisitSubsetTypographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubsetTypography400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SubsetTypography400JSONResponse) VisitSubsetTypographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubsetTypography404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SubsetTypography404JSONResponse) VisitSubsetTypographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUIChromesRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 }
@@ -15649,6 +17213,18 @@ type StrictServerInterface interface {
 	// GetWorkspaceBuildPlan Resolve deterministic topological build pipeline DAG and cache status for a workspace
 	// (GET /api/v1/workspaces/{slug}/build/plan)
 	GetWorkspaceBuildPlan(ctx context.Context, request GetWorkspaceBuildPlanRequestObject) (GetWorkspaceBuildPlanResponseObject, error)
+	// PruneBuildCache Prune expired or over-budget build cache entries and unreferenced blobs
+	// (POST /api/v1/workspaces/{slug}/cache/prune)
+	PruneBuildCache(ctx context.Context, request PruneBuildCacheRequestObject) (PruneBuildCacheResponseObject, error)
+	// PullBuildCache Pull build cache entries and blobs for the current build plan or explicit cache keys from a remote CAS backend
+	// (POST /api/v1/workspaces/{slug}/cache/pull)
+	PullBuildCache(ctx context.Context, request PullBuildCacheRequestObject) (PullBuildCacheResponseObject, error)
+	// PushBuildCache Push local build cache entries and missing blobs to a remote CAS backend
+	// (POST /api/v1/workspaces/{slug}/cache/push)
+	PushBuildCache(ctx context.Context, request PushBuildCacheRequestObject) (PushBuildCacheResponseObject, error)
+	// GetBuildCacheStatus Inspect local content-addressed build cache usage, entries, and remote CAS configuration
+	// (GET /api/v1/workspaces/{slug}/cache/status)
+	GetBuildCacheStatus(ctx context.Context, request GetBuildCacheStatusRequestObject) (GetBuildCacheStatusResponseObject, error)
 	// ListWorkspaceCheckouts List physical checkouts and git worktrees bound to a logical project
 	// (GET /api/v1/workspaces/{slug}/checkouts)
 	ListWorkspaceCheckouts(ctx context.Context, request ListWorkspaceCheckoutsRequestObject) (ListWorkspaceCheckoutsResponseObject, error)
@@ -15739,6 +17315,9 @@ type StrictServerInterface interface {
 	// SavePaletteFeedback Save structured human review feedback (approved/revise/dropped + notes)
 	// (PUT /api/v1/workspaces/{slug}/palettes/{id}/feedback)
 	SavePaletteFeedback(ctx context.Context, request SavePaletteFeedbackRequestObject) (SavePaletteFeedbackResponseObject, error)
+	// GeneratePaletteSwapLut Generate runtime indexed sprite, palette-swap LUT texture, optional shaders, and baked skin previews
+	// (POST /api/v1/workspaces/{slug}/palettes/{id}/swap-lut)
+	GeneratePaletteSwapLut(ctx context.Context, request GeneratePaletteSwapLutRequestObject) (GeneratePaletteSwapLutResponseObject, error)
 	// ListPortraits List layered live portrait rigs in a workspace
 	// (GET /api/v1/workspaces/{slug}/portraits)
 	ListPortraits(ctx context.Context, request ListPortraitsRequestObject) (ListPortraitsResponseObject, error)
@@ -15757,6 +17336,24 @@ type StrictServerInterface interface {
 	// ExportPortrait Export layered portrait rig to Godot .tres, WebP/PNG layer manifest, Unity, or Unreal
 	// (POST /api/v1/workspaces/{slug}/portraits/{id}/export)
 	ExportPortrait(ctx context.Context, request ExportPortraitRequestObject) (ExportPortraitResponseObject, error)
+	// ListRecipes List persisted non-destructive recipe transform graphs in a workspace
+	// (GET /api/v1/workspaces/{slug}/recipes)
+	ListRecipes(ctx context.Context, request ListRecipesRequestObject) (ListRecipesResponseObject, error)
+	// CreateSampleRecipe Generate and save a starter non-destructive sprite cleanup recipe transform graph
+	// (POST /api/v1/workspaces/{slug}/recipes/sample)
+	CreateSampleRecipe(ctx context.Context, request CreateSampleRecipeRequestObject) (CreateSampleRecipeResponseObject, error)
+	// DeleteRecipe Delete a recipe transform graph from the workspace
+	// (DELETE /api/v1/workspaces/{slug}/recipes/{id})
+	DeleteRecipe(ctx context.Context, request DeleteRecipeRequestObject) (DeleteRecipeResponseObject, error)
+	// GetRecipe Get a persisted recipe transform graph and its deterministic topological execution order
+	// (GET /api/v1/workspaces/{slug}/recipes/{id})
+	GetRecipe(ctx context.Context, request GetRecipeRequestObject) (GetRecipeResponseObject, error)
+	// SaveRecipe Validate and atomically save a non-destructive recipe transform graph
+	// (PUT /api/v1/workspaces/{slug}/recipes/{id})
+	SaveRecipe(ctx context.Context, request SaveRecipeRequestObject) (SaveRecipeResponseObject, error)
+	// ExecuteRecipe Execute a non-destructive recipe transform graph, staging per-node previews and optionally writing outputs
+	// (POST /api/v1/workspaces/{slug}/recipes/{id}/execute)
+	ExecuteRecipe(ctx context.Context, request ExecuteRecipeRequestObject) (ExecuteRecipeResponseObject, error)
 	// ListWorkspaceReviews Aggregate review queue items across palette, UI chrome, sprite, audio, portrait, and mediaqa domains
 	// (GET /api/v1/workspaces/{slug}/reviews)
 	ListWorkspaceReviews(ctx context.Context, request ListWorkspaceReviewsRequestObject) (ListWorkspaceReviewsResponseObject, error)
@@ -15886,6 +17483,12 @@ type StrictServerInterface interface {
 	// ExportTypography Export bitmap/SDF font metrics and locale typography bundles
 	// (POST /api/v1/workspaces/{slug}/typography/{id}/export)
 	ExportTypography(ctx context.Context, request ExportTypographyRequestObject) (ExportTypographyResponseObject, error)
+	// ImportTypographyL10N Import and merge a CSV or JSON localization table into a typography spec
+	// (POST /api/v1/workspaces/{slug}/typography/{id}/import-l10n)
+	ImportTypographyL10N(ctx context.Context, request ImportTypographyL10NRequestObject) (ImportTypographyL10NResponseObject, error)
+	// SubsetTypography Compute deterministic font glyph subsetting plan across fallback fonts and localization tables
+	// (POST /api/v1/workspaces/{slug}/typography/{id}/subset)
+	SubsetTypography(ctx context.Context, request SubsetTypographyRequestObject) (SubsetTypographyResponseObject, error)
 	// ListUIChromes List UI chrome 9-slice specifications in a workspace
 	// (GET /api/v1/workspaces/{slug}/ui-chrome)
 	ListUIChromes(ctx context.Context, request ListUIChromesRequestObject) (ListUIChromesResponseObject, error)
@@ -16923,6 +18526,173 @@ func (sh *strictHandler) GetWorkspaceBuildPlan(ctx *gin.Context, slug WorkspaceS
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetWorkspaceBuildPlanResponseObject); ok {
 		if err := validResponse.VisitGetWorkspaceBuildPlanResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PruneBuildCache operation middleware
+func (sh *strictHandler) PruneBuildCache(ctx *gin.Context, slug WorkspaceSlug) {
+	var request PruneBuildCacheRequestObject
+
+	request.Slug = slug
+
+	var body PruneBuildCacheJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PruneBuildCache(ctx, request.(PruneBuildCacheRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PruneBuildCache")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PruneBuildCacheResponseObject); ok {
+		if err := validResponse.VisitPruneBuildCacheResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PullBuildCache operation middleware
+func (sh *strictHandler) PullBuildCache(ctx *gin.Context, slug WorkspaceSlug) {
+	var request PullBuildCacheRequestObject
+
+	request.Slug = slug
+
+	var body PullBuildCacheJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PullBuildCache(ctx, request.(PullBuildCacheRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PullBuildCache")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PullBuildCacheResponseObject); ok {
+		if err := validResponse.VisitPullBuildCacheResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushBuildCache operation middleware
+func (sh *strictHandler) PushBuildCache(ctx *gin.Context, slug WorkspaceSlug) {
+	var request PushBuildCacheRequestObject
+
+	request.Slug = slug
+
+	var body PushBuildCacheJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PushBuildCache(ctx, request.(PushBuildCacheRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushBuildCache")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PushBuildCacheResponseObject); ok {
+		if err := validResponse.VisitPushBuildCacheResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBuildCacheStatus operation middleware
+func (sh *strictHandler) GetBuildCacheStatus(ctx *gin.Context, slug WorkspaceSlug) {
+	var request GetBuildCacheStatusRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetBuildCacheStatus(ctx, request.(GetBuildCacheStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBuildCacheStatus")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetBuildCacheStatusResponseObject); ok {
+		if err := validResponse.VisitGetBuildCacheStatusResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -17989,6 +19759,51 @@ func (sh *strictHandler) SavePaletteFeedback(ctx *gin.Context, slug WorkspaceSlu
 	}
 }
 
+// GeneratePaletteSwapLut operation middleware
+func (sh *strictHandler) GeneratePaletteSwapLut(ctx *gin.Context, slug WorkspaceSlug, id PaletteID) {
+	var request GeneratePaletteSwapLutRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body GeneratePaletteSwapLutJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GeneratePaletteSwapLut(ctx, request.(GeneratePaletteSwapLutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GeneratePaletteSwapLut")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GeneratePaletteSwapLutResponseObject); ok {
+		if err := validResponse.VisitGeneratePaletteSwapLutResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListPortraits operation middleware
 func (sh *strictHandler) ListPortraits(ctx *gin.Context, slug WorkspaceSlug) {
 	var request ListPortraitsRequestObject
@@ -18201,6 +20016,227 @@ func (sh *strictHandler) ExportPortrait(ctx *gin.Context, slug WorkspaceSlug, id
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ExportPortraitResponseObject); ok {
 		if err := validResponse.VisitExportPortraitResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRecipes operation middleware
+func (sh *strictHandler) ListRecipes(ctx *gin.Context, slug WorkspaceSlug) {
+	var request ListRecipesRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ListRecipes(ctx, request.(ListRecipesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRecipes")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListRecipesResponseObject); ok {
+		if err := validResponse.VisitListRecipesResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSampleRecipe operation middleware
+func (sh *strictHandler) CreateSampleRecipe(ctx *gin.Context, slug WorkspaceSlug) {
+	var request CreateSampleRecipeRequestObject
+
+	request.Slug = slug
+
+	var body CreateSampleRecipeJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.CreateSampleRecipe(ctx, request.(CreateSampleRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSampleRecipe")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CreateSampleRecipeResponseObject); ok {
+		if err := validResponse.VisitCreateSampleRecipeResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRecipe operation middleware
+func (sh *strictHandler) DeleteRecipe(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request DeleteRecipeRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DeleteRecipe(ctx, request.(DeleteRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRecipe")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeleteRecipeResponseObject); ok {
+		if err := validResponse.VisitDeleteRecipeResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecipe operation middleware
+func (sh *strictHandler) GetRecipe(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request GetRecipeRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetRecipe(ctx, request.(GetRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecipe")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetRecipeResponseObject); ok {
+		if err := validResponse.VisitGetRecipeResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveRecipe operation middleware
+func (sh *strictHandler) SaveRecipe(ctx *gin.Context, slug WorkspaceSlug, id AssetID, params SaveRecipeParams) {
+	var request SaveRecipeRequestObject
+
+	request.Slug = slug
+	request.ID = id
+	request.Params = params
+
+	var body SaveRecipeJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.SaveRecipe(ctx, request.(SaveRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveRecipe")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SaveRecipeResponseObject); ok {
+		if err := validResponse.VisitSaveRecipeResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExecuteRecipe operation middleware
+func (sh *strictHandler) ExecuteRecipe(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request ExecuteRecipeRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body ExecuteRecipeJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ExecuteRecipe(ctx, request.(ExecuteRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExecuteRecipe")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ExecuteRecipeResponseObject); ok {
+		if err := validResponse.VisitExecuteRecipeResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -19820,6 +21856,99 @@ func (sh *strictHandler) ExportTypography(ctx *gin.Context, slug WorkspaceSlug, 
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ExportTypographyResponseObject); ok {
 		if err := validResponse.VisitExportTypographyResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportTypographyL10N operation middleware
+func (sh *strictHandler) ImportTypographyL10N(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request ImportTypographyL10NRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body ImportTypographyL10NJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ImportTypographyL10N(ctx, request.(ImportTypographyL10NRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportTypographyL10N")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ImportTypographyL10NResponseObject); ok {
+		if err := validResponse.VisitImportTypographyL10NResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubsetTypography operation middleware
+func (sh *strictHandler) SubsetTypography(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request SubsetTypographyRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	var body SubsetTypographyJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.SubsetTypography(ctx, request.(SubsetTypographyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubsetTypography")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SubsetTypographyResponseObject); ok {
+		if err := validResponse.VisitSubsetTypographyResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

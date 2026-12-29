@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/GeWuYou/GForge/internal/domain/recipe"
 	"github.com/GeWuYou/GForge/internal/pipeline"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
@@ -106,6 +107,8 @@ func domainConfigPath(p workspace.PathsConfig, dom string) string {
 		return p.Portraits
 	case DomainMediaQA:
 		return p.Vfx + "|" + p.Trailers
+	case DomainRecipe:
+		return workspace.DefaultRecipesDir
 	default:
 		return ""
 	}
@@ -141,6 +144,8 @@ func collectDomainFileDigests(wsPath, dom, targetID string, hashFile func(string
 		collectPortraitInputDigests(wsPath, targetID, hashFile)
 	case DomainMediaQA:
 		collectMediaQAInputDigests(wsPath, targetID, resolveRef, hashFile)
+	case DomainRecipe:
+		collectRecipeInputDigests(wsPath, targetID, resolveRef, hashFile)
 	}
 }
 
@@ -198,13 +203,72 @@ func collectTilesetInputDigests(wsPath, targetID string, resolveRef func(string)
 
 func collectTypographyInputDigests(wsPath, targetID string, resolveRef func(string) string, hashFile func(string)) {
 	items, _ := workspace.ListTypography(wsPath)
+	typoDir, _ := workspace.ResolveTypographyDir(wsPath)
+	hashTypoRef := func(specID, raw string) {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			return
+		}
+		if p := resolveRef(trimmed); p != "" {
+			hashFile(p)
+		}
+		if typoDir != "" && !filepath.IsAbs(trimmed) {
+			hashFile(filepath.Join(typoDir, trimmed))
+			hashFile(filepath.Join(typoDir, specID, trimmed))
+		}
+	}
 	for _, it := range items {
 		if targetID != "" && it.ID != targetID {
 			continue
 		}
 		hashFile(it.FilePath)
-		if p := resolveRef(it.Spec.FontPath); p != "" {
+		hashTypoRef(it.ID, it.Spec.FontPath)
+		for _, fb := range it.Spec.FallbackFontPaths {
+			hashTypoRef(it.ID, fb)
+		}
+		for _, lp := range it.Spec.LocalizationTablePaths {
+			hashTypoRef(it.ID, lp)
+		}
+	}
+}
+
+func collectRecipeInputDigests(wsPath, targetID string, resolveRef func(string) string, hashFile func(string)) {
+	items, _ := workspace.ListRecipes(wsPath)
+	for _, it := range items {
+		if targetID != "" && it.ID != targetID {
+			continue
+		}
+		hashFile(it.FilePath)
+		for _, n := range it.Spec.Nodes {
+			hashRecipeNodeInputs(wsPath, n, resolveRef, hashFile)
+		}
+	}
+}
+
+func hashRecipeNodeInputs(wsPath string, n recipe.RecipeNode, resolveRef func(string) string, hashFile func(string)) {
+	switch n.Op {
+	case recipe.OpSourceImage:
+		raw, _ := n.Params["path"].(string)
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			return
+		}
+		if sid, hasPrefix := strings.CutPrefix(trimmed, "sprite:"); hasPrefix {
+			if _, _, spPath, err := workspace.LoadSprite(wsPath, strings.TrimSpace(sid)); err == nil {
+				hashFile(spPath)
+			}
+			return
+		}
+		if p := resolveRef(trimmed); p != "" {
 			hashFile(p)
+		}
+	case recipe.OpPaletteRemap:
+		raw, _ := n.Params["paletteId"].(string)
+		if trimmed := strings.TrimSpace(raw); trimmed != "" {
+			palID, _, _ := strings.Cut(trimmed, ":")
+			if _, palPath, err := workspace.LoadPalette(wsPath, palID); err == nil {
+				hashFile(palPath)
+			}
 		}
 	}
 }

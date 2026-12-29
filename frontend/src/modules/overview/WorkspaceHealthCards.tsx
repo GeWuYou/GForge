@@ -64,6 +64,10 @@ export function resolveNodeHref(workspaceSlug: string, node: AssetGraphNode): st
     return `/w/${encodedSlug}/media-qa/${prefix}/${encodeURIComponent(rest)}`
   }
 
+  if (prefix === 'recipe') {
+    return `/w/${encodedSlug}/pipeline/${encodeURIComponent(rest)}`
+  }
+
   if (prefix === 'audio_cue') {
     const slashIdx = rest.indexOf('/')
     const packId = slashIdx > 0 ? rest.slice(0, slashIdx) : rest
@@ -223,7 +227,19 @@ export function WorkspaceHealthCards({
               <GitFork className="h-4 w-4 text-[var(--app-primary)]" />
               <CardTitle as="h2">{t.p1.graphTitle}</CardTitle>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {workspaceSlug && onNavigate ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    onNavigate(`/w/${encodeURIComponent(workspaceSlug)}/pipeline?tab=graph`)
+                  }
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  {t.wave4.openVisualInspector}
+                </Button>
+              ) : null}
               <Button
                 size="sm"
                 variant="secondary"

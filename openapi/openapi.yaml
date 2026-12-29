@@ -309,6 +309,31 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/palettes/{id}/swap-lut:
+    post:
+      operationId: generatePaletteSwapLut
+      summary: Generate runtime indexed sprite, palette-swap LUT texture, optional shaders, and baked skin previews
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/PaletteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneratePaletteSwapLutRequest'
+      responses:
+        '200':
+          description: Generated palette-swap LUT artifacts, manifest, and staged preview URLs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratePaletteSwapLutResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/workspaces/{slug}/palettes/{id}/feedback:
     get:
       operationId: getPaletteFeedback
@@ -2422,6 +2447,56 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/typography/{id}/import-l10n:
+    post:
+      operationId: importTypographyL10n
+      summary: Import and merge a CSV or JSON localization table into a typography spec
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportTypographyL10nRequest'
+      responses:
+        '200':
+          description: Imported localization summary and refreshed typography detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportTypographyL10nResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/typography/{id}/subset:
+    post:
+      operationId: subsetTypography
+      summary: Compute deterministic font glyph subsetting plan across fallback fonts and localization tables
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubsetTypographyRequest'
+      responses:
+        '200':
+          description: Computed font subset plan and optional updated typography detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubsetTypographyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/workspaces/{slug}/build/plan:
     get:
       operationId: getWorkspaceBuildPlan
@@ -2592,6 +2667,217 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StagedBatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/cache/status:
+    get:
+      operationId: getBuildCacheStatus
+      summary: Inspect local content-addressed build cache usage, entries, and remote CAS configuration
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Build cache status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildCacheStatusResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/cache/push:
+    post:
+      operationId: pushBuildCache
+      summary: Push local build cache entries and missing blobs to a remote CAS backend
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushBuildCacheRequest'
+      responses:
+        '200':
+          description: Build cache push report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildCacheSyncResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/cache/pull:
+    post:
+      operationId: pullBuildCache
+      summary: Pull build cache entries and blobs for the current build plan or explicit cache keys from a remote CAS backend
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PullBuildCacheRequest'
+      responses:
+        '200':
+          description: Build cache pull report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildCacheSyncResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/cache/prune:
+    post:
+      operationId: pruneBuildCache
+      summary: Prune expired or over-budget build cache entries and unreferenced blobs
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PruneBuildCacheRequest'
+      responses:
+        '200':
+          description: Build cache prune report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildCachePruneResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/recipes:
+    get:
+      operationId: listRecipes
+      summary: List persisted non-destructive recipe transform graphs in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Recipe graph list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/recipes/sample:
+    post:
+      operationId: createSampleRecipe
+      summary: Generate and save a starter non-destructive sprite cleanup recipe transform graph
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSampleAssetRequest'
+      responses:
+        '200':
+          description: Sample recipe detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/recipes/{id}:
+    get:
+      operationId: getRecipe
+      summary: Get a persisted recipe transform graph and its deterministic topological execution order
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Recipe detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: saveRecipe
+      summary: Validate and atomically save a non-destructive recipe transform graph
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+        - $ref: '#/components/parameters/IfMatchHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeGraphSpec'
+      responses:
+        '200':
+          description: Saved recipe detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      operationId: deleteRecipe
+      summary: Delete a recipe transform graph from the workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/recipes/{id}/execute:
+    post:
+      operationId: executeRecipe
+      summary: Execute a non-destructive recipe transform graph, staging per-node previews and optionally writing outputs
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteRecipeRequest'
+      responses:
+        '200':
+          description: Recipe graph execution report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteRecipeResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -5765,6 +6051,17 @@ components:
         name: { type: string }
         fontFamily: { type: string }
         fontPath: { type: string }
+        fallbackFontPaths:
+          type: array
+          items: { type: string }
+        localizationTablePaths:
+          type: array
+          items: { type: string }
+        atlasMode:
+          type: string
+          enum: [sdf, msdf, mtsdf]
+        multiPage: { type: boolean }
+        maxAtlasSize: { type: integer, minimum: 256, maximum: 4096 }
         baseSizePx: { type: integer }
         lineHeight: { type: number, format: double }
         letterSpacingPx: { type: number, format: double }
@@ -6256,3 +6553,415 @@ components:
         findings:
           type: array
           items: { $ref: '#/components/schemas/BudgetGateFinding' }
+
+    ImportTypographyL10nRequest:
+      type: object
+      properties:
+        path: { type: string }
+        filename: { type: string }
+        contentBase64: { type: string }
+        rawText: { type: string }
+        replace: { type: boolean }
+
+    ImportTypographyL10nResponse:
+      type: object
+      required: [detail, importedLocales, importedKeys]
+      properties:
+        detail: { $ref: '#/components/schemas/TypographyDetailResponse' }
+        importedLocales: { type: integer }
+        importedKeys: { type: integer }
+
+    SubsetTypographyRequest:
+      type: object
+      properties:
+        apply: { type: boolean }
+        atlasMode:
+          type: string
+          enum: [sdf, msdf, mtsdf]
+        multiPage: { type: boolean }
+        maxAtlasSize: { type: integer, minimum: 256, maximum: 4096 }
+
+    TypographyFontSubsetBucket:
+      type: object
+      required: [fontIndex, glyphCount]
+      properties:
+        fontIndex: { type: integer }
+        fontLabel: { type: string }
+        glyphCount: { type: integer }
+        runes:
+          type: array
+          items: { type: string }
+
+    TypographySubsetPlan:
+      type: object
+      required: [typographyId, subsetRunes, unicodeRanges, coveredByFont, totalFontGlyphs, subsetGlyphCount, reductionPct]
+      properties:
+        typographyId: { type: string }
+        subsetRunes: { type: string }
+        unicodeRanges:
+          type: array
+          items: { type: string }
+        coveredByFont:
+          type: array
+          items: { $ref: '#/components/schemas/TypographyFontSubsetBucket' }
+        missingRunes:
+          type: array
+          items: { type: string }
+        totalFontGlyphs: { type: integer }
+        subsetGlyphCount: { type: integer }
+        reductionPct: { type: number, format: double }
+
+    SubsetTypographyResponse:
+      type: object
+      required: [plan]
+      properties:
+        plan: { $ref: '#/components/schemas/TypographySubsetPlan' }
+        detail: { $ref: '#/components/schemas/TypographyDetailResponse' }
+
+    PaletteSwapSkinSpec:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        biomeId: { type: string }
+        remap:
+          type: object
+          additionalProperties: { type: string }
+        hueShiftDeg: { type: number, format: double }
+        satMult: { type: number, format: double }
+        lightShift: { type: number, format: double }
+
+    GeneratePaletteSwapLutRequest:
+      type: object
+      properties:
+        spriteId: { type: string }
+        inputPath: { type: string }
+        assetId: { type: string }
+        maxColors: { type: integer, minimum: 2, maximum: 256 }
+        skins:
+          type: array
+          items: { $ref: '#/components/schemas/PaletteSwapSkinSpec' }
+        includeShaders: { type: boolean }
+        bakePreviews: { type: boolean }
+        outDir: { type: string }
+        createDelivery: { type: boolean }
+
+    PaletteSwapSkinRow:
+      type: object
+      required: [rowIndex, id, name, colors]
+      properties:
+        rowIndex: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        biomeId: { type: string }
+        colors:
+          type: array
+          items: { type: string }
+
+    PaletteSwapLutManifest:
+      type: object
+      required: [schemaVersion, assetId, colorCount, skinCount, lutWidth, lutHeight, indexedFile, lutFile, baseColors, rows]
+      properties:
+        schemaVersion: { type: integer }
+        assetId: { type: string }
+        paletteId: { type: string }
+        colorCount: { type: integer }
+        skinCount: { type: integer }
+        lutWidth: { type: integer }
+        lutHeight: { type: integer }
+        indexedFile: { type: string }
+        lutFile: { type: string }
+        baseColors:
+          type: array
+          items: { type: string }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/PaletteSwapSkinRow' }
+
+    PaletteSwapLutPreview:
+      type: object
+      required: [skinId, name, previewUrl, sha256]
+      properties:
+        skinId: { type: string }
+        name: { type: string }
+        previewUrl: { type: string }
+        sha256: { type: string }
+
+    GeneratePaletteSwapLutResponse:
+      type: object
+      required: [paletteId, assetId, outDir, manifest, artifacts]
+      properties:
+        paletteId: { type: string }
+        assetId: { type: string }
+        outDir: { type: string }
+        manifest: { $ref: '#/components/schemas/PaletteSwapLutManifest' }
+        indexedPreviewUrl: { type: string }
+        lutPreviewUrl: { type: string }
+        skinPreviews:
+          type: array
+          items: { $ref: '#/components/schemas/PaletteSwapLutPreview' }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/GenericExportArtifact' }
+
+    BuildCacheStats:
+      type: object
+      required: [cacheDir, entryCount, blobCount, totalBytes]
+      properties:
+        cacheDir: { type: string }
+        entryCount: { type: integer }
+        blobCount: { type: integer }
+        totalBytes: { type: integer, format: int64 }
+        oldestEntryAt: { type: string }
+        newestEntryAt: { type: string }
+
+    BuildCacheArtifact:
+      type: object
+      required: [relPath, sha256, size]
+      properties:
+        relPath: { type: string }
+        sha256: { type: string }
+        size: { type: integer, format: int64 }
+
+    BuildCacheEntry:
+      type: object
+      required: [cacheKey, stepId, domain, action, createdAt, artifacts]
+      properties:
+        cacheKey: { type: string }
+        stepId: { type: string }
+        domain: { type: string }
+        action: { type: string }
+        toolVersion: { type: string }
+        createdAt: { type: string }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/BuildCacheArtifact' }
+
+    BuildCacheStatusResponse:
+      type: object
+      required: [workspaceSlug, stats, entries, remoteConfigured]
+      properties:
+        workspaceSlug: { type: string }
+        stats: { $ref: '#/components/schemas/BuildCacheStats' }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/BuildCacheEntry' }
+        remoteCasUri: { type: string }
+        remoteConfigured: { type: boolean }
+
+    PushBuildCacheRequest:
+      type: object
+      properties:
+        remoteUri: { type: string }
+
+    PullBuildCacheRequest:
+      type: object
+      properties:
+        remoteUri: { type: string }
+        target: { type: string }
+        keys:
+          type: array
+          items: { type: string }
+
+    BuildCacheSyncReport:
+      type: object
+      required: [direction, entriesScanned, entriesSynced, blobsUploaded, blobsDownloaded, blobsSkipped, bytesTransferred]
+      properties:
+        direction: { type: string }
+        entriesScanned: { type: integer }
+        entriesSynced: { type: integer }
+        blobsUploaded: { type: integer }
+        blobsDownloaded: { type: integer }
+        blobsSkipped: { type: integer }
+        bytesTransferred: { type: integer, format: int64 }
+        missingKeys:
+          type: array
+          items: { type: string }
+
+    BuildCacheSyncResponse:
+      type: object
+      required: [workspaceSlug, remoteUri, report]
+      properties:
+        workspaceSlug: { type: string }
+        remoteUri: { type: string }
+        report: { $ref: '#/components/schemas/BuildCacheSyncReport' }
+
+    PruneBuildCacheRequest:
+      type: object
+      properties:
+        maxAgeSec: { type: integer, format: int64, minimum: 0 }
+        maxBytes: { type: integer, format: int64, minimum: 0 }
+        dryRun: { type: boolean, default: true }
+
+    BuildCachePruneReport:
+      type: object
+      required: [dryRun, entriesRemoved, blobsRemoved, bytesReclaimed, remainingBytes]
+      properties:
+        dryRun: { type: boolean }
+        entriesRemoved: { type: integer }
+        blobsRemoved: { type: integer }
+        bytesReclaimed: { type: integer, format: int64 }
+        remainingBytes: { type: integer, format: int64 }
+
+    BuildCachePruneResponse:
+      type: object
+      required: [workspaceSlug, report]
+      properties:
+        workspaceSlug: { type: string }
+        report: { $ref: '#/components/schemas/BuildCachePruneReport' }
+
+    RecipeNode:
+      type: object
+      required: [id, op]
+      properties:
+        id: { type: string }
+        op:
+          type: string
+          enum:
+            - source_image
+            - chroma_key
+            - crop_trim
+            - resize_nearest
+            - resize_bilinear
+            - outline
+            - palette_remap
+            - color_adjust
+            - composite
+            - flip_mirror
+            - spritesheet_grid
+            - audit_layers
+        label: { type: string }
+        params:
+          type: object
+          additionalProperties: true
+
+    RecipeEdge:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string }
+        fromPort: { type: string }
+        to: { type: string }
+        toPort: { type: string }
+
+    RecipeOutput:
+      type: object
+      required: [nodeId, name]
+      properties:
+        nodeId: { type: string }
+        name: { type: string }
+        format:
+          type: string
+          enum: [png, json]
+
+    RecipeGraphSpec:
+      type: object
+      required: [schemaVersion, id, name, nodes, edges, outputs]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        nodes:
+          type: array
+          items: { $ref: '#/components/schemas/RecipeNode' }
+        edges:
+          type: array
+          items: { $ref: '#/components/schemas/RecipeEdge' }
+        outputs:
+          type: array
+          items: { $ref: '#/components/schemas/RecipeOutput' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
+
+    RecipeSummary:
+      type: object
+      required: [id, name, nodeCount, edgeCount, outputCount, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        nodeCount: { type: integer }
+        edgeCount: { type: integer }
+        outputCount: { type: integer }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    RecipeListResponse:
+      type: object
+      required: [recipes]
+      properties:
+        recipes:
+          type: array
+          items: { $ref: '#/components/schemas/RecipeSummary' }
+
+    RecipeDetailResponse:
+      type: object
+      required: [spec, topologicalOrder, filePath, studioUrl]
+      properties:
+        spec: { $ref: '#/components/schemas/RecipeGraphSpec' }
+        topologicalOrder:
+          type: array
+          items: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    ExecuteRecipeRequest:
+      type: object
+      properties:
+        targetNodeId: { type: string }
+        dryRun: { type: boolean }
+        previewOnly: { type: boolean }
+        outDir: { type: string }
+        createDelivery: { type: boolean }
+
+    RecipeNodeResult:
+      type: object
+      required: [nodeId, op, digest]
+      properties:
+        nodeId: { type: string }
+        op: { type: string }
+        digest: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        skipped: { type: boolean }
+        previewUrl: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+
+    RecipeOutputArtifact:
+      type: object
+      required: [name, nodeId, format, sha256, byteSize]
+      properties:
+        name: { type: string }
+        nodeId: { type: string }
+        format: { type: string }
+        sha256: { type: string }
+        byteSize: { type: integer }
+        width: { type: integer }
+        height: { type: integer }
+        path: { type: string }
+        previewUrl: { type: string }
+
+    ExecuteRecipeResponse:
+      type: object
+      required: [recipeId, dryRun, passed, topologicalOrder, nodeResults, outputs]
+      properties:
+        recipeId: { type: string }
+        targetNodeId: { type: string }
+        dryRun: { type: boolean }
+        passed: { type: boolean }
+        topologicalOrder:
+          type: array
+          items: { type: string }
+        nodeResults:
+          type: array
+          items: { $ref: '#/components/schemas/RecipeNodeResult' }
+        outputs:
+          type: array
+          items: { $ref: '#/components/schemas/RecipeOutputArtifact' }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }

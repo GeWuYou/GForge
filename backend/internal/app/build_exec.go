@@ -71,6 +71,8 @@ func (a *App) executeDomainExportStep(ctx context.Context, slug, wsPath, dom str
 		return a.buildExportAudio(ctx, slug, wsPath, step, outDir, toRel)
 	case DomainPortrait:
 		return a.buildExportPortraits(ctx, slug, wsPath, step, outDir, toRel)
+	case DomainRecipe:
+		return a.buildExportRecipes(ctx, slug, wsPath, step, outDir, toRel)
 	default:
 		return nil, domain.InvalidInputError("unsupported build step domain: "+dom, nil)
 	}
@@ -240,6 +242,29 @@ func (a *App) buildExportPortraits(ctx context.Context, slug, wsPath string, ste
 			return nil, eErr
 		}
 		outputs = appendWrittenPaths(outputs, res.Artifacts, toRel)
+	}
+	return outputs, nil
+}
+
+func (a *App) buildExportRecipes(ctx context.Context, slug, wsPath string, step pipeline.StepSpec, outDir string, toRel func(string) string) ([]string, error) {
+	items, err := workspace.ListRecipes(wsPath)
+	if err != nil {
+		return nil, err
+	}
+	var outputs []string
+	for _, it := range items {
+		if step.TargetID != "" && it.ID != step.TargetID {
+			continue
+		}
+		res, eErr := a.ExecuteRecipe(ctx, slug, it.ID, ExecuteRecipeInput{OutDir: outDir})
+		if eErr != nil {
+			return nil, eErr
+		}
+		for _, out := range res.Outputs {
+			if strings.TrimSpace(out.Path) != "" {
+				outputs = append(outputs, toRel(out.Path))
+			}
+		}
 	}
 	return outputs, nil
 }

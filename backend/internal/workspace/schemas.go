@@ -32,6 +32,7 @@ type Validator struct {
 	reviewThread    *jsonschema.Schema
 	tileset         *jsonschema.Schema
 	typography      *jsonschema.Schema
+	recipeGraph     *jsonschema.Schema
 }
 
 var (
@@ -67,6 +68,7 @@ func compileEmbeddedSchemas() (*Validator, error) {
 		"files/review-thread.v1.schema.json",
 		"files/tileset.v1.schema.json",
 		"files/typography.v1.schema.json",
+		"files/recipe-graph.v1.schema.json",
 	}
 	compiled := make(map[string]*jsonschema.Schema, len(schemaFiles))
 	urls := make(map[string]string, len(schemaFiles))
@@ -108,6 +110,7 @@ func compileEmbeddedSchemas() (*Validator, error) {
 		reviewThread:    compiled["files/review-thread.v1.schema.json"],
 		tileset:         compiled["files/tileset.v1.schema.json"],
 		typography:      compiled["files/typography.v1.schema.json"],
+		recipeGraph:     compiled["files/recipe-graph.v1.schema.json"],
 	}, nil
 }
 
@@ -199,6 +202,11 @@ func (v *Validator) ValidateTypography(val any) error {
 	return validateWithSchema(v.typography, "typography.v1", val)
 }
 
+// ValidateRecipeGraph validates a non-destructive recipe transform graph against recipe-graph.v1.schema.json.
+func (v *Validator) ValidateRecipeGraph(val any) error {
+	return validateWithSchema(v.recipeGraph, "recipe-graph.v1", val)
+}
+
 func validateWithSchema(sch *jsonschema.Schema, label string, val any) error {
 	var raw []byte
 	switch typed := val.(type) {
@@ -238,6 +246,7 @@ func ListEmbeddedSchemas() []string {
 		"review-thread.v1",
 		"tileset.v1",
 		"typography.v1",
+		"recipe-graph.v1",
 	}
 }
 

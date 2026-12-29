@@ -176,6 +176,14 @@ func (a *App) prepareBuildPlan(ctx context.Context, wsPath, target string) (pipe
 		stepKeys[plan.Steps[i].Step.ID] = key
 	}
 
+	cache, err := a.openWorkspaceBuildCache(ctx, wsPath, cfg)
+	if err != nil {
+		return pipeline.Plan{}, nil, err
+	}
+	return plan, cache, nil
+}
+
+func (a *App) openWorkspaceBuildCache(ctx context.Context, wsPath string, cfg workspace.Config) (*pipeline.Cache, error) {
 	cacheRel := DefaultBuildCacheRelDir
 	var remoteCAS pipeline.RemoteCAS
 	if cfg.Build != nil {
@@ -190,9 +198,9 @@ func (a *App) prepareBuildPlan(ctx context.Context, wsPath, target string) (pipe
 	}
 	cacheDir, err := workspace.ResolveSafePath(wsPath, cacheRel)
 	if err != nil {
-		return pipeline.Plan{}, nil, err
+		return nil, err
 	}
-	return plan, pipeline.NewCache(cacheDir, remoteCAS), nil
+	return pipeline.NewCache(cacheDir, remoteCAS), nil
 }
 
 func resolveBuildSteps(wsPath string, cfg workspace.Config) []pipeline.StepSpec {
@@ -268,6 +276,13 @@ func diffProvenanceBlocks(before, after map[string]workspace.ProvenanceBlock) []
 
 type blobStoreCASAdapter struct {
 	bs blobstore.BlobStore
+}
+
+var _ pipeline.RemoteStatCAS = (*blobStoreCASAdapter)(nil)
+
+func (b *blobStoreCASAdapter) Stat(ctx context.Context, sha string) (bool, error) {
+	_, exists, err := b.bs.Stat(ctx, sha)
+	return exists, err
 }
 
 func (b *blobStoreCASAdapter) Put(ctx context.Context, data []byte, filename, mimeType string) (string, error) {

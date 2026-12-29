@@ -39,6 +39,9 @@ export const WORKSPACE_SCOPED_QUERY_PREFIXES = [
   'workspace-budgets',
   'workspace-build-plan',
   'workspace-sbom',
+  'build-cache-status',
+  'recipes',
+  'recipe',
   'asset-tags',
   'checkouts',
 ] as const
@@ -135,6 +138,13 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['workspace-context'],
     ['workspace-graph'],
     ['workspaces'],
+  ],
+  recipe: [
+    ['recipes'],
+    ['recipe'],
+    ['workspace-context'],
+    ['workspace-graph'],
+    ['workspace-build-plan'],
   ],
   snapshot: [['spec-snapshots']],
   delivery: [

@@ -583,6 +583,97 @@
         "category": "archive_io_cli_only",
         "reason": "Browser multipart/form-data upload alias of CLI stage for Audio/Tileset/Portrait/VFX/Sprite candidate files."
       }
+    },
+    "importTypographyL10n": {
+      "cli": "typography import-l10n",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "CSV/JSON localization table import and merge is a CLI/Studio authoring workflow outside the lean 6-tool MCP Core Facade."
+      }
+    },
+    "subsetTypography": {
+      "cli": "typography subset",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Automatic font glyph subset planning and MSDF/multi-page atlas configuration is a CLI/Studio build workflow."
+      }
+    },
+    "generatePaletteSwapLut": {
+      "cli": "palette swap-lut",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Runtime indexed sprite, swap LUT PNG, shader, and skin preview generation writes binary artifacts locally via CLI/Studio."
+      }
+    },
+    "getBuildCacheStatus": {
+      "cli": "cache status",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Content-addressed build cache inspection is a CLI/Studio local build-management workflow."
+      }
+    },
+    "pushBuildCache": {
+      "cli": "cache push",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Team remote CAS build cache push performs binary blob transfers via CLI/Studio."
+      }
+    },
+    "pullBuildCache": {
+      "cli": "cache pull",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Team remote CAS build cache pull downloads binary blobs into the local cache via CLI/Studio."
+      }
+    },
+    "pruneBuildCache": {
+      "cli": "cache prune",
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Build cache eviction permanently removes local cache entries and orphan blobs and is restricted to explicit CLI/Studio execution."
+      }
+    },
+    "listRecipes": {
+      "cli": "recipe list",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Non-destructive recipe transform graph listing is a CLI/Studio pipeline workflow outside the lean 6-tool MCP Core Facade."
+      }
+    },
+    "createSampleRecipe": {
+      "cli": "recipe sample",
+      "mcpExempt": {
+        "category": "studio_crud_helper",
+        "reason": "Starter recipe graph scaffolding helper used in Studio UI and CLI onboarding."
+      }
+    },
+    "getRecipe": {
+      "cli": "recipe get",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Recipe transform graph inspection is a CLI/Studio pipeline workflow outside the lean 6-tool MCP Core Facade."
+      }
+    },
+    "saveRecipe": {
+      "cli": "recipe save",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Recipe transform graph authoring and validation is a CLI/Studio pipeline workflow outside the lean 6-tool MCP Core Facade."
+      }
+    },
+    "deleteRecipe": {
+      "cli": "recipe delete",
+      "mcpExempt": {
+        "category": "destructive_cli_only",
+        "reason": "Destructive workspace recipe deletion is intentionally kept CLI/Studio-only to prevent accidental MCP tool deletions."
+      }
+    },
+    "executeRecipe": {
+      "cli": "recipe execute",
+      "mcpExempt": {
+        "category": "cli_local_workflow",
+        "reason": "Non-destructive recipe DAG execution renders binary PNG previews and outputs locally via CLI/Studio."
+      }
     }
   },
   "exemptions": {
