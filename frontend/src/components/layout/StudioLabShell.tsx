@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import {
+  AppHorizontalScroll,
   AppScrollArea,
   AppSkeletonSection,
   AppSplitWorkbenchShell,
@@ -256,13 +257,15 @@ export function StudioLabShell({
             {stage}
             {mobileTabs && mobileTabs.length > 0 && mobileTabValue && onMobileTabChange ? (
               <Tabs value={mobileTabValue} onValueChange={onMobileTabChange} className="space-y-3">
-                <TabsList className="w-max min-w-full">
-                  {mobileTabs.map((tab) => (
-                    <TabsTrigger key={tab.value} value={tab.value}>
-                      {tab.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
+                <AppHorizontalScroll>
+                  <TabsList className="w-max min-w-full">
+                    {mobileTabs.map((tab) => (
+                      <TabsTrigger key={tab.value} value={tab.value}>
+                        {tab.label}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </AppHorizontalScroll>
                 {mobileTabs.map((tab) => (
                   <TabsContent key={tab.value} value={tab.value}>
                     {tab.content}

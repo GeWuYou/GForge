@@ -128,21 +128,41 @@ export function buildStudioRouteLinks(encodedSlug: string): StudioRouteLinks {
   }
 }
 
+export function extractWorkspaceSection(pathname: string): string {
+  const parts = pathname.split('/').filter(Boolean)
+  if (parts[0] !== 'w' || parts.length < 3) return ''
+  return parts[2] ?? ''
+}
+
 export function deriveStudioRouteMeta(
   pathname: string,
   t: LocaleMessages,
 ): { label: string; domain: WorkbenchTabDomain } {
-  if (pathname.includes('/overview')) return { label: t.p1.overviewNav, domain: 'overview' }
-  if (pathname.includes('/ui-chrome')) return { label: t.nav.uiChrome, domain: 'uichrome' }
-  if (pathname.includes('/sprites')) return { label: t.nav.sprites, domain: 'sprite' }
-  if (pathname.includes('/audio')) return { label: t.nav.audio, domain: 'audio' }
-  if (pathname.includes('/portraits')) return { label: t.nav.portraits, domain: 'portrait' }
-  if (pathname.includes('/media-qa')) return { label: t.nav.mediaQa, domain: 'mediaqa' }
-  if (pathname.includes('/tilesets')) return { label: t.p2.navTilesets, domain: 'tileset' }
-  if (pathname.includes('/typography')) return { label: t.p2.navTypography, domain: 'typography' }
-  if (pathname.includes('/reviews')) return { label: t.nav.reviews, domain: 'reviews' }
-  if (pathname.includes('/palette')) return { label: t.nav.palette, domain: 'palette' }
-  return { label: t.nav.doctor, domain: 'doctor' }
+  const section = extractWorkspaceSection(pathname)
+  switch (section) {
+    case 'overview':
+      return { label: t.p1.overviewNav, domain: 'overview' }
+    case 'ui-chrome':
+      return { label: t.nav.uiChrome, domain: 'uichrome' }
+    case 'sprites':
+      return { label: t.nav.sprites, domain: 'sprite' }
+    case 'audio':
+      return { label: t.nav.audio, domain: 'audio' }
+    case 'portraits':
+      return { label: t.nav.portraits, domain: 'portrait' }
+    case 'media-qa':
+      return { label: t.nav.mediaQa, domain: 'mediaqa' }
+    case 'tilesets':
+      return { label: t.p2.navTilesets, domain: 'tileset' }
+    case 'typography':
+      return { label: t.p2.navTypography, domain: 'typography' }
+    case 'reviews':
+      return { label: t.nav.reviews, domain: 'reviews' }
+    case 'palette':
+      return { label: t.nav.palette, domain: 'palette' }
+    default:
+      return { label: t.nav.doctor, domain: 'doctor' }
+  }
 }
 
 export function buildStudioNavGroups(

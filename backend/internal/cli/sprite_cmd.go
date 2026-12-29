@@ -104,12 +104,14 @@ func (rt *Runtime) runSpriteShow(ctx context.Context, args []string) error {
 		return err
 	}
 	ws := defaultWorkspaceArg(*wsFlag)
-	var detail app.SpriteDetail
 	if rt.Remote != nil {
-		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/sprites/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &detail)
-	} else {
-		detail, err = rt.App.GetSprite(ctx, ws, pos[0])
+		return rt.runRemoteSpriteDetail(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/sprites/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, *jsonFlag, func(d remoteSpriteDetail) error {
+			_, wErr := fmt.Fprintf(rt.Stdout, "Sprite %s (%dx%d, cell=%dx%d) — layerAudit=%v\nStudio: %s\n",
+				d.ID, d.Meta.Cols, d.Meta.Rows, d.Meta.CellWidth, d.Meta.CellHeight, d.LayerAudit.Passed, d.StudioURL)
+			return wErr
+		})
 	}
+	detail, err := rt.App.GetSprite(ctx, ws, pos[0])
 	if err != nil {
 		return err
 	}
@@ -129,7 +131,18 @@ func (rt *Runtime) runSpriteSample(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	detail, err := rt.App.CreateSampleSprite(ctx, defaultWorkspaceArg(*wsFlag), *idFlag)
+	ws := defaultWorkspaceArg(*wsFlag)
+	if rt.Remote != nil {
+		return rt.runRemoteSpriteDetail(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/sprites/import", url.PathEscape(ws)), map[string]any{
+			"id":   *idFlag,
+			"mode": "sample",
+		}, *jsonFlag, func(d remoteSpriteDetail) error {
+			_, wErr := fmt.Fprintf(rt.Stdout, "Created sample sprite %s -> %s (layerAudit=%v)\nStudio: %s\n",
+				d.ID, d.FilePath, d.LayerAudit.Passed, d.StudioURL)
+			return wErr
+		})
+	}
+	detail, err := rt.App.CreateSampleSprite(ctx, ws, *idFlag)
 	if err != nil {
 		return err
 	}
@@ -169,7 +182,7 @@ func (rt *Runtime) runSpriteImport(ctx context.Context, args []string) error {
 		inPath = pos[0]
 	}
 	bleed := *bleedFlag
-	detail, err := rt.App.ImportSprite(ctx, defaultWorkspaceArg(*wsFlag), app.ImportSpriteInput{
+	in := app.ImportSpriteInput{
 		ID:             *idFlag,
 		Mode:           *modeFlag,
 		Path:           inPath,
@@ -185,7 +198,20 @@ func (rt *Runtime) runSpriteImport(ctx context.Context, args []string) error {
 		KeyHigh:        *keyHighFlag,
 		BleedPx:        &bleed,
 		CreateDelivery: *deliverFlag,
-	})
+	}
+	ws := defaultWorkspaceArg(*wsFlag)
+	if rt.Remote != nil {
+		body, buildErr := buildRemoteImportSpriteBody(in)
+		if buildErr != nil {
+			return buildErr
+		}
+		return rt.runRemoteSpriteDetail(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/sprites/import", url.PathEscape(ws)), body, *jsonFlag, func(d remoteSpriteDetail) error {
+			_, wErr := fmt.Fprintf(rt.Stdout, "Imported sprite %s -> %s (%dx%d, layerAudit=%v)\nStudio: %s\n",
+				d.ID, d.FilePath, d.Meta.Cols, d.Meta.Rows, d.LayerAudit.Passed, d.StudioURL)
+			return wErr
+		})
+	}
+	detail, err := rt.App.ImportSprite(ctx, ws, in)
 	if err != nil {
 		return err
 	}
@@ -223,7 +249,16 @@ func (rt *Runtime) runSpriteAdjust(ctx context.Context, args []string) error {
 		}
 	}
 	bleed := *bleedFlag
-	detail, err := rt.App.AdjustSprite(ctx, defaultWorkspaceArg(*wsFlag), pos[0], app.AdjustSpriteInput{
+	ws := defaultWorkspaceArg(*wsFlag)
+	if rt.Remote != nil {
+		body := buildRemoteAdjustSpriteBody(offsets, excluded, bleed)
+		return rt.runRemoteSpriteDetail(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/sprites/%s/adjust", url.PathEscape(ws), url.PathEscape(pos[0])), body, *jsonFlag, func(d remoteSpriteDetail) error {
+			_, wErr := fmt.Fprintf(rt.Stdout, "Adjusted sprite %s (%dx%d, layerAudit=%v)\n",
+				d.ID, d.Meta.Cols, d.Meta.Rows, d.LayerAudit.Passed)
+			return wErr
+		})
+	}
+	detail, err := rt.App.AdjustSprite(ctx, ws, pos[0], app.AdjustSpriteInput{
 		Offsets:  offsets,
 		Excluded: excluded,
 		BleedPx:  &bleed,
@@ -257,7 +292,15 @@ func (rt *Runtime) runSpriteMirrorRow(ctx context.Context, args []string) error 
 		targetRow = &v
 	}
 	bleed := *bleedFlag
-	detail, err := rt.App.MirrorSpriteRow(ctx, defaultWorkspaceArg(*wsFlag), pos[0], app.MirrorSpriteRowInput{
+	ws := defaultWorkspaceArg(*wsFlag)
+	if rt.Remote != nil {
+		body := buildRemoteMirrorSpriteBody(*srcRowFlag, targetRow, *targetNameFlag, *flipFlag, bleed)
+		return rt.runRemoteSpriteDetail(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/sprites/%s/mirror-row", url.PathEscape(ws), url.PathEscape(pos[0])), body, *jsonFlag, func(d remoteSpriteDetail) error {
+			_, wErr := fmt.Fprintf(rt.Stdout, "Mirrored row %d on sprite %s (rows=%d)\n", *srcRowFlag, d.ID, d.Meta.Rows)
+			return wErr
+		})
+	}
+	detail, err := rt.App.MirrorSpriteRow(ctx, ws, pos[0], app.MirrorSpriteRowInput{
 		SourceRow:  *srcRowFlag,
 		TargetRow:  targetRow,
 		TargetName: *targetNameFlag,

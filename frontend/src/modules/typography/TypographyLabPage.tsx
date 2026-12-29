@@ -79,6 +79,7 @@ export function TypographyLabPage() {
     specId: detailQuery.data?.spec.id ?? activeId,
     sourceSpec: detailQuery.data?.spec,
     tabPath: location.pathname,
+    onSave: (spec) => saveMutation.mutate(spec),
     onSync: (cloned) => {
       setActiveLocale((prev) =>
         cloned.locales.some((l) => l.locale === prev) ? prev : (cloned.locales[0]?.locale ?? 'en'),
@@ -171,7 +172,7 @@ export function TypographyLabPage() {
 
         <div className="grid grid-cols-2 gap-2">
           <NumberScrubberInput
-            label="Box W"
+            label={t.p2.typography.boxW}
             min={80}
             max={800}
             step={10}
@@ -184,7 +185,7 @@ export function TypographyLabPage() {
             }
           />
           <NumberScrubberInput
-            label="Lines"
+            label={t.p2.typography.linesShort}
             min={1}
             max={10}
             step={1}
@@ -197,7 +198,7 @@ export function TypographyLabPage() {
             }
           />
           <NumberScrubberInput
-            label="Size"
+            label={t.p2.typography.sizeShort}
             min={8}
             max={64}
             step={1}
@@ -210,7 +211,7 @@ export function TypographyLabPage() {
             }
           />
           <NumberScrubberInput
-            label="LH"
+            label={t.p2.typography.lhShort}
             min={1}
             max={2.5}
             step={0.05}

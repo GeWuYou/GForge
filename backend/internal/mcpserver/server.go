@@ -9,14 +9,19 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/plugin"
 )
 
@@ -308,15 +313,78 @@ func stripInlineBase64(v any) any {
 	}
 }
 
+type structuredErrorPayload struct {
+	Code       string `json:"code"`
+	Message    string `json:"message"`
+	HTTPStatus int    `json:"httpStatus"`
+}
+
 func errResult(err error) toolCallResult {
 	msg := "unknown error"
 	if err != nil {
 		msg = err.Error()
 	}
 	return toolCallResult{
-		Content: []toolContent{{Type: "text", Text: msg}},
-		IsError: true,
+		Content:           []toolContent{{Type: "text", Text: msg}},
+		StructuredContent: classifyMCPError(err),
+		IsError:           true,
 	}
+}
+
+func classifyMCPError(err error) structuredErrorPayload {
+	if err == nil {
+		return structuredErrorPayload{
+			Code:       "internal_error",
+			Message:    "unknown error",
+			HTTPStatus: http.StatusInternalServerError,
+		}
+	}
+	errCode := ""
+	msg := err.Error()
+	var appErr *domain.AppError
+	if errors.As(err, &appErr) {
+		errCode = strings.TrimSpace(appErr.Code)
+		if strings.TrimSpace(appErr.Message) != "" && !errors.Is(err, domain.ErrSchemaValidation) {
+			msg = appErr.Message
+		}
+	}
+
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+
+	switch {
+	case errCode == "unauthorized":
+		return structuredErrorPayload{Code: errCode, Message: msg, HTTPStatus: http.StatusUnauthorized}
+	case errCode == "forbidden" || errCode == "forbidden_origin" || errCode == "forbidden_host":
+		return structuredErrorPayload{Code: errCode, Message: msg, HTTPStatus: http.StatusForbidden}
+	case errors.Is(err, domain.ErrPathEscape):
+		return structuredErrorPayload{Code: fallbackCode(errCode, "path_escape"), Message: msg, HTTPStatus: http.StatusBadRequest}
+	case errors.Is(err, domain.ErrSchemaValidation):
+		return structuredErrorPayload{Code: fallbackCode(errCode, "schema_invalid"), Message: msg, HTTPStatus: http.StatusBadRequest}
+	case errors.Is(err, domain.ErrInvalidInput) || errors.As(err, &syntaxErr) || errors.As(err, &typeErr):
+		return structuredErrorPayload{Code: fallbackCode(errCode, "invalid_input"), Message: msg, HTTPStatus: http.StatusBadRequest}
+	case errors.Is(err, domain.ErrNotFound) || errors.Is(err, os.ErrNotExist) || errors.Is(err, sql.ErrNoRows):
+		return structuredErrorPayload{Code: fallbackCode(errCode, "not_found"), Message: msg, HTTPStatus: http.StatusNotFound}
+	case errors.Is(err, domain.ErrConflict):
+		return structuredErrorPayload{Code: fallbackCode(errCode, "conflict"), Message: msg, HTTPStatus: http.StatusConflict}
+	case errors.Is(err, context.DeadlineExceeded):
+		return structuredErrorPayload{Code: fallbackCode(errCode, "timeout"), Message: msg, HTTPStatus: http.StatusGatewayTimeout}
+	case errors.Is(err, domain.ErrNotImplemented):
+		return structuredErrorPayload{Code: fallbackCode(errCode, "not_implemented"), Message: msg, HTTPStatus: http.StatusNotImplemented}
+	default:
+		return structuredErrorPayload{
+			Code:       fallbackCode(errCode, "internal_error"),
+			Message:    msg,
+			HTTPStatus: http.StatusInternalServerError,
+		}
+	}
+}
+
+func fallbackCode(code, def string) string {
+	if strings.TrimSpace(code) != "" {
+		return code
+	}
+	return def
 }
 
 func boolPtr(v bool) *bool { return &v }

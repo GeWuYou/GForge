@@ -13,7 +13,7 @@ import {
 import {
   AppBackdropSwitcher,
   DEFAULT_MEDIA_BACKDROPS,
-  getMediaBackdropStyle,
+  MediaViewportCanvas,
   type MediaBackdropId,
   type MediaBackdropPreset,
 } from '@gewuyou/gkit-ui/media'
@@ -155,31 +155,34 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
               </CardHeader>
 
               <CardContent className="space-y-3">
-                <div
-                  className="flex h-48 items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] p-3"
-                  style={getMediaBackdropStyle(backdrop, presets)}
+                <MediaViewportCanvas
+                  backdrop={backdrop}
+                  backdropPresets={presets}
+                  zoom={zoom === 'fit' ? 1 : Number(zoom)}
+                  onZoomChange={(next) => {
+                    if (next <= 1) setZoom('fit')
+                    else if (next < 2) setZoom('1')
+                    else if (next < 4) setZoom('2')
+                    else setZoom('4')
+                  }}
+                  defaultPixelated
+                  showToolbar={false}
+                  height={192}
+                  ariaLabel={spec.name}
                 >
                   {src ? (
                     <img
                       src={src}
                       alt={spec.name}
-                      style={
-                        zoom === 'fit'
-                          ? { imageRendering: 'pixelated' }
-                          : {
-                              transform: `scale(${zoom})`,
-                              transformOrigin: 'center center',
-                              imageRendering: 'pixelated',
-                            }
-                      }
-                      className="max-h-full max-w-full object-contain"
+                      loading="lazy"
+                      className="max-h-full max-w-full object-contain [image-rendering:pixelated]"
                     />
                   ) : (
                     <span className="font-mono text-xs text-[var(--app-fg-muted)]">
                       {spec.path}
                     </span>
                   )}
-                </div>
+                </MediaViewportCanvas>
 
                 {rep && rep.findings.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
@@ -210,7 +213,7 @@ export function VfxSpecimenGrid({ workspaceSlug, specimens, audit }: VfxSpecimen
                 ) : null}
 
                 {metrics ? (
-                  <div className="grid grid-cols-5 gap-1 text-center font-mono text-[10px]">
+                  <div className="grid grid-cols-2 gap-1 text-center font-mono text-[10px] sm:grid-cols-5">
                     <div className="rounded border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-1 py-1">
                       <span className="block text-[9px] text-[var(--app-fg-faint)]">
                         {t.mediaQa.metricCoverage}

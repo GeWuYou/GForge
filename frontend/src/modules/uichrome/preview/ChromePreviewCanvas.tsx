@@ -35,6 +35,8 @@ export interface ChromePreviewCanvasProps {
   activeState: UiChromePlateState
   onActiveStateChange: (state: UiChromePlateState) => void
   onUpdateMargins?: (next: UiChromeMargins) => void
+  onDragStart?: () => void
+  onDragEnd?: () => void
 }
 
 function toImgSrc(src?: string): string {
@@ -80,6 +82,8 @@ export function ChromePreviewCanvas({
   activeState,
   onActiveStateChange,
   onUpdateMargins,
+  onDragStart,
+  onDragEnd,
 }: ChromePreviewCanvasProps) {
   const { t } = useI18n()
   const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
@@ -128,6 +132,11 @@ export function ChromePreviewCanvas({
   const textColor = isLightBackdrop ? '#111827' : '#F3F6FC'
   const mutedTextColor = isLightBackdrop ? '#4B5563' : '#CBD5E1'
 
+  const getMaxMargin = (side: keyof UiChromeMargins): number =>
+    side === 'left' || side === 'right'
+      ? Math.max(0, Math.floor(plate.width / 2) - 1)
+      : Math.max(0, Math.floor(plate.height / 2) - 1)
+
   const startMarginDrag = (
     e: React.PointerEvent<HTMLDivElement>,
     side: keyof UiChromeMargins,
@@ -136,6 +145,7 @@ export function ChromePreviewCanvas({
     if (!onUpdateMargins) return
     e.preventDefault()
     e.stopPropagation()
+    onDragStart?.()
     e.currentTarget.setPointerCapture?.(e.pointerId)
     dragSideRef.current = {
       side,
@@ -151,10 +161,7 @@ export function ChromePreviewCanvas({
     const current = drag.side === 'left' || drag.side === 'right' ? e.clientX : e.clientY
     const rawDelta = (current - drag.startClient) / drag.scale
     const signedDelta = drag.side === 'right' || drag.side === 'bottom' ? -rawDelta : rawDelta
-    const maxBound =
-      drag.side === 'left' || drag.side === 'right'
-        ? Math.max(0, Math.floor(plate.width / 2) - 1)
-        : Math.max(0, Math.floor(plate.height / 2) - 1)
+    const maxBound = getMaxMargin(drag.side)
     const nextVal = Math.max(0, Math.min(maxBound, Math.round(drag.startVal + signedDelta)))
     if (nextVal !== plate.margins[drag.side]) {
       onUpdateMargins({ ...plate.margins, [drag.side]: nextVal })
@@ -162,8 +169,40 @@ export function ChromePreviewCanvas({
   }
 
   const endMarginDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    dragSideRef.current = null
+    if (dragSideRef.current) {
+      dragSideRef.current = null
+      onDragEnd?.()
+    }
     e.currentTarget.releasePointerCapture?.(e.pointerId)
+  }
+
+  const handleMarginKeyDown = (
+    e: React.KeyboardEvent<HTMLDivElement>,
+    side: keyof UiChromeMargins,
+  ) => {
+    if (!onUpdateMargins) return
+    const maxBound = getMaxMargin(side)
+    const step = e.shiftKey ? 4 : 1
+    const isHorizontal = side === 'left' || side === 'right'
+    const invert = side === 'right' || side === 'bottom'
+    let nextVal: number | null = null
+    if (e.key === 'Home') nextVal = 0
+    else if (e.key === 'End') nextVal = maxBound
+    else if (isHorizontal && e.key === 'ArrowRight') {
+      nextVal = plate.margins[side] + (invert ? -step : step)
+    } else if (isHorizontal && e.key === 'ArrowLeft') {
+      nextVal = plate.margins[side] + (invert ? step : -step)
+    } else if (!isHorizontal && e.key === 'ArrowDown') {
+      nextVal = plate.margins[side] + (invert ? -step : step)
+    } else if (!isHorizontal && e.key === 'ArrowUp') {
+      nextVal = plate.margins[side] + (invert ? step : -step)
+    }
+    if (nextVal === null) return
+    e.preventDefault()
+    const clamped = Math.max(0, Math.min(maxBound, nextVal))
+    if (clamped !== plate.margins[side]) {
+      onUpdateMargins({ ...plate.margins, [side]: clamped })
+    }
   }
 
   const renderTile = (scale: 1 | 2, label: string) => {
@@ -201,50 +240,74 @@ export function ChromePreviewCanvas({
                 <div className="absolute inset-0">
                   <div
                     role={interactive ? 'slider' : undefined}
-                    aria-label={interactive ? 'Drag left 9-slice margin' : undefined}
+                    tabIndex={interactive ? 0 : undefined}
+                    aria-label={interactive ? t.p1.uiChromeDragLeft : undefined}
+                    aria-orientation={interactive ? 'horizontal' : undefined}
+                    aria-valuemin={interactive ? 0 : undefined}
+                    aria-valuemax={interactive ? getMaxMargin('left') : undefined}
                     aria-valuenow={interactive ? m.left : undefined}
+                    onKeyDown={interactive ? (e) => handleMarginKeyDown(e, 'left') : undefined}
                     onPointerDown={
                       interactive ? (e) => startMarginDrag(e, 'left', scale) : undefined
                     }
                     onPointerMove={interactive ? moveMarginDrag : undefined}
                     onPointerUp={interactive ? endMarginDrag : undefined}
-                    className={`absolute top-0 bottom-0 border-l-2 border-dashed ${interactive ? 'w-2 -translate-x-1 cursor-ew-resize' : 'pointer-events-none'}`}
+                    onPointerCancel={interactive ? endMarginDrag : undefined}
+                    className={`absolute top-0 bottom-0 border-l-2 border-dashed ${interactive ? 'w-2 -translate-x-1 cursor-ew-resize focus-visible:outline-2 focus-visible:outline-[var(--app-primary)]' : 'pointer-events-none'}`}
                     style={{ left: m.left * scale, borderColor: '#38BDF8' }}
                   />
                   <div
                     role={interactive ? 'slider' : undefined}
-                    aria-label={interactive ? 'Drag right 9-slice margin' : undefined}
+                    tabIndex={interactive ? 0 : undefined}
+                    aria-label={interactive ? t.p1.uiChromeDragRight : undefined}
+                    aria-orientation={interactive ? 'horizontal' : undefined}
+                    aria-valuemin={interactive ? 0 : undefined}
+                    aria-valuemax={interactive ? getMaxMargin('right') : undefined}
                     aria-valuenow={interactive ? m.right : undefined}
+                    onKeyDown={interactive ? (e) => handleMarginKeyDown(e, 'right') : undefined}
                     onPointerDown={
                       interactive ? (e) => startMarginDrag(e, 'right', scale) : undefined
                     }
                     onPointerMove={interactive ? moveMarginDrag : undefined}
                     onPointerUp={interactive ? endMarginDrag : undefined}
-                    className={`absolute top-0 bottom-0 border-r-2 border-dashed ${interactive ? 'w-2 translate-x-1 cursor-ew-resize' : 'pointer-events-none'}`}
+                    onPointerCancel={interactive ? endMarginDrag : undefined}
+                    className={`absolute top-0 bottom-0 border-r-2 border-dashed ${interactive ? 'w-2 translate-x-1 cursor-ew-resize focus-visible:outline-2 focus-visible:outline-[var(--app-primary)]' : 'pointer-events-none'}`}
                     style={{ right: m.right * scale, borderColor: '#38BDF8' }}
                   />
                   <div
                     role={interactive ? 'slider' : undefined}
-                    aria-label={interactive ? 'Drag top 9-slice margin' : undefined}
+                    tabIndex={interactive ? 0 : undefined}
+                    aria-label={interactive ? t.p1.uiChromeDragTop : undefined}
+                    aria-orientation={interactive ? 'vertical' : undefined}
+                    aria-valuemin={interactive ? 0 : undefined}
+                    aria-valuemax={interactive ? getMaxMargin('top') : undefined}
                     aria-valuenow={interactive ? m.top : undefined}
+                    onKeyDown={interactive ? (e) => handleMarginKeyDown(e, 'top') : undefined}
                     onPointerDown={
                       interactive ? (e) => startMarginDrag(e, 'top', scale) : undefined
                     }
                     onPointerMove={interactive ? moveMarginDrag : undefined}
                     onPointerUp={interactive ? endMarginDrag : undefined}
-                    className={`absolute right-0 left-0 border-t-2 border-dashed ${interactive ? 'h-2 -translate-y-1 cursor-ns-resize' : 'pointer-events-none'}`}
+                    onPointerCancel={interactive ? endMarginDrag : undefined}
+                    className={`absolute right-0 left-0 border-t-2 border-dashed ${interactive ? 'h-2 -translate-y-1 cursor-ns-resize focus-visible:outline-2 focus-visible:outline-[var(--app-primary)]' : 'pointer-events-none'}`}
                     style={{ top: m.top * scale, borderColor: '#38BDF8' }}
                   />
                   <div
                     role={interactive ? 'slider' : undefined}
-                    aria-label={interactive ? 'Drag bottom 9-slice margin' : undefined}
+                    tabIndex={interactive ? 0 : undefined}
+                    aria-label={interactive ? t.p1.uiChromeDragBottom : undefined}
+                    aria-orientation={interactive ? 'vertical' : undefined}
+                    aria-valuemin={interactive ? 0 : undefined}
+                    aria-valuemax={interactive ? getMaxMargin('bottom') : undefined}
                     aria-valuenow={interactive ? m.bottom : undefined}
+                    onKeyDown={interactive ? (e) => handleMarginKeyDown(e, 'bottom') : undefined}
                     onPointerDown={
                       interactive ? (e) => startMarginDrag(e, 'bottom', scale) : undefined
                     }
                     onPointerMove={interactive ? moveMarginDrag : undefined}
                     onPointerUp={interactive ? endMarginDrag : undefined}
-                    className={`absolute right-0 left-0 border-b-2 border-dashed ${interactive ? 'h-2 translate-y-1 cursor-ns-resize' : 'pointer-events-none'}`}
+                    onPointerCancel={interactive ? endMarginDrag : undefined}
+                    className={`absolute right-0 left-0 border-b-2 border-dashed ${interactive ? 'h-2 translate-y-1 cursor-ns-resize focus-visible:outline-2 focus-visible:outline-[var(--app-primary)]' : 'pointer-events-none'}`}
                     style={{ bottom: m.bottom * scale, borderColor: '#38BDF8' }}
                   />
                   <div

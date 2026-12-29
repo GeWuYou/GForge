@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatApiError } from '@/api/formatError'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -10,8 +10,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@gewuyou/gkit-ui'
-import { CheckCircle2, Download, ShieldCheck, XCircle } from 'lucide-react'
+import { CheckCircle2, Download, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import {
+  auditTileset,
   exportTileset,
   type AssetFeedback,
   type ExportTilesetResponse,
@@ -39,8 +40,24 @@ export function TilesetAuditExportPanel({
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
 
+  const [liveAudit, setLiveAudit] = useState<TilesetAuditReport>(audit)
   const [targets, setTargets] = useState<('godot' | 'unity')[]>(['godot', 'unity'])
   const [exportRes, setExportRes] = useState<ExportTilesetResponse | null>(null)
+
+  useEffect(() => {
+    setLiveAudit(audit)
+  }, [audit])
+
+  const reAuditMutation = useMutation({
+    mutationFn: () => auditTileset(workspaceSlug, tilesetId),
+    onSuccess: (report) => {
+      setLiveAudit(report)
+      showToast('success', t.p2.tileset.reAuditedToast)
+      void queryClient.invalidateQueries({ queryKey: ['tilesets', workspaceSlug] })
+      void queryClient.invalidateQueries({ queryKey: ['tileset', workspaceSlug, tilesetId] })
+    },
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
+  })
 
   const exportMutation = useMutation({
     mutationFn: () => exportTileset(workspaceSlug, tilesetId, { targets, createDelivery: true }),
@@ -66,9 +83,20 @@ export function TilesetAuditExportPanel({
             <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
             <CardTitle>{t.p2.tileset.gatesTitle}</CardTitle>
           </div>
-          <Badge variant={audit.passed ? 'success' : 'danger'}>
-            {audit.passed ? 'PASS' : `${audit.failCount} FAIL`}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            <Badge variant={liveAudit.passed ? 'success' : 'danger'}>
+              {liveAudit.passed ? t.p1.statusPass : `${liveAudit.failCount} ${t.p1.statusFail}`}
+            </Badge>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={reAuditMutation.isPending}
+              onClick={() => reAuditMutation.mutate()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {reAuditMutation.isPending ? t.p2.tileset.auditing : t.p2.tileset.reAudit}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
           <div className="grid grid-cols-2 gap-2">
@@ -77,7 +105,8 @@ export function TilesetAuditExportPanel({
                 {t.p2.tileset.coverageLabel}
               </div>
               <div className="font-mono text-sm font-semibold text-[var(--app-fg)]">
-                {audit.coveragePct.toFixed(1)}% ({audit.presentSlots}/{audit.expectedSlots})
+                {liveAudit.coveragePct.toFixed(1)}% ({liveAudit.presentSlots}/
+                {liveAudit.expectedSlots})
               </div>
             </div>
             <div className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
@@ -85,12 +114,12 @@ export function TilesetAuditExportPanel({
                 {t.p2.tileset.maxSeamDelta}
               </div>
               <div className="font-mono text-sm font-semibold text-[var(--app-fg)]">
-                {audit.maxSeamDeltaE.toFixed(2)} · {audit.maxEdgeBleedPx.toFixed(2)}px
+                {liveAudit.maxSeamDeltaE.toFixed(2)} · {liveAudit.maxEdgeBleedPx.toFixed(2)}px
               </div>
             </div>
           </div>
 
-          {audit.findings.map((f) => (
+          {liveAudit.findings.map((f) => (
             <div
               key={f.gate}
               className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2"
@@ -112,9 +141,9 @@ export function TilesetAuditExportPanel({
             </div>
           ))}
 
-          {audit.missingBitmasks.length > 0 ? (
+          {liveAudit.missingBitmasks.length > 0 ? (
             <div className="rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] p-2 font-mono text-[11px] text-[var(--app-danger)]">
-              {t.p2.tileset.missingMasks}: {audit.missingBitmasks.slice(0, 12).join(', ')}
+              {t.p2.tileset.missingMasks}: {liveAudit.missingBitmasks.slice(0, 12).join(', ')}
             </div>
           ) : null}
         </CardContent>

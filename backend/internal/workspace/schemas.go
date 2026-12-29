@@ -30,6 +30,8 @@ type Validator struct {
 	vfxPreview      *jsonschema.Schema
 	trailerManifest *jsonschema.Schema
 	reviewThread    *jsonschema.Schema
+	tileset         *jsonschema.Schema
+	typography      *jsonschema.Schema
 }
 
 var (
@@ -63,6 +65,8 @@ func compileEmbeddedSchemas() (*Validator, error) {
 		"files/vfx-preview.v1.schema.json",
 		"files/trailer-manifest.v1.schema.json",
 		"files/review-thread.v1.schema.json",
+		"files/tileset.v1.schema.json",
+		"files/typography.v1.schema.json",
 	}
 	compiled := make(map[string]*jsonschema.Schema, len(schemaFiles))
 	urls := make(map[string]string, len(schemaFiles))
@@ -102,6 +106,8 @@ func compileEmbeddedSchemas() (*Validator, error) {
 		vfxPreview:      compiled["files/vfx-preview.v1.schema.json"],
 		trailerManifest: compiled["files/trailer-manifest.v1.schema.json"],
 		reviewThread:    compiled["files/review-thread.v1.schema.json"],
+		tileset:         compiled["files/tileset.v1.schema.json"],
+		typography:      compiled["files/typography.v1.schema.json"],
 	}, nil
 }
 
@@ -183,6 +189,16 @@ func (v *Validator) ValidateReviewThread(val any) error {
 	return validateWithSchema(v.reviewThread, "review-thread.v1", val)
 }
 
+// ValidateTileset validates a tileset spec against tileset.v1.schema.json.
+func (v *Validator) ValidateTileset(val any) error {
+	return validateWithSchema(v.tileset, "tileset.v1", val)
+}
+
+// ValidateTypography validates a typography spec against typography.v1.schema.json.
+func (v *Validator) ValidateTypography(val any) error {
+	return validateWithSchema(v.typography, "typography.v1", val)
+}
+
 func validateWithSchema(sch *jsonschema.Schema, label string, val any) error {
 	var raw []byte
 	switch typed := val.(type) {
@@ -220,6 +236,8 @@ func ListEmbeddedSchemas() []string {
 		"vfx-preview.v1",
 		"trailer-manifest.v1",
 		"review-thread.v1",
+		"tileset.v1",
+		"typography.v1",
 	}
 }
 

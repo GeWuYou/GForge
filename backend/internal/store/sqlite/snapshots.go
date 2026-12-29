@@ -152,6 +152,72 @@ func (s *Store) ListSpecSnapshots(ctx context.Context, workspaceSlug, domainName
 	return out, nil
 }
 
+// RenameSpecSnapshotTarget cascades an asset rename to versioned spec snapshots.
+func (s *Store) RenameSpecSnapshotTarget(ctx context.Context, workspaceSlug, domainName, oldTargetID, newTargetID string) error {
+	ws := strings.TrimSpace(workspaceSlug)
+	dom := strings.TrimSpace(domainName)
+	oldID := strings.TrimSpace(oldTargetID)
+	newID := strings.TrimSpace(newTargetID)
+	if ws == "" || dom == "" || oldID == "" || newID == "" || oldID == newID {
+		return nil
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin rename spec snapshots tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var existingMax sql.NullInt64
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT MAX(version) FROM spec_snapshots WHERE workspace_slug = ? AND domain = ? AND target_id = ?`,
+		ws, dom, newID,
+	).Scan(&existingMax); err != nil {
+		return fmt.Errorf("query existing snapshot max version: %w", err)
+	}
+
+	if existingMax.Valid && existingMax.Int64 > 0 {
+		_, err = tx.ExecContext(
+			ctx,
+			`UPDATE spec_snapshots
+			 SET target_id = ?, version = version + ?
+			 WHERE workspace_slug = ? AND domain = ? AND target_id = ?`,
+			newID, existingMax.Int64, ws, dom, oldID,
+		)
+	} else {
+		_, err = tx.ExecContext(
+			ctx,
+			`UPDATE spec_snapshots
+			 SET target_id = ?
+			 WHERE workspace_slug = ? AND domain = ? AND target_id = ?`,
+			newID, ws, dom, oldID,
+		)
+	}
+	if err != nil {
+		return fmt.Errorf("rename spec snapshots target: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit rename spec snapshots tx: %w", err)
+	}
+	return nil
+}
+
+// DeleteSpecSnapshotsByTarget deletes all versioned spec snapshots belonging to an asset.
+func (s *Store) DeleteSpecSnapshotsByTarget(ctx context.Context, workspaceSlug, domainName, targetID string) error {
+	_, err := s.db.ExecContext(
+		ctx,
+		`DELETE FROM spec_snapshots WHERE workspace_slug = ? AND domain = ? AND target_id = ?`,
+		strings.TrimSpace(workspaceSlug),
+		strings.TrimSpace(domainName),
+		strings.TrimSpace(targetID),
+	)
+	if err != nil {
+		return fmt.Errorf("delete spec snapshots by target: %w", err)
+	}
+	return nil
+}
+
 type snapshotScanner interface {
 	Scan(dest ...any) error
 }

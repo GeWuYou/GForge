@@ -79,6 +79,13 @@ export function SpriteSandboxPage() {
   const detail = detailQuery.data
 
   useEffect(() => {
+    setViewMode('auto')
+    setActiveRow(0)
+    setOffsets({})
+    setExcluded([])
+  }, [slug])
+
+  useEffect(() => {
     setActiveRow(0)
     setOffsets({})
     setExcluded([])

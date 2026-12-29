@@ -30,6 +30,17 @@ export interface SpriteRenderState {
   facing: number
 }
 
+let cachedTintCanvas: HTMLCanvasElement | null = null
+
+function getTintOffscreenCanvas(cw: number, ch: number): HTMLCanvasElement {
+  if (!cachedTintCanvas) {
+    cachedTintCanvas = document.createElement('canvas')
+  }
+  if (cachedTintCanvas.width !== cw) cachedTintCanvas.width = cw
+  if (cachedTintCanvas.height !== ch) cachedTintCanvas.height = ch
+  return cachedTintCanvas
+}
+
 function drawTintedCell(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -45,16 +56,17 @@ function drawTintedCell(
   alpha: number,
   flip: boolean,
 ) {
-  const off = document.createElement('canvas')
-  off.width = cw
-  off.height = ch
+  const off = getTintOffscreenCanvas(cw, ch)
   const octx = off.getContext('2d')
   if (!octx) return
+  octx.globalCompositeOperation = 'source-over'
+  octx.clearRect(0, 0, cw, ch)
   octx.imageSmoothingEnabled = false
   octx.drawImage(img, sx, sy, cw, ch, 0, 0, cw, ch)
   octx.globalCompositeOperation = 'source-atop'
   octx.fillStyle = tint
   octx.fillRect(0, 0, cw, ch)
+  octx.globalCompositeOperation = 'source-over'
 
   ctx.save()
   ctx.imageSmoothingEnabled = false

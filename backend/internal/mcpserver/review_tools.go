@@ -10,8 +10,8 @@ import (
 	"github.com/GeWuYou/GForge/internal/app"
 )
 
-func reviewTools(ro, rw *toolAnnotations) []toolDefinition {
-	out := contextAndStageTools(ro, rw)
+func reviewTools(ro, rw, rwNonIdem *toolAnnotations) []toolDefinition {
+	out := contextAndStageTools(ro, rw, rwNonIdem)
 	return append(out,
 		toolDefinition{
 			Name:        "gf_list_reviews",
@@ -63,7 +63,7 @@ func reviewTools(ro, rw *toolAnnotations) []toolDefinition {
 	)
 }
 
-func contextAndStageTools(ro, rw *toolAnnotations) []toolDefinition {
+func contextAndStageTools(ro, rw, rwNonIdem *toolAnnotations) []toolDefinition {
 	return []toolDefinition{
 		{
 			Name:        "gf_context",
@@ -122,7 +122,7 @@ func contextAndStageTools(ro, rw *toolAnnotations) []toolDefinition {
 				"mode":         strProp("copy or ref"),
 				"files":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 			}, []string{"workspace", "files"}),
-			Annotations: rw,
+			Annotations: rwNonIdem,
 		},
 	}
 }

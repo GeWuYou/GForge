@@ -1,5 +1,5 @@
 import { formatApiError } from '@/api/formatError'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
@@ -28,6 +28,7 @@ import {
   Grid3x3,
   Inbox,
   Layers,
+  Package,
   Palette,
   Play,
   ScanFace,
@@ -44,6 +45,8 @@ import {
   type WorkspaceGcResult,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { StorageStatusCard } from '@/components/StorageStatusCard'
+import { ReviewPackModal } from '@/components/review/ReviewPackModal'
 import { buildLabHrefForRow } from '@/components/table/tableUtils'
 import { useI18n } from '@/locales'
 import { WorkspaceHealthCards } from './WorkspaceHealthCards'
@@ -57,8 +60,15 @@ export function WorkspaceOverviewPage() {
 
   const [ciReport, setCiReport] = useState<WorkspaceCiReport | null>(null)
   const [gcResult, setGcResult] = useState<WorkspaceGcResult | null>(null)
+  const [packModalOpen, setPackModalOpen] = useState(false)
   const [galleryMode, setGalleryMode] = useState<ViewMode>('grid')
   const [tileWidth, setTileWidth] = useState(220)
+
+  useEffect(() => {
+    setCiReport(null)
+    setGcResult(null)
+    setPackModalOpen(false)
+  }, [slug])
 
   const contextQuery = useQuery({
     queryKey: ['workspace-context', slug],
@@ -185,6 +195,10 @@ export function WorkspaceOverviewPage() {
       }
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setPackModalOpen(true)}>
+            <Package className="h-3.5 w-3.5" />
+            {t.p2.packButton}
+          </Button>
           <Button size="sm" variant="secondary" onClick={() => setContextDrawer('styleBible')}>
             <BookOpen className="h-3.5 w-3.5" />
             {t.p1.contextStyleBible}
@@ -275,7 +289,14 @@ export function WorkspaceOverviewPage() {
         </CardContent>
       </Card>
 
+      <StorageStatusCard
+        reviewStoreUri={ctx?.reviewStoreUri}
+        previewStoreUri={ctx?.previewStoreUri}
+      />
+
       <WorkspaceHealthCards
+        workspaceSlug={slug}
+        onNavigate={(href) => navigate(href)}
         ciReport={ciReport}
         ciPending={ciMutation.isPending}
         onRunCi={() => ciMutation.mutate()}
@@ -323,7 +344,7 @@ export function WorkspaceOverviewPage() {
                       <div className="flex shrink-0 items-center gap-1.5">
                         <Badge variant="info">{item.domain}</Badge>
                         <Badge variant={item.auditPassed ? 'success' : 'danger'}>
-                          {item.auditPassed ? 'PASS' : 'FAIL'}
+                          {item.auditPassed ? t.p1.statusPass : t.p1.statusFail}
                         </Badge>
                       </div>
                     </button>
@@ -353,12 +374,22 @@ export function WorkspaceOverviewPage() {
                       className="flex h-32 w-full items-center justify-center overflow-hidden p-2"
                       style={getMediaBackdropStyle('checker')}
                     >
-                      {item.previewUrl && !item.mimeType?.startsWith('audio/') ? (
+                      {item.previewUrl &&
+                      !item.mimeType?.startsWith('audio/') &&
+                      !item.mimeType?.startsWith('video/') &&
+                      !/\.(?:mp4|webm|mov)(?:$|\?)/i.test(item.previewUrl) ? (
                         <img
                           src={item.previewUrl}
                           alt={item.name}
+                          loading="lazy"
                           className="max-h-full max-w-full object-contain [image-rendering:pixelated]"
                         />
+                      ) : item.mimeType?.startsWith('video/') ||
+                        /\.(?:mp4|webm|mov)(?:$|\?)/i.test(item.previewUrl ?? '') ? (
+                        <div className="flex flex-col items-center gap-1 text-[var(--app-primary-text)]">
+                          <Film className="h-6 w-6" />
+                          <span className="font-mono text-[10px]">{t.p1.videoBadge}</span>
+                        </div>
                       ) : (
                         <span className="font-mono text-[11px] uppercase text-[var(--app-fg-muted)]">
                           {item.domain}
@@ -372,7 +403,7 @@ export function WorkspaceOverviewPage() {
                       <div className="flex items-center justify-between gap-1.5">
                         <Badge variant="neutral">{item.domain}</Badge>
                         <Badge variant={item.auditPassed ? 'success' : 'danger'}>
-                          {item.auditPassed ? 'PASS' : 'FAIL'}
+                          {item.auditPassed ? t.p1.statusPass : t.p1.statusFail}
                         </Badge>
                       </div>
                     </div>
@@ -383,6 +414,8 @@ export function WorkspaceOverviewPage() {
           )}
         </CardContent>
       </Card>
+
+      <ReviewPackModal workspaceSlug={slug} open={packModalOpen} onOpenChange={setPackModalOpen} />
     </AppResponsivePage>
   )
 }

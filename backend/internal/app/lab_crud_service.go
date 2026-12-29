@@ -104,7 +104,7 @@ func (a *App) DeleteVfxManifest(ctx context.Context, slugOrPath, id string) erro
 	if err := workspace.DeleteVfxManifest(ws.Path, id); err != nil {
 		return err
 	}
-	a.cleanupDeletedAssetState(ctx, ws, DomainMediaQA, id)
+	a.cleanupDeletedAssetState(ctx, ws, DomainMediaQA, id, "vfx")
 	a.PublishScoped(ctx, realtime.ScopedScope{WorkspaceSlug: ws.Slug, ProjectID: ws.Slug, Domain: DomainMediaQA, TargetID: id}, realtime.TopicMediaQA, realtime.TopicWorkspace)
 	return nil
 }
@@ -118,7 +118,7 @@ func (a *App) DeleteTrailerManifest(ctx context.Context, slugOrPath, id string) 
 	if err := workspace.DeleteTrailerManifest(ws.Path, id); err != nil {
 		return err
 	}
-	a.cleanupDeletedAssetState(ctx, ws, DomainMediaQA, id)
+	a.cleanupDeletedAssetState(ctx, ws, DomainMediaQA, id, "trailer")
 	a.PublishScoped(ctx, realtime.ScopedScope{WorkspaceSlug: ws.Slug, ProjectID: ws.Slug, Domain: DomainMediaQA, TargetID: id}, realtime.TopicMediaQA, realtime.TopicWorkspace)
 	return nil
 }
@@ -192,19 +192,8 @@ func (a *App) mutateLabAsset(ctx context.Context, slugOrPath, domainName, srcID,
 		return AssetMutationResult{}, err
 	}
 
-	if removeOriginal && a.store != nil {
-		if existingTags, ok, _ := a.store.GetAssetTags(ctx, ws.Slug, reviewDom, cleanOld); ok {
-			_, _ = a.store.UpsertAssetTags(ctx, store.AssetTagsRecord{
-				WorkspaceSlug: ws.Slug, Domain: reviewDom, TargetID: cleanNew,
-				Tags: existingTags.Tags, Collection: existingTags.Collection,
-			})
-			_ = a.store.DeleteAssetTags(ctx, ws.Slug, reviewDom, cleanOld)
-		}
-		if fb, fbErr := a.store.GetAssetFeedback(ctx, ws.Slug, reviewDom, cleanOld); fbErr == nil {
-			fb.TargetID = cleanNew
-			_, _ = a.store.UpsertAssetFeedback(ctx, fb)
-			_ = a.store.DeleteAssetFeedback(ctx, ws.Slug, reviewDom, cleanOld)
-		}
+	if removeOriginal {
+		a.cascadeRenamedAssetState(ctx, ws, dom, reviewDom, cleanOld, cleanNew)
 	}
 
 	a.PublishScoped(ctx, realtime.ScopedScope{
@@ -275,10 +264,46 @@ func (a *App) ListAssetTags(ctx context.Context, slugOrPath, domainName, tag, co
 	return a.store.ListAssetTags(ctx, ws.Slug, dom, tag, collection)
 }
 
-func (a *App) cleanupDeletedAssetState(ctx context.Context, ws store.WorkspaceRecord, dom, id string) {
+func (a *App) cascadeRenamedAssetState(ctx context.Context, ws store.WorkspaceRecord, snapshotDom, reviewDom, oldID, newID string) {
+	if a.store != nil {
+		if existingTags, ok, _ := a.store.GetAssetTags(ctx, ws.Slug, reviewDom, oldID); ok {
+			_, _ = a.store.UpsertAssetTags(ctx, store.AssetTagsRecord{
+				WorkspaceSlug: ws.Slug, Domain: reviewDom, TargetID: newID,
+				Tags: existingTags.Tags, Collection: existingTags.Collection,
+			})
+			_ = a.store.DeleteAssetTags(ctx, ws.Slug, reviewDom, oldID)
+		}
+		if fb, fbErr := a.store.GetAssetFeedback(ctx, ws.Slug, reviewDom, oldID); fbErr == nil {
+			fb.TargetID = newID
+			_, _ = a.store.UpsertAssetFeedback(ctx, fb)
+			_ = a.store.DeleteAssetFeedback(ctx, ws.Slug, reviewDom, oldID)
+		}
+		_ = a.store.RenameReviewAnnotationTarget(ctx, ws.Slug, reviewDom, oldID, newID)
+		_ = a.store.RenameSpecSnapshotTarget(ctx, ws.Slug, snapshotDom, oldID, newID)
+		if snapshotDom != reviewDom {
+			_ = a.store.RenameSpecSnapshotTarget(ctx, ws.Slug, reviewDom, oldID, newID)
+		}
+	}
+	if rs, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, ""); err == nil {
+		if rec, exists, gErr := rs.Get(ctx, ws.Slug, reviewDom, oldID); gErr == nil && exists {
+			rec.RelAssetID = newID
+			_, _ = rs.Upsert(ctx, rec)
+			_ = rs.Delete(ctx, ws.Slug, reviewDom, oldID)
+		}
+	}
+}
+
+func (a *App) cleanupDeletedAssetState(ctx context.Context, ws store.WorkspaceRecord, dom, id string, extraSnapshotDomains ...string) {
 	if a.store != nil {
 		_ = a.store.DeleteAssetFeedback(ctx, ws.Slug, dom, id)
 		_ = a.store.DeleteAssetTags(ctx, ws.Slug, dom, id)
+		_ = a.store.DeleteReviewAnnotationsByTarget(ctx, ws.Slug, dom, id)
+		_ = a.store.DeleteSpecSnapshotsByTarget(ctx, ws.Slug, dom, id)
+		for _, snapDom := range extraSnapshotDomains {
+			if snapDom != "" && snapDom != dom {
+				_ = a.store.DeleteSpecSnapshotsByTarget(ctx, ws.Slug, snapDom, id)
+			}
+		}
 	}
 	if rs, _, err := a.OpenReviewStore(ctx, ws.Slug, ws.Path, ""); err == nil {
 		_ = rs.Delete(ctx, ws.Slug, dom, id)

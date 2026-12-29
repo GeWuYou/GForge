@@ -27,17 +27,12 @@ var (
 var errRestartRequested = errors.New("daemon restart requested after self-update")
 
 func main() {
-	if err := runMain(os.Args[1:]); err != nil {
+	rawArgs := os.Args[1:]
+	if err := runMain(rawArgs); err != nil {
 		if errors.Is(err, errRestartRequested) {
 			os.Exit(daemon.ServiceRestartExitCode)
 		}
-		var exitErr *cli.ExitCodeError
-		if errors.As(err, &exitErr) {
-			fmt.Fprintf(os.Stderr, "gforge: %v\n", exitErr)
-			os.Exit(exitErr.Code)
-		}
-		fmt.Fprintf(os.Stderr, "gforge: %v\n", err)
-		os.Exit(1)
+		os.Exit(cli.WriteError(os.Stderr, err, cli.HasJSONFlag(rawArgs)))
 	}
 }
 
@@ -93,16 +88,20 @@ func runMain(rawArgs []string) error {
 		})
 	}
 
+	var remote *cli.RemoteClient
+	if globalOpts.ServerURL != "" {
+		remote = cli.NewRemoteClient(globalOpts.ServerURL, globalOpts.Token)
+		if err := remote.Validate(); err != nil {
+			return err
+		}
+	}
+
 	application, cleanup, err := assembleCLIApp(ctx, build, paths, globalOpts.TrustWorkspacePlugins)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
 
-	var remote *cli.RemoteClient
-	if globalOpts.ServerURL != "" {
-		remote = cli.NewRemoteClient(globalOpts.ServerURL, globalOpts.Token)
-	}
 	rt := &cli.Runtime{
 		App:          application,
 		Build:        build,

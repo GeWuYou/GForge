@@ -15,6 +15,7 @@ export interface AssetTableQueryState {
   preset: TablePreset
   domainFilter: 'all' | AssetDomain
   kindFilter?: string
+  tagFilter?: string
   sortKey: TableSortKey
   sortOrder?: TableSortOrder
   page: number
@@ -47,6 +48,7 @@ export function mergeTableQuery(
     (patch.preset !== undefined && patch.preset !== prev.preset) ||
     (patch.domainFilter !== undefined && patch.domainFilter !== prev.domainFilter) ||
     (patch.kindFilter !== undefined && patch.kindFilter !== prev.kindFilter) ||
+    (patch.tagFilter !== undefined && patch.tagFilter !== prev.tagFilter) ||
     (patch.sortKey !== undefined && patch.sortKey !== prev.sortKey) ||
     (patch.sortOrder !== undefined && patch.sortOrder !== prev.sortOrder) ||
     (patch.pageSize !== undefined && patch.pageSize !== prev.pageSize)
@@ -103,12 +105,19 @@ export interface AssetTableRow {
   mimeType?: string
   updatedAt?: string
   labHref?: string
+  tags?: readonly string[]
+  collection?: string
   metadata?: Record<string, unknown>
 }
 
 export function isImageRow(row: AssetTableRow): boolean {
   if (row.mimeType?.startsWith('image/')) return true
   return Boolean(row.previewUrl && /\.(?:png|jpg|jpeg|webp|gif|svg)(?:$|\?)/i.test(row.previewUrl))
+}
+
+export function isVideoRow(row: AssetTableRow): boolean {
+  if (row.mimeType?.startsWith('video/')) return true
+  return /\.(?:mp4|webm|mov)(?:$|\?)/i.test(row.previewUrl ?? row.relPath ?? '')
 }
 
 export function isAudioRow(row: AssetTableRow): boolean {
@@ -229,6 +238,7 @@ export function filterAndSortRows(
     preset: TablePreset
     domainFilter: 'all' | AssetDomain
     kindFilter?: string
+    tagFilter?: string
     sortKey: TableSortKey
     sortOrder?: TableSortOrder
   },
@@ -237,6 +247,14 @@ export function filterAndSortRows(
   const filtered = rows.filter((row) => {
     if (opts.domainFilter !== 'all' && row.domain !== opts.domainFilter) return false
     if (opts.kindFilter && opts.kindFilter !== 'all' && row.kind !== opts.kindFilter) return false
+    if (
+      opts.tagFilter &&
+      opts.tagFilter !== 'all' &&
+      !(row.tags ?? []).includes(opts.tagFilter) &&
+      row.collection !== opts.tagFilter
+    ) {
+      return false
+    }
     if (opts.preset === 'changed' && (!row.gitStatus || row.gitStatus === 'clean')) return false
     if (opts.preset === 'unreviewed' && row.status !== 'pending') return false
     if (opts.preset === 'revise' && row.status !== 'revise') return false
@@ -255,7 +273,9 @@ export function filterAndSortRows(
       (row.relPath ?? '').toLowerCase().includes(q) ||
       (row.kind ?? '').toLowerCase().includes(q) ||
       row.targetId.toLowerCase().includes(q) ||
-      row.notes.toLowerCase().includes(q)
+      row.notes.toLowerCase().includes(q) ||
+      (row.tags ?? []).some((tag) => tag.toLowerCase().includes(q)) ||
+      (row.collection ?? '').toLowerCase().includes(q)
     )
   })
 

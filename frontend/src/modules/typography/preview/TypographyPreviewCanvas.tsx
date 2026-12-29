@@ -1,5 +1,6 @@
+import { useMemo } from 'react'
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@gewuyou/gkit-ui'
-import type { TypographyAuditReport, TypographySpec } from '@/api/client'
+import type { TypographyAuditReport, TypographyLocaleStrings, TypographySpec } from '@/api/client'
 import { useI18n } from '@/locales'
 
 export interface TypographyPreviewCanvasProps {
@@ -8,18 +9,90 @@ export interface TypographyPreviewCanvasProps {
   activeLocale: string
 }
 
+interface LiveSimRow {
+  locale: string
+  key: string
+  text: string
+  rtl: boolean
+  expansionFactor: number
+  estimatedWidthPx: number
+  estimatedLines: number
+  overflows: boolean
+}
+
+function isWideRune(codePoint: number): boolean {
+  return (
+    (codePoint >= 0x2e80 && codePoint <= 0x9fff) ||
+    (codePoint >= 0xac00 && codePoint <= 0xd7af) ||
+    (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
+    (codePoint >= 0xff00 && codePoint <= 0xffef)
+  )
+}
+
+function estimateStringLayout(
+  spec: TypographySpec,
+  localeObj: TypographyLocaleStrings,
+  key: string,
+  text: string,
+): LiveSimRow {
+  const basePx = Math.max(8, spec.baseSizePx || 16)
+  const spacing = spec.letterSpacingPx ?? 0
+  const exp =
+    localeObj.expansionFactor && localeObj.expansionFactor > 0 ? localeObj.expansionFactor : 1
+  let rawWidth = 0
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 32
+    const charRatio = ch === ' ' ? 0.34 : isWideRune(cp) ? 1.0 : 0.56
+    rawWidth += basePx * charRatio + spacing
+  }
+  const estimatedWidthPx = rawWidth * exp
+  const budgetW = Math.max(1, spec.boxBudgetWidthPx)
+  const budgetLines = Math.max(1, spec.boxBudgetLines)
+  const estimatedLines = Math.max(1, Math.ceil(estimatedWidthPx / budgetW))
+  const overflows = estimatedLines > budgetLines
+  return {
+    locale: localeObj.locale,
+    key,
+    text,
+    rtl: Boolean(localeObj.rtl),
+    expansionFactor: exp,
+    estimatedWidthPx,
+    estimatedLines,
+    overflows,
+  }
+}
+
 export function TypographyPreviewCanvas({
   spec,
   audit,
   activeLocale,
 }: TypographyPreviewCanvasProps) {
   const { t } = useI18n()
-  const activeSims = audit.overflows.filter((sim) => sim.locale === activeLocale)
   const localeObj = spec.locales.find((l) => l.locale === activeLocale) ?? spec.locales[0]
   const lineHeightPx = Math.round(
     Math.max(12, spec.baseSizePx) * Math.max(1, spec.lineHeight) * (localeObj?.lineHeightMult || 1),
   )
   const boxHeightPx = lineHeightPx * Math.max(1, spec.boxBudgetLines) + 16
+
+  const activeSims = useMemo<LiveSimRow[]>(() => {
+    if (localeObj && Object.keys(localeObj.strings).length > 0) {
+      return Object.entries(localeObj.strings).map(([key, text]) =>
+        estimateStringLayout(spec, localeObj, key, text),
+      )
+    }
+    return audit.overflows
+      .filter((sim) => sim.locale === activeLocale)
+      .map((sim) => ({
+        locale: sim.locale,
+        key: sim.key,
+        text: sim.text,
+        rtl: sim.rtl,
+        expansionFactor: sim.expansionFactor,
+        estimatedWidthPx: sim.estimatedWidthPx,
+        estimatedLines: sim.estimatedLines,
+        overflows: sim.overflows,
+      }))
+  }, [spec, localeObj, audit.overflows, activeLocale])
 
   return (
     <div className="space-y-4">
@@ -27,6 +100,9 @@ export function TypographyPreviewCanvas({
         <CardHeader className="flex-wrap">
           <CardTitle>{t.p2.typography.previewTitle}</CardTitle>
           <div className="flex items-center gap-1.5">
+            <Badge variant="primary" className="font-mono">
+              {t.p2.typography.draftPreviewBadge}
+            </Badge>
             <Badge variant="info" className="font-mono">
               {activeLocale}
             </Badge>
@@ -116,7 +192,7 @@ export function TypographyPreviewCanvas({
                   />
                 </div>
                 <div className="font-mono text-[10px] text-[var(--app-fg-faint)]">
-                  {cs.covered}/{cs.required} glyphs
+                  {cs.covered}/{cs.required} {t.p2.typography.glyphsUnit}
                 </div>
               </div>
             ))}

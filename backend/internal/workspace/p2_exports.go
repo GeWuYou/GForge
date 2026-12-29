@@ -37,6 +37,7 @@ func writeGenericExports(root, outDir, defaultSubdir, sectionPrefix, scopeHeader
 		return nil, "", err
 	}
 
+	wfs := NewLocalFS(root)
 	written := make([]WrittenArtifact, 0, len(items))
 	entries := make([]ProvenanceEntry, 0, len(items))
 	for _, it := range items {
@@ -47,16 +48,22 @@ func writeGenericExports(root, outDir, defaultSubdir, sectionPrefix, scopeHeader
 		if err := AtomicWriteFile(destPath, it.Data, 0o600); err != nil {
 			return nil, "", fmt.Errorf("write export %q: %w", it.RelPath, err)
 		}
+		relPath, rErr := wfs.Rel(destPath)
+		if rErr != nil || relPath == "" {
+			relPath = filepath.ToSlash(it.RelPath)
+		} else {
+			relPath = filepath.ToSlash(relPath)
+		}
 		written = append(written, WrittenArtifact{
 			Target: it.Target,
-			Path:   destPath,
+			Path:   relPath,
 			SHA256: it.SHA256,
 			Bytes:  len(it.Data),
 		})
 		entries = append(entries, ProvenanceEntry{
 			Target:  it.Target,
 			Scope:   it.Scope,
-			RelPath: it.RelPath,
+			RelPath: relPath,
 			SHA256:  it.SHA256,
 			Bytes:   len(it.Data),
 		})

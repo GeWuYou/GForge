@@ -163,10 +163,39 @@ func nextAdaptivePollInterval(base, current time.Duration, idleTicks int, scanDu
 	return next
 }
 
+func (w *HybridWatcher) pollDepthLimit() int {
+	if w.maxPollDepth > 0 {
+		return w.maxPollDepth
+	}
+	return defaultMaxPollWalkDepth
+}
+
+func (w *HybridWatcher) pollEntriesLimit() int {
+	if w.maxPollEntries > 0 {
+		return w.maxPollEntries
+	}
+	return defaultMaxPollWalkEntries
+}
+
+func relPathDepth(base, target string) int {
+	rel, err := filepath.Rel(base, target)
+	if err != nil || rel == "." || rel == "" {
+		return 0
+	}
+	return strings.Count(filepath.ToSlash(rel), "/") + 1
+}
+
 func (w *HybridWatcher) snapshotWorkspace(root string) map[string]fileStamp {
 	snap := make(map[string]fileStamp)
+	maxDepth := w.pollDepthLimit()
+	maxEntries := w.pollEntriesLimit()
+	scanned := 0
 	recordFile := func(p string) {
+		if scanned >= maxEntries {
+			return
+		}
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			scanned++
 			snap[p] = fileStamp{
 				modUnixNano: info.ModTime().UnixNano(),
 				size:        info.Size(),
@@ -177,38 +206,53 @@ func (w *HybridWatcher) snapshotWorkspace(root string) map[string]fileStamp {
 	recordFile(filepath.Join(root, "gforge.toml"))
 	spec := w.specCache.get(root)
 	for _, rel := range spec.paletteDirs {
-		scanMatchingDir(filepath.Join(root, filepath.FromSlash(rel)), recordFile, ".json")
+		scanMatchingDirBounded(filepath.Join(root, filepath.FromSlash(rel)), &scanned, maxEntries, recordFile, ".json")
 	}
 	if spec.uiChromeDir != "" {
-		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.uiChromeDir)), recordFile, ".json")
+		scanMatchingDirBounded(filepath.Join(root, filepath.FromSlash(spec.uiChromeDir)), &scanned, maxEntries, recordFile, ".json")
 	}
 	if spec.spritesDir != "" {
-		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.spritesDir)), recordFile, ".json", ".png")
+		scanMatchingDirBounded(filepath.Join(root, filepath.FromSlash(spec.spritesDir)), &scanned, maxEntries, recordFile, ".json", ".png")
 	}
 	if spec.audioDir != "" {
-		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.audioDir)), recordFile, ".json")
+		scanMatchingDirBounded(filepath.Join(root, filepath.FromSlash(spec.audioDir)), &scanned, maxEntries, recordFile, ".json")
 	}
 	if spec.portraitsDir != "" {
-		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.portraitsDir)), recordFile, ".json")
+		scanMatchingDirBounded(filepath.Join(root, filepath.FromSlash(spec.portraitsDir)), &scanned, maxEntries, recordFile, ".json")
 	}
 	if spec.vfxDir != "" {
-		scanRecursiveDir(filepath.Join(root, filepath.FromSlash(spec.vfxDir)), recordFile, ".json", ".png")
+		scanRecursiveDirBounded(filepath.Join(root, filepath.FromSlash(spec.vfxDir)), maxDepth, maxEntries, &scanned, recordFile, ".json", ".png")
 	}
 	if spec.trailersDir != "" {
-		scanMatchingDir(filepath.Join(root, filepath.FromSlash(spec.trailersDir)), recordFile, ".json")
+		scanMatchingDirBounded(filepath.Join(root, filepath.FromSlash(spec.trailersDir)), &scanned, maxEntries, recordFile, ".json")
+	}
+	if spec.tilesetsDir != "" {
+		scanMatchingDirBounded(filepath.Join(root, filepath.FromSlash(spec.tilesetsDir)), &scanned, maxEntries, recordFile, ".json")
+	}
+	if spec.typographyDir != "" {
+		scanMatchingDirBounded(filepath.Join(root, filepath.FromSlash(spec.typographyDir)), &scanned, maxEntries, recordFile, ".json")
 	}
 	for _, src := range spec.sources {
+		if scanned >= maxEntries {
+			break
+		}
 		for _, f := range src.files {
 			recordFile(filepath.Join(root, filepath.FromSlash(f)))
 		}
 		for _, dir := range src.roots {
-			scanRecursiveDir(filepath.Join(root, filepath.FromSlash(dir)), recordFile)
+			if scanned >= maxEntries {
+				break
+			}
+			scanRecursiveDirBounded(filepath.Join(root, filepath.FromSlash(dir)), maxDepth, maxEntries, &scanned, recordFile)
 		}
 	}
 	return snap
 }
 
-func scanRecursiveDir(dir string, record func(string), suffixes ...string) {
+func scanRecursiveDirBounded(dir string, maxDepth, maxEntries int, scanned *int, record func(string), suffixes ...string) {
+	if *scanned >= maxEntries {
+		return
+	}
 	info, err := os.Stat(dir)
 	if err != nil || !info.IsDir() {
 		return
@@ -217,8 +261,11 @@ func scanRecursiveDir(dir string, record func(string), suffixes ...string) {
 		if walkErr != nil {
 			return nil //nolint:nilerr // best-effort poll scan skips transient/unreadable paths
 		}
+		if *scanned >= maxEntries {
+			return fs.SkipAll
+		}
 		if d.IsDir() {
-			if p != dir && isIgnoredWatchDirName(d.Name()) {
+			if p != dir && (isIgnoredWatchDirName(d.Name()) || relPathDepth(dir, p) > maxDepth) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -241,12 +288,18 @@ func scanRecursiveDir(dir string, record func(string), suffixes ...string) {
 	})
 }
 
-func scanMatchingDir(dir string, record func(string), suffixes ...string) {
+func scanMatchingDirBounded(dir string, scanned *int, maxEntries int, record func(string), suffixes ...string) {
+	if *scanned >= maxEntries {
+		return
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
 	}
 	for _, entry := range entries {
+		if *scanned >= maxEntries {
+			return
+		}
 		if entry.IsDir() {
 			continue
 		}

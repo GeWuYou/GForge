@@ -6,6 +6,8 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/domain/portrait"
@@ -30,11 +32,12 @@ type PortraitSummary struct {
 
 // PortraitDetail bundles a portrait rig specification, live QA gate report, and review feedback.
 type PortraitDetail struct {
-	Spec      portrait.RigSpec        `json:"spec"`
-	Audit     portrait.RigAuditReport `json:"audit"`
-	Feedback  AssetFeedback           `json:"feedback"`
-	FilePath  string                  `json:"filePath"`
-	StudioURL string                  `json:"studioUrl"`
+	Spec             portrait.RigSpec        `json:"spec"`
+	Audit            portrait.RigAuditReport `json:"audit"`
+	Feedback         AssetFeedback           `json:"feedback"`
+	FilePath         string                  `json:"filePath"`
+	StudioURL        string                  `json:"studioUrl"`
+	LayerPreviewURLs map[string]string       `json:"layerPreviewUrls,omitempty"`
 }
 
 // ListPortraits lists all portrait rig specifications inside a workspace.
@@ -146,12 +149,63 @@ func (a *App) buildPortraitDetail(ctx context.Context, ws store.WorkspaceRecord,
 	}
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainPortrait, spec.ID)
 	return PortraitDetail{
-		Spec:      spec,
-		Audit:     audit,
-		Feedback:  fb,
-		FilePath:  filePath,
-		StudioURL: portraitStudioURL(a.StudioBaseURL(ctx), ws.Slug, spec.ID, ""),
+		Spec:             spec,
+		Audit:            audit,
+		Feedback:         fb,
+		FilePath:         filePath,
+		StudioURL:        portraitStudioURL(a.StudioBaseURL(ctx), ws.Slug, spec.ID, ""),
+		LayerPreviewURLs: resolvePortraitLayerPreviewURLs(ws.Slug, ws.Path, spec),
 	}, nil
+}
+
+func resolvePortraitLayerPreviewURLs(slug, wsRoot string, spec portrait.RigSpec) map[string]string {
+	portraitsDir, err := workspace.ResolvePortraitsDir(wsRoot)
+	if err != nil {
+		return nil
+	}
+	wfs := workspace.NewLocalFS(wsRoot)
+	urls := make(map[string]string)
+	for _, layer := range spec.Layers {
+		layerID := strings.TrimSpace(layer.ID)
+		if layerID == "" {
+			continue
+		}
+		if u := resolvePortraitLayerFileURL(slug, wsRoot, portraitsDir, spec.ID, layerID, wfs); u != "" {
+			urls[layer.ID] = u
+		}
+	}
+	if len(urls) == 0 {
+		return nil
+	}
+	return urls
+}
+
+func resolvePortraitLayerFileURL(slug, wsRoot, portraitsDir, rigID, layerID string, wfs *workspace.LocalFS) string {
+	// Reject path separators in layerID to keep candidate lookup strictly within portrait layer dirs.
+	if strings.ContainsAny(layerID, `/\`) || layerID == "." || layerID == ".." {
+		return ""
+	}
+	bases := []string{
+		filepath.Join(portraitsDir, rigID, "layers"),
+		filepath.Join(portraitsDir, rigID),
+		portraitsDir,
+	}
+	for _, baseDir := range bases {
+		for _, ext := range []string{".png", ".webp"} {
+			safe, err := workspace.ResolveSafePath(wsRoot, filepath.Join(baseDir, layerID+ext))
+			if err != nil {
+				continue
+			}
+			info, sErr := os.Stat(safe)
+			if sErr != nil || info.IsDir() {
+				continue
+			}
+			if rel, rErr := wfs.Rel(safe); rErr == nil && rel != "" {
+				return blobPreviewURL(slug, workspace.EncodeRelBlobRef(rel), "")
+			}
+		}
+	}
+	return ""
 }
 
 func (a *App) recordPortraitAudit(ctx context.Context, slug, targetID string, report portrait.RigAuditReport) {

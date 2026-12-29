@@ -111,6 +111,13 @@ func mapPortraitDetail(d app.PortraitDetail) (generated.PortraitDetailResponse, 
 	if err != nil {
 		return generated.PortraitDetailResponse{}, err
 	}
+	if len(d.LayerPreviewURLs) > 0 {
+		for i := range spec.Layers {
+			if u := d.LayerPreviewURLs[spec.Layers[i].ID]; u != "" {
+				spec.Layers[i].PreviewURL = ptrString(u)
+			}
+		}
+	}
 	return generated.PortraitDetailResponse{
 		Spec:      spec,
 		Audit:     mapPortraitAuditReport(d.Audit),

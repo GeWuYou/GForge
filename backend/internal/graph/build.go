@@ -39,12 +39,22 @@ func Build(slug, root string, observed []workspace.ObservedAsset) (Report, error
 
 	palByID, palFiles := b.indexPalettes()
 	chromeFiles := b.indexUIChromes(palByID)
-	b.indexSprites()
+	spriteFiles := b.indexSprites()
 	audioFiles := b.indexAudioPacks()
-	b.indexPortraits()
+	portraitFiles := b.indexPortraits()
 	b.indexMediaQA()
+	tilesetFiles := b.indexTilesets()
+	typographyFiles := b.indexTypography()
 	b.indexObserved(observed)
-	b.indexProvenance(palFiles, chromeFiles, audioFiles)
+	b.indexProvenance(map[string]map[string]string{
+		"palette":    palFiles,
+		"uichrome":   chromeFiles,
+		"sprite":     spriteFiles,
+		"audio":      audioFiles,
+		"portrait":   portraitFiles,
+		"tileset":    tilesetFiles,
+		"typography": typographyFiles,
+	})
 	orphans := b.detectOrphanFiles()
 
 	nodes := make([]Node, 0, len(b.nodes))
@@ -173,18 +183,21 @@ func validatePaletteBiomeRef(pid, bid string, biomes map[string]struct{}, hasPal
 	return false, ""
 }
 
-func (b *builder) indexSprites() {
+func (b *builder) indexSprites() map[string]string {
+	filesBySprite := make(map[string]string)
 	sprites, err := workspace.ListSprites(b.root)
 	if err != nil {
-		return
+		return filesBySprite
 	}
 	for _, sp := range sprites {
 		rel := b.relPath(sp.FilePath)
 		b.addNode(Node{ID: "sprite:" + sp.ID, Kind: "sprite", Domain: "sprite", Name: sp.ID, Path: rel})
+		filesBySprite[sp.ID] = sp.FilePath
 		if sp.MetaPath != "" {
 			b.referenced[b.relPath(sp.MetaPath)] = struct{}{}
 		}
 	}
+	return filesBySprite
 }
 
 func (b *builder) indexAudioPacks() map[string]string {
@@ -262,10 +275,11 @@ func (b *builder) indexAudioCueSamples(sourcesDir, cueNodeID, specRel string, la
 	}
 }
 
-func (b *builder) indexPortraits() {
+func (b *builder) indexPortraits() map[string]string {
+	filesByPortrait := make(map[string]string)
 	portraits, err := workspace.ListPortraits(b.root)
 	if err != nil {
-		return
+		return filesByPortrait
 	}
 	for _, pt := range portraits {
 		b.addNode(Node{
@@ -275,7 +289,61 @@ func (b *builder) indexPortraits() {
 			Name:   pt.Name,
 			Path:   b.relPath(pt.FilePath),
 		})
+		filesByPortrait[pt.ID] = pt.FilePath
 	}
+	return filesByPortrait
+}
+
+func (b *builder) indexTilesets() map[string]string {
+	filesByTileset := make(map[string]string)
+	tilesets, err := workspace.ListTilesets(b.root)
+	if err != nil {
+		return filesByTileset
+	}
+	tilesetsDir, _ := workspace.ResolveTilesetsDir(b.root)
+	for _, ts := range tilesets {
+		nodeID := "tileset:" + ts.ID
+		b.addNode(Node{
+			ID:     nodeID,
+			Kind:   "spec",
+			Domain: "tileset",
+			Name:   ts.Name,
+			Path:   b.relPath(ts.FilePath),
+		})
+		filesByTileset[ts.ID] = ts.FilePath
+		if texRaw := strings.TrimSpace(ts.Spec.TexturePath); texRaw != "" {
+			if resolved, ok := resolveExistingCandidate(b.root,
+				filepath.FromSlash(texRaw),
+				filepath.Join(tilesetsDir, filepath.FromSlash(texRaw)),
+				filepath.Join(tilesetsDir, ts.ID, filepath.FromSlash(texRaw)),
+			); ok {
+				texRel := b.relPath(resolved)
+				mediaNodeID := "media:" + texRel
+				b.addNode(Node{ID: mediaNodeID, Kind: "media", Domain: "tileset", Name: filepath.Base(texRel), Path: texRel})
+				b.edges = append(b.edges, Edge{From: nodeID, To: mediaNodeID, Relation: RelManifestToMedia})
+			}
+		}
+	}
+	return filesByTileset
+}
+
+func (b *builder) indexTypography() map[string]string {
+	filesByTypo := make(map[string]string)
+	items, err := workspace.ListTypography(b.root)
+	if err != nil {
+		return filesByTypo
+	}
+	for _, ty := range items {
+		b.addNode(Node{
+			ID:     "typography:" + ty.ID,
+			Kind:   "spec",
+			Domain: "typography",
+			Name:   ty.Name,
+			Path:   b.relPath(ty.FilePath),
+		})
+		filesByTypo[ty.ID] = ty.FilePath
+	}
+	return filesByTypo
 }
 
 func (b *builder) indexMediaQA() {

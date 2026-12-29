@@ -69,7 +69,11 @@ export function SpriteSandboxCanvas({
   const imageRef = useRef<HTMLImageElement | null>(null)
   const [imageReady, setImageReady] = useState(0)
 
-  const [playing, setPlaying] = useState(true)
+  const [playing, setPlaying] = useState(() =>
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? true
+      : !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
   const [activeFrame, setActiveFrame] = useState(0)
   const [fps, setFps] = useState<number>(() => Math.max(1, Math.min(24, detail.meta.fps ?? 9)))
   const [zoom, setZoom] = useState<(typeof ZOOM_LEVELS)[number]>(2)
@@ -287,6 +291,11 @@ export function SpriteSandboxCanvas({
     }
   }
 
+  const endDragNudge = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    dragNudgeRef.current.active = false
+    e.currentTarget.releasePointerCapture?.(e.pointerId)
+  }
+
   return (
     <div className="space-y-4">
       <Card>
@@ -453,10 +462,8 @@ export function SpriteSandboxCanvas({
                   onNudge(activeRow, activeFrame, stepX, stepY)
                 }
               }}
-              onPointerUp={(e) => {
-                dragNudgeRef.current.active = false
-                e.currentTarget.releasePointerCapture?.(e.pointerId)
-              }}
+              onPointerUp={endDragNudge}
+              onPointerCancel={endDragNudge}
               className="block h-[340px] w-full cursor-grab object-contain active:cursor-grabbing"
               style={{ imageRendering: 'pixelated' }}
             />

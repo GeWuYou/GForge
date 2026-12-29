@@ -116,10 +116,10 @@ func (a *App) ExportReviewPack(ctx context.Context, slugOrPath string, in Export
 	var annotations []store.ReviewAnnotationRecord
 	var replies []store.ReviewReplyRecord
 	if a.store != nil {
-		annotations, _ = a.store.ListReviewAnnotations(ctx, ws.Slug, strings.TrimSpace(in.Domain), "")
-		for _, ann := range annotations {
-			rsList, _ := a.store.ListReviewReplies(ctx, ann.ID)
-			replies = append(replies, rsList...)
+		dom := strings.TrimSpace(in.Domain)
+		annotations, _ = a.store.ListReviewAnnotations(ctx, ws.Slug, dom, "")
+		if len(annotations) > 0 {
+			replies, _ = a.store.ListWorkspaceReviewReplies(ctx, ws.Slug, dom)
 		}
 	}
 

@@ -10,47 +10,60 @@ import (
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/domain"
 )
 
-func (s *Server) allTools(ctx context.Context) []toolDefinition {
-	ro := &toolAnnotations{ReadOnlyHint: boolPtr(true), DestructiveHint: boolPtr(false), IdempotentHint: boolPtr(true)}
-	rw := &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(false), IdempotentHint: boolPtr(true)}
-	del := &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(true), IdempotentHint: boolPtr(true)}
+type annotationPresets struct {
+	ro           *toolAnnotations
+	rw           *toolAnnotations
+	rwNonIdem    *toolAnnotations
+	del          *toolAnnotations
+	destrNonIdem *toolAnnotations
+}
 
-	builtIn := coreFacadeTools(ro, rw)
+func (s *Server) allTools(ctx context.Context) []toolDefinition {
+	ann := annotationPresets{
+		ro:           &toolAnnotations{ReadOnlyHint: boolPtr(true), DestructiveHint: boolPtr(false), IdempotentHint: boolPtr(true)},
+		rw:           &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(false), IdempotentHint: boolPtr(true)},
+		rwNonIdem:    &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(false), IdempotentHint: boolPtr(false)},
+		del:          &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(true), IdempotentHint: boolPtr(true)},
+		destrNonIdem: &toolAnnotations{ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(true), IdempotentHint: boolPtr(false)},
+	}
+
+	builtIn := coreFacadeTools(ann.ro, ann.rw, ann.rwNonIdem)
 	if s.opts.AllTools {
 		builtIn = appendUniqueTools(builtIn,
-			coreTools(ro, rw, del),
-			paletteTools(ro, rw),
-			uiChromeTools(ro, rw),
-			spriteTools(ro, rw),
-			audioTools(ro, rw),
-			portraitTools(ro, rw),
-			mediaQATools(ro, rw),
-			reviewTools(ro, rw),
-			jobTools(ro, rw, del),
-			tilesetTools(ro, rw),
-			typographyTools(ro, rw),
+			coreTools(ann),
+			paletteTools(ann.ro, ann.rw),
+			uiChromeTools(ann.ro, ann.rw),
+			spriteTools(ann.ro, ann.rw),
+			audioTools(ann.ro, ann.rw),
+			portraitTools(ann.ro, ann.rw),
+			mediaQATools(ann.ro, ann.rw),
+			reviewTools(ann.ro, ann.rw, ann.rwNonIdem),
+			jobTools(ann.ro, ann.rwNonIdem, ann.del),
+			tilesetTools(ann.ro, ann.rw),
+			typographyTools(ann.ro, ann.rw),
 		)
 	} else if len(s.opts.Profiles) > 0 {
-		builtIn = s.appendProfileTools(builtIn, ro, rw, del)
+		builtIn = s.appendProfileTools(builtIn, ann)
 	}
 	return append(builtIn, s.pluginTools(ctx, builtIn)...)
 }
 
-func (s *Server) appendProfileTools(base []toolDefinition, ro, rw, del *toolAnnotations) []toolDefinition {
+func (s *Server) appendProfileTools(base []toolDefinition, ann annotationPresets) []toolDefinition {
 	groups := map[string]func() []toolDefinition{
-		"system":     func() []toolDefinition { return coreTools(ro, rw, del) },
-		"palette":    func() []toolDefinition { return paletteTools(ro, rw) },
-		"uichrome":   func() []toolDefinition { return uiChromeTools(ro, rw) },
-		"sprite":     func() []toolDefinition { return spriteTools(ro, rw) },
-		"audio":      func() []toolDefinition { return audioTools(ro, rw) },
-		"portrait":   func() []toolDefinition { return portraitTools(ro, rw) },
-		"mediaqa":    func() []toolDefinition { return mediaQATools(ro, rw) },
-		"review":     func() []toolDefinition { return reviewTools(ro, rw) },
-		"jobs":       func() []toolDefinition { return jobTools(ro, rw, del) },
-		"tileset":    func() []toolDefinition { return tilesetTools(ro, rw) },
-		"typography": func() []toolDefinition { return typographyTools(ro, rw) },
+		"system":     func() []toolDefinition { return coreTools(ann) },
+		"palette":    func() []toolDefinition { return paletteTools(ann.ro, ann.rw) },
+		"uichrome":   func() []toolDefinition { return uiChromeTools(ann.ro, ann.rw) },
+		"sprite":     func() []toolDefinition { return spriteTools(ann.ro, ann.rw) },
+		"audio":      func() []toolDefinition { return audioTools(ann.ro, ann.rw) },
+		"portrait":   func() []toolDefinition { return portraitTools(ann.ro, ann.rw) },
+		"mediaqa":    func() []toolDefinition { return mediaQATools(ann.ro, ann.rw) },
+		"review":     func() []toolDefinition { return reviewTools(ann.ro, ann.rw, ann.rwNonIdem) },
+		"jobs":       func() []toolDefinition { return jobTools(ann.ro, ann.rwNonIdem, ann.del) },
+		"tileset":    func() []toolDefinition { return tilesetTools(ann.ro, ann.rw) },
+		"typography": func() []toolDefinition { return typographyTools(ann.ro, ann.rw) },
 	}
 	out := base
 	for _, raw := range s.opts.Profiles {
@@ -60,10 +73,10 @@ func (s *Server) appendProfileTools(base []toolDefinition, ro, rw, del *toolAnno
 		}
 		if name == "all" {
 			return appendUniqueTools(out,
-				coreTools(ro, rw, del), paletteTools(ro, rw), uiChromeTools(ro, rw),
-				spriteTools(ro, rw), audioTools(ro, rw), portraitTools(ro, rw),
-				mediaQATools(ro, rw), reviewTools(ro, rw), jobTools(ro, rw, del),
-				tilesetTools(ro, rw), typographyTools(ro, rw),
+				coreTools(ann), paletteTools(ann.ro, ann.rw), uiChromeTools(ann.ro, ann.rw),
+				spriteTools(ann.ro, ann.rw), audioTools(ann.ro, ann.rw), portraitTools(ann.ro, ann.rw),
+				mediaQATools(ann.ro, ann.rw), reviewTools(ann.ro, ann.rw, ann.rwNonIdem), jobTools(ann.ro, ann.rwNonIdem, ann.del),
+				tilesetTools(ann.ro, ann.rw), typographyTools(ann.ro, ann.rw),
 			)
 		}
 		if fn, ok := groups[name]; ok {
@@ -91,25 +104,29 @@ func appendUniqueTools(base []toolDefinition, lists ...[]toolDefinition) []toolD
 	return out
 }
 
-func coreTools(ro, rw, del *toolAnnotations) []toolDefinition {
+func coreTools(ann annotationPresets) []toolDefinition {
 	return []toolDefinition{
 		{
 			Name:        "gf_doctor",
-			Description: "Probe installed external game tools (Godot, Aseprite, Blender, FFmpeg, resvg, Python, .NET) and discovered gforge-* plugins.",
-			InputSchema: objSchema(map[string]any{"workspace": strProp("Optional workspace slug or path")}, nil),
-			Annotations: ro,
+			Description: "Probe installed external game tools (Godot, Aseprite, Blender, FFmpeg, resvg, Python, .NET), plugins, and optionally plan or apply safe workspace fixes.",
+			InputSchema: objSchema(map[string]any{
+				"workspace": strProp("Optional workspace slug or path"),
+				"fix":       boolProp("Plan safe workspace repairs and OS-specific install commands"),
+				"apply":     boolProp("Apply safe workspace auto-fixes (implies fix)"),
+			}, nil),
+			Annotations: ann.rw,
 		},
 		{
 			Name:        "gf_list_plugins",
 			Description: "List discovered external gforge-<name> plugins and their manifests.",
 			InputSchema: objSchema(map[string]any{"workspace": strProp("Optional workspace slug or path")}, nil),
-			Annotations: ro,
+			Annotations: ann.ro,
 		},
 		{
 			Name:        "gf_list_workspaces",
 			Description: "List registered local game workspaces in the GForge daemon index.",
 			InputSchema: objSchema(nil, nil),
-			Annotations: ro,
+			Annotations: ann.ro,
 		},
 		{
 			Name:        "gf_register_workspace",
@@ -121,19 +138,19 @@ func coreTools(ro, rw, del *toolAnnotations) []toolDefinition {
 				"engine":        strProp("Target engine: godot4, gframework, or generic"),
 				"initIfMissing": boolProp("Initialize gforge.toml if missing"),
 			}, []string{"path"}),
-			Annotations: rw,
+			Annotations: ann.rw,
 		},
 		{
 			Name:        "gf_get_workspace",
 			Description: "Fetch summary and Studio URL for one registered workspace.",
 			InputSchema: objSchema(map[string]any{"slug": strProp("Workspace slug")}, []string{"slug"}),
-			Annotations: ro,
+			Annotations: ann.ro,
 		},
 		{
 			Name:        "gf_remove_workspace",
 			Description: "Unregister a workspace from the daemon index without deleting project files.",
 			InputSchema: objSchema(map[string]any{"slug": strProp("Workspace slug")}, []string{"slug"}),
-			Annotations: del,
+			Annotations: ann.del,
 		},
 		{
 			Name:        "gf_list_deliveries",
@@ -142,7 +159,7 @@ func coreTools(ro, rw, del *toolAnnotations) []toolDefinition {
 				"workspace": strProp("Optional workspace slug filter"),
 				"limit":     intProp("Maximum items to return (default 50)"),
 			}, nil),
-			Annotations: ro,
+			Annotations: ann.ro,
 		},
 		{
 			Name:        "gf_create_delivery",
@@ -155,19 +172,19 @@ func coreTools(ro, rw, del *toolAnnotations) []toolDefinition {
 				"title":         strProp("Optional delivery title"),
 				"summary":       strProp("Optional summary"),
 			}, []string{"targetId"}),
-			Annotations: rw,
+			Annotations: ann.rwNonIdem,
 		},
 		{
 			Name:        "gf_daemon_status",
 			Description: "Inspect local GForge Studio daemon process status, bound URL, and watched workspaces.",
 			InputSchema: objSchema(nil, nil),
-			Annotations: ro,
+			Annotations: ann.ro,
 		},
 		{
 			Name:        "gf_check_update",
 			Description: "Check GitHub Releases for a newer GForge binary.",
 			InputSchema: objSchema(map[string]any{"channel": strProp("Release channel: stable or beta")}, nil),
-			Annotations: ro,
+			Annotations: ann.ro,
 		},
 		{
 			Name:        "gf_apply_update",
@@ -178,7 +195,7 @@ func coreTools(ro, rw, del *toolAnnotations) []toolDefinition {
 				"force":         boolProp("Force overwrite of dev builds"),
 				"restartDaemon": boolProp("Restart running daemon after upgrade"),
 			}, nil),
-			Annotations: rw,
+			Annotations: ann.destrNonIdem,
 		},
 	}
 }
@@ -194,7 +211,7 @@ func (s *Server) isToolAllowed(ctx context.Context, name string) bool {
 
 func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.RawMessage) toolCallResult {
 	if !s.isToolAllowed(ctx, name) {
-		return errResult(fmt.Errorf("tool %q is not enabled by the active MCP profile", name))
+		return errResult(domain.NotFoundError(fmt.Sprintf("tool %q is not enabled by the active MCP profile", name), map[string]string{"tool": name}))
 	}
 	if res, handled := s.dispatchFacadeTool(ctx, name, rawArgs); handled {
 		return res
@@ -245,14 +262,21 @@ func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.Raw
 	if res, handled := s.dispatchPluginTool(ctx, name, rawArgs); handled {
 		return res
 	}
-	return errResult(fmt.Errorf("unknown tool: %s", name))
+	return errResult(domain.NotFoundError(fmt.Sprintf("unknown tool: %s", name), map[string]string{"tool": name}))
 }
 
 func (s *Server) toolDoctor(ctx context.Context, rawArgs json.RawMessage) toolCallResult {
 	var a struct {
 		Workspace string `json:"workspace"`
+		Fix       bool   `json:"fix"`
+		Apply     bool   `json:"apply"`
 	}
-	_ = unmarshalOptional(rawArgs, &a)
+	if err := unmarshalOptional(rawArgs, &a); err != nil {
+		return errResult(err)
+	}
+	if a.Fix || a.Apply {
+		return okResult(s.app.DoctorFix(ctx, a.Workspace, a.Apply))
+	}
 	return okResult(s.app.Doctor(ctx, a.Workspace))
 }
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Enforce CLI-first AI-Native Parity (100% HTTP = CLI --json) and MCP Core Facade Context Budget.
+"""Enforce CLI-first AI-Native Parity (100% HTTP = CLI --json), explicit MCP mapping/exemption audit trail, and MCP Core Facade Context Budget.
 
 Validates:
 - Every OpenAPI operationId is mapped in checks/backend/ai-native-parity.json (or explicitly exempted).
 - Every mapped CLI root command exists in DispatchCommand and every mapped subcommand exists in CLI switches.
+- Every mapped operation EITHER maps to a registered MCP tool in backend/internal/mcpserver/*.go OR declares an explicit mcpExempt {category, reason}.
 - Global and per-command --json flag support is wired in internal/cli.
 - MCP Core Facade declares <= maxDefaultTools tools and serialized tools/list stays strictly under maxToolsListBytes (< 4 KB).
 
@@ -21,6 +22,12 @@ import subprocess
 import sys
 
 ALLOWED_EXEMPTION_CATEGORIES = frozenset({"probe_only", "sse_ui_stream"})
+ALLOWED_MCP_EXEMPT_CATEGORIES = frozenset({
+    "destructive_cli_only",
+    "cli_local_workflow",
+    "archive_io_cli_only",
+    "studio_crud_helper",
+})
 
 OPENAPI_OPERATION_ID_RE = re.compile(r"^\s+operationId:\s*([A-Za-z0-9_.-]+)\s*(?:#.*)?$")
 MCP_TOOL_NAME_RE = re.compile(r'\bName:\s*"(gf_[a-z0-9_]+)"')
@@ -202,7 +209,7 @@ def check_parity(repo_root: pathlib.Path) -> list[Violation]:
             return [Violation(f"{label}-missing", str(path), f"required {label} path missing")]
 
     manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-    operations: dict[str, dict[str, str]] = manifest.get("operations", {})
+    operations: dict[str, dict[str, object]] = manifest.get("operations", {})
     exemptions: dict[str, dict[str, str]] = manifest.get("exemptions", {})
     mcp_facade: dict[str, object] = manifest.get("mcpFacade", {})
 
@@ -266,8 +273,12 @@ def check_parity(repo_root: pathlib.Path) -> list[Violation]:
             violations.append(Violation("empty-exemption-reason", op_id, "exemption reason must be non-empty"))
 
     for op_id, mapping in sorted(operations.items()):
-        cli_cmd = mapping.get("cli", "").strip()
-        mcp_tool = mapping.get("mcp", "").strip()
+        raw_cli = mapping.get("cli", "")
+        cli_cmd = raw_cli.strip() if isinstance(raw_cli, str) else ""
+        raw_mcp = mapping.get("mcp")
+        mcp_tool = raw_mcp.strip() if isinstance(raw_mcp, str) else ""
+        mcp_exempt = mapping.get("mcpExempt")
+
         if not cli_cmd:
             violations.append(Violation("missing-cli", op_id, "mapped cli command is empty"))
         else:
@@ -287,8 +298,50 @@ def check_parity(repo_root: pathlib.Path) -> list[Violation]:
                             f"CLI subcommand {sub!r} for root {root!r} not found in {handler_fn} (found: {sorted(known_subs)})",
                         )
                     )
-        if mcp_tool and mcp_tool not in mcp_tools:
-            violations.append(Violation("unknown-mcp-tool", op_id, f"MCP tool {mcp_tool!r} not registered in mcpserver"))
+
+        if raw_mcp is not None and not isinstance(raw_mcp, str):
+            violations.append(Violation("invalid-mcp-field", op_id, "mcp field must be a string"))
+        elif mcp_tool and mcp_exempt is not None:
+            violations.append(
+                Violation(
+                    "mcp-and-exempt-conflict",
+                    op_id,
+                    "operation cannot declare both a non-empty mcp tool and mcpExempt",
+                )
+            )
+        elif mcp_tool:
+            if mcp_tool not in mcp_tools:
+                violations.append(
+                    Violation("unknown-mcp-tool", op_id, f"MCP tool {mcp_tool!r} not registered in mcpserver")
+                )
+        elif mcp_exempt is not None:
+            if not isinstance(mcp_exempt, dict):
+                violations.append(
+                    Violation("invalid-mcp-exempt", op_id, "mcpExempt must be an object with category and reason")
+                )
+            else:
+                cat = mcp_exempt.get("category", "")
+                reason = mcp_exempt.get("reason", "")
+                if not isinstance(cat, str) or cat not in ALLOWED_MCP_EXEMPT_CATEGORIES:
+                    violations.append(
+                        Violation(
+                            "bad-mcp-exempt-category",
+                            op_id,
+                            f"unsupported mcpExempt category {cat!r} (allowed: {sorted(ALLOWED_MCP_EXEMPT_CATEGORIES)})",
+                        )
+                    )
+                if not isinstance(reason, str) or not reason.strip():
+                    violations.append(
+                        Violation("empty-mcp-exempt-reason", op_id, "mcpExempt reason must be non-empty")
+                    )
+        else:
+            violations.append(
+                Violation(
+                    "missing-mcp-or-exempt",
+                    op_id,
+                    "operation must either map a non-empty registered mcp tool or declare an explicit mcpExempt {category, reason}",
+                )
+            )
 
     if not violations:
         violations.extend(check_mcp_tools_list_byte_budget(repo_root, max_bytes))

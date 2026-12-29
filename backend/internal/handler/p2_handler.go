@@ -168,11 +168,12 @@ func (s *Server) DiffSpecSnapshot(ctx context.Context, req generated.DiffSpecSna
 
 // RollbackSpecSnapshot handles POST /api/v1/workspaces/{slug}/snapshots/{id}/rollback.
 func (s *Server) RollbackSpecSnapshot(ctx context.Context, req generated.RollbackSpecSnapshotRequestObject) (generated.RollbackSpecSnapshotResponseObject, error) {
-	author := ""
+	opts := app.RollbackSnapshotOptions{}
 	if req.Body != nil {
-		author = derefString(req.Body.Author)
+		opts.Author = derefString(req.Body.Author)
+		opts.Force = derefBool(req.Body.Force)
 	}
-	res, err := s.app.RollbackSpecSnapshot(requestContext(ctx), req.Slug, req.ID, author)
+	res, err := s.app.RollbackSpecSnapshotWithOptions(requestContext(ctx), req.Slug, req.ID, opts)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.RollbackSpecSnapshot404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil

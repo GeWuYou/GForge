@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/domain/tileset"
@@ -32,11 +34,12 @@ type TilesetSummary struct {
 
 // TilesetDetail bundles a tileset spec, live TIL001-TIL004 audit report, and review feedback.
 type TilesetDetail struct {
-	Spec      tileset.TilesetSpec `json:"spec"`
-	Audit     tileset.AuditReport `json:"audit"`
-	Feedback  AssetFeedback       `json:"feedback"`
-	FilePath  string              `json:"filePath"`
-	StudioURL string              `json:"studioUrl"`
+	Spec              tileset.TilesetSpec `json:"spec"`
+	Audit             tileset.AuditReport `json:"audit"`
+	Feedback          AssetFeedback       `json:"feedback"`
+	FilePath          string              `json:"filePath"`
+	StudioURL         string              `json:"studioUrl"`
+	TexturePreviewURL string              `json:"texturePreviewUrl,omitempty"`
 }
 
 // ExportTilesetInput configures Godot TileSet / Unity RuleTile export.
@@ -210,12 +213,66 @@ func (a *App) buildTilesetDetail(ctx context.Context, ws store.WorkspaceRecord, 
 	audit := tileset.AuditTileset(spec)
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainTileset, spec.ID)
 	return TilesetDetail{
-		Spec:      spec,
-		Audit:     audit,
-		Feedback:  fb,
-		FilePath:  filePath,
-		StudioURL: assetStudioURL(a.StudioBaseURL(ctx), ws.Slug, DomainTileset, spec.ID, ""),
+		Spec:              spec,
+		Audit:             audit,
+		Feedback:          fb,
+		FilePath:          filePath,
+		StudioURL:         assetStudioURL(a.StudioBaseURL(ctx), ws.Slug, DomainTileset, spec.ID, ""),
+		TexturePreviewURL: resolveTilesetTexturePreviewURL(ws.Slug, ws.Path, spec),
 	}
+}
+
+type tilesetTextureCandidate struct {
+	jailRoot string
+	rel      string
+}
+
+func tilesetTextureCandidates(wsRoot string, spec tileset.TilesetSpec, raw string) []tilesetTextureCandidate {
+	if strings.HasPrefix(raw, "res://") {
+		cfg, err := workspace.LoadConfig(wsRoot)
+		if err != nil {
+			return nil
+		}
+		mapped := workspace.ResolveResourcePath(cfg, raw)
+		if mapped == "" {
+			return nil
+		}
+		return []tilesetTextureCandidate{{wsRoot, mapped}}
+	}
+	candidates := []tilesetTextureCandidate{{wsRoot, raw}}
+	if tilesetsDir, err := workspace.ResolveTilesetsDir(wsRoot); err == nil {
+		candidates = append(candidates,
+			tilesetTextureCandidate{tilesetsDir, raw},
+			tilesetTextureCandidate{filepath.Join(tilesetsDir, spec.ID), raw},
+		)
+	}
+	return candidates
+}
+
+func resolveTilesetTexturePreviewURL(slug, wsRoot string, spec tileset.TilesetSpec) string {
+	raw := strings.TrimSpace(spec.TexturePath)
+	if raw == "" {
+		return ""
+	}
+	candidates := tilesetTextureCandidates(wsRoot, spec, raw)
+	wfs := workspace.NewLocalFS(wsRoot)
+	for _, cand := range candidates {
+		safe, err := workspace.ResolveSafePath(cand.jailRoot, cand.rel)
+		if err != nil {
+			continue
+		}
+		if _, err := workspace.ResolveSafePath(wsRoot, safe); err != nil {
+			continue
+		}
+		info, sErr := os.Stat(safe)
+		if sErr != nil || info.IsDir() {
+			continue
+		}
+		if rel, rErr := wfs.Rel(safe); rErr == nil && rel != "" {
+			return blobPreviewURL(slug, workspace.EncodeRelBlobRef(rel), "")
+		}
+	}
+	return ""
 }
 
 func (a *App) recordTilesetAudit(ctx context.Context, slug string, report tileset.AuditReport) {

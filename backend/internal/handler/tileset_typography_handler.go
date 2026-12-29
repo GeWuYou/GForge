@@ -47,7 +47,7 @@ func (s *Server) CreateSampleTileset(ctx context.Context, req generated.CreateSa
 		}
 		return nil, err
 	}
-	mapped, err := convertViaJSON[generated.TilesetDetailResponse](detail)
+	mapped, err := mapTilesetDetail(detail)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (s *Server) GetTileset(ctx context.Context, req generated.GetTilesetRequest
 		}
 		return nil, err
 	}
-	mapped, err := convertViaJSON[generated.TilesetDetailResponse](detail)
+	mapped, err := mapTilesetDetail(detail)
 	if err != nil {
 		return nil, err
 	}
@@ -89,11 +89,20 @@ func (s *Server) SaveTileset(ctx context.Context, req generated.SaveTilesetReque
 		}
 		return nil, err
 	}
-	mapped, err := convertViaJSON[generated.TilesetDetailResponse](detail)
+	mapped, err := mapTilesetDetail(detail)
 	if err != nil {
 		return nil, err
 	}
 	return generated.SaveTileset200JSONResponse(mapped), nil
+}
+
+func mapTilesetDetail(detail app.TilesetDetail) (generated.TilesetDetailResponse, error) {
+	mapped, err := convertViaJSON[generated.TilesetDetailResponse](detail)
+	if err != nil {
+		return generated.TilesetDetailResponse{}, err
+	}
+	mapped.TexturePreviewURL = ptrString(detail.TexturePreviewURL)
+	return mapped, nil
 }
 
 // DeleteTileset handles DELETE /api/v1/workspaces/{slug}/tilesets/{id}.

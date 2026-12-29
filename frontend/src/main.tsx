@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppErrorBoundary } from '@gewuyou/gkit-ui'
 import { AppRouter } from './app/router'
-import { detectInitialLocale, locales } from './locales'
+import { detectInitialLocale, ensureLocaleLoaded, getLoadedMessages } from './locales'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -17,10 +17,10 @@ const queryClient = new QueryClient({
   },
 })
 
-const initialMessages = locales[detectInitialLocale()]
-
-const rootEl = document.getElementById('root')
-if (rootEl) {
+function mountApp() {
+  const initialMessages = getLoadedMessages(detectInitialLocale())
+  const rootEl = document.getElementById('root')
+  if (!rootEl) return
   createRoot(rootEl).render(
     <StrictMode>
       <AppErrorBoundary
@@ -35,4 +35,11 @@ if (rootEl) {
       </AppErrorBoundary>
     </StrictMode>,
   )
+}
+
+const initialLocale = detectInitialLocale()
+if (initialLocale !== 'en') {
+  void ensureLocaleLoaded(initialLocale).finally(mountApp)
+} else {
+  mountApp()
 }

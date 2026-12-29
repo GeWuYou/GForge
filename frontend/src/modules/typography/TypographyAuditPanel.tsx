@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatApiError } from '@/api/formatError'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -10,8 +10,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@gewuyou/gkit-ui'
-import { CheckCircle2, Download, ShieldCheck, XCircle } from 'lucide-react'
+import { CheckCircle2, Download, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import {
+  auditTypography,
   exportTypography,
   type AssetFeedback,
   type ExportTypographyResponse,
@@ -42,8 +43,24 @@ export function TypographyAuditPanel({
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
 
+  const [liveAudit, setLiveAudit] = useState<TypographyAuditReport>(audit)
   const [targets, setTargets] = useState<ExportTargetKey[]>(['bmfont', 'godot', 'css'])
   const [exportRes, setExportRes] = useState<ExportTypographyResponse | null>(null)
+
+  useEffect(() => {
+    setLiveAudit(audit)
+  }, [audit])
+
+  const reAuditMutation = useMutation({
+    mutationFn: () => auditTypography(workspaceSlug, typographyId),
+    onSuccess: (report) => {
+      setLiveAudit(report)
+      showToast('success', t.p2.typography.reAuditedToast)
+      void queryClient.invalidateQueries({ queryKey: ['typography-list', workspaceSlug] })
+      void queryClient.invalidateQueries({ queryKey: ['typography', workspaceSlug, typographyId] })
+    },
+    onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
+  })
 
   const exportMutation = useMutation({
     mutationFn: () =>
@@ -69,7 +86,7 @@ export function TypographyAuditPanel({
     return t.p2.exportEngineCss
   }
 
-  const missingKeyEntries = Object.entries(audit.missingKeys)
+  const missingKeyEntries = Object.entries(liveAudit.missingKeys)
 
   return (
     <div className="space-y-4">
@@ -79,12 +96,23 @@ export function TypographyAuditPanel({
             <ShieldCheck className="h-4 w-4 text-[var(--app-primary)]" />
             <CardTitle>{t.p2.typography.gatesTitle}</CardTitle>
           </div>
-          <Badge variant={audit.passed ? 'success' : 'danger'}>
-            {audit.passed ? 'PASS' : `${audit.failCount} FAIL`}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            <Badge variant={liveAudit.passed ? 'success' : 'danger'}>
+              {liveAudit.passed ? t.p1.statusPass : `${liveAudit.failCount} ${t.p1.statusFail}`}
+            </Badge>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={reAuditMutation.isPending}
+              onClick={() => reAuditMutation.mutate()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {reAuditMutation.isPending ? t.p2.typography.auditing : t.p2.typography.reAudit}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
-          {audit.findings.map((f) => (
+          {liveAudit.findings.map((f) => (
             <div
               key={f.gate}
               className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2"
@@ -113,7 +141,7 @@ export function TypographyAuditPanel({
           <CardTitle>{t.p2.typography.placeholderTitle}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-xs">
-          {missingKeyEntries.length === 0 && audit.placeholderMismatches.length === 0 ? (
+          {missingKeyEntries.length === 0 && liveAudit.placeholderMismatches.length === 0 ? (
             <p className="text-[11px] text-[var(--app-fg-muted)]">
               {t.p2.typography.noParityIssues}
             </p>
@@ -131,15 +159,15 @@ export function TypographyAuditPanel({
                   ))}
                 </div>
               ) : null}
-              {audit.placeholderMismatches.length > 0 ? (
+              {liveAudit.placeholderMismatches.length > 0 ? (
                 <div className="space-y-1">
                   <div className="font-semibold text-[var(--app-danger)]">
                     {t.p2.typography.placeholderHeading}
                   </div>
-                  {audit.placeholderMismatches.map((m) => (
+                  {liveAudit.placeholderMismatches.map((m) => (
                     <div key={`${m.locale}-${m.key}`} className="font-mono text-[11px]">
-                      {m.locale}/{m.key}: expected [{m.expected.join(', ')}] got [
-                      {m.actual.join(', ')}]
+                      {m.locale}/{m.key}: {t.p2.typography.expectedLabel} [{m.expected.join(', ')}]{' '}
+                      {t.p2.typography.gotLabel} [{m.actual.join(', ')}]
                     </div>
                   ))}
                 </div>

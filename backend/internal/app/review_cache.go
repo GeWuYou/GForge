@@ -463,7 +463,7 @@ func topicForDomain(d string) realtime.Topic {
 		return realtime.TopicAudio
 	case DomainPortrait:
 		return realtime.TopicPortrait
-	case DomainMediaQA:
+	case DomainMediaQA, "vfx", "trailer":
 		return realtime.TopicMediaQA
 	case DomainTileset:
 		return realtime.TopicTileset

@@ -28,6 +28,7 @@ import {
   type PortraitAuditReport,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
+import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
@@ -253,6 +254,16 @@ export function PortraitGatePanel({
           </Button>
         </CardContent>
       </Card>
+
+      <SnapshotHistoryPanel
+        workspaceSlug={workspaceSlug}
+        domain="portrait"
+        targetId={portraitId}
+        invalidateKeys={[
+          ['portrait', workspaceSlug, portraitId],
+          ['portraits', workspaceSlug],
+        ]}
+      />
 
       <AssetReviewPanel
         workspaceSlug={workspaceSlug}

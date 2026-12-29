@@ -1,31 +1,64 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { formatApiError } from '@/api/formatError'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ActivityQueueDrawer,
-  AppCodeBlock,
   AppDrawer,
   AppHistoryList,
+  AppScrollArea,
   AppShortcutDialog,
   Badge,
   Button,
   EmptyState,
-  type ActivityJobItem,
 } from '@gewuyou/gkit-ui'
-
-export { AppShortcutDialog as StudioShortcutDialog }
 import { formatTimeOnly } from '@gewuyou/gkit-ui/format'
-import { AlertTriangle, BookOpen, FileCheck2, History, RotateCcw } from 'lucide-react'
 import {
-  cancelJob,
-  listJobs,
-  submitWorkspaceJob,
-  type JobItem,
-  type WorkspaceContextResponse,
-} from '@/api/client'
-import { useAppStore, type ContextDrawerKind } from '@/app/store'
+  AlertCircle,
+  Ban,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  History,
+  Loader2,
+  RotateCcw,
+  Terminal,
+  XCircle,
+} from 'lucide-react'
+import { cancelJob, listJobs, submitWorkspaceJob, type JobItem } from '@/api/client'
+import { useAppStore } from '@/app/store'
 import type { DraftHistoryEntry } from '@/components/useStudioDraft'
 import { useI18n } from '@/locales'
+import { StudioJobLauncher } from './StudioJobLauncher'
+
+export { AppShortcutDialog as StudioShortcutDialog }
+export { WorkspaceContextDrawer, type WorkspaceContextDrawerProps } from './WorkspaceContextDrawer'
+
+const JOB_STATUS_BADGE: Record<
+  JobItem['status'],
+  'neutral' | 'primary' | 'success' | 'danger' | 'warning'
+> = {
+  queued: 'neutral',
+  running: 'primary',
+  succeeded: 'success',
+  failed: 'danger',
+  cancelled: 'warning',
+}
+
+function JobStatusIcon({ status }: { status: JobItem['status'] }) {
+  if (status === 'running') {
+    return <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--app-primary)]" />
+  }
+  if (status === 'succeeded') {
+    return <CheckCircle2 className="h-3.5 w-3.5 text-[var(--app-success)]" />
+  }
+  if (status === 'failed') {
+    return <XCircle className="h-3.5 w-3.5 text-[var(--app-danger)]" />
+  }
+  if (status === 'cancelled') {
+    return <Ban className="h-3.5 w-3.5 text-[var(--app-warning)]" />
+  }
+  return <Clock className="h-3.5 w-3.5 text-[var(--app-fg-muted)]" />
+}
 
 export interface StudioJobsDrawerProps {
   open: boolean
@@ -37,6 +70,7 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const showToast = useAppStore((s) => s.showToast)
+  const [expandedLogs, setExpandedLogs] = useState<Set<string>>(() => new Set())
 
   const jobsQuery = useQuery({
     queryKey: ['jobs', workspaceSlug || 'all'],
@@ -58,6 +92,8 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
     mutationFn: (job: JobItem) =>
       submitWorkspaceJob(job.workspaceSlug, {
         kind: job.kind,
+        targetId: job.targetId || undefined,
+        params: job.params,
       }),
     onSuccess: () => {
       showToast('success', t.p1.jobsRetriedToast)
@@ -67,118 +103,162 @@ export function StudioJobsDrawer({ open, onOpenChange, workspaceSlug }: StudioJo
   })
 
   const rawJobs = useMemo(() => jobsQuery.data?.jobs ?? [], [jobsQuery.data?.jobs])
-  const jobById = useMemo(() => new Map(rawJobs.map((j) => [j.id, j])), [rawJobs])
 
-  const items = useMemo<ActivityJobItem[]>(
-    () =>
-      rawJobs.map((job) => ({
-        id: job.id,
-        title: `${job.kind} · ${job.workspaceSlug}`,
-        subtitle: job.message || job.id,
-        status: job.status,
-        progress: job.status === 'running' ? job.progressPct : undefined,
-        createdAt: job.createdAt,
-        logs: job.logs,
-        errorMessage: job.error,
-        canCancel: job.status === 'queued' || job.status === 'running',
-        canRetry: job.status === 'failed' || job.status === 'cancelled',
-      })),
-    [rawJobs],
-  )
-
-  return (
-    <ActivityQueueDrawer
-      open={open}
-      onOpenChange={onOpenChange}
-      items={items}
-      title={t.p1.jobsTitle}
-      description={t.p1.jobsDescription}
-      emptyTitle={t.p1.jobsEmpty}
-      emptyDescription={t.p1.jobsEmptyDesc}
-      onCancel={(id) => cancelMutation.mutate(id)}
-      onRetry={(id) => {
-        const found = jobById.get(id)
-        if (found) retryMutation.mutate(found)
-      }}
-    />
-  )
-}
-
-export interface WorkspaceContextDrawerProps {
-  kind: ContextDrawerKind
-  onClose: () => void
-  context?: WorkspaceContextResponse
-}
-
-export function WorkspaceContextDrawer({ kind, onClose, context }: WorkspaceContextDrawerProps) {
-  const { t } = useI18n()
-  const showToast = useAppStore((s) => s.showToast)
-
-  const title =
-    kind === 'styleBible'
-      ? t.p1.contextStyleBible
-      : kind === 'provenance'
-        ? t.p1.contextProvenance
-        : t.p1.contextWarnings
-
-  const warnings = context?.warnings ?? []
+  const toggleLogs = (id: string) => {
+    setExpandedLogs((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   return (
     <AppDrawer
-      open={kind !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
+      open={open}
+      onOpenChange={onOpenChange}
       side="right"
       size="md"
-      title={title}
-      description={context ? `${context.name} · ${context.activeCheckout}` : undefined}
+      title={t.p1.jobsTitle}
+      description={t.p1.jobsDescription}
       closeLabel={t.app.close}
     >
-      {kind === 'styleBible' ? (
-        context?.styleBible ? (
-          <div className="space-y-3 text-xs">
-            <Badge variant="primary" className="font-mono">
-              {context.styleBible}
-            </Badge>
-            <AppCodeBlock
-              code={context.styleBible}
-              copyLabel={t.app.copy}
-              onCopied={() => showToast('success', t.app.copied)}
-            />
-          </div>
+      <div className="space-y-3">
+        <StudioJobLauncher workspaceSlug={workspaceSlug} />
+
+        {rawJobs.length === 0 ? (
+          <EmptyState title={t.p1.jobsEmpty} description={t.p1.jobsEmptyDesc} size="sm" />
         ) : (
-          <EmptyState minimal icon={BookOpen} title={t.p1.contextEmpty} />
-        )
-      ) : kind === 'provenance' ? (
-        context?.provenance ? (
-          <div className="space-y-3 text-xs">
-            <Badge variant="info" className="font-mono">
-              {context.provenance}
-            </Badge>
-            <AppCodeBlock
-              code={context.provenance}
-              copyLabel={t.app.copy}
-              onCopied={() => showToast('success', t.app.copied)}
-            />
+          <div className="space-y-3">
+            {rawJobs.map((job) => {
+              const logs = job.logs ?? []
+              const logsOpen = expandedLogs.has(job.id)
+              const canCancel = job.status === 'queued' || job.status === 'running'
+              const canRetry = job.status === 'failed' || job.status === 'cancelled'
+              return (
+                <div
+                  key={job.id}
+                  data-slot="activity-job-item"
+                  data-status={job.status}
+                  className="space-y-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start gap-2">
+                      <span className="mt-0.5 shrink-0">
+                        <JobStatusIcon status={job.status} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium text-[var(--app-fg)]">
+                          {job.kind}
+                          {job.targetId ? ` · ${job.targetId}` : ` · ${job.workspaceSlug}`}
+                        </div>
+                        <div className="truncate text-xs text-[var(--app-fg-muted)]">
+                          {job.message || job.id}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="font-mono text-[11px] text-[var(--app-fg-faint)]">
+                        {formatTimeOnly(job.createdAt)}
+                      </span>
+                      <Badge variant={JOB_STATUS_BADGE[job.status]}>{job.status}</Badge>
+                    </div>
+                  </div>
+
+                  {job.status === 'running' ? (
+                    <div className="space-y-1">
+                      <div
+                        role="progressbar"
+                        aria-label={job.kind}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={job.progressPct}
+                        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-surface-muted)]"
+                      >
+                        <div
+                          className="h-full rounded-full bg-[var(--app-primary)] transition-all"
+                          style={{ width: `${Math.max(0, Math.min(100, job.progressPct))}%` }}
+                        />
+                      </div>
+                      <div className="text-right font-mono text-[10px] text-[var(--app-fg-faint)]">
+                        {job.progressPct}%
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {job.error ? (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-1.5 rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-soft)] px-2.5 py-2 text-xs text-[var(--app-danger)]"
+                    >
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 break-words">{job.error}</span>
+                    </div>
+                  ) : null}
+
+                  {logs.length > 0 || canCancel || canRetry ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <div>
+                        {logs.length > 0 ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-expanded={logsOpen}
+                            onClick={() => toggleLogs(job.id)}
+                            className="h-7 px-2 text-xs"
+                          >
+                            <Terminal className="h-3.5 w-3.5" />
+                            <span>{t.p1.jobsLogsToggle}</span>
+                            {logsOpen ? (
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {canCancel ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={cancelMutation.isPending}
+                            onClick={() => cancelMutation.mutate(job.id)}
+                          >
+                            {t.p1.jobsCancel}
+                          </Button>
+                        ) : null}
+                        {canRetry ? (
+                          <Button
+                            size="sm"
+                            variant="soft"
+                            disabled={retryMutation.isPending}
+                            onClick={() => retryMutation.mutate(job)}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            {t.p1.jobsRetry}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {logsOpen && logs.length > 0 ? (
+                    <AppScrollArea
+                      className="h-36 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)]"
+                      viewportClassName="p-2.5"
+                    >
+                      <pre className="m-0 font-mono text-[11px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-[var(--app-fg)]">
+                        {logs.join('\n')}
+                      </pre>
+                    </AppScrollArea>
+                  ) : null}
+                </div>
+              )
+            })}
           </div>
-        ) : (
-          <EmptyState minimal icon={FileCheck2} title={t.p1.contextEmpty} />
-        )
-      ) : warnings.length === 0 ? (
-        <EmptyState minimal icon={AlertTriangle} title={t.p1.contextWarningsEmpty} />
-      ) : (
-        <div className="space-y-2">
-          {warnings.map((w, idx) => (
-            <div
-              key={`${idx}-${w}`}
-              className="rounded-[var(--app-radius-control)] border border-[var(--app-warning-border)] bg-[var(--app-warning-soft)] p-3 text-xs text-[var(--app-warning)]"
-            >
-              {w}
-            </div>
-          ))}
-        </div>
-      )}
+        )}
+      </div>
     </AppDrawer>
   )
 }

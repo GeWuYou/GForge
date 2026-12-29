@@ -16,14 +16,18 @@ import {
 import type { FeedbackStatus } from '@/api/client'
 import { useI18n } from '@/locales'
 import { InlineNoteInput } from './InlineNoteInput'
-import { isAudioRow, isImageRow, type AssetTableRow } from './tableUtils'
-
-function isVideoRow(row: AssetTableRow): boolean {
-  if (row.mimeType?.startsWith('video/')) return true
-  return /\.(?:mp4|webm|mov)(?:$|\?)/i.test(row.previewUrl ?? row.relPath ?? '')
-}
+import { isAudioRow, isImageRow, isVideoRow, type AssetTableRow } from './tableUtils'
 
 const STATUS_OPTIONS: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
+
+function isInteractiveEventTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return Boolean(
+    target.closest(
+      'button, a, input, select, textarea, [role="checkbox"], [role="combobox"], [role="option"], [role="menuitem"]',
+    ),
+  )
+}
 
 export interface AssetSelectCellProps {
   row: AssetTableRow
@@ -42,13 +46,9 @@ export const AssetSelectCell = memo(function AssetSelectCell({
   const shiftPressedRef = useRef(false)
   return (
     <div
-      role="group"
-      tabIndex={0}
       onClickCapture={(e: MouseEvent) => {
         shiftPressedRef.current = e.shiftKey
       }}
-      onClick={(e: MouseEvent) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
       className="inline-flex items-center"
     >
       <AppCheckbox
@@ -166,6 +166,16 @@ export const AssetNameCell = memo(function AssetNameCell({ row }: { row: AssetTa
             </span>
           </Tooltip>
         ) : null}
+        {row.collection ? (
+          <Badge variant="info" className="font-mono text-[10px]">
+            {row.collection}
+          </Badge>
+        ) : null}
+        {(row.tags ?? []).slice(0, 3).map((tag) => (
+          <Badge key={tag} variant="neutral" className="font-mono text-[10px]">
+            #{tag}
+          </Badge>
+        ))}
       </div>
       <div className="max-w-[320px] truncate font-mono text-[10px] text-[var(--app-fg-faint)]">
         {row.relPath || row.targetId}
@@ -222,24 +232,17 @@ export const AssetStatusCell = memo(function AssetStatusCell({
 }: AssetStatusCellProps) {
   const { t } = useI18n()
   return (
-    <div
-      role="group"
-      tabIndex={0}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <AppSelect
-        layout="inline"
-        value={row.status}
-        onValueChange={(next) => onStatusChange(row, next as FeedbackStatus)}
-        ariaLabel={`${t.palette.feedbackStatus} ${row.name}`}
-        className="h-7 text-xs"
-        options={STATUS_OPTIONS.map((st) => ({
-          value: st,
-          label: t.palette.feedbackStatuses[st],
-        }))}
-      />
-    </div>
+    <AppSelect
+      layout="inline"
+      value={row.status}
+      onValueChange={(next) => onStatusChange(row, next as FeedbackStatus)}
+      ariaLabel={`${t.palette.feedbackStatus} ${row.name}`}
+      className="h-7 text-xs"
+      options={STATUS_OPTIONS.map((st) => ({
+        value: st,
+        label: t.palette.feedbackStatuses[st],
+      }))}
+    />
   )
 })
 
@@ -256,20 +259,17 @@ export const AssetActionsCell = memo(function AssetActionsCell({
 }: AssetActionsCellProps) {
   const { t } = useI18n()
   return (
-    <div
-      role="group"
-      tabIndex={0}
-      className="inline-flex items-center gap-1"
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
+    <div className="inline-flex items-center gap-1">
       {row.previewUrl ? (
         <Tooltip content={t.table.compareBtn}>
           <Button
             size="sm"
             variant="ghost"
             aria-label={`${t.table.compareBtn} ${row.name}`}
-            onClick={() => onOpenCompare(row)}
+            onClick={(e) => {
+              e.stopPropagation()
+              onOpenCompare(row)
+            }}
           >
             <Eye className="h-3.5 w-3.5" />
           </Button>
@@ -281,7 +281,12 @@ export const AssetActionsCell = memo(function AssetActionsCell({
             <Link
               to={row.labHref}
               aria-label={`${t.reviews.openInLab} ${row.name}`}
-              onClick={() => onOpenRow(row)}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+                e.preventDefault()
+                e.stopPropagation()
+                onOpenRow(row)
+              }}
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span className="sr-only">{t.reviews.openInLab}</span>
@@ -333,7 +338,10 @@ export const AssetMobileCard = memo(function AssetMobileCard({
       role="group"
       tabIndex={0}
       data-active={isActive ? 'true' : 'false'}
-      onClick={() => onActivate(index, row)}
+      onClick={(e) => {
+        if (isInteractiveEventTarget(e.target)) return
+        onActivate(index, row)
+      }}
       onKeyDown={(e) => {
         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
@@ -379,13 +387,7 @@ export const AssetMobileCard = memo(function AssetMobileCard({
       </div>
 
       {/* Tier 3: Progressive Note Area + Compare / Open-in-Lab Actions */}
-      <div
-        role="group"
-        tabIndex={0}
-        className="flex items-center justify-between gap-2 border-t border-[var(--app-border)]/60 pt-2"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--app-border)]/60 pt-2">
         <div className="min-w-0 flex-1">
           {showNoteInput ? (
             <InlineNoteInput

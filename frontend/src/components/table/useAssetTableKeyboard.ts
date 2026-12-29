@@ -5,7 +5,18 @@ import { isAudioRow, type AssetTableRow } from './tableUtils'
 function isEditableElement(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
   const tag = el.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) {
+    return true
+  }
+  return Boolean(el.closest('[role="menu"], [role="listbox"], [role="combobox"]'))
+}
+
+function hasOpenOverlay(): boolean {
+  return Boolean(
+    document.querySelector(
+      '[role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]',
+    ),
+  )
 }
 
 export interface AssetTableKeyboardState {
@@ -41,7 +52,7 @@ export function useAssetTableKeyboard(state: AssetTableKeyboardState): void {
         e.metaKey ||
         e.altKey ||
         isEditableElement(e.target) ||
-        Boolean(document.querySelector('[role="dialog"]'))
+        hasOpenOverlay()
       ) {
         return
       }

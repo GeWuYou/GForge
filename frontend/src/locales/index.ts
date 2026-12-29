@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import { en, type LocaleMessages } from './en'
-import { zhCN } from './zh-CN'
 
 export type Locale = 'en' | 'zh-CN'
 
@@ -10,9 +9,37 @@ export function normalizeLocale(value: string | null | undefined): Locale {
   return value === 'zh-CN' ? 'zh-CN' : 'en'
 }
 
-export const locales: Record<Locale, LocaleMessages> = {
+const loadedLocales: Partial<Record<Locale, LocaleMessages>> = {
   en,
-  'zh-CN': zhCN,
+}
+
+let zhLoadPromise: Promise<LocaleMessages> | null = null
+
+export async function ensureLocaleLoaded(locale: Locale): Promise<LocaleMessages> {
+  const existing = loadedLocales[locale]
+  if (existing) return existing
+  if (locale === 'zh-CN') {
+    if (!zhLoadPromise) {
+      zhLoadPromise = import('./zh-CN')
+        .then((mod) => {
+          loadedLocales['zh-CN'] = mod.zhCN
+          useLocaleStore.setState((state) => ({
+            messages: state.locale === 'zh-CN' ? mod.zhCN : state.messages,
+          }))
+          return mod.zhCN
+        })
+        .catch((err) => {
+          zhLoadPromise = null
+          throw err
+        })
+    }
+    return zhLoadPromise
+  }
+  return en
+}
+
+export function getLoadedMessages(locale: Locale): LocaleMessages {
+  return loadedLocales[locale] ?? en
 }
 
 export function detectInitialLocale(): Locale {
@@ -35,6 +62,7 @@ export function detectInitialLocale(): Locale {
 
 interface LocaleState {
   locale: Locale
+  messages: LocaleMessages
   setLocale: (locale: Locale) => void
   toggleLocale: () => void
 }
@@ -52,16 +80,24 @@ function syncLocaleDocument(locale: Locale): void {
   }
 }
 
+const initialLocale = detectInitialLocale()
+
 export const useLocaleStore = create<LocaleState>((set, get) => ({
-  locale: detectInitialLocale(),
+  locale: initialLocale,
+  messages: getLoadedMessages(initialLocale),
   setLocale: (locale) => {
     syncLocaleDocument(locale)
+    const cached = loadedLocales[locale]
+    if (cached) {
+      set({ locale, messages: cached })
+      return
+    }
     set({ locale })
+    void ensureLocaleLoaded(locale)
   },
   toggleLocale: () => {
     const next: Locale = get().locale === 'zh-CN' ? 'en' : 'zh-CN'
-    syncLocaleDocument(next)
-    set({ locale: next })
+    get().setLocale(next)
   },
 }))
 
@@ -72,14 +108,15 @@ export function useI18n(): {
   toggleLocale: () => void
 } {
   const locale = useLocaleStore((s) => s.locale)
+  const messages = useLocaleStore((s) => s.messages)
   const setLocale = useLocaleStore((s) => s.setLocale)
   const toggleLocale = useLocaleStore((s) => s.toggleLocale)
   return {
     locale,
-    t: locales[locale],
+    t: messages,
     setLocale,
     toggleLocale,
   }
 }
 
-export { en, zhCN, type LocaleMessages }
+export { en, type LocaleMessages }

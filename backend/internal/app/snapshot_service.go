@@ -19,6 +19,7 @@ import (
 	"github.com/GeWuYou/GForge/internal/domain/mediaqa"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
 	"github.com/GeWuYou/GForge/internal/domain/portrait"
+	"github.com/GeWuYou/GForge/internal/domain/sprite"
 	"github.com/GeWuYou/GForge/internal/domain/tileset"
 	"github.com/GeWuYou/GForge/internal/domain/typography"
 	"github.com/GeWuYou/GForge/internal/domain/uichrome"
@@ -57,6 +58,12 @@ type SnapshotDiffResult struct {
 	Identical   bool                `json:"identical"`
 	ChangeCount int                 `json:"changeCount"`
 	Changes     []SnapshotDiffEntry `json:"changes"`
+}
+
+// RollbackSnapshotOptions configures snapshot rollback author and safety-snapshot enforcement.
+type RollbackSnapshotOptions struct {
+	Author string
+	Force  bool
 }
 
 // RollbackSnapshotResult summarizes a restored snapshot and the automatic pre-rollback safety snapshot.
@@ -149,6 +156,9 @@ func (a *App) DiffSpecSnapshot(ctx context.Context, slugOrPath, snapshotID, comp
 		if oErr != nil {
 			return SnapshotDiffResult{}, oErr
 		}
+		if other.WorkspaceSlug != ws.Slug || other.Domain != snap.Domain || other.TargetID != snap.TargetID {
+			return SnapshotDiffResult{}, domain.NotFoundError("comparison snapshot not found for asset", nil)
+		}
 		compareLabel = other.ID
 		otherBytes = []byte(other.PayloadJSON)
 	} else {
@@ -159,8 +169,12 @@ func (a *App) DiffSpecSnapshot(ctx context.Context, slugOrPath, snapshotID, comp
 	}
 
 	var beforeVal, afterVal any
-	_ = json.Unmarshal([]byte(snap.PayloadJSON), &beforeVal)
-	_ = json.Unmarshal(otherBytes, &afterVal)
+	if err := json.Unmarshal([]byte(snap.PayloadJSON), &beforeVal); err != nil {
+		return SnapshotDiffResult{}, domain.InvalidInputError(fmt.Sprintf("corrupt snapshot %s JSON payload: %v", snap.ID, err), nil)
+	}
+	if err := json.Unmarshal(otherBytes, &afterVal); err != nil {
+		return SnapshotDiffResult{}, domain.InvalidInputError(fmt.Sprintf("corrupt comparison %s JSON payload: %v", compareLabel, err), nil)
+	}
 
 	changes := make([]SnapshotDiffEntry, 0)
 	diffJSONValues("$", beforeVal, afterVal, &changes)
@@ -179,6 +193,12 @@ func (a *App) DiffSpecSnapshot(ctx context.Context, slugOrPath, snapshotID, comp
 
 // RollbackSpecSnapshot saves a pre-rollback safety snapshot of the live spec, then restores the target snapshot to disk.
 func (a *App) RollbackSpecSnapshot(ctx context.Context, slugOrPath, snapshotID, author string) (RollbackSnapshotResult, error) {
+	return a.RollbackSpecSnapshotWithOptions(ctx, slugOrPath, snapshotID, RollbackSnapshotOptions{Author: author})
+}
+
+// RollbackSpecSnapshotWithOptions verifies snapshot integrity, saves a pre-rollback safety snapshot
+// (aborting on failure unless opts.Force is true), and restores the target snapshot to disk.
+func (a *App) RollbackSpecSnapshotWithOptions(ctx context.Context, slugOrPath, snapshotID string, opts RollbackSnapshotOptions) (RollbackSnapshotResult, error) {
 	if a.store == nil {
 		return RollbackSnapshotResult{}, domain.InvalidInputError("snapshot store is unavailable", nil)
 	}
@@ -194,12 +214,31 @@ func (a *App) RollbackSpecSnapshot(ctx context.Context, slugOrPath, snapshotID, 
 		return RollbackSnapshotResult{}, domain.NotFoundError("snapshot not found in workspace", nil)
 	}
 
+	payloadBytes := []byte(snap.PayloadJSON)
+	actualSum := sha256.Sum256(payloadBytes)
+	actualHex := hex.EncodeToString(actualSum[:])
+	wantHex := strings.TrimSpace(snap.ContentSHA256)
+	if wantHex == "" || !strings.EqualFold(actualHex, wantHex) {
+		return RollbackSnapshotResult{}, domain.InvalidInputError(
+			fmt.Sprintf("snapshot %s integrity check failed (contentSha256 mismatch)", snap.ID),
+			nil,
+		)
+	}
+
 	var safety *SpecSnapshotView
-	if curSnap, sErr := a.CreateSpecSnapshot(ctx, ws.Slug, snap.Domain, snap.TargetID, fmt.Sprintf("pre-rollback-to-v%d", snap.Version), author); sErr == nil {
+	curSnap, sErr := a.CreateSpecSnapshot(ctx, ws.Slug, snap.Domain, snap.TargetID, fmt.Sprintf("pre-rollback-to-v%d", snap.Version), opts.Author)
+	if sErr != nil {
+		if !opts.Force {
+			return RollbackSnapshotResult{}, domain.ConflictError(
+				fmt.Sprintf("pre-rollback safety snapshot failed (pass force=true to restore anyway): %v", sErr),
+				map[string]string{"snapshotId": snap.ID},
+			)
+		}
+	} else {
 		safety = &curSnap
 	}
 
-	restoredFile, err := writeSpecJSONFromSnapshot(ws.Path, snap.Domain, snap.TargetID, []byte(snap.PayloadJSON))
+	restoredFile, err := writeSpecJSONFromSnapshot(ws.Path, snap.Domain, snap.TargetID, payloadBytes)
 	if err != nil {
 		return RollbackSnapshotResult{}, err
 	}
@@ -246,6 +285,12 @@ func loadSpecJSONForSnapshot(wsPath, dom, targetID string) ([]byte, error) {
 			return nil, err
 		}
 		return json.Marshal(spec)
+	case DomainSprite:
+		_, meta, _, err := workspace.LoadSprite(wsPath, targetID)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(meta)
 	case DomainAudio:
 		spec, _, err := workspace.LoadAudioPack(wsPath, targetID)
 		if err != nil {
@@ -266,6 +311,12 @@ func loadSpecJSONForSnapshot(wsPath, dom, targetID string) ([]byte, error) {
 		return json.Marshal(spec)
 	case DomainTypography:
 		spec, _, err := workspace.LoadTypography(wsPath, targetID)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(spec)
+	case "vfx":
+		spec, _, _, err := workspace.LoadVfxManifest(wsPath, targetID)
 		if err != nil {
 			return nil, err
 		}
@@ -297,6 +348,17 @@ func writeSpecJSONFromSnapshot(wsPath, dom, targetID string, raw []byte) (string
 		}
 		spec.ID = targetID
 		return workspace.SaveUIChrome(wsPath, spec)
+	case DomainSprite:
+		var meta sprite.SheetMeta
+		if err := json.Unmarshal(raw, &meta); err != nil {
+			return "", err
+		}
+		pngBytes, _, _, err := workspace.LoadSprite(wsPath, targetID)
+		if err != nil {
+			return "", err
+		}
+		_, metaPath, err := workspace.SaveSprite(wsPath, targetID, pngBytes, meta)
+		return metaPath, err
 	case DomainAudio:
 		var spec audio.AudioRecipePack
 		if err := json.Unmarshal(raw, &spec); err != nil {
@@ -325,6 +387,13 @@ func writeSpecJSONFromSnapshot(wsPath, dom, targetID string, raw []byte) (string
 		}
 		spec.ID = targetID
 		return workspace.SaveTypography(wsPath, spec)
+	case "vfx":
+		var spec mediaqa.VfxPreviewManifest
+		if err := json.Unmarshal(raw, &spec); err != nil {
+			return "", err
+		}
+		spec.ID = targetID
+		return workspace.SaveVfxManifest(wsPath, spec, nil)
 	case "trailer":
 		var spec mediaqa.TrailerManifest
 		if err := json.Unmarshal(raw, &spec); err != nil {

@@ -35,6 +35,16 @@ import {
 import { useAssetAudioPreview } from './useAssetAudioPreview'
 import { useAssetTableColumns } from './useAssetTableColumns'
 import { useAssetTableKeyboard } from './useAssetTableKeyboard'
+import { useWorkspaceRowTags } from './useWorkspaceRowTags'
+
+const RESET_FILTER_PATCH: Partial<AssetTableQueryState> = {
+  search: '',
+  preset: 'all',
+  domainFilter: 'all',
+  kindFilter: 'all',
+  tagFilter: 'all',
+  page: 1,
+}
 
 export interface AssetTableServerMode {
   query: AssetTableQueryState
@@ -87,50 +97,42 @@ export function AssetDataTable({
 
   const updateQuery = useCallback(
     (patch: Partial<AssetTableQueryState>) => {
-      if (serverMode) {
-        serverMode.onQueryChange(patch)
-      } else {
-        setClientQuery((prev) => mergeTableQuery(prev, patch))
-      }
+      if (serverMode) serverMode.onQueryChange(patch)
+      else setClientQuery((prev) => mergeTableQuery(prev, patch))
     },
     [serverMode],
   )
-
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set())
   const [activeIndex, setActiveIndex] = useState(0)
   const [compareTarget, setCompareTarget] = useState<CompareTarget | null>(null)
   const [compareRow, setCompareRow] = useState<AssetTableRow | null>(null)
   const lastClickedIdxRef = useRef<number | null>(null)
   const { playingKey, loopAudio, setLoopAudio, stopAudio, togglePlayAudio } = useAssetAudioPreview()
-
-  const filteredClientRows = useMemo(
-    () => (serverMode ? rows : filterAndSortRows(rows, query)),
-    [serverMode, rows, query],
-  )
-
-  const totalCount = serverMode ? serverMode.total : filteredClientRows.length
+  const { enrichedRows, availableKinds, availableTags } = useWorkspaceRowTags(workspaceSlug, rows)
+  const hasTagFilter = Boolean(query.tagFilter && query.tagFilter !== 'all')
+  const filteredClientRows = useMemo(() => {
+    if (!serverMode) return filterAndSortRows(enrichedRows, query)
+    if (!hasTagFilter) return enrichedRows
+    return enrichedRows.filter(
+      (r) => (r.tags ?? []).includes(query.tagFilter!) || r.collection === query.tagFilter,
+    )
+  }, [serverMode, enrichedRows, query, hasTagFilter])
+  const totalCount = serverMode && !hasTagFilter ? serverMode.total : filteredClientRows.length
   const totalPages = Math.max(1, Math.ceil(totalCount / Math.max(1, query.pageSize)))
   const safePage = Math.min(Math.max(1, query.page), totalPages)
   const deferredLoading = useDeferredPending(loading)
-
   const pageRows = useMemo(() => {
-    if (serverMode) return rows
+    if (serverMode) return filteredClientRows
     const start = (safePage - 1) * query.pageSize
     return filteredClientRows.slice(start, start + query.pageSize)
-  }, [serverMode, rows, filteredClientRows, safePage, query.pageSize])
-
+  }, [serverMode, filteredClientRows, safePage, query.pageSize])
   const presetCounts = useMemo(
-    () => serverMode?.presetCounts ?? computePresetCounts(rows, query.domainFilter),
-    [serverMode?.presetCounts, rows, query.domainFilter],
+    () => serverMode?.presetCounts ?? computePresetCounts(enrichedRows, query.domainFilter),
+    [serverMode?.presetCounts, enrichedRows, query.domainFilter],
   )
-
-  useEffect(() => {
-    setActiveIndex(0)
-  }, [safePage])
-
+  useEffect(() => setActiveIndex(0), [safePage])
   const clampedIndex = pageRows.length > 0 ? Math.min(activeIndex, pageRows.length - 1) : 0
   const activeRow = pageRows[clampedIndex] ?? null
-
   const openCompare = useCallback(
     (row: AssetTableRow) => {
       setCompareRow(row)
@@ -148,7 +150,6 @@ export function AssetDataTable({
     },
     [workspaceSlug],
   )
-
   const handlePageChange = useCallback(
     (page: number) => {
       setActiveIndex(0)
@@ -227,8 +228,8 @@ export function AssetDataTable({
     [onUpdateRow],
   )
   const selectedRows = useMemo(
-    () => rows.filter((r) => selectedKeys.has(r.rowKey)),
-    [rows, selectedKeys],
+    () => enrichedRows.filter((r) => selectedKeys.has(r.rowKey)),
+    [enrichedRows, selectedKeys],
   )
 
   const applyBatch = useCallback(
@@ -264,7 +265,6 @@ export function AssetDataTable({
       }),
     [presetCounts, t.table],
   )
-
   const columns = useAssetTableColumns({
     showDomainColumn: showDomainFilter,
     playingKey,
@@ -274,22 +274,18 @@ export function AssetDataTable({
     onStatusChange: handleStatusChange,
     onNoteCommit: handleNoteCommit,
   })
-
   const columnSettings = useTableColumnSettings(tableId, columns, {
     storagePrefix: 'gforge.table-columns.v1.',
   })
-
   const tableSort = useMemo(
     () => ({ key: sortKeyToColumnKey(query.sortKey), direction: query.sortOrder ?? 'asc' }),
     [query.sortKey, query.sortOrder],
   )
-
   const handleSortChange = useCallback(
     (colKey: string, direction: 'asc' | 'desc') =>
       updateQuery({ sortKey: columnKeyToSortKey(colKey), sortOrder: direction }),
     [updateQuery],
   )
-
   const renderMobileCard = useCallback(
     (row: AssetTableRow, idx: number) => (
       <AssetMobileCard
@@ -322,20 +318,16 @@ export function AssetDataTable({
       handleNoteCommit,
     ],
   )
-
   const showAudioLoopToggle = useMemo(
     () => showDomainFilter || rows.some((r) => isAudioRow(r)),
     [showDomainFilter, rows],
   )
-
-  const handleResetFilters = useCallback(
-    () => updateQuery({ search: '', preset: 'all', domainFilter: 'all', page: 1 }),
-    [updateQuery],
-  )
-
+  const handleResetFilters = useCallback(() => updateQuery(RESET_FILTER_PATCH), [updateQuery])
   const hasFilters = Boolean(
     query.search.trim() ||
     query.preset !== 'all' ||
+    (query.kindFilter && query.kindFilter !== 'all') ||
+    (query.tagFilter && query.tagFilter !== 'all') ||
     (showDomainFilter && query.domainFilter !== 'all'),
   )
 
@@ -347,6 +339,8 @@ export function AssetDataTable({
             query={query}
             quickFilters={quickFilters}
             showDomainFilter={showDomainFilter}
+            availableKinds={availableKinds}
+            availableTags={availableTags}
             showAudioLoopToggle={showAudioLoopToggle}
             selectedCount={selectedRows.length}
             loopAudio={loopAudio}
@@ -370,6 +364,14 @@ export function AssetDataTable({
             loading={deferredLoading}
             tileWidth={tileWidth}
             hasFilters={hasFilters}
+            selectedKeys={selectedKeys}
+            page={safePage}
+            pageSize={query.pageSize}
+            total={totalCount}
+            disabled={Boolean(serverMode?.fetching)}
+            onPageChange={handlePageChange}
+            onPageSizeChange={handlePageSizeChange}
+            onToggleCheck={toggleRowCheck}
             onTileWidthChange={setTileWidth}
             onResetFilters={handleResetFilters}
             onActivate={handleActivate}
@@ -380,7 +382,7 @@ export function AssetDataTable({
           <AppDataTable
             columns={columns}
             columnSettings={columnSettings}
-            rows={serverMode ? rows : filteredClientRows}
+            rows={filteredClientRows}
             rowKey={(row) => row.rowKey}
             renderMobileCard={renderMobileCard}
             responsiveBreakpoint="md"
@@ -422,7 +424,7 @@ export function AssetDataTable({
               mode: serverMode ? 'server' : 'client',
               page: safePage,
               pageSize: query.pageSize,
-              total: serverMode ? serverMode.total : undefined,
+              total: serverMode ? totalCount : undefined,
               pageSizes: TABLE_PAGE_SIZES,
               disabled: Boolean(serverMode?.fetching),
               onPageChange: handlePageChange,
