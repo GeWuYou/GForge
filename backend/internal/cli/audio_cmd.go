@@ -272,6 +272,8 @@ func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
 	outFlag := fs.String("out", "", "optional relative export output directory")
 	sourcesFlag := fs.String("sources-dir", "", "optional sample sources directory")
+	targetFlag := fs.String("target", "godot", "engine target: godot|unity|unreal")
+	lufsFlag := fs.Float64("target-lufs", 0, "optional LUFS loudness target override (e.g. -16)")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link after export")
 	pos, err := requirePositionals(fs, args, 1, "audio export requires <id>")
 	if err != nil {
@@ -283,12 +285,16 @@ func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
 		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/audio/%s/export", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
 			"outDir":         *outFlag,
 			"sourcesDir":     *sourcesFlag,
+			"target":         *targetFlag,
+			"targetLufs":     *lufsFlag,
 			"createDelivery": *deliverFlag,
 		}, &res)
 	} else {
 		res, err = rt.App.ExportAudioPack(ctx, ws, pos[0], app.ExportAudioPackInput{
 			OutDir:         *outFlag,
 			SourcesDir:     *sourcesFlag,
+			Target:         *targetFlag,
+			TargetLUFS:     *lufsFlag,
 			CreateDelivery: *deliverFlag,
 		})
 	}
@@ -298,7 +304,7 @@ func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, res)
 	}
-	_, err = fmt.Fprintf(rt.Stdout, "Exported %d audio artifact(s) to %s\n", len(res.Artifacts), res.OutDir)
+	_, err = fmt.Fprintf(rt.Stdout, "Exported %d audio artifact(s) to %s (target=%s)\n", len(res.Artifacts), res.OutDir, res.Target)
 	return err
 }
 

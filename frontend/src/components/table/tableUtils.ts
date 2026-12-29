@@ -124,6 +124,8 @@ export function buildLabHrefForRow(slug: string, domain: AssetDomain, targetId: 
   if (domain === 'audio') return `/w/${s}/audio/${id}`
   if (domain === 'portrait') return `/w/${s}/portraits/${id}`
   if (domain === 'mediaqa') return `/w/${s}/media-qa/${id}`
+  if (domain === 'tileset') return `/w/${s}/tilesets/${id}`
+  if (domain === 'typography') return `/w/${s}/typography/${id}`
   return `/w/${s}/palette/${id}`
 }
 

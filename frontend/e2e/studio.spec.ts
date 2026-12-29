@@ -25,10 +25,22 @@ test.describe('GForge Studio E2E Smoke, Accessibility & Pixel-Crispness', () => 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
 
-    // Navigate through key Studio labs.
-    for (const route of ['palette', 'ui-chrome', 'audio', 'portraits', 'media-qa', 'reviews']) {
+    // Navigate through key Studio labs including new Tileset & Typography QA labs.
+    for (const route of [
+      'palette',
+      'ui-chrome',
+      'audio',
+      'portraits',
+      'media-qa',
+      'tilesets',
+      'typography',
+      'reviews',
+    ]) {
       await page.goto(`/w/${encodeURIComponent(WORKSPACE_SLUG)}/${route}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      if (route === 'tilesets' || route === 'typography') {
+        await expectNoSeriousAxeViolations(page, { waitForAnimations: true })
+      }
     }
 
     // Verify Shortcuts dialog (?) opens cleanly.

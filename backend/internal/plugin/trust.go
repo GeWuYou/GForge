@@ -150,6 +150,38 @@ func TrustFile(registryPath, exePath string) (TrustedPluginEntry, error) {
 	return entry, nil
 }
 
+// UntrustFile removes any trusted entry matching exePath (or its canonical path) from the registry.
+func UntrustFile(registryPath, exePath string) (bool, error) {
+	reg, err := LoadTrustRegistry(registryPath)
+	if err != nil {
+		return false, err
+	}
+	target := filepath.Clean(strings.TrimSpace(exePath))
+	if abs, absErr := filepath.Abs(target); absErr == nil {
+		target = abs
+	}
+	if resolved, evalErr := filepath.EvalSymlinks(target); evalErr == nil {
+		target = resolved
+	}
+	filtered := make([]TrustedPluginEntry, 0, len(reg.Entries))
+	removed := false
+	for _, e := range reg.Entries {
+		if e.Path == target || e.Path == strings.TrimSpace(exePath) {
+			removed = true
+			continue
+		}
+		filtered = append(filtered, e)
+	}
+	if !removed {
+		return false, nil
+	}
+	reg.Entries = filtered
+	if err := SaveTrustRegistry(registryPath, reg); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // IsTrusted checks whether exePath's canonical path and current SHA-256 match a trusted entry.
 func (r TrustRegistry) IsTrusted(exePath string) (bool, string) {
 	canon, digest, err := canonicalPathAndSHA256(exePath)

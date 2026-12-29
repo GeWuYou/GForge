@@ -1058,6 +1058,334 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/doctor/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan or apply safe workspace repairs and emit OS-specific install commands for missing tools */
+        post: operations["planDoctorFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/sprites/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export sprite sheet to Godot SpriteFrames, Unity .meta, or TexturePacker JSON hash atlas */
+        post: operations["exportSprite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/portraits/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export layered portrait rig to Godot .tres, WebP/PNG layer manifest, Unity, or Unreal */
+        post: operations["exportPortrait"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List versioned spec snapshots for a workspace */
+        get: operations["listSpecSnapshots"];
+        put?: never;
+        /** Create a versioned snapshot of a workspace asset spec */
+        post: operations["createSpecSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/snapshots/{id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diff a spec snapshot against another snapshot or live workspace spec */
+        get: operations["diffSpecSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/snapshots/{id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Roll back a workspace asset spec to a stored snapshot (auto-creating a pre-rollback safety snapshot) */
+        post: operations["rollbackSpecSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/packs/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export portable offline .gforge-pack.zip review archive */
+        post: operations["exportReviewPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/packs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import an offline .gforge-pack.zip review archive into the workspace */
+        post: operations["importReviewPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/packs/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deterministically 3-way merge an offline .gforge-pack.zip review archive */
+        post: operations["mergeReviewPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/tilesets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List tileset & autotile QA specs in a workspace */
+        get: operations["listTilesets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/tilesets/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate and save a starter 47-tile blob tileset spec */
+        post: operations["createSampleTileset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/tilesets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a tileset spec with live TIL001-TIL004 audit report */
+        get: operations["getTileset"];
+        /** Save a tileset spec and run live TIL001-TIL004 audit */
+        put: operations["saveTileset"];
+        post?: never;
+        /** Delete a tileset spec */
+        delete: operations["deleteTileset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/tilesets/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run TIL001-TIL004 autotile and atlas QA checks */
+        post: operations["auditTileset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/tilesets/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export tileset to Godot TileSet (.tres) or Unity RuleTile JSON */
+        post: operations["exportTileset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/typography": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List typography & localization QA specs in a workspace */
+        get: operations["listTypography"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/typography/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate and save a multilingual starter typography & localization spec */
+        post: operations["createSampleTypography"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/typography/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a typography spec with live TYP001-TYP004 audit report */
+        get: operations["getTypography"];
+        /** Save a typography spec and run live TYP001-TYP004 audit */
+        put: operations["saveTypography"];
+        post?: never;
+        /** Delete a typography spec */
+        delete: operations["deleteTypography"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/typography/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run TYP001-TYP004 glyph coverage, overflow, missing-key, and placeholder parity checks */
+        post: operations["auditTypography"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/typography/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export bitmap/SDF font metrics and locale typography bundles */
+        post: operations["exportTypography"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1169,7 +1497,7 @@ export interface components {
             workspaceSlug?: string;
             workspacePath?: string;
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
             targetId: string;
             title?: string;
             summary?: string;
@@ -1346,7 +1674,7 @@ export interface components {
             suggestedSpec: components["schemas"]["BiomeThemeSpec"];
         };
         ExportPaletteRequest: {
-            targets: ("lut" | "ramp" | "godot" | "aseprite" | "gframework")[];
+            targets: ("lut" | "ramp" | "godot" | "aseprite" | "gframework" | "unity" | "unreal" | "css")[];
             outDir?: string;
             createDelivery?: boolean;
         };
@@ -1461,7 +1789,7 @@ export interface components {
         };
         AssetFeedback: {
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
             targetId: string;
             /** @enum {string} */
             status: "pending" | "approved" | "revise" | "dropped";
@@ -1493,7 +1821,7 @@ export interface components {
         };
         BatchFeedbackItem: {
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
             targetId: string;
             /** @enum {string} */
             status: "pending" | "approved" | "revise" | "dropped";
@@ -1526,7 +1854,7 @@ export interface components {
         };
         ReviewItem: {
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
             targetId: string;
             name: string;
             relPath?: string;
@@ -1680,7 +2008,7 @@ export interface components {
             studioUrl: string;
         };
         ExportUiChromeRequest: {
-            targets: ("png" | "godot" | "all")[];
+            targets: ("png" | "godot" | "unity" | "unreal" | "css" | "all")[];
             outDir?: string;
             createDelivery?: boolean;
         };
@@ -2064,6 +2392,10 @@ export interface components {
         ExportAudioPackRequest: {
             outDir?: string;
             sourcesDir?: string;
+            /** @enum {string} */
+            target?: "godot" | "unity" | "unreal";
+            /** Format: double */
+            targetLufs?: number;
             createDelivery?: boolean;
         };
         AudioExportedArtifact: {
@@ -2076,8 +2408,10 @@ export interface components {
         ExportAudioPackResponse: {
             packId: string;
             outDir: string;
+            target?: string;
             manifestPath: string;
             provenancePath?: string;
+            loudness?: components["schemas"]["AudioLoudnessReport"];
             delivery?: components["schemas"]["DeliveryItem"];
             artifacts: components["schemas"]["AudioExportedArtifact"][];
         };
@@ -2546,7 +2880,7 @@ export interface components {
         ObservedAssetItem: {
             canonicalId: string;
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
             sourceId: string;
             kind: string;
             name: string;
@@ -2596,7 +2930,7 @@ export interface components {
             id: string;
             projectId: string;
             /** @enum {string} */
-            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
             title: string;
             origin: string;
             storeUri: string;
@@ -2610,7 +2944,7 @@ export interface components {
         CreateStagedBatchRequest: {
             batchId?: string;
             /** @enum {string} */
-            domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+            domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
             title?: string;
             origin?: string;
             previewStore?: string;
@@ -2642,7 +2976,7 @@ export interface components {
         };
         SubmitJobRequest: {
             /** @enum {string} */
-            kind: "audio_render" | "ui_bake" | "trailer_probe" | "trailer_contact_sheet" | "plugin_exec";
+            kind: "audio_render" | "ui_bake" | "trailer_probe" | "trailer_contact_sheet" | "plugin_exec" | "aseprite_export" | "resvg_rasterize" | "godot_headless" | "blender_render";
             targetId?: string;
             timeoutSec?: number;
             params?: {
@@ -2650,7 +2984,7 @@ export interface components {
             };
         };
         RunWorkspaceCiRequest: {
-            domains?: ("palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa")[];
+            domains?: ("palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography")[];
             failOnWarnings?: boolean;
             checkProvenance?: boolean;
             checkCrossDomain?: boolean;
@@ -2764,6 +3098,414 @@ export interface components {
         AssetTagListResponse: {
             items: components["schemas"]["AssetTagsItem"][];
         };
+        DoctorFixRequest: {
+            workspace?: string;
+            apply?: boolean;
+        };
+        DoctorFixItem: {
+            id: string;
+            category: string;
+            target: string;
+            status: string;
+            action: string;
+            safeAutoFix: boolean;
+            installCommand?: string;
+            notes?: string;
+        };
+        DoctorFixPlan: {
+            os: string;
+            arch: string;
+            applied: boolean;
+            workspacePath?: string;
+            autoFixCount: number;
+            manualCount: number;
+            appliedCount: number;
+            items: components["schemas"]["DoctorFixItem"][];
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        AudioContainerMetadata: {
+            filename: string;
+            cueId: string;
+            sourceFormat: string;
+            recommendedDistributionFormat: string;
+            sampleRate: number;
+            channels: number;
+            channelLayout: string;
+            bitDepth: number;
+            /** Format: double */
+            oggQuality: number;
+            loop: boolean;
+            /** Format: double */
+            durationMs: number;
+            sha256: string;
+        };
+        AudioLoudnessEntry: {
+            cueId: string;
+            filename: string;
+            category: string;
+            /** Format: double */
+            integratedLufs: number;
+            /** Format: double */
+            targetLufs: number;
+            /** Format: double */
+            deltaLufs: number;
+            /** Format: double */
+            truePeakDbtp: number;
+            withinTarget: boolean;
+        };
+        AudioLoudnessReport: {
+            packId: string;
+            targetEngine: string;
+            /** Format: double */
+            defaultTargetLufs: number;
+            passed: boolean;
+            containers: components["schemas"]["AudioContainerMetadata"][];
+            loudness: components["schemas"]["AudioLoudnessEntry"][];
+        };
+        GenericExportArtifact: {
+            target: string;
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        ExportSpriteRequest: {
+            targets: ("godot" | "unity" | "texturepacker" | "all")[];
+            outDir?: string;
+            godotResPrefix?: string;
+            createDelivery?: boolean;
+        };
+        ExportSpriteResponse: {
+            spriteId: string;
+            targets: string[];
+            provenancePath?: string;
+            delivery?: components["schemas"]["DeliveryItem"];
+            artifacts: components["schemas"]["GenericExportArtifact"][];
+        };
+        ExportPortraitRequest: {
+            targets: ("godot" | "unity" | "unreal" | "all")[];
+            outDir?: string;
+            godotResPrefix?: string;
+            /** @enum {string} */
+            layerFormat?: "webp" | "png";
+            createDelivery?: boolean;
+        };
+        ExportPortraitResponse: {
+            portraitId: string;
+            targets: string[];
+            provenancePath?: string;
+            delivery?: components["schemas"]["DeliveryItem"];
+            artifacts: components["schemas"]["GenericExportArtifact"][];
+        };
+        SpecSnapshotItem: {
+            id: string;
+            workspaceSlug: string;
+            domain: string;
+            targetId: string;
+            version: number;
+            label?: string;
+            author: string;
+            contentSha256: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SpecSnapshotListResponse: {
+            snapshots: components["schemas"]["SpecSnapshotItem"][];
+        };
+        CreateSpecSnapshotRequest: {
+            domain: string;
+            targetId: string;
+            label?: string;
+            author?: string;
+        };
+        SnapshotDiffEntry: {
+            path: string;
+            /** @enum {string} */
+            op: "added" | "removed" | "changed";
+            before?: unknown;
+            after?: unknown;
+        };
+        SnapshotDiffResponse: {
+            snapshotId: string;
+            compareTo: string;
+            domain: string;
+            targetId: string;
+            identical: boolean;
+            changeCount: number;
+            changes: components["schemas"]["SnapshotDiffEntry"][];
+        };
+        RollbackSpecSnapshotRequest: {
+            author?: string;
+        };
+        RollbackSpecSnapshotResponse: {
+            restored: components["schemas"]["SpecSnapshotItem"];
+            safetySnapshot?: components["schemas"]["SpecSnapshotItem"];
+            workspaceSlug: string;
+            domain: string;
+            targetId: string;
+            restoredFile: string;
+            /** Format: date-time */
+            rolledBackAt: string;
+        };
+        ExportReviewPackRequest: {
+            outPath?: string;
+            includeBlobs?: boolean;
+            domain?: string;
+        };
+        ReviewPackManifest: {
+            schemaVersion: number;
+            workspaceSlug: string;
+            /** Format: date-time */
+            exportedAt: string;
+            reviewCount: number;
+            threadCount: number;
+            blobCount: number;
+            checksums: {
+                [key: string]: string;
+            };
+        };
+        ExportReviewPackResponse: {
+            outPath: string;
+            byteSize: number;
+            sha256: string;
+            manifest: components["schemas"]["ReviewPackManifest"];
+        };
+        MergeReviewPackRequest: {
+            file: string;
+            /** @enum {string} */
+            strategy?: "strictest" | "incoming" | "local";
+        };
+        MergePackConflict: {
+            domain: string;
+            targetId: string;
+            baseStatus: string;
+            localStatus: string;
+            incomingStatus: string;
+            resolvedStatus: string;
+            strategy: string;
+        };
+        MergeReviewPackResponse: {
+            workspaceSlug: string;
+            packPath: string;
+            strategy: string;
+            reviewsImported: number;
+            reviewsUnchanged: number;
+            annotationsImported: number;
+            repliesImported: number;
+            blobsImported: number;
+            conflicts: components["schemas"]["MergePackConflict"][];
+        };
+        CreateSampleAssetRequest: {
+            id?: string;
+            name?: string;
+        };
+        TileSlot: {
+            bitmask: number;
+            col: number;
+            row: number;
+            label?: string;
+            present: boolean;
+            /** Format: double */
+            edgeBleedPx?: number;
+            /** Format: double */
+            seamDeltaE?: number;
+        };
+        TilesetSpec: {
+            schemaVersion: number;
+            id: string;
+            name: string;
+            /** @enum {string} */
+            autotileMode: "blob47" | "wang16";
+            tileWidth: number;
+            tileHeight: number;
+            atlasWidth: number;
+            atlasHeight: number;
+            marginPx?: number;
+            spacingPx?: number;
+            extrudePx?: number;
+            texturePath?: string;
+            godotResPrefix?: string;
+            tiles: components["schemas"]["TileSlot"][];
+        };
+        P2GateFinding: {
+            gate: string;
+            passed: boolean;
+            severity: string;
+            /** Format: double */
+            metric: number;
+            /** Format: double */
+            threshold: number;
+            message: string;
+        };
+        TilesetAuditReport: {
+            tilesetId: string;
+            autotileMode: string;
+            passed: boolean;
+            expectedSlots: number;
+            presentSlots: number;
+            /** Format: double */
+            coveragePct: number;
+            missingBitmasks: number[];
+            atlasIsPot: boolean;
+            /** Format: double */
+            maxEdgeBleedPx: number;
+            /** Format: double */
+            maxSeamDeltaE: number;
+            passCount: number;
+            failCount: number;
+            findings: components["schemas"]["P2GateFinding"][];
+        };
+        TilesetSummary: {
+            id: string;
+            name: string;
+            autotileMode: string;
+            tileWidth: number;
+            tileHeight: number;
+            /** Format: double */
+            coveragePct: number;
+            auditPassed: boolean;
+            failCount: number;
+            feedbackStatus: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        TilesetListResponse: {
+            tilesets: components["schemas"]["TilesetSummary"][];
+        };
+        TilesetDetailResponse: {
+            spec: components["schemas"]["TilesetSpec"];
+            audit: components["schemas"]["TilesetAuditReport"];
+            feedback: components["schemas"]["AssetFeedback"];
+            filePath: string;
+            studioUrl: string;
+        };
+        ExportTilesetRequest: {
+            targets: ("godot" | "unity" | "all")[];
+            outDir?: string;
+            createDelivery?: boolean;
+        };
+        ExportTilesetResponse: {
+            tilesetId: string;
+            targets: string[];
+            provenancePath?: string;
+            delivery?: components["schemas"]["DeliveryItem"];
+            artifacts: components["schemas"]["GenericExportArtifact"][];
+        };
+        TypographyLocaleStrings: {
+            locale: string;
+            label?: string;
+            rtl?: boolean;
+            /** Format: double */
+            expansionFactor?: number;
+            /** Format: double */
+            lineHeightMult?: number;
+            strings: {
+                [key: string]: string;
+            };
+        };
+        TypographySpec: {
+            schemaVersion: number;
+            id: string;
+            name: string;
+            fontFamily: string;
+            baseSizePx: number;
+            /** Format: double */
+            lineHeight: number;
+            /** Format: double */
+            letterSpacingPx?: number;
+            sdfSpreadPx?: number;
+            boxBudgetWidthPx: number;
+            boxBudgetLines: number;
+            targetCharsets: string[];
+            customGlyphs?: string;
+            availableGlyphs?: string;
+            locales: components["schemas"]["TypographyLocaleStrings"][];
+        };
+        TypographyCharsetCoverage: {
+            charset: string;
+            required: number;
+            covered: number;
+            /** Format: double */
+            coveragePct: number;
+            missingRunes?: string[];
+        };
+        TypographyPlaceholderMismatch: {
+            locale: string;
+            key: string;
+            expected: string[];
+            actual: string[];
+        };
+        TypographyOverflowSimulation: {
+            locale: string;
+            key: string;
+            text: string;
+            rtl: boolean;
+            /** Format: double */
+            expansionFactor: number;
+            /** Format: double */
+            lineHeightMult: number;
+            /** Format: double */
+            estimatedWidthPx: number;
+            estimatedLines: number;
+            /** Format: double */
+            overflowPx: number;
+            overflows: boolean;
+        };
+        TypographyAuditReport: {
+            typographyId: string;
+            passed: boolean;
+            /** Format: double */
+            glyphCoveragePct: number;
+            requiredGlyphCount: number;
+            coveredGlyphCount: number;
+            missingGlyphs: string[];
+            charsetBreakdown: components["schemas"]["TypographyCharsetCoverage"][];
+            missingKeys: {
+                [key: string]: string[];
+            };
+            placeholderMismatches: components["schemas"]["TypographyPlaceholderMismatch"][];
+            overflows: components["schemas"]["TypographyOverflowSimulation"][];
+            overflowCount: number;
+            passCount: number;
+            failCount: number;
+            findings: components["schemas"]["P2GateFinding"][];
+        };
+        TypographySummary: {
+            id: string;
+            name: string;
+            fontFamily: string;
+            localeCount: number;
+            /** Format: double */
+            glyphCoveragePct: number;
+            overflowCount: number;
+            auditPassed: boolean;
+            failCount: number;
+            feedbackStatus: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        TypographyListResponse: {
+            typography: components["schemas"]["TypographySummary"][];
+        };
+        TypographyDetailResponse: {
+            spec: components["schemas"]["TypographySpec"];
+            audit: components["schemas"]["TypographyAuditReport"];
+            feedback: components["schemas"]["AssetFeedback"];
+            filePath: string;
+            studioUrl: string;
+        };
+        ExportTypographyRequest: {
+            targets: ("bmfont" | "godot" | "unity" | "css" | "all")[];
+            outDir?: string;
+            createDelivery?: boolean;
+        };
+        ExportTypographyResponse: {
+            typographyId: string;
+            targets: string[];
+            provenancePath?: string;
+            delivery?: components["schemas"]["DeliveryItem"];
+            artifacts: components["schemas"]["GenericExportArtifact"][];
+        };
     };
     responses: {
         /** @description Invalid request */
@@ -2798,8 +3540,8 @@ export interface components {
         WorkspaceSlug: string;
         PaletteId: string;
         AssetId: string;
-        ReviewDomain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
-        AssetActionDomain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "vfx" | "trailer";
+        ReviewDomain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
+        AssetActionDomain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "vfx" | "trailer" | "tileset" | "typography";
     };
     requestBodies: never;
     headers: never;
@@ -4170,7 +4912,7 @@ export interface operations {
     listObservedAssets: {
         parameters: {
             query?: {
-                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
                 reviewStore?: string;
                 q?: string;
                 kind?: string;
@@ -4205,7 +4947,7 @@ export interface operations {
     listStagedBatches: {
         parameters: {
             query?: {
-                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
                 limit?: number;
             };
             header?: never;
@@ -4259,7 +5001,7 @@ export interface operations {
     listWorkspaceReviews: {
         parameters: {
             query?: {
-                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
                 status?: "pending" | "approved" | "revise" | "dropped";
                 changedOnly?: boolean;
                 failedOnly?: boolean;
@@ -4535,7 +5277,7 @@ export interface operations {
     listAssetTags: {
         parameters: {
             query?: {
-                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "tileset" | "typography";
                 tag?: string;
                 collection?: string;
             };
@@ -4834,6 +5576,644 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+        };
+    };
+    planDoctorFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DoctorFixRequest"];
+            };
+        };
+        responses: {
+            /** @description Doctor fix plan/result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorFixPlan"];
+                };
+            };
+        };
+    };
+    exportSprite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportSpriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Sprite export result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportSpriteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportPortrait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportPortraitRequest"];
+            };
+        };
+        responses: {
+            /** @description Portrait export result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPortraitResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSpecSnapshots: {
+        parameters: {
+            query?: {
+                domain?: string;
+                targetId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Spec snapshots */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecSnapshotListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createSpecSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSpecSnapshotRequest"];
+            };
+        };
+        responses: {
+            /** @description Created snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecSnapshotItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    diffSpecSnapshot: {
+        parameters: {
+            query?: {
+                compareTo?: string;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Snapshot diff result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotDiffResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rollbackSpecSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RollbackSpecSnapshotRequest"];
+            };
+        };
+        responses: {
+            /** @description Rollback result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollbackSpecSnapshotResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportReviewPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExportReviewPackRequest"];
+            };
+        };
+        responses: {
+            /** @description Exported review pack result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportReviewPackResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    importReviewPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeReviewPackRequest"];
+            };
+        };
+        responses: {
+            /** @description Imported review pack result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeReviewPackResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    mergeReviewPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeReviewPackRequest"];
+            };
+        };
+        responses: {
+            /** @description 3-way merge result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeReviewPackResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listTilesets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tileset summaries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TilesetListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createSampleTileset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateSampleAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description Sample tileset detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TilesetDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTileset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tileset detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TilesetDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveTileset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TilesetSpec"];
+            };
+        };
+        responses: {
+            /** @description Saved tileset detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TilesetDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTileset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    auditTileset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tileset audit report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TilesetAuditReport"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportTileset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportTilesetRequest"];
+            };
+        };
+        responses: {
+            /** @description Tileset export result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportTilesetResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listTypography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Typography summaries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypographyListResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createSampleTypography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateSampleAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description Sample typography detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypographyDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTypography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Typography detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypographyDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveTypography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TypographySpec"];
+            };
+        };
+        responses: {
+            /** @description Saved typography detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypographyDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTypography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    auditTypography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Typography audit report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypographyAuditReport"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportTypography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportTypographyRequest"];
+            };
+        };
+        responses: {
+            /** @description Typography export result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportTypographyResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

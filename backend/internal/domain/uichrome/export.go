@@ -45,6 +45,20 @@ func CompileExportsWithOptions(spec ChromeSpec, ramp [7]string, targets []string
 			out = append(out, items...)
 		case TargetGodot:
 			out = append(out, compileGodotArtifacts(spec, opts)...)
+		case TargetUnity:
+			items, err := compileUnityArtifacts(spec, ramp)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, items...)
+		case TargetUnreal:
+			items, err := compileUnrealArtifacts(spec, ramp)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, items...)
+		case TargetCSS:
+			out = append(out, compileCSSArtifacts(spec, ramp)...)
 		}
 	}
 	return out, nil
@@ -54,22 +68,31 @@ func normalizeExportTargets(targets []string) ([]string, error) {
 	if len(targets) == 0 {
 		return nil, domain.InvalidInputError("at least one export target is required", nil)
 	}
-	seen := make(map[string]bool, 2)
+	seen := make(map[string]bool, 5)
 	for _, t := range targets {
 		switch t {
 		case TargetPNG:
 			seen[TargetPNG] = true
 		case TargetGodot:
 			seen[TargetGodot] = true
+		case TargetUnity:
+			seen[TargetUnity] = true
+		case TargetUnreal:
+			seen[TargetUnreal] = true
+		case TargetCSS:
+			seen[TargetCSS] = true
 		case TargetAll:
 			seen[TargetPNG] = true
 			seen[TargetGodot] = true
+			seen[TargetUnity] = true
+			seen[TargetUnreal] = true
+			seen[TargetCSS] = true
 		default:
 			return nil, domain.InvalidInputError(fmt.Sprintf("unsupported export target %q", t), nil)
 		}
 	}
 	var ordered []string
-	for _, t := range []string{TargetPNG, TargetGodot} {
+	for _, t := range []string{TargetPNG, TargetGodot, TargetUnity, TargetUnreal, TargetCSS} {
 		if seen[t] {
 			ordered = append(ordered, t)
 		}

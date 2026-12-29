@@ -19,12 +19,14 @@ import (
 
 // Asset domain identifiers shared across reviews, deliveries, and audit runs.
 const (
-	DomainPalette  = "palette"
-	DomainUIChrome = "uichrome"
-	DomainSprite   = "sprite"
-	DomainAudio    = "audio"
-	DomainPortrait = "portrait"
-	DomainMediaQA  = "mediaqa"
+	DomainPalette    = "palette"
+	DomainUIChrome   = "uichrome"
+	DomainSprite     = "sprite"
+	DomainAudio      = "audio"
+	DomainPortrait   = "portrait"
+	DomainMediaQA    = "mediaqa"
+	DomainTileset    = "tileset"
+	DomainTypography = "typography"
 )
 
 // AssetFeedback represents unified human review feedback for any asset domain.

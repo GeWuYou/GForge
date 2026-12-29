@@ -14,10 +14,11 @@ import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
+import { SnapshotHistoryPanel } from '@/components/SnapshotHistoryPanel'
 import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
-const EXPORT_TARGETS: readonly UiChromeExportTarget[] = ['png', 'godot']
+const EXPORT_TARGETS: readonly UiChromeExportTarget[] = ['png', 'godot', 'unity', 'unreal', 'css']
 
 export interface ChromeAuditExportPanelProps {
   workspaceSlug: string
@@ -278,6 +279,16 @@ export function ChromeAuditExportPanel({
           ) : null}
         </AppCardContent>
       </AppCard>
+
+      <SnapshotHistoryPanel
+        workspaceSlug={workspaceSlug}
+        domain="uichrome"
+        targetId={chromeId}
+        invalidateKeys={[
+          ['ui-chrome', workspaceSlug, chromeId],
+          ['ui-chromes', workspaceSlug],
+        ]}
+      />
 
       <AssetReviewPanel
         workspaceSlug={workspaceSlug}

@@ -33,6 +33,8 @@ func (rt *Runtime) runPortrait(ctx context.Context, args []string) error {
 		return rt.runPortraitSave(ctx, rest)
 	case "audit":
 		return rt.runPortraitAudit(ctx, rest)
+	case "export":
+		return rt.runPortraitExport(ctx, rest)
 	case "delete":
 		return rt.runLabDelete(ctx, "portrait", rest)
 	case "rename":
@@ -222,4 +224,46 @@ func (rt *Runtime) runStandalonePortraitAudit(target string, phases, grid int, j
 		return err
 	}
 	return auditExitError(report.Passed, noFail, "portrait")
+}
+
+func (rt *Runtime) runPortraitExport(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("portrait export", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	targetFlag := fs.String("target", "godot", "comma-separated targets: godot|unity|unreal|all")
+	outFlag := fs.String("out", "", "optional relative export directory")
+	resPrefixFlag := fs.String("godot-res-prefix", "", "optional Godot res:// prefix")
+	layerFmtFlag := fs.String("layer-format", "webp", "layer texture format: webp|png")
+	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link")
+	pos, err := requirePositionals(fs, args, 1, "portrait export requires <id>")
+	if err != nil {
+		return err
+	}
+	targets := splitCSVTargets(*targetFlag, "godot")
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.ExportPortraitResult
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/portraits/%s/export", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
+			"targets":        targets,
+			"outDir":         *outFlag,
+			"godotResPrefix": *resPrefixFlag,
+			"layerFormat":    *layerFmtFlag,
+			"createDelivery": *deliverFlag,
+		}, &res)
+	} else {
+		res, err = rt.App.ExportPortrait(ctx, ws, pos[0], app.ExportPortraitInput{
+			Targets:        targets,
+			OutDir:         *outFlag,
+			GodotResPrefix: *resPrefixFlag,
+			LayerFormat:    *layerFmtFlag,
+			CreateDelivery: *deliverFlag,
+		})
+	}
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, res)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Exported %d portrait artifact(s) for %s\n", len(res.Artifacts), res.PortraitID)
+	return err
 }

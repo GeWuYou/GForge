@@ -82,6 +82,9 @@ export const domainEn = {
     exportTargets: {
       png: 'Baked 9-Slice PNGs (.png)',
       godot: 'Godot StyleBox / Theme (.tres)',
+      unity: 'Unity UI Theme (.asset.json)',
+      unreal: 'Unreal Slate Brush DataTable (.json)',
+      css: 'CSS 9-Slice Tokens (.css)',
       all: 'All Targets',
     },
     exportCreateDelivery: 'Create clickable delivery record',
@@ -235,6 +238,8 @@ export const domainEn = {
       audio: 'Audio',
       portrait: 'Portrait',
       mediaqa: 'Media QA',
+      tileset: 'Tileset',
+      typography: 'Typography',
     },
     auditPass: 'Gates OK',
     auditFail: 'fail(s)',

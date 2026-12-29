@@ -16,18 +16,21 @@ type Topic string
 
 // Supported SSE invalidation topics.
 const (
-	TopicWorkspace Topic = "workspace"
-	TopicPalette   Topic = "palette"
-	TopicUIChrome  Topic = "uichrome"
-	TopicSprite    Topic = "sprite"
-	TopicAudio     Topic = "audio"
-	TopicPortrait  Topic = "portrait"
-	TopicMediaQA   Topic = "mediaqa"
-	TopicDelivery  Topic = "delivery"
-	TopicDoctor    Topic = "doctor"
-	TopicPlugins   Topic = "plugins"
-	TopicUpdate    Topic = "update"
-	TopicJob       Topic = "job"
+	TopicWorkspace  Topic = "workspace"
+	TopicPalette    Topic = "palette"
+	TopicUIChrome   Topic = "uichrome"
+	TopicSprite     Topic = "sprite"
+	TopicAudio      Topic = "audio"
+	TopicPortrait   Topic = "portrait"
+	TopicMediaQA    Topic = "mediaqa"
+	TopicTileset    Topic = "tileset"
+	TopicTypography Topic = "typography"
+	TopicSnapshot   Topic = "snapshot"
+	TopicDelivery   Topic = "delivery"
+	TopicDoctor     Topic = "doctor"
+	TopicPlugins    Topic = "plugins"
+	TopicUpdate     Topic = "update"
+	TopicJob        Topic = "job"
 )
 
 // ScopedScope identifies an optional workspace/project/checkout/domain/target invalidation scope.
@@ -65,6 +68,9 @@ var allTopics = []Topic{
 	TopicAudio,
 	TopicPortrait,
 	TopicMediaQA,
+	TopicTileset,
+	TopicTypography,
+	TopicSnapshot,
 	TopicDelivery,
 	TopicDoctor,
 	TopicPlugins,

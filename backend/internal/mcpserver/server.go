@@ -174,7 +174,9 @@ func (s *Server) handleRequest(ctx context.Context, req rpcRequest) (*rpcRespons
 			Result: map[string]any{
 				"protocolVersion": negotiated,
 				"capabilities": map[string]any{
-					"tools": map[string]any{"listChanged": false},
+					"tools":     map[string]any{"listChanged": false},
+					"resources": map[string]any{"subscribe": false, "listChanged": false},
+					"prompts":   map[string]any{"listChanged": false},
 				},
 				"serverInfo": map[string]any{
 					"name":    "gforge",
@@ -198,6 +200,24 @@ func (s *Server) handleRequest(ctx context.Context, req rpcRequest) (*rpcRespons
 			}, ""
 		}
 		res := s.dispatchTool(ctx, params.Name, params.Arguments)
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res}, ""
+	case "resources/list":
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: s.handleResourcesList(ctx)}, ""
+	case "resources/templates/list":
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: s.handleResourceTemplatesList()}, ""
+	case "resources/read":
+		res, rpcErr := s.handleResourcesRead(ctx, req.Params)
+		if rpcErr != nil {
+			return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: rpcErr}, ""
+		}
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res}, ""
+	case "prompts/list":
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: s.handlePromptsList()}, ""
+	case "prompts/get":
+		res, rpcErr := s.handlePromptsGet(req.Params)
+		if rpcErr != nil {
+			return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: rpcErr}, ""
+		}
 		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res}, ""
 	default:
 		if len(req.ID) == 0 {

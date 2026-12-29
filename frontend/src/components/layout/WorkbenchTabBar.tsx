@@ -5,12 +5,14 @@ import {
   Activity,
   Clapperboard,
   Film,
+  Grid3x3,
   Inbox,
   Layers,
   LayoutDashboard,
   Palette,
   Plus,
   ScanFace,
+  Type,
   Volume2,
 } from 'lucide-react'
 import { useAppStore } from '@/app/store'
@@ -30,6 +32,8 @@ const DOMAIN_ICONS: Record<NonNullable<WorkbenchTab['domain']>, DomainIcon> = {
   audio: Volume2,
   portrait: ScanFace,
   mediaqa: Clapperboard,
+  tileset: Grid3x3,
+  typography: Type,
   overview: LayoutDashboard,
   reviews: Inbox,
   doctor: Activity,

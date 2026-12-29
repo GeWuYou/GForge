@@ -1,5 +1,6 @@
 import { buildQuery, requestJson, type DeleteResponse } from './http'
 import type { AssetDomain } from './assets'
+import { deleteTileset, deleteTypography } from './p2'
 import type { components } from './generated/schema'
 
 export type AnnotationCoords = components['schemas']['AnnotationCoords']
@@ -33,7 +34,16 @@ export type AssetTagsItem = components['schemas']['AssetTagsItem']
 export type AssetTagListResponse = components['schemas']['AssetTagListResponse']
 
 export type AssetActionDomain =
-  'palette' | 'uichrome' | 'sprite' | 'audio' | 'portrait' | 'mediaqa' | 'vfx' | 'trailer'
+  | 'palette'
+  | 'uichrome'
+  | 'sprite'
+  | 'audio'
+  | 'portrait'
+  | 'mediaqa'
+  | 'vfx'
+  | 'trailer'
+  | 'tileset'
+  | 'typography'
 
 // Review threads & annotations (PR #34)
 
@@ -147,6 +157,10 @@ export function deleteManagedAsset(
     case 'vfx':
     case 'mediaqa':
       return deleteVfxManifest(slug, id)
+    case 'tileset':
+      return deleteTileset(slug, id)
+    case 'typography':
+      return deleteTypography(slug, id)
   }
 }
 

@@ -57,6 +57,8 @@ type PathsConfig struct {
 	Portraits  string `toml:"portraits,omitempty" json:"portraits,omitempty"`
 	Vfx        string `toml:"vfx,omitempty" json:"vfx,omitempty"`
 	Trailers   string `toml:"trailers,omitempty" json:"trailers,omitempty"`
+	Tilesets   string `toml:"tilesets,omitempty" json:"tilesets,omitempty"`
+	Typography string `toml:"typography,omitempty" json:"typography,omitempty"`
 }
 
 // SourceConfig declares an observed or managed asset source in gforge.toml v2.

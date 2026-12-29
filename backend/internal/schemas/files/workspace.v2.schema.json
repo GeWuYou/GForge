@@ -49,7 +49,9 @@
         "audio": { "type": "string", "minLength": 1 },
         "portraits": { "type": "string", "minLength": 1 },
         "vfx": { "type": "string", "minLength": 1 },
-        "trailers": { "type": "string", "minLength": 1 }
+        "trailers": { "type": "string", "minLength": 1 },
+        "tilesets": { "type": "string", "minLength": 1 },
+        "typography": { "type": "string", "minLength": 1 }
       }
     },
     "sources": {
@@ -62,7 +64,7 @@
           "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
           "domain": {
             "type": "string",
-            "enum": ["palette", "uichrome", "sprite", "audio", "portrait", "mediaqa"]
+            "enum": ["palette", "uichrome", "sprite", "audio", "portrait", "mediaqa", "tileset", "typography"]
           },
           "mode": { "type": "string", "enum": ["observe", "managed"] },
           "kind": { "type": "string", "enum": ["images", "audio", "media"] },

@@ -94,15 +94,23 @@ func (a *App) GetWorkspaceContext(ctx context.Context, slugOrPath, reviewStoreUR
 		return WorkspaceContext{}, err
 	}
 	counts := map[string]int{
-		DomainPalette:  0,
-		DomainUIChrome: 0,
-		DomainSprite:   0,
-		DomainAudio:    0,
-		DomainPortrait: 0,
-		DomainMediaQA:  0,
+		DomainPalette:    0,
+		DomainUIChrome:   0,
+		DomainSprite:     0,
+		DomainAudio:      0,
+		DomainPortrait:   0,
+		DomainMediaQA:    0,
+		DomainTileset:    0,
+		DomainTypography: 0,
 	}
 	for _, it := range items {
 		counts[it.Domain]++
+	}
+	if ts, tErr := workspace.ListTilesets(ws.Path); tErr == nil {
+		counts[DomainTileset] += len(ts)
+	}
+	if ty, yErr := workspace.ListTypography(ws.Path); yErr == nil {
+		counts[DomainTypography] += len(ty)
 	}
 	checkouts, _ := a.ListProjectCheckouts(ctx, ws.Slug)
 	activeCheckout := "primary"

@@ -38,6 +38,8 @@ concurrency:
 permissions:
   contents: write
   checks: read
+  id-token: write
+  attestations: write
 
 jobs:
   plan-and-tag:

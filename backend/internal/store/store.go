@@ -185,6 +185,20 @@ type AssetTagsRecord struct {
 	UpdatedAt     time.Time
 }
 
+// SpecSnapshotRecord stores a versioned JSON snapshot of a managed asset spec for history & rollback.
+type SpecSnapshotRecord struct {
+	ID            string
+	WorkspaceSlug string
+	Domain        string
+	TargetID      string
+	Version       int
+	Label         string
+	Author        string
+	ContentSHA256 string
+	PayloadJSON   string
+	CreatedAt     time.Time
+}
+
 // Store defines the persistence contract for local GForge daemon state.
 type Store interface {
 	Ping(ctx context.Context) error
@@ -244,4 +258,8 @@ type Store interface {
 	GetAssetTags(ctx context.Context, workspaceSlug, domainName, targetID string) (AssetTagsRecord, bool, error)
 	ListAssetTags(ctx context.Context, workspaceSlug, domainName, tag, collection string) ([]AssetTagsRecord, error)
 	DeleteAssetTags(ctx context.Context, workspaceSlug, domainName, targetID string) error
+
+	CreateSpecSnapshot(ctx context.Context, rec SpecSnapshotRecord) (SpecSnapshotRecord, error)
+	GetSpecSnapshot(ctx context.Context, id string) (SpecSnapshotRecord, error)
+	ListSpecSnapshots(ctx context.Context, workspaceSlug, domainName, targetID string, limit int) ([]SpecSnapshotRecord, error)
 }

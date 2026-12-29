@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/GeWuYou/GForge/internal/adapters"
 	"github.com/GeWuYou/GForge/internal/app"
-	"github.com/GeWuYou/GForge/internal/plugin"
 	"github.com/GeWuYou/GForge/internal/store"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
@@ -62,12 +62,17 @@ func (rt *Runtime) runInit(ctx context.Context, args []string) error {
 func (rt *Runtime) runDoctor(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("doctor", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "optional workspace slug or path")
+	fixFlag := fs.Bool("fix", false, "plan safe workspace repairs and OS-specific install commands for missing tools")
+	applyFlag := fs.Bool("apply", false, "apply safe workspace auto-fixes when used with --fix")
 	trustWSFlag := fs.Bool("trust-workspace-plugins", false, "opt in to probing workspace-local .gforge/plugins binaries")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
 	if *trustWSFlag {
 		ctx = app.WithTrustWorkspacePlugins(ctx)
+	}
+	if *fixFlag {
+		return rt.runDoctorFix(ctx, *wsFlag, *applyFlag, *jsonFlag)
 	}
 	var report app.DoctorReport
 	if rt.Remote != nil {
@@ -92,70 +97,28 @@ func (rt *Runtime) runDoctor(ctx context.Context, args []string) error {
 	return err
 }
 
-func (rt *Runtime) runPlugins(ctx context.Context, args []string) error {
-	sub := "list"
-	rest := args
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		sub = args[0]
-		rest = args[1:]
-	}
-	if sub == "trust" {
-		fs, jsonFlag := newFlagSet("plugins trust", rt.JSONOut)
-		pos, err := splitFlagsAndPositionals(fs, rest)
-		if err != nil {
-			return err
-		}
-		if len(pos) == 0 {
-			return errors.New("plugins trust requires <executable-path>")
-		}
-		regPath := plugin.DefaultTrustRegistryPath(rt.Paths.StateDir)
-		entry, err := plugin.TrustFile(regPath, pos[0])
-		if err != nil {
-			return err
-		}
-		if *jsonFlag {
-			return writeJSON(rt.Stdout, entry)
-		}
-		_, err = fmt.Fprintf(rt.Stdout, "Trusted plugin %s (sha256=%s)\n", entry.Path, entry.SHA256)
-		return err
-	}
-	if sub != "list" {
-		return fmt.Errorf("unknown plugins subcommand %q (expected: list|trust)", sub)
-	}
-	fs, jsonFlag := newFlagSet("plugins list", rt.JSONOut)
-	wsFlag := fs.String("workspace", "", "optional workspace slug or path")
-	trustWSFlag := fs.Bool("trust-workspace-plugins", false, "opt in to probing workspace-local .gforge/plugins binaries")
-	if _, err := splitFlagsAndPositionals(fs, rest); err != nil {
-		return err
-	}
-	if *trustWSFlag {
-		ctx = app.WithTrustWorkspacePlugins(ctx)
-	}
-	var items []plugin.Info
+func (rt *Runtime) runDoctorFix(ctx context.Context, ws string, apply, jsonOut bool) error {
+	var plan adapters.DoctorFixPlan
 	if rt.Remote != nil {
-		ep := "/api/v1/plugins"
-		if *wsFlag != "" {
-			ep += "?workspace=" + url.QueryEscape(*wsFlag)
-		}
-		var resp struct {
-			Plugins []plugin.Info `json:"plugins"`
-		}
-		if err := rt.Remote.DecodeJSON(ctx, http.MethodGet, ep, nil, &resp); err != nil {
+		if err := rt.Remote.DecodeJSON(ctx, http.MethodPost, "/api/v1/doctor/fix", map[string]any{
+			"workspace": ws,
+			"apply":     apply,
+		}, &plan); err != nil {
 			return err
 		}
-		items = resp.Plugins
 	} else {
-		items = rt.App.ListPlugins(ctx, *wsFlag)
+		plan = rt.App.DoctorFix(ctx, ws, apply)
 	}
-	if *jsonFlag {
-		return writeJSON(rt.Stdout, map[string]any{"plugins": items})
+	if jsonOut {
+		return writeJSON(rt.Stdout, plan)
 	}
-	if len(items) == 0 {
-		_, err := fmt.Fprintln(rt.Stdout, "No external gforge-* plugins discovered.")
-		return err
-	}
-	for _, p := range items {
-		_, _ = fmt.Fprintf(rt.Stdout, "  %-16s %-10s %-10s (%s) %s\n", p.Name, p.Version, p.Status, p.License, p.Executable)
+	_, _ = fmt.Fprintf(rt.Stdout, "Doctor Fix (%s/%s, applied=%v): autoFix=%d manual=%d appliedCount=%d\n",
+		plan.OS, plan.Arch, plan.Applied, plan.AutoFixCount, plan.ManualCount, plan.AppliedCount)
+	for _, it := range plan.Items {
+		_, _ = fmt.Fprintf(rt.Stdout, "  [%-7s] %-10s %s\n", it.Status, it.Target, it.Action)
+		if it.InstallCommand != "" {
+			_, _ = fmt.Fprintf(rt.Stdout, "            cmd: %s\n", it.InstallCommand)
+		}
 	}
 	return nil
 }

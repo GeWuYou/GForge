@@ -91,3 +91,18 @@ Aliases `gforge upgrade` and `gforge self-update` are supported alongside `gforg
   ```sh
   source <(gforge completion bash)   # or: zsh, fish, powershell
   ```
+
+---
+
+## 4. Keyless OIDC Sigstore Build-Provenance Verification
+
+Official release archives (`*.tar.gz`, `*.zip`) and `SHA256SUMS.txt` are attested using GitHub Actions keyless OIDC Sigstore provenance (`actions/attest-build-provenance`) with no long-lived signing secrets.
+
+Verify any downloaded release archive with the GitHub CLI (`gh`):
+
+```sh
+gh attestation verify gforge_v0.12.0_linux_amd64.tar.gz --owner GeWuYou
+gh attestation verify SHA256SUMS.txt --owner GeWuYou
+```
+
+This cryptographically binds the artifact SHA-256 digest to the immutable GitHub Actions release workflow run and commit SHA in the public Sigstore transparency log.

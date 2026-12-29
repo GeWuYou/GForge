@@ -107,6 +107,12 @@ func (s *Server) ExportAudioPack(ctx context.Context, req generated.ExportAudioP
 	if req.Body != nil {
 		in.OutDir = derefString(req.Body.OutDir)
 		in.SourcesDir = derefString(req.Body.SourcesDir)
+		if req.Body.Target != nil {
+			in.Target = string(*req.Body.Target)
+		}
+		if req.Body.TargetLufs != nil {
+			in.TargetLUFS = *req.Body.TargetLufs
+		}
 		in.CreateDelivery = derefBool(req.Body.CreateDelivery)
 	}
 	if err := s.jailOptionalWorkspacePaths(reqCtx, req.Slug, &in.SourcesDir); err != nil {
@@ -141,9 +147,15 @@ func (s *Server) ExportAudioPack(ctx context.Context, req generated.ExportAudioP
 	resp := generated.ExportAudioPackResponse{
 		PackID:         res.PackID,
 		OutDir:         res.OutDir,
+		Target:         ptrString(res.Target),
 		ManifestPath:   res.ManifestPath,
 		ProvenancePath: ptrString(res.ProvenancePath),
 		Artifacts:      artifacts,
+	}
+	if res.Loudness != nil {
+		if mapped, mErr := convertViaJSON[generated.AudioLoudnessReport](*res.Loudness); mErr == nil {
+			resp.Loudness = &mapped
+		}
 	}
 	if res.Delivery != nil {
 		d := mapDeliveryItem(*res.Delivery)

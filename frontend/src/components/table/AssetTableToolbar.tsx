@@ -24,6 +24,8 @@ const DOMAIN_OPTIONS: readonly ('all' | AssetDomain)[] = [
   'audio',
   'portrait',
   'mediaqa',
+  'tileset',
+  'typography',
 ]
 
 export interface AssetTableToolbarProps {

@@ -220,19 +220,19 @@ func (rt *Runtime) runPaletteAudit(ctx context.Context, args []string) error {
 func (rt *Runtime) runPaletteExport(ctx context.Context, args []string) error {
 	fs, jsonFlag := newFlagSet("palette export", rt.JSONOut)
 	wsFlag := fs.String("workspace", "", "workspace slug or path")
-	targetsFlag := fs.String("targets", "lut,ramp,godot,aseprite,gframework", "comma-separated export targets")
+	targetsFlag := fs.String("targets", "lut,ramp,godot,aseprite,gframework", "comma-separated export targets (lut|ramp|godot|aseprite|gframework|unity|unreal|css)")
+	targetFlag := fs.String("target", "", "alias for --targets")
 	outDirFlag := fs.String("out", "", "optional relative export output directory")
 	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link after export")
 	pos, err := requirePositionals(fs, args, 1, "palette export requires <id>")
 	if err != nil {
 		return err
 	}
-	var targets []string
-	for _, t := range strings.Split(*targetsFlag, ",") {
-		if trimmed := strings.TrimSpace(t); trimmed != "" {
-			targets = append(targets, trimmed)
-		}
+	rawTargets := *targetsFlag
+	if strings.TrimSpace(*targetFlag) != "" {
+		rawTargets = *targetFlag
 	}
+	targets := splitCSVTargets(rawTargets, "godot")
 	ws := defaultWorkspaceArg(*wsFlag)
 	var res app.ExportPaletteResult
 	if rt.Remote != nil {

@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Film,
   FolderGit2,
+  Grid3x3,
   Inbox,
   Keyboard,
   Languages,
@@ -21,6 +22,7 @@ import {
   RefreshCw,
   ScanFace,
   Sun,
+  Type,
   Volume2,
 } from 'lucide-react'
 import {
@@ -48,6 +50,8 @@ export interface CommandPaletteProps {
   audioHref: string
   portraitHref: string
   mediaQaHref: string
+  tilesetHref?: string
+  typographyHref?: string
   reviewsHref: string
 }
 
@@ -61,6 +65,8 @@ export function CommandPalette({
   audioHref,
   portraitHref,
   mediaQaHref,
+  tilesetHref = '/doctor',
+  typographyHref = '/doctor',
   reviewsHref,
 }: CommandPaletteProps) {
   const { t } = useI18n()
@@ -179,6 +185,20 @@ export function CommandPalette({
         onSelect: () => navigate(mediaQaHref),
       },
       {
+        id: 'nav-tilesets',
+        group: t.command.groupNav,
+        label: t.p2.navTilesets,
+        icon: Grid3x3,
+        onSelect: () => navigate(tilesetHref),
+      },
+      {
+        id: 'nav-typography',
+        group: t.command.groupNav,
+        label: t.p2.navTypography,
+        icon: Type,
+        onSelect: () => navigate(typographyHref),
+      },
+      {
         id: 'nav-reviews',
         group: t.command.groupNav,
         label: t.nav.reviews,
@@ -278,7 +298,15 @@ export function CommandPalette({
         label: string,
         href: string,
         icon: CommandPaletteItem['icon'],
-        domain: 'palette' | 'uichrome' | 'sprite' | 'audio' | 'portrait' | 'mediaqa',
+        domain:
+          | 'palette'
+          | 'uichrome'
+          | 'sprite'
+          | 'audio'
+          | 'portrait'
+          | 'mediaqa'
+          | 'tileset'
+          | 'typography',
       ) => {
         if (seenAssets.has(key)) return
         seenAssets.add(key)
@@ -382,6 +410,8 @@ export function CommandPalette({
     audioHref,
     portraitHref,
     mediaQaHref,
+    tilesetHref,
+    typographyHref,
     reviewsHref,
     resolvedTheme,
     palettesQuery.data,

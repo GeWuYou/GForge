@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GForge Studio API
-  version: 0.11.0
+  version: 0.12.0
   description: Local AI-native offline game development toolchain API for Studio, CLI, and MCP parity.
 servers:
   - url: http://127.0.0.1:4173
@@ -1044,7 +1044,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         - name: reviewStore
           in: query
           required: false
@@ -1115,7 +1115,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         - name: limit
           in: query
           required: false
@@ -1166,7 +1166,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         - name: status
           in: query
           required: false
@@ -1467,7 +1467,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         - name: tag
           in: query
           required: false
@@ -1732,6 +1732,522 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
 
+  /api/v1/doctor/fix:
+    post:
+      operationId: planDoctorFix
+      summary: Plan or apply safe workspace repairs and emit OS-specific install commands for missing tools
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DoctorFixRequest'
+      responses:
+        '200':
+          description: Doctor fix plan/result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorFixPlan'
+
+  /api/v1/workspaces/{slug}/sprites/{id}/export:
+    post:
+      operationId: exportSprite
+      summary: Export sprite sheet to Godot SpriteFrames, Unity .meta, or TexturePacker JSON hash atlas
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportSpriteRequest'
+      responses:
+        '200':
+          description: Sprite export result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportSpriteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/portraits/{id}/export:
+    post:
+      operationId: exportPortrait
+      summary: Export layered portrait rig to Godot .tres, WebP/PNG layer manifest, Unity, or Unreal
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportPortraitRequest'
+      responses:
+        '200':
+          description: Portrait export result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportPortraitResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/snapshots:
+    get:
+      operationId: listSpecSnapshots
+      summary: List versioned spec snapshots for a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: domain
+          in: query
+          required: false
+          schema: { type: string }
+        - name: targetId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        '200':
+          description: Spec snapshots
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecSnapshotListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createSpecSnapshot
+      summary: Create a versioned snapshot of a workspace asset spec
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSpecSnapshotRequest'
+      responses:
+        '200':
+          description: Created snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecSnapshotItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/snapshots/{id}/diff:
+    get:
+      operationId: diffSpecSnapshot
+      summary: Diff a spec snapshot against another snapshot or live workspace spec
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: compareTo
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Snapshot diff result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapshotDiffResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/snapshots/{id}/rollback:
+    post:
+      operationId: rollbackSpecSnapshot
+      summary: Roll back a workspace asset spec to a stored snapshot (auto-creating a pre-rollback safety snapshot)
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RollbackSpecSnapshotRequest'
+      responses:
+        '200':
+          description: Rollback result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RollbackSpecSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/packs/export:
+    post:
+      operationId: exportReviewPack
+      summary: Export portable offline .gforge-pack.zip review archive
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportReviewPackRequest'
+      responses:
+        '200':
+          description: Exported review pack result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportReviewPackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/packs/import:
+    post:
+      operationId: importReviewPack
+      summary: Import an offline .gforge-pack.zip review archive into the workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeReviewPackRequest'
+      responses:
+        '200':
+          description: Imported review pack result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeReviewPackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/packs/merge:
+    post:
+      operationId: mergeReviewPack
+      summary: Deterministically 3-way merge an offline .gforge-pack.zip review archive
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeReviewPackRequest'
+      responses:
+        '200':
+          description: 3-way merge result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeReviewPackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/tilesets:
+    get:
+      operationId: listTilesets
+      summary: List tileset & autotile QA specs in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Tileset summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TilesetListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/tilesets/sample:
+    post:
+      operationId: createSampleTileset
+      summary: Generate and save a starter 47-tile blob tileset spec
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSampleAssetRequest'
+      responses:
+        '200':
+          description: Sample tileset detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TilesetDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/tilesets/{id}:
+    get:
+      operationId: getTileset
+      summary: Get a tileset spec with live TIL001-TIL004 audit report
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Tileset detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TilesetDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: saveTileset
+      summary: Save a tileset spec and run live TIL001-TIL004 audit
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TilesetSpec'
+      responses:
+        '200':
+          description: Saved tileset detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TilesetDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteTileset
+      summary: Delete a tileset spec
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/tilesets/{id}/audit:
+    post:
+      operationId: auditTileset
+      summary: Run TIL001-TIL004 autotile and atlas QA checks
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Tileset audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TilesetAuditReport'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/tilesets/{id}/export:
+    post:
+      operationId: exportTileset
+      summary: Export tileset to Godot TileSet (.tres) or Unity RuleTile JSON
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportTilesetRequest'
+      responses:
+        '200':
+          description: Tileset export result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportTilesetResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/typography:
+    get:
+      operationId: listTypography
+      summary: List typography & localization QA specs in a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Typography summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypographyListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/typography/sample:
+    post:
+      operationId: createSampleTypography
+      summary: Generate and save a multilingual starter typography & localization spec
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSampleAssetRequest'
+      responses:
+        '200':
+          description: Sample typography detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypographyDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/typography/{id}:
+    get:
+      operationId: getTypography
+      summary: Get a typography spec with live TYP001-TYP004 audit report
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Typography detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypographyDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: saveTypography
+      summary: Save a typography spec and run live TYP001-TYP004 audit
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypographySpec'
+      responses:
+        '200':
+          description: Saved typography detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypographyDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteTypography
+      summary: Delete a typography spec
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/typography/{id}/audit:
+    post:
+      operationId: auditTypography
+      summary: Run TYP001-TYP004 glyph coverage, overflow, missing-key, and placeholder parity checks
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: Typography audit report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypographyAuditReport'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/typography/{id}/export:
+    post:
+      operationId: exportTypography
+      summary: Export bitmap/SDF font metrics and locale typography bundles
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportTypographyRequest'
+      responses:
+        '200':
+          description: Typography export result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportTypographyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   parameters:
     WorkspaceSlug:
@@ -1761,14 +2277,14 @@ components:
       required: true
       schema:
         type: string
-        enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+        enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
     AssetActionDomain:
       name: domain
       in: path
       required: true
       schema:
         type: string
-        enum: [palette, uichrome, sprite, audio, portrait, mediaqa, vfx, trailer]
+        enum: [palette, uichrome, sprite, audio, portrait, mediaqa, vfx, trailer, tileset, typography]
 
   responses:
     BadRequest:
@@ -1958,7 +2474,7 @@ components:
         workspacePath: { type: string }
         domain:
           type: string
-          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         targetId: { type: string, minLength: 1 }
         title: { type: string }
         summary: { type: string }
@@ -2238,7 +2754,7 @@ components:
           minItems: 1
           items:
             type: string
-            enum: [lut, ramp, godot, aseprite, gframework]
+            enum: [lut, ramp, godot, aseprite, gframework, unity, unreal, css]
         outDir: { type: string }
         createDelivery: { type: boolean }
 
@@ -2399,7 +2915,7 @@ components:
       properties:
         domain:
           type: string
-          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         targetId: { type: string }
         status:
           type: string
@@ -2441,7 +2957,7 @@ components:
       properties:
         domain:
           type: string
-          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         targetId: { type: string, minLength: 1 }
         status:
           type: string
@@ -2492,7 +3008,7 @@ components:
       properties:
         domain:
           type: string
-          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         targetId: { type: string }
         name: { type: string }
         relPath: { type: string }
@@ -2725,7 +3241,7 @@ components:
           minItems: 1
           items:
             type: string
-            enum: [png, godot, all]
+            enum: [png, godot, unity, unreal, css, all]
         outDir: { type: string }
         createDelivery: { type: boolean }
 
@@ -3214,6 +3730,10 @@ components:
       properties:
         outDir: { type: string }
         sourcesDir: { type: string }
+        target:
+          type: string
+          enum: [godot, unity, unreal]
+        targetLufs: { type: number, format: double }
         createDelivery: { type: boolean }
 
     AudioExportedArtifact:
@@ -3232,8 +3752,10 @@ components:
       properties:
         packId: { type: string }
         outDir: { type: string }
+        target: { type: string }
         manifestPath: { type: string }
         provenancePath: { type: string }
+        loudness: { $ref: '#/components/schemas/AudioLoudnessReport' }
         delivery: { $ref: '#/components/schemas/DeliveryItem' }
         artifacts:
           type: array
@@ -3824,7 +4346,7 @@ components:
         canonicalId: { type: string }
         domain:
           type: string
-          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         sourceId: { type: string }
         kind: { type: string }
         name: { type: string }
@@ -3886,7 +4408,7 @@ components:
         projectId: { type: string }
         domain:
           type: string
-          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         title: { type: string }
         origin: { type: string }
         storeUri: { type: string }
@@ -3910,7 +4432,7 @@ components:
         batchId: { type: string }
         domain:
           type: string
-          enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+          enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         title: { type: string }
         origin: { type: string }
         previewStore: { type: string }
@@ -3960,7 +4482,16 @@ components:
       properties:
         kind:
           type: string
-          enum: [audio_render, ui_bake, trailer_probe, trailer_contact_sheet, plugin_exec]
+          enum:
+            - audio_render
+            - ui_bake
+            - trailer_probe
+            - trailer_contact_sheet
+            - plugin_exec
+            - aseprite_export
+            - resvg_rasterize
+            - godot_headless
+            - blender_render
         targetId: { type: string }
         timeoutSec: { type: integer, minimum: 1, maximum: 1800 }
         params:
@@ -3974,7 +4505,7 @@ components:
           type: array
           items:
             type: string
-            enum: [palette, uichrome, sprite, audio, portrait, mediaqa]
+            enum: [palette, uichrome, sprite, audio, portrait, mediaqa, tileset, typography]
         failOnWarnings: { type: boolean }
         checkProvenance: { type: boolean }
         checkCrossDomain: { type: boolean }
@@ -4147,3 +4678,596 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/AssetTagsItem' }
+
+    DoctorFixRequest:
+      type: object
+      properties:
+        workspace: { type: string }
+        apply: { type: boolean }
+
+    DoctorFixItem:
+      type: object
+      required: [id, category, target, status, action, safeAutoFix]
+      properties:
+        id: { type: string }
+        category: { type: string }
+        target: { type: string }
+        status: { type: string }
+        action: { type: string }
+        safeAutoFix: { type: boolean }
+        installCommand: { type: string }
+        notes: { type: string }
+
+    DoctorFixPlan:
+      type: object
+      required: [os, arch, applied, autoFixCount, manualCount, appliedCount, items, checkedAt]
+      properties:
+        os: { type: string }
+        arch: { type: string }
+        applied: { type: boolean }
+        workspacePath: { type: string }
+        autoFixCount: { type: integer }
+        manualCount: { type: integer }
+        appliedCount: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DoctorFixItem' }
+        checkedAt: { type: string, format: date-time }
+
+    AudioContainerMetadata:
+      type: object
+      required: [filename, cueId, sourceFormat, recommendedDistributionFormat, sampleRate, channels, channelLayout, bitDepth, oggQuality, loop, durationMs, sha256]
+      properties:
+        filename: { type: string }
+        cueId: { type: string }
+        sourceFormat: { type: string }
+        recommendedDistributionFormat: { type: string }
+        sampleRate: { type: integer }
+        channels: { type: integer }
+        channelLayout: { type: string }
+        bitDepth: { type: integer }
+        oggQuality: { type: number, format: double }
+        loop: { type: boolean }
+        durationMs: { type: number, format: double }
+        sha256: { type: string }
+
+    AudioLoudnessEntry:
+      type: object
+      required: [cueId, filename, category, integratedLufs, targetLufs, deltaLufs, truePeakDbtp, withinTarget]
+      properties:
+        cueId: { type: string }
+        filename: { type: string }
+        category: { type: string }
+        integratedLufs: { type: number, format: double }
+        targetLufs: { type: number, format: double }
+        deltaLufs: { type: number, format: double }
+        truePeakDbtp: { type: number, format: double }
+        withinTarget: { type: boolean }
+
+    AudioLoudnessReport:
+      type: object
+      required: [packId, targetEngine, defaultTargetLufs, passed, containers, loudness]
+      properties:
+        packId: { type: string }
+        targetEngine: { type: string }
+        defaultTargetLufs: { type: number, format: double }
+        passed: { type: boolean }
+        containers:
+          type: array
+          items: { $ref: '#/components/schemas/AudioContainerMetadata' }
+        loudness:
+          type: array
+          items: { $ref: '#/components/schemas/AudioLoudnessEntry' }
+
+    GenericExportArtifact:
+      type: object
+      required: [target, path, sha256, bytes]
+      properties:
+        target: { type: string }
+        path: { type: string }
+        sha256: { type: string }
+        bytes: { type: integer }
+
+    ExportSpriteRequest:
+      type: object
+      required: [targets]
+      properties:
+        targets:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [godot, unity, texturepacker, all]
+        outDir: { type: string }
+        godotResPrefix: { type: string }
+        createDelivery: { type: boolean }
+
+    ExportSpriteResponse:
+      type: object
+      required: [spriteId, targets, artifacts]
+      properties:
+        spriteId: { type: string }
+        targets:
+          type: array
+          items: { type: string }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/GenericExportArtifact' }
+
+    ExportPortraitRequest:
+      type: object
+      required: [targets]
+      properties:
+        targets:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [godot, unity, unreal, all]
+        outDir: { type: string }
+        godotResPrefix: { type: string }
+        layerFormat:
+          type: string
+          enum: [webp, png]
+        createDelivery: { type: boolean }
+
+    ExportPortraitResponse:
+      type: object
+      required: [portraitId, targets, artifacts]
+      properties:
+        portraitId: { type: string }
+        targets:
+          type: array
+          items: { type: string }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/GenericExportArtifact' }
+
+    SpecSnapshotItem:
+      type: object
+      required: [id, workspaceSlug, domain, targetId, version, author, contentSha256, createdAt]
+      properties:
+        id: { type: string }
+        workspaceSlug: { type: string }
+        domain: { type: string }
+        targetId: { type: string }
+        version: { type: integer }
+        label: { type: string }
+        author: { type: string }
+        contentSha256: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    SpecSnapshotListResponse:
+      type: object
+      required: [snapshots]
+      properties:
+        snapshots:
+          type: array
+          items: { $ref: '#/components/schemas/SpecSnapshotItem' }
+
+    CreateSpecSnapshotRequest:
+      type: object
+      required: [domain, targetId]
+      properties:
+        domain: { type: string }
+        targetId: { type: string }
+        label: { type: string }
+        author: { type: string }
+
+    SnapshotDiffEntry:
+      type: object
+      required: [path, op]
+      properties:
+        path: { type: string }
+        op:
+          type: string
+          enum: [added, removed, changed]
+        before: {}
+        after: {}
+
+    SnapshotDiffResponse:
+      type: object
+      required: [snapshotId, compareTo, domain, targetId, identical, changeCount, changes]
+      properties:
+        snapshotId: { type: string }
+        compareTo: { type: string }
+        domain: { type: string }
+        targetId: { type: string }
+        identical: { type: boolean }
+        changeCount: { type: integer }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/SnapshotDiffEntry' }
+
+    RollbackSpecSnapshotRequest:
+      type: object
+      properties:
+        author: { type: string }
+
+    RollbackSpecSnapshotResponse:
+      type: object
+      required: [restored, workspaceSlug, domain, targetId, restoredFile, rolledBackAt]
+      properties:
+        restored: { $ref: '#/components/schemas/SpecSnapshotItem' }
+        safetySnapshot: { $ref: '#/components/schemas/SpecSnapshotItem' }
+        workspaceSlug: { type: string }
+        domain: { type: string }
+        targetId: { type: string }
+        restoredFile: { type: string }
+        rolledBackAt: { type: string, format: date-time }
+
+    ExportReviewPackRequest:
+      type: object
+      properties:
+        outPath: { type: string }
+        includeBlobs: { type: boolean }
+        domain: { type: string }
+
+    ReviewPackManifest:
+      type: object
+      required: [schemaVersion, workspaceSlug, exportedAt, reviewCount, threadCount, blobCount, checksums]
+      properties:
+        schemaVersion: { type: integer }
+        workspaceSlug: { type: string }
+        exportedAt: { type: string, format: date-time }
+        reviewCount: { type: integer }
+        threadCount: { type: integer }
+        blobCount: { type: integer }
+        checksums:
+          type: object
+          additionalProperties: { type: string }
+
+    ExportReviewPackResponse:
+      type: object
+      required: [outPath, byteSize, sha256, manifest]
+      properties:
+        outPath: { type: string }
+        byteSize: { type: integer }
+        sha256: { type: string }
+        manifest: { $ref: '#/components/schemas/ReviewPackManifest' }
+
+    MergeReviewPackRequest:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string }
+        strategy:
+          type: string
+          enum: [strictest, incoming, local]
+
+    MergePackConflict:
+      type: object
+      required: [domain, targetId, baseStatus, localStatus, incomingStatus, resolvedStatus, strategy]
+      properties:
+        domain: { type: string }
+        targetId: { type: string }
+        baseStatus: { type: string }
+        localStatus: { type: string }
+        incomingStatus: { type: string }
+        resolvedStatus: { type: string }
+        strategy: { type: string }
+
+    MergeReviewPackResponse:
+      type: object
+      required: [workspaceSlug, packPath, strategy, reviewsImported, reviewsUnchanged, annotationsImported, repliesImported, blobsImported, conflicts]
+      properties:
+        workspaceSlug: { type: string }
+        packPath: { type: string }
+        strategy: { type: string }
+        reviewsImported: { type: integer }
+        reviewsUnchanged: { type: integer }
+        annotationsImported: { type: integer }
+        repliesImported: { type: integer }
+        blobsImported: { type: integer }
+        conflicts:
+          type: array
+          items: { $ref: '#/components/schemas/MergePackConflict' }
+
+    CreateSampleAssetRequest:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+
+    TileSlot:
+      type: object
+      required: [bitmask, col, row, present]
+      properties:
+        bitmask: { type: integer }
+        col: { type: integer }
+        row: { type: integer }
+        label: { type: string }
+        present: { type: boolean }
+        edgeBleedPx: { type: number, format: double }
+        seamDeltaE: { type: number, format: double }
+
+    TilesetSpec:
+      type: object
+      required: [schemaVersion, id, name, autotileMode, tileWidth, tileHeight, atlasWidth, atlasHeight, tiles]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        autotileMode:
+          type: string
+          enum: [blob47, wang16]
+        tileWidth: { type: integer }
+        tileHeight: { type: integer }
+        atlasWidth: { type: integer }
+        atlasHeight: { type: integer }
+        marginPx: { type: integer }
+        spacingPx: { type: integer }
+        extrudePx: { type: integer }
+        texturePath: { type: string }
+        godotResPrefix: { type: string }
+        tiles:
+          type: array
+          items: { $ref: '#/components/schemas/TileSlot' }
+
+    P2GateFinding:
+      type: object
+      required: [gate, passed, severity, metric, threshold, message]
+      properties:
+        gate: { type: string }
+        passed: { type: boolean }
+        severity: { type: string }
+        metric: { type: number, format: double }
+        threshold: { type: number, format: double }
+        message: { type: string }
+
+    TilesetAuditReport:
+      type: object
+      required: [tilesetId, autotileMode, passed, expectedSlots, presentSlots, coveragePct, missingBitmasks, atlasIsPot, maxEdgeBleedPx, maxSeamDeltaE, passCount, failCount, findings]
+      properties:
+        tilesetId: { type: string }
+        autotileMode: { type: string }
+        passed: { type: boolean }
+        expectedSlots: { type: integer }
+        presentSlots: { type: integer }
+        coveragePct: { type: number, format: double }
+        missingBitmasks:
+          type: array
+          items: { type: integer }
+        atlasIsPot: { type: boolean }
+        maxEdgeBleedPx: { type: number, format: double }
+        maxSeamDeltaE: { type: number, format: double }
+        passCount: { type: integer }
+        failCount: { type: integer }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/P2GateFinding' }
+
+    TilesetSummary:
+      type: object
+      required: [id, name, autotileMode, tileWidth, tileHeight, coveragePct, auditPassed, failCount, feedbackStatus, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        autotileMode: { type: string }
+        tileWidth: { type: integer }
+        tileHeight: { type: integer }
+        coveragePct: { type: number, format: double }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        feedbackStatus: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    TilesetListResponse:
+      type: object
+      required: [tilesets]
+      properties:
+        tilesets:
+          type: array
+          items: { $ref: '#/components/schemas/TilesetSummary' }
+
+    TilesetDetailResponse:
+      type: object
+      required: [spec, audit, feedback, filePath, studioUrl]
+      properties:
+        spec: { $ref: '#/components/schemas/TilesetSpec' }
+        audit: { $ref: '#/components/schemas/TilesetAuditReport' }
+        feedback: { $ref: '#/components/schemas/AssetFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    ExportTilesetRequest:
+      type: object
+      required: [targets]
+      properties:
+        targets:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [godot, unity, all]
+        outDir: { type: string }
+        createDelivery: { type: boolean }
+
+    ExportTilesetResponse:
+      type: object
+      required: [tilesetId, targets, artifacts]
+      properties:
+        tilesetId: { type: string }
+        targets:
+          type: array
+          items: { type: string }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/GenericExportArtifact' }
+
+    TypographyLocaleStrings:
+      type: object
+      required: [locale, strings]
+      properties:
+        locale: { type: string }
+        label: { type: string }
+        rtl: { type: boolean }
+        expansionFactor: { type: number, format: double }
+        lineHeightMult: { type: number, format: double }
+        strings:
+          type: object
+          additionalProperties: { type: string }
+
+    TypographySpec:
+      type: object
+      required: [schemaVersion, id, name, fontFamily, baseSizePx, lineHeight, boxBudgetWidthPx, boxBudgetLines, targetCharsets, locales]
+      properties:
+        schemaVersion: { type: integer }
+        id: { type: string }
+        name: { type: string }
+        fontFamily: { type: string }
+        baseSizePx: { type: integer }
+        lineHeight: { type: number, format: double }
+        letterSpacingPx: { type: number, format: double }
+        sdfSpreadPx: { type: integer }
+        boxBudgetWidthPx: { type: integer }
+        boxBudgetLines: { type: integer }
+        targetCharsets:
+          type: array
+          items: { type: string }
+        customGlyphs: { type: string }
+        availableGlyphs: { type: string }
+        locales:
+          type: array
+          items: { $ref: '#/components/schemas/TypographyLocaleStrings' }
+
+    TypographyCharsetCoverage:
+      type: object
+      required: [charset, required, covered, coveragePct]
+      properties:
+        charset: { type: string }
+        required: { type: integer }
+        covered: { type: integer }
+        coveragePct: { type: number, format: double }
+        missingRunes:
+          type: array
+          items: { type: string }
+
+    TypographyPlaceholderMismatch:
+      type: object
+      required: [locale, key, expected, actual]
+      properties:
+        locale: { type: string }
+        key: { type: string }
+        expected:
+          type: array
+          items: { type: string }
+        actual:
+          type: array
+          items: { type: string }
+
+    TypographyOverflowSimulation:
+      type: object
+      required: [locale, key, text, rtl, expansionFactor, lineHeightMult, estimatedWidthPx, estimatedLines, overflowPx, overflows]
+      properties:
+        locale: { type: string }
+        key: { type: string }
+        text: { type: string }
+        rtl: { type: boolean }
+        expansionFactor: { type: number, format: double }
+        lineHeightMult: { type: number, format: double }
+        estimatedWidthPx: { type: number, format: double }
+        estimatedLines: { type: integer }
+        overflowPx: { type: number, format: double }
+        overflows: { type: boolean }
+
+    TypographyAuditReport:
+      type: object
+      required: [typographyId, passed, glyphCoveragePct, requiredGlyphCount, coveredGlyphCount, missingGlyphs, charsetBreakdown, missingKeys, placeholderMismatches, overflows, overflowCount, passCount, failCount, findings]
+      properties:
+        typographyId: { type: string }
+        passed: { type: boolean }
+        glyphCoveragePct: { type: number, format: double }
+        requiredGlyphCount: { type: integer }
+        coveredGlyphCount: { type: integer }
+        missingGlyphs:
+          type: array
+          items: { type: string }
+        charsetBreakdown:
+          type: array
+          items: { $ref: '#/components/schemas/TypographyCharsetCoverage' }
+        missingKeys:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+        placeholderMismatches:
+          type: array
+          items: { $ref: '#/components/schemas/TypographyPlaceholderMismatch' }
+        overflows:
+          type: array
+          items: { $ref: '#/components/schemas/TypographyOverflowSimulation' }
+        overflowCount: { type: integer }
+        passCount: { type: integer }
+        failCount: { type: integer }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/P2GateFinding' }
+
+    TypographySummary:
+      type: object
+      required: [id, name, fontFamily, localeCount, glyphCoveragePct, overflowCount, auditPassed, failCount, feedbackStatus, filePath, studioUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        fontFamily: { type: string }
+        localeCount: { type: integer }
+        glyphCoveragePct: { type: number, format: double }
+        overflowCount: { type: integer }
+        auditPassed: { type: boolean }
+        failCount: { type: integer }
+        feedbackStatus: { type: string }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    TypographyListResponse:
+      type: object
+      required: [typography]
+      properties:
+        typography:
+          type: array
+          items: { $ref: '#/components/schemas/TypographySummary' }
+
+    TypographyDetailResponse:
+      type: object
+      required: [spec, audit, feedback, filePath, studioUrl]
+      properties:
+        spec: { $ref: '#/components/schemas/TypographySpec' }
+        audit: { $ref: '#/components/schemas/TypographyAuditReport' }
+        feedback: { $ref: '#/components/schemas/AssetFeedback' }
+        filePath: { type: string }
+        studioUrl: { type: string }
+
+    ExportTypographyRequest:
+      type: object
+      required: [targets]
+      properties:
+        targets:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [bmfont, godot, unity, css, all]
+        outDir: { type: string }
+        createDelivery: { type: boolean }
+
+    ExportTypographyResponse:
+      type: object
+      required: [typographyId, targets, artifacts]
+      properties:
+        typographyId: { type: string }
+        targets:
+          type: array
+          items: { type: string }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/GenericExportArtifact' }

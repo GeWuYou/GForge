@@ -36,6 +36,8 @@ func (rt *Runtime) runSprite(ctx context.Context, args []string) error {
 		return rt.runSpriteMirrorRow(ctx, rest)
 	case "audit":
 		return rt.runSpriteAudit(ctx, rest)
+	case "export":
+		return rt.runSpriteExport(ctx, rest)
 	case "delete":
 		return rt.runLabDelete(ctx, "sprite", rest)
 	case "rename":
@@ -318,4 +320,43 @@ func (rt *Runtime) runSpriteAudit(ctx context.Context, args []string) error {
 		}
 	}
 	return auditExitError(res.Passed, *noFailFlag, "sprite")
+}
+
+func (rt *Runtime) runSpriteExport(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("sprite export", rt.JSONOut)
+	wsFlag := fs.String("workspace", "", "workspace slug or path")
+	targetFlag := fs.String("target", "godot", "comma-separated targets: godot|unity|texturepacker|all")
+	outFlag := fs.String("out", "", "optional relative export directory")
+	resPrefixFlag := fs.String("godot-res-prefix", "", "optional Godot res:// prefix")
+	deliverFlag := fs.Bool("deliver", false, "create a clickable Studio delivery link")
+	pos, err := requirePositionals(fs, args, 1, "sprite export requires <id>")
+	if err != nil {
+		return err
+	}
+	targets := splitCSVTargets(*targetFlag, "godot")
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.ExportSpriteResult
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/sprites/%s/export", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
+			"targets":        targets,
+			"outDir":         *outFlag,
+			"godotResPrefix": *resPrefixFlag,
+			"createDelivery": *deliverFlag,
+		}, &res)
+	} else {
+		res, err = rt.App.ExportSprite(ctx, ws, pos[0], app.ExportSpriteInput{
+			Targets:        targets,
+			OutDir:         *outFlag,
+			GodotResPrefix: *resPrefixFlag,
+			CreateDelivery: *deliverFlag,
+		})
+	}
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, res)
+	}
+	_, err = fmt.Fprintf(rt.Stdout, "Exported %d sprite artifact(s) for %s\n", len(res.Artifacts), res.SpriteID)
+	return err
 }

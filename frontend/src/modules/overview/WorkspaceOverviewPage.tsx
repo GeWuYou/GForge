@@ -17,11 +17,13 @@ import {
   Clapperboard,
   FileCheck2,
   Film,
+  Grid3x3,
   Inbox,
   Layers,
   Palette,
   Play,
   ScanFace,
+  Type,
   Volume2,
 } from 'lucide-react'
 import {
@@ -144,6 +146,20 @@ export function WorkspaceOverviewPage() {
       icon: Clapperboard,
       to: `/w/${encoded}/media-qa`,
       count: ctx?.countsByDomain?.mediaqa ?? 0,
+    },
+    {
+      id: 'tilesets',
+      label: t.p2.navTilesets,
+      icon: Grid3x3,
+      to: `/w/${encoded}/tilesets`,
+      count: ctx?.countsByDomain?.tileset ?? 0,
+    },
+    {
+      id: 'typography',
+      label: t.p2.navTypography,
+      icon: Type,
+      to: `/w/${encoded}/typography`,
+      count: ctx?.countsByDomain?.typography ?? 0,
     },
     {
       id: 'reviews',

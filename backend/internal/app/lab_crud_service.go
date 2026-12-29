@@ -179,6 +179,12 @@ func (a *App) mutateLabAsset(ctx context.Context, slugOrPath, domainName, srcID,
 	case "trailer":
 		reviewDom, topic = DomainMediaQA, realtime.TopicMediaQA
 		filePath, finalName, err = copyTrailerAsset(ws.Path, cleanOld, cleanNew, newName, removeOriginal)
+	case DomainTileset:
+		reviewDom, topic = DomainTileset, realtime.TopicTileset
+		filePath, finalName, err = copyTilesetAsset(ws.Path, cleanOld, cleanNew, newName, removeOriginal)
+	case DomainTypography:
+		reviewDom, topic = DomainTypography, realtime.TopicTypography
+		filePath, finalName, err = copyTypographyAsset(ws.Path, cleanOld, cleanNew, newName, removeOriginal)
 	default:
 		return AssetMutationResult{}, domain.InvalidInputError("unsupported asset domain: "+domainName, nil)
 	}

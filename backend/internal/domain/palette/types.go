@@ -48,6 +48,9 @@ const (
 	TargetGodot      = "godot"
 	TargetAseprite   = "aseprite"
 	TargetGFramework = "gframework"
+	TargetUnity      = "unity"
+	TargetUnreal     = "unreal"
+	TargetCSS        = "css"
 )
 
 // OklchAnchor defines a single semantic color anchor in OKLCH space with ramp stop count.
