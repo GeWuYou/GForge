@@ -232,6 +232,90 @@
     "applyUpdate": {
       "cli": "update apply",
       "mcp": "gf_apply_update"
+    },
+    "deletePalette": {
+      "cli": "palette delete",
+      "mcp": ""
+    },
+    "deleteUiChrome": {
+      "cli": "ui delete",
+      "mcp": ""
+    },
+    "deleteSprite": {
+      "cli": "sprite delete",
+      "mcp": ""
+    },
+    "deleteAudioPack": {
+      "cli": "audio delete",
+      "mcp": ""
+    },
+    "deletePortrait": {
+      "cli": "portrait delete",
+      "mcp": ""
+    },
+    "deleteVfxManifest": {
+      "cli": "vfx delete",
+      "mcp": ""
+    },
+    "deleteTrailerManifest": {
+      "cli": "trailer delete",
+      "mcp": ""
+    },
+    "renameAsset": {
+      "cli": "palette rename",
+      "mcp": ""
+    },
+    "duplicateAsset": {
+      "cli": "palette duplicate",
+      "mcp": ""
+    },
+    "listAssetTags": {
+      "cli": "tag list",
+      "mcp": ""
+    },
+    "setAssetTags": {
+      "cli": "tag set",
+      "mcp": ""
+    },
+    "addReviewAnnotation": {
+      "cli": "review annotate",
+      "mcp": ""
+    },
+    "resolveReviewAnnotation": {
+      "cli": "review resolve",
+      "mcp": ""
+    },
+    "replyReviewAnnotation": {
+      "cli": "review reply",
+      "mcp": ""
+    },
+    "listJobs": {
+      "cli": "job list",
+      "mcp": "gf_jobs"
+    },
+    "getJob": {
+      "cli": "job get",
+      "mcp": "gf_job_status"
+    },
+    "cancelJob": {
+      "cli": "job cancel",
+      "mcp": "gf_job_cancel"
+    },
+    "submitWorkspaceJob": {
+      "cli": "job run",
+      "mcp": "gf_jobs"
+    },
+    "runWorkspaceCi": {
+      "cli": "ci",
+      "mcp": "gf_audit"
+    },
+    "getWorkspaceGraph": {
+      "cli": "graph",
+      "mcp": ""
+    },
+    "runWorkspaceGc": {
+      "cli": "gc",
+      "mcp": ""
     }
   },
   "exemptions": {

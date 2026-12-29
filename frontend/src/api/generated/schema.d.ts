@@ -172,7 +172,8 @@ export interface paths {
         /** Validate and atomically save a biome theme spec to disk */
         put: operations["savePalette"];
         post?: never;
-        delete?: never;
+        /** Delete a managed palette spec and optional feedback sidecar from disk */
+        delete: operations["deletePalette"];
         options?: never;
         head?: never;
         patch?: never;
@@ -259,7 +260,8 @@ export interface paths {
         /** Validate and atomically save a UI chrome 9-slice specification to disk */
         put: operations["saveUiChrome"];
         post?: never;
-        delete?: never;
+        /** Delete a managed UI chrome 9-slice specification from disk */
+        delete: operations["deleteUiChrome"];
         options?: never;
         head?: never;
         patch?: never;
@@ -344,7 +346,8 @@ export interface paths {
         get: operations["getSprite"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a managed sprite PNG and companion metadata from disk */
+        delete: operations["deleteSprite"];
         options?: never;
         head?: never;
         patch?: never;
@@ -430,7 +433,8 @@ export interface paths {
         /** Validate and atomically save an audio recipe pack to disk */
         put: operations["saveAudioPack"];
         post?: never;
-        delete?: never;
+        /** Delete a managed audio recipe pack from disk */
+        delete: operations["deleteAudioPack"];
         options?: never;
         head?: never;
         patch?: never;
@@ -499,7 +503,8 @@ export interface paths {
         /** Validate and atomically save a portrait rig specification to disk */
         put: operations["savePortrait"];
         post?: never;
-        delete?: never;
+        /** Delete a managed portrait rig specification from disk */
+        delete: operations["deletePortrait"];
         options?: never;
         head?: never;
         patch?: never;
@@ -567,7 +572,8 @@ export interface paths {
         get: operations["getVfxManifest"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a managed VFX preview manifest and companion specimen folder from disk */
+        delete: operations["deleteVfxManifest"];
         options?: never;
         head?: never;
         patch?: never;
@@ -601,7 +607,8 @@ export interface paths {
         get: operations["getTrailerManifest"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a managed trailer deliverable manifest from disk */
+        delete: operations["deleteTrailerManifest"];
         options?: never;
         head?: never;
         patch?: never;
@@ -772,6 +779,228 @@ export interface paths {
         /** Save structured human review feedback for any asset domain */
         put: operations["saveAssetFeedback"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a typed spatial, timecode, frame, or biome annotation to an asset review */
+        post: operations["addReviewAnnotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mark a review annotation resolved or unresolved */
+        patch: operations["resolveReviewAnnotation"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append a threaded reply to a review annotation */
+        post: operations["replyReviewAnnotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/assets/{domain}/{id}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename a managed asset across any of the 6 studio lab domains */
+        post: operations["renameAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/assets/{domain}/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate a managed asset under a new ID across any of the 6 studio lab domains */
+        post: operations["duplicateAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset tags and collections across a workspace */
+        get: operations["listAssetTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/assets/{domain}/{id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign tags and optional collection membership to an asset */
+        put: operations["setAssetTags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List persistent async jobs optionally filtered by workspace and status */
+        get: operations["listJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fetch status, progress, logs, and result of an async job */
+        get: operations["getJob"];
+        put?: never;
+        post?: never;
+        /** Cancel a queued or running async job */
+        delete: operations["cancelJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enqueue a persistent async background job for a workspace */
+        post: operations["submitWorkspaceJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/ci": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run unified workspace asset CI across managed, observed, cross-domain, and provenance checks */
+        post: operations["runWorkspaceCi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Build cross-domain asset dependency graph with broken refs, stale exports, and orphan files */
+        get: operations["getWorkspaceGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/gc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect or prune unreferenced CAS preview blobs and report orphan files */
+        post: operations["runWorkspaceGc"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1182,6 +1411,54 @@ export interface components {
             checkError?: string;
             fromCache?: boolean;
         };
+        AnnotationCoords: {
+            x: number;
+            y: number;
+            w?: number;
+            h?: number;
+        };
+        ReviewReply: {
+            id: string;
+            author: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReviewAnnotation: {
+            id: string;
+            author: string;
+            /** @enum {string} */
+            kind: "pin" | "rect" | "timecode" | "frame" | "biome";
+            coords?: components["schemas"]["AnnotationCoords"];
+            rangeMs?: number[];
+            frame?: number;
+            biome?: string;
+            body: string;
+            resolved: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            replies?: components["schemas"]["ReviewReply"][];
+        };
+        AddReviewAnnotationRequest: {
+            author?: string;
+            /** @enum {string} */
+            kind: "pin" | "rect" | "timecode" | "frame" | "biome";
+            coords?: components["schemas"]["AnnotationCoords"];
+            rangeMs?: number[];
+            frame?: number;
+            biome?: string;
+            body: string;
+            reviewStore?: string;
+        };
+        ReplyReviewAnnotationRequest: {
+            author?: string;
+            body: string;
+            reviewStore?: string;
+        };
+        ResolveReviewAnnotationRequest: {
+            resolved: boolean;
+            reviewStore?: string;
+        };
         AssetFeedback: {
             /** @enum {string} */
             domain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
@@ -1195,6 +1472,7 @@ export interface components {
             subTarget?: {
                 [key: string]: unknown;
             };
+            annotations?: components["schemas"]["ReviewAnnotation"][];
             storeUri?: string;
             /** Format: date-time */
             updatedAt: string;
@@ -1210,6 +1488,8 @@ export interface components {
                 [key: string]: unknown;
             };
             reviewStore?: string;
+            force?: boolean;
+            blockApproveOnGateFail?: boolean;
         };
         BatchFeedbackItem: {
             /** @enum {string} */
@@ -1224,6 +1504,7 @@ export interface components {
             subTarget?: {
                 [key: string]: unknown;
             };
+            force?: boolean;
         };
         BatchSaveAssetFeedbackRequest: {
             reviewStore?: string;
@@ -1265,6 +1546,7 @@ export interface components {
             subTarget?: {
                 [key: string]: unknown;
             };
+            annotations?: components["schemas"]["ReviewAnnotation"][];
             storeUri?: string;
             studioPath?: string;
             studioUrl: string;
@@ -2336,6 +2618,152 @@ export interface components {
             mode?: "copy" | "ref";
             files: string[];
         };
+        JobItem: {
+            id: string;
+            workspaceSlug: string;
+            /** @enum {string} */
+            kind: "audio_render" | "ui_bake" | "trailer_probe" | "trailer_contact_sheet" | "plugin_exec";
+            /** @enum {string} */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            progressPct: number;
+            message?: string;
+            result?: unknown;
+            error?: string;
+            logs: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        JobListResponse: {
+            jobs: components["schemas"]["JobItem"][];
+        };
+        SubmitJobRequest: {
+            /** @enum {string} */
+            kind: "audio_render" | "ui_bake" | "trailer_probe" | "trailer_contact_sheet" | "plugin_exec";
+            targetId?: string;
+            timeoutSec?: number;
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        RunWorkspaceCiRequest: {
+            domains?: ("palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa")[];
+            failOnWarnings?: boolean;
+            checkProvenance?: boolean;
+            checkCrossDomain?: boolean;
+        };
+        CiFinding: {
+            ruleId: string;
+            /** @enum {string} */
+            severity: "error" | "warning";
+            domain: string;
+            targetId?: string;
+            path?: string;
+            message: string;
+        };
+        WorkspaceCiReport: {
+            workspaceSlug: string;
+            passed: boolean;
+            errorCount: number;
+            warningCount: number;
+            assetsChecked: number;
+            findings: components["schemas"]["CiFinding"][];
+            /** Format: int64 */
+            durationMs: number;
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        AssetGraphNode: {
+            id: string;
+            kind: string;
+            domain: string;
+            name: string;
+            path?: string;
+            sha256?: string;
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        AssetGraphEdge: {
+            from: string;
+            to: string;
+            relation: string;
+            broken?: boolean;
+            stale?: boolean;
+            reason?: string;
+        };
+        AssetGraphIssue: {
+            code: string;
+            severity: string;
+            domain: string;
+            sourceId?: string;
+            targetId?: string;
+            path?: string;
+            message: string;
+        };
+        AssetGraphStats: {
+            nodeCount: number;
+            edgeCount: number;
+            brokenCount: number;
+            staleCount: number;
+            orphanCount: number;
+        };
+        AssetGraphReport: {
+            workspaceSlug: string;
+            nodes: components["schemas"]["AssetGraphNode"][];
+            edges: components["schemas"]["AssetGraphEdge"][];
+            brokenRefs: components["schemas"]["AssetGraphIssue"][];
+            staleExports: components["schemas"]["AssetGraphIssue"][];
+            orphanFiles: string[];
+            stats: components["schemas"]["AssetGraphStats"];
+        };
+        RunWorkspaceGcRequest: {
+            dryRun?: boolean;
+            previewStore?: string;
+        };
+        WorkspaceGcResult: {
+            workspaceSlug: string;
+            storeUri: string;
+            dryRun: boolean;
+            totalBlobs: number;
+            referencedBlobs: number;
+            orphanBlobs: number;
+            /** Format: int64 */
+            reclaimedBytes: number;
+            deletedBlobs: string[];
+            orphanFiles: string[];
+        };
+        AssetMutationRequest: {
+            newId: string;
+            newName?: string;
+        };
+        AssetMutationResponse: {
+            domain: string;
+            oldId?: string;
+            newId: string;
+            name?: string;
+            filePath: string;
+            studioUrl: string;
+        };
+        SetAssetTagsRequest: {
+            tags: string[];
+            collection?: string;
+        };
+        AssetTagsItem: {
+            workspaceSlug: string;
+            domain: string;
+            targetId: string;
+            tags: string[];
+            collection?: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AssetTagListResponse: {
+            items: components["schemas"]["AssetTagsItem"][];
+        };
     };
     responses: {
         /** @description Invalid request */
@@ -2356,12 +2784,22 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
+        /** @description Policy or resource conflict */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
     };
     parameters: {
         WorkspaceSlug: string;
         PaletteId: string;
         AssetId: string;
         ReviewDomain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+        AssetActionDomain: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa" | "vfx" | "trailer";
     };
     requestBodies: never;
     headers: never;
@@ -2696,6 +3134,30 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    deletePalette: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["PaletteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted palette */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     auditPalette: {
         parameters: {
             query?: never;
@@ -2878,6 +3340,30 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    deleteUiChrome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted UI chrome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     auditUiChrome: {
         parameters: {
             query?: never;
@@ -3001,6 +3487,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpriteDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteSprite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted sprite */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
                 };
             };
             404: components["responses"]["NotFound"];
@@ -3169,6 +3679,30 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    deleteAudioPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted audio pack */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     auditAudioPack: {
         parameters: {
             query?: never;
@@ -3303,6 +3837,30 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    deletePortrait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted portrait rig */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     auditPortrait: {
         parameters: {
             query?: never;
@@ -3407,6 +3965,30 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    deleteVfxManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted VFX manifest */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     auditVfxManifest: {
         parameters: {
             query?: never;
@@ -3450,6 +4032,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrailerManifestDetailResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTrailerManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted trailer manifest */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteResponse"];
                 };
             };
             404: components["responses"]["NotFound"];
@@ -3765,6 +4371,397 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetFeedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    addReviewAnnotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                domain: components["parameters"]["ReviewDomain"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddReviewAnnotationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created review annotation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewAnnotation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    resolveReviewAnnotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                domain: components["parameters"]["ReviewDomain"];
+                id: components["parameters"]["AssetId"];
+                annotationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveReviewAnnotationRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated review annotation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewAnnotation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replyReviewAnnotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                domain: components["parameters"]["ReviewDomain"];
+                id: components["parameters"]["AssetId"];
+                annotationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyReviewAnnotationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created review reply */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewReply"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    renameAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                domain: components["parameters"]["AssetActionDomain"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetMutationRequest"];
+            };
+        };
+        responses: {
+            /** @description Renamed asset result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMutationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    duplicateAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                domain: components["parameters"]["AssetActionDomain"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetMutationRequest"];
+            };
+        };
+        responses: {
+            /** @description Duplicated asset result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMutationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listAssetTags: {
+        parameters: {
+            query?: {
+                domain?: "palette" | "uichrome" | "sprite" | "audio" | "portrait" | "mediaqa";
+                tag?: string;
+                collection?: string;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace asset tags list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetTagListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setAssetTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+                domain: components["parameters"]["AssetActionDomain"];
+                id: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAssetTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved asset tags */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetTagsItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listJobs: {
+        parameters: {
+            query?: {
+                workspace?: string;
+                status?: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobListResponse"];
+                };
+            };
+        };
+    };
+    getJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobItem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled job detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobItem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    submitWorkspaceJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Queued async job */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    runWorkspaceCi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunWorkspaceCiRequest"];
+            };
+        };
+        responses: {
+            /** @description Unified CI validation report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCiReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkspaceGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cross-domain asset dependency graph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetGraphReport"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runWorkspaceGc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["WorkspaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunWorkspaceGcRequest"];
+            };
+        };
+        responses: {
+            /** @description Garbage collection result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceGcResult"];
                 };
             };
             400: components["responses"]["BadRequest"];

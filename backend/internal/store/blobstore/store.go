@@ -174,17 +174,21 @@ func (s *DirStore) URI() string { return s.uri }
 func (s *DirStore) RootDir() string { return s.rootDir }
 
 // Put writes immutable content-addressed bytes into the store.
-func (s *DirStore) Put(_ context.Context, data []byte, filename, mimeType string) (BlobMeta, error) {
+// When both blob content and metadata sidecar already exist, it avoids redundant disk fsyncs.
+func (s *DirStore) Put(ctx context.Context, data []byte, filename, mimeType string) (BlobMeta, error) {
 	sum := sha256.Sum256(data)
 	shaHex := hex.EncodeToString(sum[:])
-	mt := DetectMIME(filename, mimeType, data)
 	blobPath, metaPath := s.pathsFor(shaHex)
 
-	if _, err := os.Stat(blobPath); errors.Is(err, os.ErrNotExist) {
+	if existing, ok := s.existingBlobWithMeta(ctx, shaHex, blobPath, metaPath); ok {
+		return existing, nil
+	}
+	if _, blobErr := os.Stat(blobPath); errors.Is(blobErr, os.ErrNotExist) {
 		if err := workspace.AtomicWriteFile(blobPath, data, 0o600); err != nil {
 			return BlobMeta{}, fmt.Errorf("write blob %s: %w", shaHex, err)
 		}
 	}
+	mt := DetectMIME(filename, mimeType, data)
 	meta := BlobMeta{
 		SHA256:    shaHex,
 		ByteSize:  int64(len(data)),
@@ -199,6 +203,17 @@ func (s *DirStore) Put(_ context.Context, data []byte, filename, mimeType string
 		return BlobMeta{}, fmt.Errorf("write blob meta %s: %w", shaHex, err)
 	}
 	return meta, nil
+}
+
+func (s *DirStore) existingBlobWithMeta(ctx context.Context, shaHex, blobPath, metaPath string) (BlobMeta, bool) {
+	if _, err := os.Stat(blobPath); err != nil {
+		return BlobMeta{}, false
+	}
+	if _, err := os.Stat(metaPath); err != nil {
+		return BlobMeta{}, false
+	}
+	existing, exists, err := s.Stat(ctx, shaHex)
+	return existing, err == nil && exists
 }
 
 // PutRef records a lightweight content-addressed reference to an existing file without duplicating bytes.
@@ -345,6 +360,62 @@ func verifyRefBlobIntegrity(f *os.File, meta BlobMeta) error {
 		return domain.ConflictError("ref blob source changed on disk (sha256 mismatch); re-stage asset", nil)
 	}
 	return nil
+}
+
+// ListBlobs enumerates all content-addressed blobs stored in DirStore.
+func (s *DirStore) ListBlobs(ctx context.Context) ([]BlobMeta, error) {
+	entries, err := os.ReadDir(s.rootDir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return []BlobMeta{}, nil
+		}
+		return nil, err
+	}
+	seen := make(map[string]struct{})
+	var out []BlobMeta
+	for _, sub := range entries {
+		if !sub.IsDir() || len(sub.Name()) != 2 {
+			continue
+		}
+		subEntries, rErr := os.ReadDir(filepath.Join(s.rootDir, sub.Name()))
+		if rErr != nil {
+			continue
+		}
+		for _, f := range subEntries {
+			if f.IsDir() {
+				continue
+			}
+			name := strings.TrimSuffix(f.Name(), ".meta.json")
+			clean, ok := normalizeSHA(name)
+			if !ok {
+				continue
+			}
+			if _, dup := seen[clean]; dup {
+				continue
+			}
+			seen[clean] = struct{}{}
+			if meta, exists, sErr := s.Stat(ctx, clean); sErr == nil && exists {
+				out = append(out, meta)
+			}
+		}
+	}
+	return out, nil
+}
+
+// Delete removes both the blob payload and sidecar metadata for shaHex if present.
+func (s *DirStore) Delete(_ context.Context, shaHex string) error {
+	clean, ok := normalizeSHA(shaHex)
+	if !ok {
+		return nil
+	}
+	blobPath, metaPath := s.pathsFor(clean)
+	var firstErr error
+	for _, p := range []string{blobPath, metaPath} {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
 }
 
 func (s *DirStore) pathsFor(shaHex string) (string, string) {

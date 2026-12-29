@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -38,6 +40,14 @@ func (rt *Runtime) runAudio(ctx context.Context, args []string) error {
 		return rt.runAudioExport(ctx, rest)
 	case "render":
 		return rt.runAudioRender(ctx, rest)
+	case "delete":
+		return rt.runLabDelete(ctx, "audio", rest)
+	case "rename":
+		return rt.runLabRename(ctx, "audio", rest)
+	case "duplicate":
+		return rt.runLabDuplicate(ctx, "audio", rest)
+	case "tag":
+		return rt.runLabTag(ctx, "audio", rest)
 	default:
 		return fmt.Errorf("unknown audio subcommand %q", sub)
 	}
@@ -49,7 +59,18 @@ func (rt *Runtime) runAudioList(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	items, err := rt.App.ListAudioPacks(ctx, defaultWorkspaceArg(*wsFlag))
+	ws := defaultWorkspaceArg(*wsFlag)
+	var items []app.AudioPackSummary
+	var err error
+	if rt.Remote != nil {
+		var resp struct {
+			AudioPacks []app.AudioPackSummary `json:"audioPacks"`
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/audio", url.PathEscape(ws)), nil, &resp)
+		items = resp.AudioPacks
+	} else {
+		items, err = rt.App.ListAudioPacks(ctx, ws)
+	}
 	if err != nil {
 		return err
 	}
@@ -70,7 +91,13 @@ func (rt *Runtime) runAudioShow(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	detail, err := rt.App.GetAudioPack(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.AudioPackDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/audio/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &detail)
+	} else {
+		detail, err = rt.App.GetAudioPack(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -122,7 +149,13 @@ func (rt *Runtime) runAudioSave(ctx context.Context, args []string) error {
 	if id == "" {
 		id = spec.ID
 	}
-	detail, err := rt.App.SaveAudioPack(ctx, defaultWorkspaceArg(*wsFlag), id, spec)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.AudioPackDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/workspaces/%s/audio/%s", url.PathEscape(ws), url.PathEscape(id)), spec, &detail)
+	} else {
+		detail, err = rt.App.SaveAudioPack(ctx, ws, id, spec)
+	}
 	if err != nil {
 		return err
 	}
@@ -154,7 +187,13 @@ func (rt *Runtime) runAudioAudit(ctx context.Context, args []string) error {
 		return rt.runStandaloneAudioAudit(target, info.IsDir(), *manifestFlag, beats, *jsonFlag, *noFailFlag)
 	}
 
-	report, err := rt.App.AuditAudioPack(ctx, defaultWorkspaceArg(*wsFlag), target, beats)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var report audio.PackAuditReport
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/audio/%s/audit", url.PathEscape(ws), url.PathEscape(target)), map[string]any{"vfxBeats": beats}, &report)
+	} else {
+		report, err = rt.App.AuditAudioPack(ctx, ws, target, beats)
+	}
 	if err != nil {
 		return err
 	}
@@ -238,11 +277,21 @@ func (rt *Runtime) runAudioExport(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	res, err := rt.App.ExportAudioPack(ctx, defaultWorkspaceArg(*wsFlag), pos[0], app.ExportAudioPackInput{
-		OutDir:         *outFlag,
-		SourcesDir:     *sourcesFlag,
-		CreateDelivery: *deliverFlag,
-	})
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.ExportAudioPackResult
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/audio/%s/export", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
+			"outDir":         *outFlag,
+			"sourcesDir":     *sourcesFlag,
+			"createDelivery": *deliverFlag,
+		}, &res)
+	} else {
+		res, err = rt.App.ExportAudioPack(ctx, ws, pos[0], app.ExportAudioPackInput{
+			OutDir:         *outFlag,
+			SourcesDir:     *sourcesFlag,
+			CreateDelivery: *deliverFlag,
+		})
+	}
 	if err != nil {
 		return err
 	}

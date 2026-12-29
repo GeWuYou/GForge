@@ -5,9 +5,7 @@ package workspace
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"io/fs"
 	"path"
@@ -239,31 +237,35 @@ func splitPath(p string) []string {
 }
 
 func matchSegs(rel, pat []string) bool {
-	if len(pat) == 0 {
-		return len(rel) == 0
-	}
-	if pat[0] == "**" {
-		if matchSegs(rel, pat[1:]) {
-			return true
+	rows := len(rel) + 1
+	cols := len(pat) + 1
+	memo := make([]uint8, rows*cols) // 0=unknown, 1=false, 2=true
+	var solve func(ri, pi int) bool
+	solve = func(ri, pi int) bool {
+		idx := ri*cols + pi
+		if state := memo[idx]; state != 0 {
+			return state == 2
 		}
-		if len(rel) > 0 {
-			return matchSegs(rel[1:], pat)
+		var res bool
+		switch {
+		case pi == len(pat):
+			res = ri == len(rel)
+		case pat[pi] == "**":
+			res = solve(ri, pi+1) || (ri < len(rel) && solve(ri+1, pi))
+		case ri == len(rel):
+			res = false
+		default:
+			ok, err := path.Match(pat[pi], rel[ri])
+			res = err == nil && ok && solve(ri+1, pi+1)
 		}
-		return false
+		if res {
+			memo[idx] = 2
+		} else {
+			memo[idx] = 1
+		}
+		return res
 	}
-	if len(rel) == 0 {
-		return false
-	}
-	ok, err := path.Match(pat[0], rel[0])
-	if err != nil || !ok {
-		return false
-	}
-	return matchSegs(rel[1:], pat[1:])
-}
-
-func hashBytesHex(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
+	return solve(0, 0)
 }
 
 func fileGitStatus(gitMap map[string]string, rel string) string {

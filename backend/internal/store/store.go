@@ -132,6 +132,59 @@ type StagedBatchRecord struct {
 	CreatedAt    time.Time
 }
 
+// JobRecord persists an async background job execution and its logs/results.
+type JobRecord struct {
+	ID            string
+	WorkspaceSlug string
+	Kind          string
+	Status        string
+	ProgressPct   int
+	Message       string
+	ResultJSON    string
+	Error         string
+	LogsJSON      string
+	CreatedAt     time.Time
+	StartedAt     *time.Time
+	FinishedAt    *time.Time
+}
+
+// ReviewAnnotationRecord stores one typed spatial/timecode/frame/biome annotation on an asset review.
+type ReviewAnnotationRecord struct {
+	ID            string
+	WorkspaceSlug string
+	Domain        string
+	TargetID      string
+	Author        string
+	Kind          string
+	CoordsJSON    string
+	RangeMsJSON   string
+	Frame         *int
+	Biome         string
+	Body          string
+	Resolved      bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// ReviewReplyRecord stores one threaded reply attached to a ReviewAnnotationRecord.
+type ReviewReplyRecord struct {
+	ID           string
+	AnnotationID string
+	Author       string
+	Body         string
+	CreatedAt    time.Time
+}
+
+// AssetTagsRecord stores user-defined tags and optional collection membership for any asset.
+type AssetTagsRecord struct {
+	WorkspaceSlug string
+	Domain        string
+	TargetID      string
+	Tags          []string
+	Collection    string
+	UpdatedAt     time.Time
+}
+
 // Store defines the persistence contract for local GForge daemon state.
 type Store interface {
 	Ping(ctx context.Context) error
@@ -174,4 +227,21 @@ type Store interface {
 
 	GetUpdateCache(ctx context.Context, channel string) (UpdateCacheRecord, error)
 	SaveUpdateCache(ctx context.Context, rec UpdateCacheRecord) error
+
+	CreateJob(ctx context.Context, rec JobRecord) (JobRecord, error)
+	UpdateJob(ctx context.Context, rec JobRecord) (JobRecord, error)
+	GetJob(ctx context.Context, id string) (JobRecord, error)
+	ListJobs(ctx context.Context, workspaceSlug, status string, limit int) ([]JobRecord, error)
+
+	CreateReviewAnnotation(ctx context.Context, rec ReviewAnnotationRecord) (ReviewAnnotationRecord, error)
+	ListReviewAnnotations(ctx context.Context, workspaceSlug, domainName, targetID string) ([]ReviewAnnotationRecord, error)
+	GetReviewAnnotation(ctx context.Context, id string) (ReviewAnnotationRecord, error)
+	ResolveReviewAnnotation(ctx context.Context, id string, resolved bool) (ReviewAnnotationRecord, error)
+	CreateReviewReply(ctx context.Context, rec ReviewReplyRecord) (ReviewReplyRecord, error)
+	ListReviewReplies(ctx context.Context, annotationID string) ([]ReviewReplyRecord, error)
+
+	UpsertAssetTags(ctx context.Context, rec AssetTagsRecord) (AssetTagsRecord, error)
+	GetAssetTags(ctx context.Context, workspaceSlug, domainName, targetID string) (AssetTagsRecord, bool, error)
+	ListAssetTags(ctx context.Context, workspaceSlug, domainName, tag, collection string) ([]AssetTagsRecord, error)
+	DeleteAssetTags(ctx context.Context, workspaceSlug, domainName, targetID string) error
 }

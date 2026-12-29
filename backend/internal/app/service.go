@@ -7,6 +7,8 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -20,6 +22,7 @@ import (
 	"github.com/GeWuYou/GForge/internal/daemon"
 	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/domain/palette"
+	"github.com/GeWuYou/GForge/internal/jobs"
 	"github.com/GeWuYou/GForge/internal/plugin"
 	"github.com/GeWuYou/GForge/internal/realtime"
 	"github.com/GeWuYou/GForge/internal/selfupdate"
@@ -73,6 +76,7 @@ type App struct {
 	store                 store.Store
 	broker                *realtime.Broker
 	watcher               *realtime.HybridWatcher
+	jobRunner             *jobs.Runner
 	observeCache          *observeCatalogCache
 	ipc                   *daemon.Client
 	inDaemon              bool
@@ -103,7 +107,7 @@ func New(cfg Config) *App {
 	if build.StartedAt.IsZero() {
 		build.StartedAt = time.Now().UTC()
 	}
-	return &App{
+	appInst := &App{
 		build:                 build,
 		paths:                 cfg.Paths,
 		studioBase:            base,
@@ -117,6 +121,17 @@ func New(cfg Config) *App {
 		allowedRoots:          append([]string(nil), cfg.AllowedWorkspaceRoots...),
 		requestRestart:        cfg.RequestRestart,
 		updateFlights:         make(map[string]*updateFlight),
+	}
+	if cfg.Store != nil {
+		appInst.initJobRunner()
+	}
+	return appInst
+}
+
+// Close releases background application resources such as the async job worker pool.
+func (a *App) Close() {
+	if a.jobRunner != nil {
+		a.jobRunner.Close()
 	}
 }
 
@@ -208,10 +223,16 @@ func (a *App) OpenBlobStore(wsPath, explicitURI string) (blobstore.BlobStore, st
 }
 
 // PutWorkspaceBlob stores preview bytes into the workspace BlobStore and returns its relative URL & metadata.
+// When the content-addressed blob already exists, it reuses the existing metadata without triggering a disk fsync.
 func (a *App) PutWorkspaceBlob(ctx context.Context, slug, wsPath string, data []byte, filename, mimeType string) (string, blobstore.BlobMeta) {
 	bs, _, err := a.OpenBlobStore(wsPath, "")
 	if err != nil {
 		return "", blobstore.BlobMeta{}
+	}
+	sum := sha256.Sum256(data)
+	shaHex := hex.EncodeToString(sum[:])
+	if meta, exists, statErr := bs.Stat(ctx, shaHex); statErr == nil && exists {
+		return blobPreviewURL(slug, meta.SHA256, ""), meta
 	}
 	meta, err := bs.Put(ctx, data, filename, mimeType)
 	if err != nil {

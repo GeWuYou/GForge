@@ -128,7 +128,33 @@ func (a *App) ListSprites(ctx context.Context, slugOrPath string) ([]SpriteSumma
 	base := a.StudioBaseURL(ctx)
 	out := make([]SpriteSummary, 0, len(files))
 	for _, f := range files {
-		layerPassed, walkPassed := quickAuditSpriteFile(ws.Path, f.ID)
+		sha := spriteCompositeSHA(f)
+		_, _, summary := a.cachedAuditOutcomeWithSummary(ctx, ws.Slug, DomainSprite, f.ID, sha, func() (bool, int, int, map[string]any) {
+			lp, wp := quickAuditSpriteFile(ws.Path, f.ID)
+			passed := lp && (wp == nil || *wp)
+			passCount, failCount := 0, 0
+			if lp {
+				passCount++
+			} else {
+				failCount++
+			}
+			m := map[string]any{"layerPassed": lp}
+			if wp != nil {
+				m["walkPassed"] = *wp
+				if *wp {
+					passCount++
+				} else {
+					failCount++
+				}
+			}
+			return passed, passCount, failCount, m
+		})
+		layerPassed, _ := summary["layerPassed"].(bool)
+		var walkPassed *bool
+		if wp, ok := summary["walkPassed"].(bool); ok {
+			v := wp
+			walkPassed = &v
+		}
 		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainSprite, f.ID)
 		anchor := f.Meta.AnchorMode
 		if anchor == "" {

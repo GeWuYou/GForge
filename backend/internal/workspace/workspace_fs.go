@@ -5,6 +5,7 @@ package workspace
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 type FS interface {
 	Root() string
 	Resolve(rel string) (string, error)
+	Open(rel string) (io.ReadSeekCloser, error)
 	ReadFile(rel string) ([]byte, error)
 	WriteFileAtomic(rel string, data []byte, perm os.FileMode) error
 	Stat(rel string) (os.FileInfo, error)
@@ -49,6 +51,16 @@ func (f *LocalFS) Resolve(rel string) (string, error) {
 		return f.root, nil
 	}
 	return ResolveSafePath(f.root, rel)
+}
+
+// Open opens a jailed workspace-relative file for streaming reads without loading it into RAM.
+func (f *LocalFS) Open(rel string) (io.ReadSeekCloser, error) {
+	resolved, err := f.Resolve(rel)
+	if err != nil {
+		return nil, err
+	}
+	// #nosec G304 -- resolved is strictly jailed within f.root via ResolveSafePath.
+	return os.Open(resolved)
 }
 
 // ReadFile reads a jailed workspace-relative file.

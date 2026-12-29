@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -36,6 +38,14 @@ func (rt *Runtime) runPalette(ctx context.Context, args []string) error {
 		return rt.runPaletteExport(ctx, rest)
 	case "sample":
 		return rt.runPaletteSample(ctx, rest)
+	case "delete":
+		return rt.runLabDelete(ctx, "palette", rest)
+	case "rename":
+		return rt.runLabRename(ctx, "palette", rest)
+	case "duplicate":
+		return rt.runLabDuplicate(ctx, "palette", rest)
+	case "tag":
+		return rt.runLabTag(ctx, "palette", rest)
 	case "feedback-get":
 		return rt.runPaletteFeedbackGet(ctx, rest)
 	case "feedback-set":
@@ -51,7 +61,18 @@ func (rt *Runtime) runPaletteList(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	items, err := rt.App.ListPalettes(ctx, defaultWorkspaceArg(*wsFlag))
+	ws := defaultWorkspaceArg(*wsFlag)
+	var items []app.PaletteSummary
+	var err error
+	if rt.Remote != nil {
+		var resp struct {
+			Palettes []app.PaletteSummary `json:"palettes"`
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/palettes", url.PathEscape(ws)), nil, &resp)
+		items = resp.Palettes
+	} else {
+		items, err = rt.App.ListPalettes(ctx, ws)
+	}
 	if err != nil {
 		return err
 	}
@@ -71,7 +92,13 @@ func (rt *Runtime) runPaletteShow(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	detail, err := rt.App.GetPalette(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.PaletteDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &detail)
+	} else {
+		detail, err = rt.App.GetPalette(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -141,7 +168,13 @@ func (rt *Runtime) runPaletteSave(ctx context.Context, args []string) error {
 	if id == "" {
 		id = spec.ID
 	}
-	detail, err := rt.App.SavePalette(ctx, defaultWorkspaceArg(*wsFlag), id, spec)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.PaletteDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s", url.PathEscape(ws), url.PathEscape(id)), spec, &detail)
+	} else {
+		detail, err = rt.App.SavePalette(ctx, ws, id, spec)
+	}
 	if err != nil {
 		return err
 	}
@@ -161,7 +194,13 @@ func (rt *Runtime) runPaletteAudit(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	report, err := rt.App.AuditPalette(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var report palette.AuditReport
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s/audit", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &report)
+	} else {
+		report, err = rt.App.AuditPalette(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -194,11 +233,21 @@ func (rt *Runtime) runPaletteExport(ctx context.Context, args []string) error {
 			targets = append(targets, trimmed)
 		}
 	}
-	res, err := rt.App.ExportPalette(ctx, defaultWorkspaceArg(*wsFlag), pos[0], app.ExportPaletteInput{
-		Targets:        targets,
-		OutDir:         *outDirFlag,
-		CreateDelivery: *deliverFlag,
-	})
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.ExportPaletteResult
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s/export", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
+			"targets":        targets,
+			"outDir":         *outDirFlag,
+			"createDelivery": *deliverFlag,
+		}, &res)
+	} else {
+		res, err = rt.App.ExportPalette(ctx, ws, pos[0], app.ExportPaletteInput{
+			Targets:        targets,
+			OutDir:         *outDirFlag,
+			CreateDelivery: *deliverFlag,
+		})
+	}
 	if err != nil {
 		return err
 	}
@@ -236,7 +285,13 @@ func (rt *Runtime) runPaletteFeedbackGet(ctx context.Context, args []string) err
 	if err != nil {
 		return err
 	}
-	fb, err := rt.App.GetPaletteFeedback(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var fb palette.Feedback
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s/feedback", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &fb)
+	} else {
+		fb, err = rt.App.GetPaletteFeedback(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -256,10 +311,19 @@ func (rt *Runtime) runPaletteFeedbackSet(ctx context.Context, args []string) err
 	if err != nil {
 		return err
 	}
-	saved, err := rt.App.SavePaletteFeedback(ctx, defaultWorkspaceArg(*wsFlag), pos[0], palette.Feedback{
-		Status: *statusFlag,
-		Notes:  *notesFlag,
-	})
+	ws := defaultWorkspaceArg(*wsFlag)
+	var saved palette.Feedback
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/workspaces/%s/palettes/%s/feedback", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
+			"status": *statusFlag,
+			"notes":  *notesFlag,
+		}, &saved)
+	} else {
+		saved, err = rt.App.SavePaletteFeedback(ctx, ws, pos[0], palette.Feedback{
+			Status: *statusFlag,
+			Notes:  *notesFlag,
+		})
+	}
 	if err != nil {
 		return err
 	}

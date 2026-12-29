@@ -34,9 +34,10 @@ type ProjectConfig struct {
 	Theme        string `toml:"theme,omitempty" json:"theme,omitempty"`
 }
 
-// ReviewStoreConfig optionally configures the workspace's default review store URI.
+// ReviewStoreConfig optionally configures the workspace's default review store URI and approval policy.
 type ReviewStoreConfig struct {
-	Store string `toml:"store,omitempty" json:"store,omitempty"`
+	Store                  string `toml:"store,omitempty" json:"store,omitempty"`
+	BlockApproveOnGateFail bool   `toml:"blockApproveOnGateFail,omitempty" json:"blockApproveOnGateFail,omitempty"`
 }
 
 // PreviewStoreConfig optionally configures the workspace's default preview/blob store URI and mode.

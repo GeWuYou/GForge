@@ -28,6 +28,7 @@ func (s *Server) allTools(ctx context.Context) []toolDefinition {
 			portraitTools(ro, rw),
 			mediaQATools(ro, rw),
 			reviewTools(ro, rw),
+			jobTools(ro, rw, del),
 		)
 	} else if len(s.opts.Profiles) > 0 {
 		builtIn = s.appendProfileTools(builtIn, ro, rw, del)
@@ -45,6 +46,7 @@ func (s *Server) appendProfileTools(base []toolDefinition, ro, rw, del *toolAnno
 		"portrait": func() []toolDefinition { return portraitTools(ro, rw) },
 		"mediaqa":  func() []toolDefinition { return mediaQATools(ro, rw) },
 		"review":   func() []toolDefinition { return reviewTools(ro, rw) },
+		"jobs":     func() []toolDefinition { return jobTools(ro, rw, del) },
 	}
 	out := base
 	for _, raw := range s.opts.Profiles {
@@ -56,7 +58,7 @@ func (s *Server) appendProfileTools(base []toolDefinition, ro, rw, del *toolAnno
 			return appendUniqueTools(out,
 				coreTools(ro, rw, del), paletteTools(ro, rw), uiChromeTools(ro, rw),
 				spriteTools(ro, rw), audioTools(ro, rw), portraitTools(ro, rw),
-				mediaQATools(ro, rw), reviewTools(ro, rw),
+				mediaQATools(ro, rw), reviewTools(ro, rw), jobTools(ro, rw, del),
 			)
 		}
 		if fn, ok := groups[name]; ok {
@@ -227,6 +229,9 @@ func (s *Server) dispatchTool(ctx context.Context, name string, rawArgs json.Raw
 		return res
 	}
 	if res, handled := s.dispatchReviewTool(ctx, name, rawArgs); handled {
+		return res
+	}
+	if res, handled := s.dispatchJobTool(ctx, name, rawArgs); handled {
 		return res
 	}
 	if res, handled := s.dispatchPluginTool(ctx, name, rawArgs); handled {

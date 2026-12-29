@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/BurntSushi/toml"
 )
@@ -28,8 +29,22 @@ var legacyPaletteRelDirs = []string{
 	".local/gforge/feedback",
 }
 
+type gforgeWatchSourceTOML struct {
+	ID         string   `toml:"id"`
+	Domain     string   `toml:"domain"`
+	Mode       string   `toml:"mode"`
+	Kind       string   `toml:"kind"`
+	Paths      []string `toml:"paths"`
+	Globs      []string `toml:"globs"`
+	Exclude    []string `toml:"exclude"`
+	Manifests  []string `toml:"manifests"`
+	Recipes    []string `toml:"recipes"`
+	SourceDirs []string `toml:"sourceDirs"`
+}
+
 type gforgeWatchTOML struct {
-	Paths struct {
+	SchemaVersion int `toml:"schemaVersion"`
+	Paths         struct {
 		Palettes  string `toml:"palettes"`
 		UIChrome  string `toml:"uiChrome"`
 		Sprites   string `toml:"sprites"`
@@ -38,17 +53,83 @@ type gforgeWatchTOML struct {
 		Vfx       string `toml:"vfx"`
 		Trailers  string `toml:"trailers"`
 	} `toml:"paths"`
+	Sources []gforgeWatchSourceTOML `toml:"sources"`
+}
+
+type watchSourceRule struct {
+	domain    string
+	topic     Topic
+	roots     []string
+	files     []string
+	recursive bool
 }
 
 type watchSpec struct {
-	paletteDirs  []string
-	uiChromeDir  string
-	spritesDir   string
-	audioDir     string
-	portraitsDir string
-	vfxDir       string
-	trailersDir  string
-	watchDirs    []string
+	paletteDirs   []string
+	uiChromeDir   string
+	spritesDir    string
+	audioDir      string
+	portraitsDir  string
+	vfxDir        string
+	trailersDir   string
+	watchDirs     []string
+	recursiveDirs []string
+	sources       []watchSourceRule
+}
+
+type cachedWatchSpecEntry struct {
+	exists      bool
+	modUnixNano int64
+	size        int64
+	spec        watchSpec
+}
+
+type watchSpecCache struct {
+	mu      sync.Mutex
+	entries map[string]cachedWatchSpecEntry
+}
+
+func newWatchSpecCache() *watchSpecCache {
+	return &watchSpecCache{entries: make(map[string]cachedWatchSpecEntry)}
+}
+
+func (c *watchSpecCache) get(root string) watchSpec {
+	cfgPath := filepath.Join(root, "gforge.toml")
+	info, err := os.Stat(cfgPath)
+	exists := err == nil && !info.IsDir()
+	var modNano, size int64
+	if exists {
+		modNano = info.ModTime().UnixNano()
+		size = info.Size()
+	}
+
+	c.mu.Lock()
+	if cached, ok := c.entries[root]; ok &&
+		cached.exists == exists &&
+		cached.modUnixNano == modNano &&
+		cached.size == size {
+		c.mu.Unlock()
+		return cached.spec
+	}
+	c.mu.Unlock()
+
+	spec := resolveWatchSpec(root)
+
+	c.mu.Lock()
+	c.entries[root] = cachedWatchSpecEntry{
+		exists:      exists,
+		modUnixNano: modNano,
+		size:        size,
+		spec:        spec,
+	}
+	c.mu.Unlock()
+	return spec
+}
+
+func (c *watchSpecCache) delete(root string) {
+	c.mu.Lock()
+	delete(c.entries, root)
+	c.mu.Unlock()
 }
 
 func resolveWatchSpec(root string) watchSpec {
@@ -60,7 +141,8 @@ func resolveWatchSpec(root string) watchSpec {
 	configuredVfx := defaultVfxRelDir
 	configuredTrailers := defaultTrailersRelDir
 
-	if cfg, ok := loadWatchTOML(root); ok {
+	cfg, hasCfg := loadWatchTOML(root)
+	if hasCfg {
 		configuredPalette = pickWatchDir(cfg.Paths.Palettes, configuredPalette)
 		configuredUIChrome = pickWatchDir(cfg.Paths.UIChrome, configuredUIChrome)
 		configuredSprites = pickWatchDir(cfg.Paths.Sprites, configuredSprites)
@@ -83,10 +165,103 @@ func resolveWatchSpec(root string) watchSpec {
 		spec.paletteDirs = appendUniqueStrings(spec.paletteDirs, legacy)
 	}
 
+	if hasCfg && len(cfg.Sources) > 0 {
+		for _, src := range cfg.Sources {
+			rule, ok := buildWatchSourceRule(src)
+			if !ok {
+				continue
+			}
+			spec.sources = append(spec.sources, rule)
+			for _, dir := range rule.roots {
+				spec.watchDirs = appendWatchAncestors(spec.watchDirs, dir)
+				spec.recursiveDirs = appendUniqueStrings(spec.recursiveDirs, dir)
+			}
+			for _, f := range rule.files {
+				if parent := filepath.ToSlash(filepath.Dir(f)); parent != "." && parent != "" {
+					spec.watchDirs = appendWatchAncestors(spec.watchDirs, parent)
+				}
+			}
+		}
+	}
+
 	for _, dir := range spec.scanDirs() {
 		spec.watchDirs = appendWatchAncestors(spec.watchDirs, dir)
 	}
+	if spec.vfxDir != "" {
+		spec.recursiveDirs = appendUniqueStrings(spec.recursiveDirs, spec.vfxDir)
+	}
 	return spec
+}
+
+func buildWatchSourceRule(src gforgeWatchSourceTOML) (watchSourceRule, bool) {
+	topic, ok := topicForWatchDomain(src.Domain)
+	if !ok {
+		return watchSourceRule{}, false
+	}
+	rule := watchSourceRule{
+		domain:    strings.ToLower(strings.TrimSpace(src.Domain)),
+		topic:     topic,
+		recursive: true,
+	}
+	for _, raw := range src.Paths {
+		if cleaned, valid := cleanRelWatchDir(raw); valid {
+			rule.roots = appendUniqueStrings(rule.roots, cleaned)
+		}
+	}
+	for _, raw := range src.SourceDirs {
+		if cleaned, valid := cleanRelWatchDir(raw); valid {
+			rule.roots = appendUniqueStrings(rule.roots, cleaned)
+		}
+	}
+	for _, raw := range append(append([]string(nil), src.Manifests...), src.Recipes...) {
+		if cleaned, valid := cleanRelWatchDir(raw); valid {
+			rule.files = appendUniqueStrings(rule.files, cleaned)
+		}
+	}
+	if len(rule.roots) == 0 && len(rule.files) == 0 {
+		return watchSourceRule{}, false
+	}
+	return rule, true
+}
+
+func topicForWatchDomain(domainName string) (Topic, bool) {
+	switch strings.ToLower(strings.TrimSpace(domainName)) {
+	case "palette":
+		return TopicPalette, true
+	case "uichrome":
+		return TopicUIChrome, true
+	case "sprite":
+		return TopicSprite, true
+	case "audio":
+		return TopicAudio, true
+	case "portrait":
+		return TopicPortrait, true
+	case "mediaqa":
+		return TopicMediaQA, true
+	default:
+		return "", false
+	}
+}
+
+func domainForTopic(t Topic) string {
+	switch t {
+	case TopicPalette:
+		return "palette"
+	case TopicUIChrome:
+		return "uichrome"
+	case TopicSprite:
+		return "sprite"
+	case TopicAudio:
+		return "audio"
+	case TopicPortrait:
+		return "portrait"
+	case TopicMediaQA:
+		return "mediaqa"
+	case TopicJob:
+		return "job"
+	default:
+		return ""
+	}
 }
 
 func pickWatchDir(raw, fallback string) string {
@@ -122,7 +297,12 @@ func (s watchSpec) hasWatchDir(relSlash string) bool {
 	if slices.Contains(s.watchDirs, relSlash) {
 		return true
 	}
-	return s.vfxDir != "" && isDirectChildOf(relSlash, s.vfxDir)
+	for _, rdir := range s.recursiveDirs {
+		if relSlash == rdir || isUnderDir(relSlash, rdir) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s watchSpec) classifyRelPath(relSlash string) (Topic, bool) {
@@ -142,6 +322,23 @@ func (s watchSpec) classifyRelPath(relSlash string) (Topic, bool) {
 	}
 	if (isJSON || isPNG) && s.vfxDir != "" && isUnderDir(relSlash, s.vfxDir) {
 		return TopicMediaQA, true
+	}
+	return s.classifySourcePath(relSlash)
+}
+
+func (s watchSpec) classifySourcePath(relSlash string) (Topic, bool) {
+	if strings.HasSuffix(strings.ToLower(relSlash), ".import") {
+		return "", false
+	}
+	for _, rule := range s.sources {
+		if slices.Contains(rule.files, relSlash) {
+			return rule.topic, true
+		}
+		for _, root := range rule.roots {
+			if isUnderDir(relSlash, root) {
+				return rule.topic, true
+			}
+		}
 	}
 	return "", false
 }
@@ -164,6 +361,10 @@ func (s watchSpec) classifyJSONPath(relSlash string) (Topic, bool) {
 	default:
 		return "", false
 	}
+}
+
+func isIgnoredWatchDirName(name string) bool {
+	return name == ".git" || name == ".godot" || name == "node_modules" || name == ".worktrees"
 }
 
 func cleanRelWatchDir(raw string) (string, bool) {

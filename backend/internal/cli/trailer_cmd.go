@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,6 +36,14 @@ func (rt *Runtime) runTrailer(ctx context.Context, args []string) error {
 		return rt.runTrailerAudit(ctx, rest)
 	case "contact-sheet":
 		return rt.runTrailerContactSheet(ctx, rest)
+	case "delete":
+		return rt.runLabDelete(ctx, "trailer", rest)
+	case "rename":
+		return rt.runLabRename(ctx, "trailer", rest)
+	case "duplicate":
+		return rt.runLabDuplicate(ctx, "trailer", rest)
+	case "tag":
+		return rt.runLabTag(ctx, "trailer", rest)
 	default:
 		return fmt.Errorf("unknown trailer subcommand %q", sub)
 	}
@@ -45,7 +55,14 @@ func (rt *Runtime) runTrailerList(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	list, err := rt.App.ListMediaQA(ctx, defaultWorkspaceArg(*wsFlag))
+	ws := defaultWorkspaceArg(*wsFlag)
+	var list app.MediaQAList
+	var err error
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/media-qa", url.PathEscape(ws)), nil, &list)
+	} else {
+		list, err = rt.App.ListMediaQA(ctx, ws)
+	}
 	if err != nil {
 		return err
 	}
@@ -66,7 +83,13 @@ func (rt *Runtime) runTrailerShow(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	detail, err := rt.App.GetTrailerManifest(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.TrailerManifestDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/media-qa/trailers/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &detail)
+	} else {
+		detail, err = rt.App.GetTrailerManifest(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -151,16 +174,30 @@ func (rt *Runtime) runTrailerAudit(ctx context.Context, args []string) error {
 		return errors.New("trailer audit requires <id> or --manifest/--file/--raw-dir")
 	}
 
+	ws := defaultWorkspaceArg(fl.workspace)
 	checkVol := !fl.skipVolume
-	report, err := rt.App.AuditTrailerManifest(ctx, defaultWorkspaceArg(fl.workspace), pos[0], app.AuditTrailerInput{
-		CheckVolume: &checkVol,
-		DurationTol: &fl.durationTol,
-		MinMeanDB:   &fl.minMeanDB,
-		MaxMeanDB:   &fl.maxMeanDB,
-		MaxPeakDB:   &fl.maxPeakDB,
-		MinWavPeak:  &fl.minWavPeak,
-		RawDir:      fl.rawDir,
-	})
+	var report mediaqa.TrailerAuditReport
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/media-qa/trailers/%s/audit", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
+			"checkVolume": checkVol,
+			"durationTol": fl.durationTol,
+			"minMeanDb":   fl.minMeanDB,
+			"maxMeanDb":   fl.maxMeanDB,
+			"maxPeakDb":   fl.maxPeakDB,
+			"minWavPeak":  fl.minWavPeak,
+			"rawDir":      fl.rawDir,
+		}, &report)
+	} else {
+		report, err = rt.App.AuditTrailerManifest(ctx, ws, pos[0], app.AuditTrailerInput{
+			CheckVolume: &checkVol,
+			DurationTol: &fl.durationTol,
+			MinMeanDB:   &fl.minMeanDB,
+			MaxMeanDB:   &fl.maxMeanDB,
+			MaxPeakDB:   &fl.maxPeakDB,
+			MinWavPeak:  &fl.minWavPeak,
+			RawDir:      fl.rawDir,
+		})
+	}
 	if err != nil {
 		return err
 	}

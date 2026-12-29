@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
@@ -34,6 +36,14 @@ func (rt *Runtime) runSprite(ctx context.Context, args []string) error {
 		return rt.runSpriteMirrorRow(ctx, rest)
 	case "audit":
 		return rt.runSpriteAudit(ctx, rest)
+	case "delete":
+		return rt.runLabDelete(ctx, "sprite", rest)
+	case "rename":
+		return rt.runLabRename(ctx, "sprite", rest)
+	case "duplicate":
+		return rt.runLabDuplicate(ctx, "sprite", rest)
+	case "tag":
+		return rt.runLabTag(ctx, "sprite", rest)
 	case "process":
 		return rt.runSpriteStandaloneProcess(rest)
 	case "spritesheet":
@@ -59,7 +69,18 @@ func (rt *Runtime) runSpriteList(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	items, err := rt.App.ListSprites(ctx, defaultWorkspaceArg(*wsFlag))
+	ws := defaultWorkspaceArg(*wsFlag)
+	var items []app.SpriteSummary
+	var err error
+	if rt.Remote != nil {
+		var resp struct {
+			Sprites []app.SpriteSummary `json:"sprites"`
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/sprites", url.PathEscape(ws)), nil, &resp)
+		items = resp.Sprites
+	} else {
+		items, err = rt.App.ListSprites(ctx, ws)
+	}
 	if err != nil {
 		return err
 	}
@@ -80,7 +101,13 @@ func (rt *Runtime) runSpriteShow(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	detail, err := rt.App.GetSprite(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.SpriteDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/sprites/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &detail)
+	} else {
+		detail, err = rt.App.GetSprite(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -262,11 +289,21 @@ func (rt *Runtime) runSpriteAudit(ctx context.Context, args []string) error {
 		v := *walkRowFlag
 		walkRow = &v
 	}
-	res, err := rt.App.AuditSprite(ctx, defaultWorkspaceArg(*wsFlag), pos[0], app.AuditSpriteInput{
-		CheckDarkHalo: *haloFlag,
-		IncludeWalk:   &includeWalk,
-		WalkRow:       walkRow,
-	})
+	ws := defaultWorkspaceArg(*wsFlag)
+	var res app.SpriteAuditResult
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/sprites/%s/audit", url.PathEscape(ws), url.PathEscape(pos[0])), map[string]any{
+			"checkDarkHalo": *haloFlag,
+			"includeWalk":   includeWalk,
+			"walkRow":       walkRow,
+		}, &res)
+	} else {
+		res, err = rt.App.AuditSprite(ctx, ws, pos[0], app.AuditSpriteInput{
+			CheckDarkHalo: *haloFlag,
+			IncludeWalk:   &includeWalk,
+			WalkRow:       walkRow,
+		})
+	}
 	if err != nil {
 		return err
 	}

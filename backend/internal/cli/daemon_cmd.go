@@ -7,13 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
+	"net/http"
 	"os"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/daemon"
-	"github.com/GeWuYou/GForge/internal/selfupdate"
 )
 
 func (rt *Runtime) runDaemon(ctx context.Context, args []string) error {
@@ -34,12 +33,7 @@ func (rt *Runtime) runDaemon(ctx context.Context, args []string) error {
 	case "run":
 		return rt.runDaemonRun(ctx, rest)
 	case "logs":
-		raw, err := os.ReadFile(rt.Paths.LogFile)
-		if err != nil {
-			return fmt.Errorf("read daemon log %s: %w", rt.Paths.LogFile, err)
-		}
-		_, err = rt.Stdout.Write(raw)
-		return err
+		return rt.runDaemonLogs(ctx, rest)
 	case "install-service":
 		return rt.runDaemonInstallService(ctx, rest)
 	case "uninstall-service":
@@ -101,13 +95,33 @@ func (rt *Runtime) runDaemonUninstallService(ctx context.Context, args []string)
 	return err
 }
 
+func (rt *Runtime) runDaemonLogs(ctx context.Context, args []string) error {
+	fs, jsonFlag := newFlagSet("daemon logs", rt.JSONOut)
+	linesFlag := fs.Int("lines", 200, "maximum journalctl lines when falling back to systemd journal")
+	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
+		return err
+	}
+	raw, source, err := daemon.ReadServiceLogs(ctx, rt.Paths, *linesFlag)
+	if err != nil {
+		return err
+	}
+	if *jsonFlag {
+		return writeJSON(rt.Stdout, map[string]any{"source": source, "logs": string(raw)})
+	}
+	_, err = rt.Stdout.Write(raw)
+	return err
+}
+
 func (rt *Runtime) runDaemonRun(ctx context.Context, args []string) error {
 	fs, _ := newFlagSet("daemon run", rt.JSONOut)
-	hostFlag := fs.String("host", daemon.DefaultHost, "loopback bind host")
+	hostFlag := fs.String("host", daemon.DefaultHost, "bind host (loopback by default; non-loopback requires --security-mode bearer)")
 	portFlag := fs.Int("port", daemon.DefaultPort, "bind port (0 = auto free port)")
 	dataDirFlag := fs.String("data-dir", rt.Paths.DataDir, "daemon data directory")
 	stateDirFlag := fs.String("state-dir", rt.Paths.StateDir, "daemon state directory")
 	waitPIDFlag := fs.Int("wait-pid", 0, "optional previous daemon PID to wait for before binding")
+	secModeFlag := fs.String("security-mode", firstEnvOrDefault("GFORGE_SECURITY_MODE", "loopback"), "HTTP security policy: loopback|bearer")
+	bearerFlag := fs.String("bearer-token", strings.TrimSpace(os.Getenv("GFORGE_BEARER_TOKEN")), "Bearer token required when --security-mode bearer")
+	originsFlag := fs.String("allowed-origins", strings.TrimSpace(os.Getenv("GFORGE_ALLOWED_ORIGINS")), "comma-separated allowed CORS origins for bearer mode")
 	_ = fs.Bool("foreground", true, "run in foreground")
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
@@ -115,12 +129,28 @@ func (rt *Runtime) runDaemonRun(ctx context.Context, args []string) error {
 	if rt.RunDaemon == nil {
 		return errors.New("daemon runner is not configured")
 	}
+	var allowedOrigins []string
+	for _, raw := range strings.Split(*originsFlag, ",") {
+		if trimmed := strings.TrimSpace(raw); trimmed != "" {
+			allowedOrigins = append(allowedOrigins, trimmed)
+		}
+	}
 	return rt.RunDaemon(ctx, DaemonRunOptions{
-		Host:    *hostFlag,
-		Port:    *portFlag,
-		Paths:   daemon.ResolvePaths(*dataDirFlag, *stateDirFlag),
-		WaitPID: *waitPIDFlag,
+		Host:           *hostFlag,
+		Port:           *portFlag,
+		Paths:          daemon.ResolvePaths(*dataDirFlag, *stateDirFlag),
+		WaitPID:        *waitPIDFlag,
+		SecurityMode:   strings.ToLower(strings.TrimSpace(*secModeFlag)),
+		BearerToken:    strings.TrimSpace(*bearerFlag),
+		AllowedOrigins: allowedOrigins,
 	})
+}
+
+func firstEnvOrDefault(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
 }
 
 func (rt *Runtime) useSystemdService() bool {
@@ -215,7 +245,14 @@ func (rt *Runtime) runDaemonStatus(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	st := rt.App.DaemonStatus(ctx)
+	var st daemon.Status
+	if rt.Remote != nil {
+		if err := rt.Remote.DecodeJSON(ctx, http.MethodGet, "/api/v1/daemon/status", nil, &st); err != nil {
+			return err
+		}
+	} else {
+		st = rt.App.DaemonStatus(ctx)
+	}
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, st)
 	}
@@ -298,112 +335,4 @@ func (rt *Runtime) ensureDaemonRunning(ctx context.Context, host string, port in
 		Port:  port,
 		Paths: rt.Paths,
 	})
-}
-
-func (rt *Runtime) runUpdate(ctx context.Context, args []string) error {
-	sub := ""
-	rest := args
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		sub = args[0]
-		rest = args[1:]
-	}
-	switch sub {
-	case "check":
-		return rt.runUpdateCheck(ctx, rest)
-	case "apply":
-		return rt.runUpdateApply(ctx, rest)
-	case "":
-		return rt.runUpdateShorthand(ctx, rest)
-	default:
-		return fmt.Errorf("unknown update subcommand %q (expected: check|apply)", sub)
-	}
-}
-
-func (rt *Runtime) runUpdateCheck(ctx context.Context, args []string) error {
-	fs, jsonFlag := newFlagSet("update check", rt.JSONOut)
-	chFlag := fs.String("channel", "stable", "release channel: stable|beta")
-	refreshFlag := fs.Bool("refresh", false, "bypass cached update metadata and query upstream")
-	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
-		return err
-	}
-	res, err := rt.App.CheckUpdate(ctx, *chFlag, *refreshFlag)
-	if err != nil {
-		return err
-	}
-	if *jsonFlag {
-		return writeJSON(rt.Stdout, res)
-	}
-	return printUpdateResult(rt.Stdout, res)
-}
-
-func (rt *Runtime) runUpdateApply(ctx context.Context, args []string) error {
-	fs, jsonFlag := newFlagSet("update apply", rt.JSONOut)
-	chFlag := fs.String("channel", "stable", "release channel: stable|beta")
-	verFlag := fs.String("version", "", "explicit version tag")
-	forceFlag := fs.Bool("force", false, "overwrite dev build")
-	restartFlag := fs.Bool("restart-daemon", true, "restart running daemon after swap")
-	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
-		return err
-	}
-	res, err := rt.App.ApplyUpdate(ctx, app.ApplyUpdateInput{
-		Channel:       *chFlag,
-		TargetVersion: *verFlag,
-		Force:         *forceFlag,
-		RestartDaemon: *restartFlag,
-	})
-	if err != nil {
-		return err
-	}
-	if *jsonFlag {
-		return writeJSON(rt.Stdout, res)
-	}
-	return printUpdateResult(rt.Stdout, res)
-}
-
-func (rt *Runtime) runUpdateShorthand(ctx context.Context, args []string) error {
-	fs, jsonFlag := newFlagSet("update", rt.JSONOut)
-	checkFlag := fs.Bool("check", false, "check for updates without downloading or replacing")
-	refreshFlag := fs.Bool("refresh", false, "bypass cached update metadata when used with --check")
-	chFlag := fs.String("channel", "stable", "release channel: stable|beta")
-	verFlag := fs.String("version", "", "explicit version tag")
-	forceFlag := fs.Bool("force", false, "overwrite dev build")
-	restartFlag := fs.Bool("restart-daemon", true, "restart running daemon after swap")
-	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
-		return err
-	}
-	if *checkFlag {
-		res, err := rt.App.CheckUpdate(ctx, *chFlag, *refreshFlag)
-		if err != nil {
-			return err
-		}
-		if *jsonFlag {
-			return writeJSON(rt.Stdout, res)
-		}
-		return printUpdateResult(rt.Stdout, res)
-	}
-	res, err := rt.App.ApplyUpdate(ctx, app.ApplyUpdateInput{
-		Channel:       *chFlag,
-		TargetVersion: *verFlag,
-		Force:         *forceFlag,
-		RestartDaemon: *restartFlag,
-	})
-	if err != nil {
-		return err
-	}
-	if *jsonFlag {
-		return writeJSON(rt.Stdout, res)
-	}
-	return printUpdateResult(rt.Stdout, res)
-}
-
-func printUpdateResult(w io.Writer, res selfupdate.Result) error {
-	if _, err := fmt.Fprintln(w, res.Message); err != nil {
-		return err
-	}
-	if errMsg := strings.TrimSpace(res.CheckError); errMsg != "" {
-		if _, err := fmt.Fprintf(w, "Warning: update check error: %s\n", errMsg); err != nil {
-			return err
-		}
-	}
-	return nil
 }

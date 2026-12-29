@@ -8,8 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 
+	"github.com/GeWuYou/GForge/internal/app"
 	"github.com/GeWuYou/GForge/internal/domain/portrait"
 )
 
@@ -30,6 +33,14 @@ func (rt *Runtime) runPortrait(ctx context.Context, args []string) error {
 		return rt.runPortraitSave(ctx, rest)
 	case "audit":
 		return rt.runPortraitAudit(ctx, rest)
+	case "delete":
+		return rt.runLabDelete(ctx, "portrait", rest)
+	case "rename":
+		return rt.runLabRename(ctx, "portrait", rest)
+	case "duplicate":
+		return rt.runLabDuplicate(ctx, "portrait", rest)
+	case "tag":
+		return rt.runLabTag(ctx, "portrait", rest)
 	default:
 		return fmt.Errorf("unknown portrait subcommand %q", sub)
 	}
@@ -41,7 +52,18 @@ func (rt *Runtime) runPortraitList(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, args); err != nil {
 		return err
 	}
-	items, err := rt.App.ListPortraits(ctx, defaultWorkspaceArg(*wsFlag))
+	ws := defaultWorkspaceArg(*wsFlag)
+	var items []app.PortraitSummary
+	var err error
+	if rt.Remote != nil {
+		var resp struct {
+			Portraits []app.PortraitSummary `json:"portraits"`
+		}
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/portraits", url.PathEscape(ws)), nil, &resp)
+		items = resp.Portraits
+	} else {
+		items, err = rt.App.ListPortraits(ctx, ws)
+	}
 	if err != nil {
 		return err
 	}
@@ -62,7 +84,13 @@ func (rt *Runtime) runPortraitShow(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	detail, err := rt.App.GetPortrait(ctx, defaultWorkspaceArg(*wsFlag), pos[0])
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.PortraitDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/workspaces/%s/portraits/%s", url.PathEscape(ws), url.PathEscape(pos[0])), nil, &detail)
+	} else {
+		detail, err = rt.App.GetPortrait(ctx, ws, pos[0])
+	}
 	if err != nil {
 		return err
 	}
@@ -114,7 +142,13 @@ func (rt *Runtime) runPortraitSave(ctx context.Context, args []string) error {
 	if id == "" {
 		id = spec.ID
 	}
-	detail, err := rt.App.SavePortrait(ctx, defaultWorkspaceArg(*wsFlag), id, spec)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var detail app.PortraitDetail
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/workspaces/%s/portraits/%s", url.PathEscape(ws), url.PathEscape(id)), spec, &detail)
+	} else {
+		detail, err = rt.App.SavePortrait(ctx, ws, id, spec)
+	}
 	if err != nil {
 		return err
 	}
@@ -142,7 +176,16 @@ func (rt *Runtime) runPortraitAudit(ctx context.Context, args []string) error {
 		return rt.runStandalonePortraitAudit(target, *phasesFlag, *gridFlag, *jsonFlag, *noFailFlag)
 	}
 
-	report, err := rt.App.AuditPortrait(ctx, defaultWorkspaceArg(*wsFlag), target, *phasesFlag, *gridFlag)
+	ws := defaultWorkspaceArg(*wsFlag)
+	var report portrait.RigAuditReport
+	if rt.Remote != nil {
+		err = rt.Remote.DecodeJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/workspaces/%s/portraits/%s/audit", url.PathEscape(ws), url.PathEscape(target)), map[string]any{
+			"phases": *phasesFlag,
+			"grid":   *gridFlag,
+		}, &report)
+	} else {
+		report, err = rt.App.AuditPortrait(ctx, ws, target, *phasesFlag, *gridFlag)
+	}
 	if err != nil {
 		return err
 	}

@@ -9,11 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/GeWuYou/GForge/internal/app"
+	"github.com/GeWuYou/GForge/internal/store/blobstore"
 	"github.com/GeWuYou/GForge/internal/workspace"
 )
 
@@ -33,23 +35,7 @@ func (rt *Runtime) runContext(ctx context.Context, args []string) error {
 	target := defaultWorkspaceArg(wsArg)
 
 	if rt.Remote != nil {
-		q := url.Values{}
-		if *revStoreFlag != "" {
-			q.Set("reviewStore", *revStoreFlag)
-		}
-		if *prevStoreFlag != "" {
-			q.Set("previewStore", *prevStoreFlag)
-		}
-		ep := fmt.Sprintf("/api/v1/workspaces/%s/context", url.PathEscape(target))
-		if enc := q.Encode(); enc != "" {
-			ep += "?" + enc
-		}
-		raw, rErr := rt.Remote.DoJSON(ctx, "GET", ep, nil)
-		if rErr != nil {
-			return rErr
-		}
-		_, wErr := rt.Stdout.Write(append(raw, '\n'))
-		return wErr
+		return rt.runContextRemote(ctx, target, *revStoreFlag, *prevStoreFlag, *jsonFlag)
 	}
 
 	wctx, err := rt.App.GetWorkspaceContext(ctx, target, *revStoreFlag, *prevStoreFlag)
@@ -59,13 +45,43 @@ func (rt *Runtime) runContext(ctx context.Context, args []string) error {
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, wctx)
 	}
+	return rt.printWorkspaceContext(wctx)
+}
+
+func (rt *Runtime) runContextRemote(ctx context.Context, target, revStore, prevStore string, jsonOut bool) error {
+	q := url.Values{}
+	if revStore != "" {
+		q.Set("reviewStore", revStore)
+	}
+	if prevStore != "" {
+		q.Set("previewStore", prevStore)
+	}
+	ep := fmt.Sprintf("/api/v1/workspaces/%s/context", url.PathEscape(target))
+	if enc := q.Encode(); enc != "" {
+		ep += "?" + enc
+	}
+	raw, err := rt.Remote.DoJSON(ctx, http.MethodGet, ep, nil)
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		return rt.writeFormattedRawJSON(raw)
+	}
+	var wctx app.WorkspaceContext
+	if json.Unmarshal(raw, &wctx) != nil {
+		return rt.writeFormattedRawJSON(raw)
+	}
+	return rt.printWorkspaceContext(wctx)
+}
+
+func (rt *Runtime) printWorkspaceContext(wctx app.WorkspaceContext) error {
 	_, _ = fmt.Fprintf(rt.Stdout, "Project: %s (%s, engine=%s, checkout=%s, branch=%s)\n",
 		wctx.Name, wctx.ProjectID, wctx.Engine, wctx.ActiveCheckout, wctx.Branch)
 	_, _ = fmt.Fprintf(rt.Stdout, "Stores:  review=%s | preview=%s\n", wctx.ReviewStoreURI, wctx.PreviewStoreURI)
 	_, _ = fmt.Fprintf(rt.Stdout, "Reviews: total=%d pending=%d revise=%d approved=%d failedGates=%d changedVsHead=%d\n",
 		wctx.ReviewSummary.Total, wctx.ReviewSummary.Pending, wctx.ReviewSummary.Revise,
 		wctx.ReviewSummary.Approved, wctx.ReviewSummary.FailedGates, wctx.ReviewSummary.ChangedVsHead)
-	_, err = fmt.Fprintf(rt.Stdout, "Studio:  %s\n", wctx.StudioURL)
+	_, err := fmt.Fprintf(rt.Stdout, "Studio:  %s\n", wctx.StudioURL)
 	return err
 }
 
@@ -201,17 +217,35 @@ func (rt *Runtime) runStage(ctx context.Context, args []string) error {
 	if len(pos) == 0 {
 		return errors.New("stage requires one or more file paths: gforge stage <file1> [file2...]")
 	}
-	batch, err := rt.App.StageAssets(ctx, defaultWorkspaceArg(*wsFlag), app.StageAssetsInput{
-		BatchID:         *batchFlag,
-		Domain:          *domFlag,
-		Title:           *titleFlag,
-		Origin:          *originFlag,
-		Files:           pos,
-		PreviewStoreURI: *storeFlag,
-		Mode:            *modeFlag,
-	})
-	if err != nil {
-		return err
+	targetWS := defaultWorkspaceArg(*wsFlag)
+	var batch blobstore.StagedBatch
+	if rt.Remote != nil {
+		ep := fmt.Sprintf("/api/v1/workspaces/%s/staged", url.PathEscape(targetWS))
+		body := map[string]any{
+			"batchId":      *batchFlag,
+			"domain":       *domFlag,
+			"title":        *titleFlag,
+			"origin":       *originFlag,
+			"files":        pos,
+			"previewStore": *storeFlag,
+			"mode":         *modeFlag,
+		}
+		if err := rt.Remote.DecodeJSON(ctx, http.MethodPost, ep, body, &batch); err != nil {
+			return err
+		}
+	} else {
+		batch, err = rt.App.StageAssets(ctx, targetWS, app.StageAssetsInput{
+			BatchID:         *batchFlag,
+			Domain:          *domFlag,
+			Title:           *titleFlag,
+			Origin:          *originFlag,
+			Files:           pos,
+			PreviewStoreURI: *storeFlag,
+			Mode:            *modeFlag,
+		})
+		if err != nil {
+			return err
+		}
 	}
 	if *jsonFlag {
 		return writeJSON(rt.Stdout, batch)
@@ -240,7 +274,14 @@ func (rt *Runtime) runStaged(ctx context.Context, args []string) error {
 	if _, err := splitFlagsAndPositionals(fs, rest); err != nil {
 		return err
 	}
-	batches, err := rt.App.ListStagedBatches(ctx, defaultWorkspaceArg(*wsFlag), *domFlag, *limitFlag)
+	targetWS := defaultWorkspaceArg(*wsFlag)
+	var batches []blobstore.StagedBatch
+	var err error
+	if rt.Remote != nil {
+		batches, err = rt.fetchRemoteStagedBatches(ctx, targetWS, *domFlag, *limitFlag)
+	} else {
+		batches, err = rt.App.ListStagedBatches(ctx, targetWS, *domFlag, *limitFlag)
+	}
 	if err != nil {
 		return err
 	}
@@ -251,6 +292,27 @@ func (rt *Runtime) runStaged(ctx context.Context, args []string) error {
 		_, _ = fmt.Fprintf(rt.Stdout, "  %s  %-9s  %d items  store=%s  %s\n", b.ID, b.Domain, len(b.Items), b.StoreURI, b.Title)
 	}
 	return nil
+}
+
+func (rt *Runtime) fetchRemoteStagedBatches(ctx context.Context, targetWS, domain string, limit int) ([]blobstore.StagedBatch, error) {
+	q := url.Values{}
+	if domain != "" {
+		q.Set("domain", domain)
+	}
+	if limit > 0 {
+		q.Set("limit", strconv.Itoa(limit))
+	}
+	ep := fmt.Sprintf("/api/v1/workspaces/%s/staged", url.PathEscape(targetWS))
+	if enc := q.Encode(); enc != "" {
+		ep += "?" + enc
+	}
+	var resp struct {
+		Batches []blobstore.StagedBatch `json:"batches"`
+	}
+	if err := rt.Remote.DecodeJSON(ctx, http.MethodGet, ep, nil, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Batches, nil
 }
 
 func (rt *Runtime) runSchema(args []string) error {

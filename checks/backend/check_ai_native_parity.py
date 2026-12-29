@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Enforce CLI-first AI-Native Parity (100% HTTP = CLI --json) and MCP Core Facade Context Budget.
 
+Validates:
+- Every OpenAPI operationId is mapped in checks/backend/ai-native-parity.json (or explicitly exempted).
+- Every mapped CLI root command exists in DispatchCommand and every mapped subcommand exists in CLI switches.
+- Global and per-command --json flag support is wired in internal/cli.
+- MCP Core Facade declares <= maxDefaultTools tools and serialized tools/list stays strictly under maxToolsListBytes (< 4 KB).
+
 Zero third-party dependencies (Python 3.11+ stdlib only).
 """
 
@@ -10,6 +16,8 @@ import dataclasses
 import json
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 
 ALLOWED_EXEMPTION_CATEGORIES = frozenset({"probe_only", "sse_ui_stream"})
@@ -18,8 +26,13 @@ OPENAPI_OPERATION_ID_RE = re.compile(r"^\s+operationId:\s*([A-Za-z0-9_.-]+)\s*(?
 MCP_TOOL_NAME_RE = re.compile(r'\bName:\s*"(gf_[a-z0-9_]+)"')
 CORE_FACADE_BLOCK_RE = re.compile(r"var\s+CoreFacadeToolNames\s*=\s*\[\]string\{([^}]+)\}", re.MULTILINE)
 DISPATCH_FUNC_RE = re.compile(r"\bfunc\s+DispatchCommand\b")
+FUNC_DECL_RE = re.compile(r"^func\s+(?:\([^)]+\)\s+)?([A-Za-z0-9_]+)\s*\(")
+CALL_HANDLER_RE = re.compile(r"rt\.(run[A-Za-z0-9_]+)\(")
 CASE_LINE_RE = re.compile(r"^\s*case\s+(.+):")
+SUB_EQ_RE = re.compile(r'\bsub\s*(?:==|!=)\s*"([^"]+)"')
 QUOTED_STRING_RE = re.compile(r'"([^"]+)"')
+JSON_FLAG_DEF_RE = re.compile(r'\.Bool\(\s*"json"\s*,')
+GLOBAL_JSON_FLAG_RE = re.compile(r'arg\s*==\s*"--json"')
 
 
 @dataclasses.dataclass(frozen=True)
@@ -72,34 +85,104 @@ def extract_core_facade_tools(mcpserver_dir: pathlib.Path) -> list[str]:
     return QUOTED_STRING_RE.findall(match.group(1))
 
 
-def extract_cli_root_commands(cli_dir: pathlib.Path) -> set[str]:
-    commands: set[str] = set()
+def extract_cli_dispatch_map(cli_dir: pathlib.Path) -> tuple[dict[str, str], dict[str, set[str]], bool]:
+    """Return (root_cmd -> handler_func_name, func_name -> subcommand_set, has_json_support)."""
+    root_handlers: dict[str, str] = {}
+    func_subcommands: dict[str, set[str]] = {}
+    has_flag_json = False
+    has_global_json = False
+
     for go_file in sorted(cli_dir.glob("*.go")):
         if go_file.name.endswith("_test.go"):
             continue
-        lines = go_file.read_text(encoding="utf-8").splitlines()
+        text = go_file.read_text(encoding="utf-8")
+        if JSON_FLAG_DEF_RE.search(text):
+            has_flag_json = True
+        if GLOBAL_JSON_FLAG_RE.search(text):
+            has_global_json = True
+
+        lines = text.splitlines()
         in_dispatch = False
-        brace_depth = 0
-        seen_open = False
+        dispatch_depth = 0
+        dispatch_opened = False
+        pending_roots: list[str] = []
+
+        cur_func: str | None = None
+        func_depth = 0
+        func_opened = False
+
         for line in lines:
-            if not in_dispatch:
-                if DISPATCH_FUNC_RE.search(line):
-                    in_dispatch = True
-                    brace_depth = 0
-                    seen_open = False
-                else:
-                    continue
             code = line.split("//", 1)[0]
-            if "{" in code:
-                seen_open = True
-            brace_depth += code.count("{") - code.count("}")
-            case_match = CASE_LINE_RE.match(code)
-            if case_match:
-                for cmd in QUOTED_STRING_RE.findall(case_match.group(1)):
-                    commands.add(cmd)
-            if seen_open and brace_depth <= 0:
-                in_dispatch = False
-    return commands
+            if not in_dispatch and DISPATCH_FUNC_RE.search(code):
+                in_dispatch = True
+                dispatch_depth = 0
+                dispatch_opened = False
+                pending_roots = []
+
+            if in_dispatch:
+                if "{" in code:
+                    dispatch_opened = True
+                dispatch_depth += code.count("{") - code.count("}")
+                cm = CASE_LINE_RE.match(code)
+                if cm:
+                    pending_roots = QUOTED_STRING_RE.findall(cm.group(1))
+                    for r in pending_roots:
+                        root_handlers.setdefault(r, "")
+                hm = CALL_HANDLER_RE.search(code)
+                if hm and pending_roots:
+                    for r in pending_roots:
+                        root_handlers[r] = hm.group(1)
+                    pending_roots = []
+                if dispatch_opened and dispatch_depth <= 0:
+                    in_dispatch = False
+                    pending_roots = []
+
+            fm = FUNC_DECL_RE.match(code)
+            if fm:
+                cur_func = fm.group(1)
+                func_depth = 0
+                func_opened = False
+                func_subcommands.setdefault(cur_func, set())
+
+            if cur_func is not None:
+                if "{" in code:
+                    func_opened = True
+                func_depth += code.count("{") - code.count("}")
+                cm = CASE_LINE_RE.match(code)
+                if cm:
+                    for tok in QUOTED_STRING_RE.findall(cm.group(1)):
+                        func_subcommands[cur_func].add(tok)
+                for sm in SUB_EQ_RE.finditer(code):
+                    func_subcommands[cur_func].add(sm.group(1))
+                if func_opened and func_depth <= 0:
+                    cur_func = None
+
+    return root_handlers, func_subcommands, (has_flag_json and has_global_json)
+
+
+def check_mcp_tools_list_byte_budget(repo_root: pathlib.Path, max_bytes: int) -> list[Violation]:
+    go_bin = shutil.which("go")
+    if not go_bin:
+        return []
+    backend_dir = repo_root / "backend"
+    proc = subprocess.run(
+        [go_bin, "test", "-count=1", "-run", "^TestMCPDefaultCoreFacadeBudgetAndCalls$", "./internal/mcpserver"],
+        cwd=str(backend_dir),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if proc.returncode != 0:
+        msg = (proc.stderr or proc.stdout).strip().splitlines()
+        detail = msg[-1] if msg else "MCP core facade budget test failed"
+        return [
+            Violation(
+                "mcp-tools-list-byte-budget",
+                "backend/internal/mcpserver/facade_tools.go",
+                f"default MCP tools/list budget (< {max_bytes} bytes) check failed: {detail}",
+            )
+        ]
+    return []
 
 
 def check_parity(repo_root: pathlib.Path) -> list[Violation]:
@@ -126,9 +209,19 @@ def check_parity(repo_root: pathlib.Path) -> list[Violation]:
     openapi_ops = extract_openapi_operation_ids(openapi_file)
     mcp_tools = extract_mcp_tool_names(mcp_dir)
     core_facade = extract_core_facade_tools(mcp_dir)
-    cli_roots = extract_cli_root_commands(cli_dir)
+    root_handlers, func_subcommands, has_json_support = extract_cli_dispatch_map(cli_dir)
+
+    if not has_json_support:
+        violations.append(
+            Violation(
+                "missing-cli-json-flag",
+                "backend/internal/cli/cli.go",
+                "CLI must expose global --json and flagset --json support",
+            )
+        )
 
     max_default = int(mcp_facade.get("maxDefaultTools", 8))
+    max_bytes = int(mcp_facade.get("maxToolsListBytes", 4096))
     declared_core = list(mcp_facade.get("coreTools", []))
     if not declared_core:
         violations.append(Violation("missing-mcp-facade", "mcpFacade.coreTools", "core facade tools must be declared"))
@@ -178,11 +271,27 @@ def check_parity(repo_root: pathlib.Path) -> list[Violation]:
         if not cli_cmd:
             violations.append(Violation("missing-cli", op_id, "mapped cli command is empty"))
         else:
-            root = cli_cmd.split()[0]
-            if root not in cli_roots:
+            parts = cli_cmd.split()
+            root = parts[0]
+            if root not in root_handlers:
                 violations.append(Violation("unknown-cli-root", op_id, f"CLI root {root!r} not in DispatchCommand"))
+            elif len(parts) > 1:
+                sub = parts[1]
+                handler_fn = root_handlers.get(root, "")
+                known_subs = func_subcommands.get(handler_fn, set())
+                if handler_fn and sub not in known_subs:
+                    violations.append(
+                        Violation(
+                            "unknown-cli-subcommand",
+                            op_id,
+                            f"CLI subcommand {sub!r} for root {root!r} not found in {handler_fn} (found: {sorted(known_subs)})",
+                        )
+                    )
         if mcp_tool and mcp_tool not in mcp_tools:
             violations.append(Violation("unknown-mcp-tool", op_id, f"MCP tool {mcp_tool!r} not registered in mcpserver"))
+
+    if not violations:
+        violations.extend(check_mcp_tools_list_byte_budget(repo_root, max_bytes))
 
     return violations
 
@@ -194,7 +303,7 @@ def main() -> int:
         for v in violations:
             print(f"[FAIL] {v.code}: {v.target} — {v.message}", file=sys.stderr)
         return 1
-    print("AI-Native Parity check PASSED (100% HTTP = CLI --json + Lean 6-Tool MCP Facade budget).")
+    print("AI-Native Parity check PASSED (100% HTTP = CLI subcommands/--json + Lean 6-Tool MCP Facade < 4 KB budget).")
     return 0
 
 

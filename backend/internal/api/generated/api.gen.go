@@ -17,6 +17,33 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AddReviewAnnotationRequestKind.
+const (
+	AddReviewAnnotationRequestKindBiome    AddReviewAnnotationRequestKind = "biome"
+	AddReviewAnnotationRequestKindFrame    AddReviewAnnotationRequestKind = "frame"
+	AddReviewAnnotationRequestKindPin      AddReviewAnnotationRequestKind = "pin"
+	AddReviewAnnotationRequestKindRect     AddReviewAnnotationRequestKind = "rect"
+	AddReviewAnnotationRequestKindTimecode AddReviewAnnotationRequestKind = "timecode"
+)
+
+// Valid indicates whether the value is a known member of the AddReviewAnnotationRequestKind enum.
+func (e AddReviewAnnotationRequestKind) Valid() bool {
+	switch e {
+	case AddReviewAnnotationRequestKindBiome:
+		return true
+	case AddReviewAnnotationRequestKindFrame:
+		return true
+	case AddReviewAnnotationRequestKindPin:
+		return true
+	case AddReviewAnnotationRequestKindRect:
+		return true
+	case AddReviewAnnotationRequestKindTimecode:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplyUpdateRequestChannel.
 const (
 	ApplyUpdateRequestChannelBeta   ApplyUpdateRequestChannel = "beta"
@@ -356,6 +383,24 @@ func (e BiomeThemeSpecStyleProfile) Valid() bool {
 	}
 }
 
+// Defines values for CiFindingSeverity.
+const (
+	CiFindingSeverityError   CiFindingSeverity = "error"
+	CiFindingSeverityWarning CiFindingSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the CiFindingSeverity enum.
+func (e CiFindingSeverity) Valid() bool {
+	switch e {
+	case CiFindingSeverityError:
+		return true
+	case CiFindingSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateDeliveryRequestDomain.
 const (
 	CreateDeliveryRequestDomainAudio    CreateDeliveryRequestDomain = "audio"
@@ -587,6 +632,60 @@ func (e ImportSpriteRequestMode) Valid() bool {
 	}
 }
 
+// Defines values for JobItemKind.
+const (
+	JobItemKindAudioRender         JobItemKind = "audio_render"
+	JobItemKindPluginExec          JobItemKind = "plugin_exec"
+	JobItemKindTrailerContactSheet JobItemKind = "trailer_contact_sheet"
+	JobItemKindTrailerProbe        JobItemKind = "trailer_probe"
+	JobItemKindUIBake              JobItemKind = "ui_bake"
+)
+
+// Valid indicates whether the value is a known member of the JobItemKind enum.
+func (e JobItemKind) Valid() bool {
+	switch e {
+	case JobItemKindAudioRender:
+		return true
+	case JobItemKindPluginExec:
+		return true
+	case JobItemKindTrailerContactSheet:
+		return true
+	case JobItemKindTrailerProbe:
+		return true
+	case JobItemKindUIBake:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobItemStatus.
+const (
+	JobItemStatusCancelled JobItemStatus = "cancelled"
+	JobItemStatusFailed    JobItemStatus = "failed"
+	JobItemStatusQueued    JobItemStatus = "queued"
+	JobItemStatusRunning   JobItemStatus = "running"
+	JobItemStatusSucceeded JobItemStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the JobItemStatus enum.
+func (e JobItemStatus) Valid() bool {
+	switch e {
+	case JobItemStatusCancelled:
+		return true
+	case JobItemStatusFailed:
+		return true
+	case JobItemStatusQueued:
+		return true
+	case JobItemStatusRunning:
+		return true
+	case JobItemStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MirrorSpriteRowRequestFlipMode.
 const (
 	Horizontal MirrorSpriteRowRequestFlipMode = "horizontal"
@@ -733,16 +832,16 @@ func (e PaletteGateFindingCode) Valid() bool {
 
 // Defines values for PaletteGateFindingSeverity.
 const (
-	Error   PaletteGateFindingSeverity = "error"
-	Warning PaletteGateFindingSeverity = "warning"
+	PaletteGateFindingSeverityError   PaletteGateFindingSeverity = "error"
+	PaletteGateFindingSeverityWarning PaletteGateFindingSeverity = "warning"
 )
 
 // Valid indicates whether the value is a known member of the PaletteGateFindingSeverity enum.
 func (e PaletteGateFindingSeverity) Valid() bool {
 	switch e {
-	case Error:
+	case PaletteGateFindingSeverityError:
 		return true
-	case Warning:
+	case PaletteGateFindingSeverityWarning:
 		return true
 	default:
 		return false
@@ -788,6 +887,33 @@ func (e RegisterWorkspaceRequestEngine) Valid() bool {
 	case RegisterWorkspaceRequestEngineGframework:
 		return true
 	case RegisterWorkspaceRequestEngineGodot4:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewAnnotationKind.
+const (
+	ReviewAnnotationKindBiome    ReviewAnnotationKind = "biome"
+	ReviewAnnotationKindFrame    ReviewAnnotationKind = "frame"
+	ReviewAnnotationKindPin      ReviewAnnotationKind = "pin"
+	ReviewAnnotationKindRect     ReviewAnnotationKind = "rect"
+	ReviewAnnotationKindTimecode ReviewAnnotationKind = "timecode"
+)
+
+// Valid indicates whether the value is a known member of the ReviewAnnotationKind enum.
+func (e ReviewAnnotationKind) Valid() bool {
+	switch e {
+	case ReviewAnnotationKindBiome:
+		return true
+	case ReviewAnnotationKindFrame:
+		return true
+	case ReviewAnnotationKindPin:
+		return true
+	case ReviewAnnotationKindRect:
+		return true
+	case ReviewAnnotationKindTimecode:
 		return true
 	default:
 		return false
@@ -842,6 +968,36 @@ func (e ReviewItemStatus) Valid() bool {
 	case ReviewItemStatusPending:
 		return true
 	case ReviewItemStatusRevise:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunWorkspaceCiRequestDomains.
+const (
+	RunWorkspaceCiRequestDomainsAudio    RunWorkspaceCiRequestDomains = "audio"
+	RunWorkspaceCiRequestDomainsMediaqa  RunWorkspaceCiRequestDomains = "mediaqa"
+	RunWorkspaceCiRequestDomainsPalette  RunWorkspaceCiRequestDomains = "palette"
+	RunWorkspaceCiRequestDomainsPortrait RunWorkspaceCiRequestDomains = "portrait"
+	RunWorkspaceCiRequestDomainsSprite   RunWorkspaceCiRequestDomains = "sprite"
+	RunWorkspaceCiRequestDomainsUichrome RunWorkspaceCiRequestDomains = "uichrome"
+)
+
+// Valid indicates whether the value is a known member of the RunWorkspaceCiRequestDomains enum.
+func (e RunWorkspaceCiRequestDomains) Valid() bool {
+	switch e {
+	case RunWorkspaceCiRequestDomainsAudio:
+		return true
+	case RunWorkspaceCiRequestDomainsMediaqa:
+		return true
+	case RunWorkspaceCiRequestDomainsPalette:
+		return true
+	case RunWorkspaceCiRequestDomainsPortrait:
+		return true
+	case RunWorkspaceCiRequestDomainsSprite:
+		return true
+	case RunWorkspaceCiRequestDomainsUichrome:
 		return true
 	default:
 		return false
@@ -914,6 +1070,33 @@ func (e StagedBatchDomain) Valid() bool {
 	case StagedBatchDomainSprite:
 		return true
 	case StagedBatchDomainUichrome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubmitJobRequestKind.
+const (
+	SubmitJobRequestKindAudioRender         SubmitJobRequestKind = "audio_render"
+	SubmitJobRequestKindPluginExec          SubmitJobRequestKind = "plugin_exec"
+	SubmitJobRequestKindTrailerContactSheet SubmitJobRequestKind = "trailer_contact_sheet"
+	SubmitJobRequestKindTrailerProbe        SubmitJobRequestKind = "trailer_probe"
+	SubmitJobRequestKindUIBake              SubmitJobRequestKind = "ui_bake"
+)
+
+// Valid indicates whether the value is a known member of the SubmitJobRequestKind enum.
+func (e SubmitJobRequestKind) Valid() bool {
+	switch e {
+	case SubmitJobRequestKindAudioRender:
+		return true
+	case SubmitJobRequestKindPluginExec:
+		return true
+	case SubmitJobRequestKindTrailerContactSheet:
+		return true
+	case SubmitJobRequestKindTrailerProbe:
+		return true
+	case SubmitJobRequestKindUIBake:
 		return true
 	default:
 		return false
@@ -1012,22 +1195,22 @@ func (e UpdateResultChannel) Valid() bool {
 
 // Defines values for VfxSpecimenSpecCategory.
 const (
-	Icon      VfxSpecimenSpecCategory = "icon"
-	Structure VfxSpecimenSpecCategory = "structure"
-	Unit      VfxSpecimenSpecCategory = "unit"
-	Vfx       VfxSpecimenSpecCategory = "vfx"
+	VfxSpecimenSpecCategoryIcon      VfxSpecimenSpecCategory = "icon"
+	VfxSpecimenSpecCategoryStructure VfxSpecimenSpecCategory = "structure"
+	VfxSpecimenSpecCategoryUnit      VfxSpecimenSpecCategory = "unit"
+	VfxSpecimenSpecCategoryVfx       VfxSpecimenSpecCategory = "vfx"
 )
 
 // Valid indicates whether the value is a known member of the VfxSpecimenSpecCategory enum.
 func (e VfxSpecimenSpecCategory) Valid() bool {
 	switch e {
-	case Icon:
+	case VfxSpecimenSpecCategoryIcon:
 		return true
-	case Structure:
+	case VfxSpecimenSpecCategoryStructure:
 		return true
-	case Unit:
+	case VfxSpecimenSpecCategoryUnit:
 		return true
-	case Vfx:
+	case VfxSpecimenSpecCategoryVfx:
 		return true
 	default:
 		return false
@@ -1049,6 +1232,42 @@ func (e WorkspaceSummaryEngine) Valid() bool {
 	case WorkspaceSummaryEngineGframework:
 		return true
 	case WorkspaceSummaryEngineGodot4:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetActionDomain.
+const (
+	AssetActionDomainAudio    AssetActionDomain = "audio"
+	AssetActionDomainMediaqa  AssetActionDomain = "mediaqa"
+	AssetActionDomainPalette  AssetActionDomain = "palette"
+	AssetActionDomainPortrait AssetActionDomain = "portrait"
+	AssetActionDomainSprite   AssetActionDomain = "sprite"
+	AssetActionDomainTrailer  AssetActionDomain = "trailer"
+	AssetActionDomainUichrome AssetActionDomain = "uichrome"
+	AssetActionDomainVfx      AssetActionDomain = "vfx"
+)
+
+// Valid indicates whether the value is a known member of the AssetActionDomain enum.
+func (e AssetActionDomain) Valid() bool {
+	switch e {
+	case AssetActionDomainAudio:
+		return true
+	case AssetActionDomainMediaqa:
+		return true
+	case AssetActionDomainPalette:
+		return true
+	case AssetActionDomainPortrait:
+		return true
+	case AssetActionDomainSprite:
+		return true
+	case AssetActionDomainTrailer:
+		return true
+	case AssetActionDomainUichrome:
+		return true
+	case AssetActionDomainVfx:
 		return true
 	default:
 		return false
@@ -1085,6 +1304,33 @@ func (e ReviewDomain) Valid() bool {
 	}
 }
 
+// Defines values for ListJobsParamsStatus.
+const (
+	ListJobsParamsStatusCancelled ListJobsParamsStatus = "cancelled"
+	ListJobsParamsStatusFailed    ListJobsParamsStatus = "failed"
+	ListJobsParamsStatusQueued    ListJobsParamsStatus = "queued"
+	ListJobsParamsStatusRunning   ListJobsParamsStatus = "running"
+	ListJobsParamsStatusSucceeded ListJobsParamsStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ListJobsParamsStatus enum.
+func (e ListJobsParamsStatus) Valid() bool {
+	switch e {
+	case ListJobsParamsStatusCancelled:
+		return true
+	case ListJobsParamsStatusFailed:
+		return true
+	case ListJobsParamsStatusQueued:
+		return true
+	case ListJobsParamsStatusRunning:
+		return true
+	case ListJobsParamsStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckUpdateParamsChannel.
 const (
 	CheckUpdateParamsChannelBeta   CheckUpdateParamsChannel = "beta"
@@ -1097,6 +1343,114 @@ func (e CheckUpdateParamsChannel) Valid() bool {
 	case CheckUpdateParamsChannelBeta:
 		return true
 	case CheckUpdateParamsChannelStable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DuplicateAssetParamsDomain.
+const (
+	DuplicateAssetParamsDomainAudio    DuplicateAssetParamsDomain = "audio"
+	DuplicateAssetParamsDomainMediaqa  DuplicateAssetParamsDomain = "mediaqa"
+	DuplicateAssetParamsDomainPalette  DuplicateAssetParamsDomain = "palette"
+	DuplicateAssetParamsDomainPortrait DuplicateAssetParamsDomain = "portrait"
+	DuplicateAssetParamsDomainSprite   DuplicateAssetParamsDomain = "sprite"
+	DuplicateAssetParamsDomainTrailer  DuplicateAssetParamsDomain = "trailer"
+	DuplicateAssetParamsDomainUichrome DuplicateAssetParamsDomain = "uichrome"
+	DuplicateAssetParamsDomainVfx      DuplicateAssetParamsDomain = "vfx"
+)
+
+// Valid indicates whether the value is a known member of the DuplicateAssetParamsDomain enum.
+func (e DuplicateAssetParamsDomain) Valid() bool {
+	switch e {
+	case DuplicateAssetParamsDomainAudio:
+		return true
+	case DuplicateAssetParamsDomainMediaqa:
+		return true
+	case DuplicateAssetParamsDomainPalette:
+		return true
+	case DuplicateAssetParamsDomainPortrait:
+		return true
+	case DuplicateAssetParamsDomainSprite:
+		return true
+	case DuplicateAssetParamsDomainTrailer:
+		return true
+	case DuplicateAssetParamsDomainUichrome:
+		return true
+	case DuplicateAssetParamsDomainVfx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RenameAssetParamsDomain.
+const (
+	RenameAssetParamsDomainAudio    RenameAssetParamsDomain = "audio"
+	RenameAssetParamsDomainMediaqa  RenameAssetParamsDomain = "mediaqa"
+	RenameAssetParamsDomainPalette  RenameAssetParamsDomain = "palette"
+	RenameAssetParamsDomainPortrait RenameAssetParamsDomain = "portrait"
+	RenameAssetParamsDomainSprite   RenameAssetParamsDomain = "sprite"
+	RenameAssetParamsDomainTrailer  RenameAssetParamsDomain = "trailer"
+	RenameAssetParamsDomainUichrome RenameAssetParamsDomain = "uichrome"
+	RenameAssetParamsDomainVfx      RenameAssetParamsDomain = "vfx"
+)
+
+// Valid indicates whether the value is a known member of the RenameAssetParamsDomain enum.
+func (e RenameAssetParamsDomain) Valid() bool {
+	switch e {
+	case RenameAssetParamsDomainAudio:
+		return true
+	case RenameAssetParamsDomainMediaqa:
+		return true
+	case RenameAssetParamsDomainPalette:
+		return true
+	case RenameAssetParamsDomainPortrait:
+		return true
+	case RenameAssetParamsDomainSprite:
+		return true
+	case RenameAssetParamsDomainTrailer:
+		return true
+	case RenameAssetParamsDomainUichrome:
+		return true
+	case RenameAssetParamsDomainVfx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetAssetTagsParamsDomain.
+const (
+	SetAssetTagsParamsDomainAudio    SetAssetTagsParamsDomain = "audio"
+	SetAssetTagsParamsDomainMediaqa  SetAssetTagsParamsDomain = "mediaqa"
+	SetAssetTagsParamsDomainPalette  SetAssetTagsParamsDomain = "palette"
+	SetAssetTagsParamsDomainPortrait SetAssetTagsParamsDomain = "portrait"
+	SetAssetTagsParamsDomainSprite   SetAssetTagsParamsDomain = "sprite"
+	SetAssetTagsParamsDomainTrailer  SetAssetTagsParamsDomain = "trailer"
+	SetAssetTagsParamsDomainUichrome SetAssetTagsParamsDomain = "uichrome"
+	SetAssetTagsParamsDomainVfx      SetAssetTagsParamsDomain = "vfx"
+)
+
+// Valid indicates whether the value is a known member of the SetAssetTagsParamsDomain enum.
+func (e SetAssetTagsParamsDomain) Valid() bool {
+	switch e {
+	case SetAssetTagsParamsDomainAudio:
+		return true
+	case SetAssetTagsParamsDomainMediaqa:
+		return true
+	case SetAssetTagsParamsDomainPalette:
+		return true
+	case SetAssetTagsParamsDomainPortrait:
+		return true
+	case SetAssetTagsParamsDomainSprite:
+		return true
+	case SetAssetTagsParamsDomainTrailer:
+		return true
+	case SetAssetTagsParamsDomainUichrome:
+		return true
+	case SetAssetTagsParamsDomainVfx:
 		return true
 	default:
 		return false
@@ -1373,6 +1727,96 @@ func (e SaveAssetFeedbackParamsDomain) Valid() bool {
 	}
 }
 
+// Defines values for AddReviewAnnotationParamsDomain.
+const (
+	AddReviewAnnotationParamsDomainAudio    AddReviewAnnotationParamsDomain = "audio"
+	AddReviewAnnotationParamsDomainMediaqa  AddReviewAnnotationParamsDomain = "mediaqa"
+	AddReviewAnnotationParamsDomainPalette  AddReviewAnnotationParamsDomain = "palette"
+	AddReviewAnnotationParamsDomainPortrait AddReviewAnnotationParamsDomain = "portrait"
+	AddReviewAnnotationParamsDomainSprite   AddReviewAnnotationParamsDomain = "sprite"
+	AddReviewAnnotationParamsDomainUichrome AddReviewAnnotationParamsDomain = "uichrome"
+)
+
+// Valid indicates whether the value is a known member of the AddReviewAnnotationParamsDomain enum.
+func (e AddReviewAnnotationParamsDomain) Valid() bool {
+	switch e {
+	case AddReviewAnnotationParamsDomainAudio:
+		return true
+	case AddReviewAnnotationParamsDomainMediaqa:
+		return true
+	case AddReviewAnnotationParamsDomainPalette:
+		return true
+	case AddReviewAnnotationParamsDomainPortrait:
+		return true
+	case AddReviewAnnotationParamsDomainSprite:
+		return true
+	case AddReviewAnnotationParamsDomainUichrome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResolveReviewAnnotationParamsDomain.
+const (
+	ResolveReviewAnnotationParamsDomainAudio    ResolveReviewAnnotationParamsDomain = "audio"
+	ResolveReviewAnnotationParamsDomainMediaqa  ResolveReviewAnnotationParamsDomain = "mediaqa"
+	ResolveReviewAnnotationParamsDomainPalette  ResolveReviewAnnotationParamsDomain = "palette"
+	ResolveReviewAnnotationParamsDomainPortrait ResolveReviewAnnotationParamsDomain = "portrait"
+	ResolveReviewAnnotationParamsDomainSprite   ResolveReviewAnnotationParamsDomain = "sprite"
+	ResolveReviewAnnotationParamsDomainUichrome ResolveReviewAnnotationParamsDomain = "uichrome"
+)
+
+// Valid indicates whether the value is a known member of the ResolveReviewAnnotationParamsDomain enum.
+func (e ResolveReviewAnnotationParamsDomain) Valid() bool {
+	switch e {
+	case ResolveReviewAnnotationParamsDomainAudio:
+		return true
+	case ResolveReviewAnnotationParamsDomainMediaqa:
+		return true
+	case ResolveReviewAnnotationParamsDomainPalette:
+		return true
+	case ResolveReviewAnnotationParamsDomainPortrait:
+		return true
+	case ResolveReviewAnnotationParamsDomainSprite:
+		return true
+	case ResolveReviewAnnotationParamsDomainUichrome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReplyReviewAnnotationParamsDomain.
+const (
+	ReplyReviewAnnotationParamsDomainAudio    ReplyReviewAnnotationParamsDomain = "audio"
+	ReplyReviewAnnotationParamsDomainMediaqa  ReplyReviewAnnotationParamsDomain = "mediaqa"
+	ReplyReviewAnnotationParamsDomainPalette  ReplyReviewAnnotationParamsDomain = "palette"
+	ReplyReviewAnnotationParamsDomainPortrait ReplyReviewAnnotationParamsDomain = "portrait"
+	ReplyReviewAnnotationParamsDomainSprite   ReplyReviewAnnotationParamsDomain = "sprite"
+	ReplyReviewAnnotationParamsDomainUichrome ReplyReviewAnnotationParamsDomain = "uichrome"
+)
+
+// Valid indicates whether the value is a known member of the ReplyReviewAnnotationParamsDomain enum.
+func (e ReplyReviewAnnotationParamsDomain) Valid() bool {
+	switch e {
+	case ReplyReviewAnnotationParamsDomainAudio:
+		return true
+	case ReplyReviewAnnotationParamsDomainMediaqa:
+		return true
+	case ReplyReviewAnnotationParamsDomainPalette:
+		return true
+	case ReplyReviewAnnotationParamsDomainPortrait:
+		return true
+	case ReplyReviewAnnotationParamsDomainSprite:
+		return true
+	case ReplyReviewAnnotationParamsDomainUichrome:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListStagedBatchesParamsDomain.
 const (
 	ListStagedBatchesParamsDomainAudio    ListStagedBatchesParamsDomain = "audio"
@@ -1403,16 +1847,69 @@ func (e ListStagedBatchesParamsDomain) Valid() bool {
 	}
 }
 
+// Defines values for ListAssetTagsParamsDomain.
+const (
+	ListAssetTagsParamsDomainAudio    ListAssetTagsParamsDomain = "audio"
+	ListAssetTagsParamsDomainMediaqa  ListAssetTagsParamsDomain = "mediaqa"
+	ListAssetTagsParamsDomainPalette  ListAssetTagsParamsDomain = "palette"
+	ListAssetTagsParamsDomainPortrait ListAssetTagsParamsDomain = "portrait"
+	ListAssetTagsParamsDomainSprite   ListAssetTagsParamsDomain = "sprite"
+	ListAssetTagsParamsDomainUichrome ListAssetTagsParamsDomain = "uichrome"
+)
+
+// Valid indicates whether the value is a known member of the ListAssetTagsParamsDomain enum.
+func (e ListAssetTagsParamsDomain) Valid() bool {
+	switch e {
+	case ListAssetTagsParamsDomainAudio:
+		return true
+	case ListAssetTagsParamsDomainMediaqa:
+		return true
+	case ListAssetTagsParamsDomainPalette:
+		return true
+	case ListAssetTagsParamsDomainPortrait:
+		return true
+	case ListAssetTagsParamsDomainSprite:
+		return true
+	case ListAssetTagsParamsDomainUichrome:
+		return true
+	default:
+		return false
+	}
+}
+
 // ActivateCheckoutRequest defines model for ActivateCheckoutRequest.
 type ActivateCheckoutRequest struct {
 	CheckoutID string `json:"checkoutId"`
 }
+
+// AddReviewAnnotationRequest defines model for AddReviewAnnotationRequest.
+type AddReviewAnnotationRequest struct {
+	Author      *string                        `json:"author,omitempty"`
+	Biome       *string                        `json:"biome,omitempty"`
+	Body        string                         `json:"body"`
+	Coords      *AnnotationCoords              `json:"coords,omitempty"`
+	Frame       *int                           `json:"frame,omitempty"`
+	Kind        AddReviewAnnotationRequestKind `json:"kind"`
+	RangeMs     *[]float32                     `json:"rangeMs,omitempty"`
+	ReviewStore *string                        `json:"reviewStore,omitempty"`
+}
+
+// AddReviewAnnotationRequestKind defines model for AddReviewAnnotationRequest.Kind.
+type AddReviewAnnotationRequestKind string
 
 // AdjustSpriteRequest defines model for AdjustSpriteRequest.
 type AdjustSpriteRequest struct {
 	BleedPx  *int              `json:"bleedPx,omitempty"`
 	Excluded *[]string         `json:"excluded,omitempty"`
 	Offsets  *map[string][]int `json:"offsets,omitempty"`
+}
+
+// AnnotationCoords defines model for AnnotationCoords.
+type AnnotationCoords struct {
+	H *float32 `json:"h,omitempty"`
+	W *float32 `json:"w,omitempty"`
+	X float32  `json:"x"`
+	Y float32  `json:"y"`
 }
 
 // ApplyUpdateRequest defines model for ApplyUpdateRequest.
@@ -1428,6 +1925,7 @@ type ApplyUpdateRequestChannel string
 
 // AssetFeedback defines model for AssetFeedback.
 type AssetFeedback struct {
+	Annotations   *[]ReviewAnnotation `json:"annotations,omitempty"`
 	ContentSha256 *string             `json:"contentSha256,omitempty"`
 	DetailJSON    *string             `json:"detailJson,omitempty"`
 	Domain        AssetFeedbackDomain `json:"domain"`
@@ -1445,6 +1943,89 @@ type AssetFeedbackDomain string
 
 // AssetFeedbackStatus defines model for AssetFeedback.Status.
 type AssetFeedbackStatus string
+
+// AssetGraphEdge defines model for AssetGraphEdge.
+type AssetGraphEdge struct {
+	Broken   *bool   `json:"broken,omitempty"`
+	From     string  `json:"from"`
+	Reason   *string `json:"reason,omitempty"`
+	Relation string  `json:"relation"`
+	Stale    *bool   `json:"stale,omitempty"`
+	To       string  `json:"to"`
+}
+
+// AssetGraphIssue defines model for AssetGraphIssue.
+type AssetGraphIssue struct {
+	Code     string  `json:"code"`
+	Domain   string  `json:"domain"`
+	Message  string  `json:"message"`
+	Path     *string `json:"path,omitempty"`
+	Severity string  `json:"severity"`
+	SourceID *string `json:"sourceId,omitempty"`
+	TargetID *string `json:"targetId,omitempty"`
+}
+
+// AssetGraphNode defines model for AssetGraphNode.
+type AssetGraphNode struct {
+	Domain   string          `json:"domain"`
+	ID       string          `json:"id"`
+	Kind     string          `json:"kind"`
+	Metadata *map[string]any `json:"metadata,omitempty"`
+	Name     string          `json:"name"`
+	Path     *string         `json:"path,omitempty"`
+	Sha256   *string         `json:"sha256,omitempty"`
+}
+
+// AssetGraphReport defines model for AssetGraphReport.
+type AssetGraphReport struct {
+	BrokenRefs    []AssetGraphIssue `json:"brokenRefs"`
+	Edges         []AssetGraphEdge  `json:"edges"`
+	Nodes         []AssetGraphNode  `json:"nodes"`
+	OrphanFiles   []string          `json:"orphanFiles"`
+	StaleExports  []AssetGraphIssue `json:"staleExports"`
+	Stats         AssetGraphStats   `json:"stats"`
+	WorkspaceSlug string            `json:"workspaceSlug"`
+}
+
+// AssetGraphStats defines model for AssetGraphStats.
+type AssetGraphStats struct {
+	BrokenCount int `json:"brokenCount"`
+	EdgeCount   int `json:"edgeCount"`
+	NodeCount   int `json:"nodeCount"`
+	OrphanCount int `json:"orphanCount"`
+	StaleCount  int `json:"staleCount"`
+}
+
+// AssetMutationRequest defines model for AssetMutationRequest.
+type AssetMutationRequest struct {
+	NewID   string  `json:"newId"`
+	NewName *string `json:"newName,omitempty"`
+}
+
+// AssetMutationResponse defines model for AssetMutationResponse.
+type AssetMutationResponse struct {
+	Domain    string  `json:"domain"`
+	FilePath  string  `json:"filePath"`
+	Name      *string `json:"name,omitempty"`
+	NewID     string  `json:"newId"`
+	OldID     *string `json:"oldId,omitempty"`
+	StudioURL string  `json:"studioUrl"`
+}
+
+// AssetTagListResponse defines model for AssetTagListResponse.
+type AssetTagListResponse struct {
+	Items []AssetTagsItem `json:"items"`
+}
+
+// AssetTagsItem defines model for AssetTagsItem.
+type AssetTagsItem struct {
+	Collection    *string   `json:"collection,omitempty"`
+	Domain        string    `json:"domain"`
+	Tags          []string  `json:"tags"`
+	TargetID      string    `json:"targetId"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+	WorkspaceSlug string    `json:"workspaceSlug"`
+}
 
 // AudioAuditMetrics defines model for AudioAuditMetrics.
 type AudioAuditMetrics struct {
@@ -1699,6 +2280,7 @@ type BatchFeedbackItem struct {
 	ContentSha256 *string                 `json:"contentSha256,omitempty"`
 	DetailJSON    *string                 `json:"detailJson,omitempty"`
 	Domain        BatchFeedbackItemDomain `json:"domain"`
+	Force         *bool                   `json:"force,omitempty"`
 	Notes         *string                 `json:"notes,omitempty"`
 	Origin        *string                 `json:"origin,omitempty"`
 	Status        BatchFeedbackItemStatus `json:"status"`
@@ -1787,6 +2369,19 @@ type BiomeThemeSpec struct {
 
 // BiomeThemeSpecStyleProfile defines model for BiomeThemeSpec.StyleProfile.
 type BiomeThemeSpecStyleProfile string
+
+// CiFinding defines model for CiFinding.
+type CiFinding struct {
+	Domain   string            `json:"domain"`
+	Message  string            `json:"message"`
+	Path     *string           `json:"path,omitempty"`
+	RuleID   string            `json:"ruleId"`
+	Severity CiFindingSeverity `json:"severity"`
+	TargetID *string           `json:"targetId,omitempty"`
+}
+
+// CiFindingSeverity defines model for CiFinding.Severity.
+type CiFindingSeverity string
 
 // ColorCluster defines model for ColorCluster.
 type ColorCluster struct {
@@ -2038,6 +2633,33 @@ type ImportSpriteRequestKeyColor string
 
 // ImportSpriteRequestMode defines model for ImportSpriteRequest.Mode.
 type ImportSpriteRequestMode string
+
+// JobItem defines model for JobItem.
+type JobItem struct {
+	CreatedAt     time.Time     `json:"createdAt"`
+	Error         *string       `json:"error,omitempty"`
+	FinishedAt    *time.Time    `json:"finishedAt,omitempty"`
+	ID            string        `json:"id"`
+	Kind          JobItemKind   `json:"kind"`
+	Logs          []string      `json:"logs"`
+	Message       *string       `json:"message,omitempty"`
+	ProgressPct   int           `json:"progressPct"`
+	Result        any           `json:"result"`
+	StartedAt     *time.Time    `json:"startedAt,omitempty"`
+	Status        JobItemStatus `json:"status"`
+	WorkspaceSlug string        `json:"workspaceSlug"`
+}
+
+// JobItemKind defines model for JobItem.Kind.
+type JobItemKind string
+
+// JobItemStatus defines model for JobItem.Status.
+type JobItemStatus string
+
+// JobListResponse defines model for JobListResponse.
+type JobListResponse struct {
+	Jobs []JobItem `json:"jobs"`
+}
 
 // MediaQaListResponse defines model for MediaQaListResponse.
 type MediaQaListResponse struct {
@@ -2485,29 +3107,61 @@ type RenderedVariantPreview struct {
 	Waveform     []float64 `json:"waveform"`
 }
 
+// ReplyReviewAnnotationRequest defines model for ReplyReviewAnnotationRequest.
+type ReplyReviewAnnotationRequest struct {
+	Author      *string `json:"author,omitempty"`
+	Body        string  `json:"body"`
+	ReviewStore *string `json:"reviewStore,omitempty"`
+}
+
+// ResolveReviewAnnotationRequest defines model for ResolveReviewAnnotationRequest.
+type ResolveReviewAnnotationRequest struct {
+	Resolved    bool    `json:"resolved"`
+	ReviewStore *string `json:"reviewStore,omitempty"`
+}
+
+// ReviewAnnotation defines model for ReviewAnnotation.
+type ReviewAnnotation struct {
+	Author    string               `json:"author"`
+	Biome     *string              `json:"biome,omitempty"`
+	Body      string               `json:"body"`
+	Coords    *AnnotationCoords    `json:"coords,omitempty"`
+	CreatedAt time.Time            `json:"createdAt"`
+	Frame     *int                 `json:"frame,omitempty"`
+	ID        string               `json:"id"`
+	Kind      ReviewAnnotationKind `json:"kind"`
+	RangeMs   *[]float32           `json:"rangeMs,omitempty"`
+	Replies   *[]ReviewReply       `json:"replies,omitempty"`
+	Resolved  bool                 `json:"resolved"`
+}
+
+// ReviewAnnotationKind defines model for ReviewAnnotation.Kind.
+type ReviewAnnotationKind string
+
 // ReviewItem defines model for ReviewItem.
 type ReviewItem struct {
-	AuditPassed    bool             `json:"auditPassed"`
-	ContentSha256  *string          `json:"contentSha256,omitempty"`
-	Domain         ReviewItemDomain `json:"domain"`
-	FailCount      int              `json:"failCount"`
-	GitStatus      *string          `json:"gitStatus,omitempty"`
-	HeadPreviewURL *string          `json:"headPreviewUrl,omitempty"`
-	Kind           *string          `json:"kind,omitempty"`
-	MimeType       *string          `json:"mimeType,omitempty"`
-	Name           string           `json:"name"`
-	Notes          *string          `json:"notes,omitempty"`
-	Origin         *string          `json:"origin,omitempty"`
-	PreviewURL     *string          `json:"previewUrl,omitempty"`
-	RelPath        *string          `json:"relPath,omitempty"`
-	Stale          *bool            `json:"stale,omitempty"`
-	Status         ReviewItemStatus `json:"status"`
-	StoreURI       *string          `json:"storeUri,omitempty"`
-	StudioPath     *string          `json:"studioPath,omitempty"`
-	StudioURL      string           `json:"studioUrl"`
-	SubTarget      *map[string]any  `json:"subTarget,omitempty"`
-	TargetID       string           `json:"targetId"`
-	UpdatedAt      time.Time        `json:"updatedAt"`
+	Annotations    *[]ReviewAnnotation `json:"annotations,omitempty"`
+	AuditPassed    bool                `json:"auditPassed"`
+	ContentSha256  *string             `json:"contentSha256,omitempty"`
+	Domain         ReviewItemDomain    `json:"domain"`
+	FailCount      int                 `json:"failCount"`
+	GitStatus      *string             `json:"gitStatus,omitempty"`
+	HeadPreviewURL *string             `json:"headPreviewUrl,omitempty"`
+	Kind           *string             `json:"kind,omitempty"`
+	MimeType       *string             `json:"mimeType,omitempty"`
+	Name           string              `json:"name"`
+	Notes          *string             `json:"notes,omitempty"`
+	Origin         *string             `json:"origin,omitempty"`
+	PreviewURL     *string             `json:"previewUrl,omitempty"`
+	RelPath        *string             `json:"relPath,omitempty"`
+	Stale          *bool               `json:"stale,omitempty"`
+	Status         ReviewItemStatus    `json:"status"`
+	StoreURI       *string             `json:"storeUri,omitempty"`
+	StudioPath     *string             `json:"studioPath,omitempty"`
+	StudioURL      string              `json:"studioUrl"`
+	SubTarget      *map[string]any     `json:"subTarget,omitempty"`
+	TargetID       string              `json:"targetId"`
+	UpdatedAt      time.Time           `json:"updatedAt"`
 }
 
 // ReviewItemDomain defines model for ReviewItem.Domain.
@@ -2527,6 +3181,14 @@ type ReviewListResponse struct {
 	TotalPages   *int            `json:"totalPages,omitempty"`
 }
 
+// ReviewReply defines model for ReviewReply.
+type ReviewReply struct {
+	Author    string    `json:"author"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"createdAt"`
+	ID        string    `json:"id"`
+}
+
 // ReviewSummary defines model for ReviewSummary.
 type ReviewSummary struct {
 	Approved      int    `json:"approved"`
@@ -2540,19 +3202,44 @@ type ReviewSummary struct {
 	Total         int    `json:"total"`
 }
 
+// RunWorkspaceCiRequest defines model for RunWorkspaceCiRequest.
+type RunWorkspaceCiRequest struct {
+	CheckCrossDomain *bool                           `json:"checkCrossDomain,omitempty"`
+	CheckProvenance  *bool                           `json:"checkProvenance,omitempty"`
+	Domains          *[]RunWorkspaceCiRequestDomains `json:"domains,omitempty"`
+	FailOnWarnings   *bool                           `json:"failOnWarnings,omitempty"`
+}
+
+// RunWorkspaceCiRequestDomains defines model for RunWorkspaceCiRequest.Domains.
+type RunWorkspaceCiRequestDomains string
+
+// RunWorkspaceGcRequest defines model for RunWorkspaceGcRequest.
+type RunWorkspaceGcRequest struct {
+	DryRun       *bool   `json:"dryRun,omitempty"`
+	PreviewStore *string `json:"previewStore,omitempty"`
+}
+
 // SaveAssetFeedbackRequest defines model for SaveAssetFeedbackRequest.
 type SaveAssetFeedbackRequest struct {
-	ContentSha256 *string                        `json:"contentSha256,omitempty"`
-	DetailJSON    *string                        `json:"detailJson,omitempty"`
-	Notes         *string                        `json:"notes,omitempty"`
-	Origin        *string                        `json:"origin,omitempty"`
-	ReviewStore   *string                        `json:"reviewStore,omitempty"`
-	Status        SaveAssetFeedbackRequestStatus `json:"status"`
-	SubTarget     *map[string]any                `json:"subTarget,omitempty"`
+	BlockApproveOnGateFail *bool                          `json:"blockApproveOnGateFail,omitempty"`
+	ContentSha256          *string                        `json:"contentSha256,omitempty"`
+	DetailJSON             *string                        `json:"detailJson,omitempty"`
+	Force                  *bool                          `json:"force,omitempty"`
+	Notes                  *string                        `json:"notes,omitempty"`
+	Origin                 *string                        `json:"origin,omitempty"`
+	ReviewStore            *string                        `json:"reviewStore,omitempty"`
+	Status                 SaveAssetFeedbackRequestStatus `json:"status"`
+	SubTarget              *map[string]any                `json:"subTarget,omitempty"`
 }
 
 // SaveAssetFeedbackRequestStatus defines model for SaveAssetFeedbackRequest.Status.
 type SaveAssetFeedbackRequestStatus string
+
+// SetAssetTagsRequest defines model for SetAssetTagsRequest.
+type SetAssetTagsRequest struct {
+	Collection *string  `json:"collection,omitempty"`
+	Tags       []string `json:"tags"`
+}
 
 // SpriteAuditResponse defines model for SpriteAuditResponse.
 type SpriteAuditResponse struct {
@@ -2695,6 +3382,17 @@ type StagedItem struct {
 	RelPath    *string `json:"relPath,omitempty"`
 	Sha256     string  `json:"sha256"`
 }
+
+// SubmitJobRequest defines model for SubmitJobRequest.
+type SubmitJobRequest struct {
+	Kind       SubmitJobRequestKind `json:"kind"`
+	Params     *map[string]any      `json:"params,omitempty"`
+	TargetID   *string              `json:"targetId,omitempty"`
+	TimeoutSec *int                 `json:"timeoutSec,omitempty"`
+}
+
+// SubmitJobRequestKind defines model for SubmitJobRequest.Kind.
+type SubmitJobRequestKind string
 
 // SynthesizedBiome defines model for SynthesizedBiome.
 type SynthesizedBiome struct {
@@ -3062,6 +3760,18 @@ type VideoStreamInfo struct {
 	Width  int     `json:"width"`
 }
 
+// WorkspaceCiReport defines model for WorkspaceCiReport.
+type WorkspaceCiReport struct {
+	AssetsChecked int         `json:"assetsChecked"`
+	CheckedAt     time.Time   `json:"checkedAt"`
+	DurationMs    int64       `json:"durationMs"`
+	ErrorCount    int         `json:"errorCount"`
+	Findings      []CiFinding `json:"findings"`
+	Passed        bool        `json:"passed"`
+	WarningCount  int         `json:"warningCount"`
+	WorkspaceSlug string      `json:"workspaceSlug"`
+}
+
 // WorkspaceContextResponse defines model for WorkspaceContextResponse.
 type WorkspaceContextResponse struct {
 	ActiveCheckout  string                 `json:"activeCheckout"`
@@ -3081,6 +3791,19 @@ type WorkspaceContextResponse struct {
 	StyleBible      *string                `json:"styleBible,omitempty"`
 	Theme           *string                `json:"theme,omitempty"`
 	Warnings        *[]string              `json:"warnings,omitempty"`
+}
+
+// WorkspaceGcResult defines model for WorkspaceGcResult.
+type WorkspaceGcResult struct {
+	DeletedBlobs    []string `json:"deletedBlobs"`
+	DryRun          bool     `json:"dryRun"`
+	OrphanBlobs     int      `json:"orphanBlobs"`
+	OrphanFiles     []string `json:"orphanFiles"`
+	ReclaimedBytes  int64    `json:"reclaimedBytes"`
+	ReferencedBlobs int      `json:"referencedBlobs"`
+	StoreURI        string   `json:"storeUri"`
+	TotalBlobs      int      `json:"totalBlobs"`
+	WorkspaceSlug   string   `json:"workspaceSlug"`
 }
 
 // WorkspaceListResponse defines model for WorkspaceListResponse.
@@ -3108,6 +3831,9 @@ type WorkspaceSummary struct {
 // WorkspaceSummaryEngine defines model for WorkspaceSummary.Engine.
 type WorkspaceSummaryEngine string
 
+// AssetActionDomain defines model for AssetActionDomain.
+type AssetActionDomain string
+
 // AssetID defines model for AssetId.
 type AssetID = string
 
@@ -3123,6 +3849,9 @@ type WorkspaceSlug = string
 // BadRequest defines model for BadRequest.
 type BadRequest = ErrorResponse
 
+// Conflict defines model for Conflict.
+type Conflict = ErrorResponse
+
 // NotFound defines model for NotFound.
 type NotFound = ErrorResponse
 
@@ -3137,6 +3866,16 @@ type GetDoctorReportParams struct {
 	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
 }
 
+// ListJobsParams defines parameters for ListJobs.
+type ListJobsParams struct {
+	Workspace *string               `form:"workspace,omitempty" json:"workspace,omitempty"`
+	Status    *ListJobsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit     *int                  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListJobsParamsStatus defines parameters for ListJobs.
+type ListJobsParamsStatus string
+
 // ListPluginsParams defines parameters for ListPlugins.
 type ListPluginsParams struct {
 	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
@@ -3150,6 +3889,15 @@ type CheckUpdateParams struct {
 
 // CheckUpdateParamsChannel defines parameters for CheckUpdate.
 type CheckUpdateParamsChannel string
+
+// DuplicateAssetParamsDomain defines parameters for DuplicateAsset.
+type DuplicateAssetParamsDomain string
+
+// RenameAssetParamsDomain defines parameters for RenameAsset.
+type RenameAssetParamsDomain string
+
+// SetAssetTagsParamsDomain defines parameters for SetAssetTags.
+type SetAssetTagsParamsDomain string
 
 // GetWorkspaceContextParams defines parameters for GetWorkspaceContext.
 type GetWorkspaceContextParams struct {
@@ -3223,6 +3971,15 @@ type GetWorkspaceReviewSummaryParams struct {
 // SaveAssetFeedbackParamsDomain defines parameters for SaveAssetFeedback.
 type SaveAssetFeedbackParamsDomain string
 
+// AddReviewAnnotationParamsDomain defines parameters for AddReviewAnnotation.
+type AddReviewAnnotationParamsDomain string
+
+// ResolveReviewAnnotationParamsDomain defines parameters for ResolveReviewAnnotation.
+type ResolveReviewAnnotationParamsDomain string
+
+// ReplyReviewAnnotationParamsDomain defines parameters for ReplyReviewAnnotation.
+type ReplyReviewAnnotationParamsDomain string
+
 // ListStagedBatchesParams defines parameters for ListStagedBatches.
 type ListStagedBatchesParams struct {
 	Domain *ListStagedBatchesParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
@@ -3232,6 +3989,16 @@ type ListStagedBatchesParams struct {
 // ListStagedBatchesParamsDomain defines parameters for ListStagedBatches.
 type ListStagedBatchesParamsDomain string
 
+// ListAssetTagsParams defines parameters for ListAssetTags.
+type ListAssetTagsParams struct {
+	Domain     *ListAssetTagsParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
+	Tag        *string                    `form:"tag,omitempty" json:"tag,omitempty"`
+	Collection *string                    `form:"collection,omitempty" json:"collection,omitempty"`
+}
+
+// ListAssetTagsParamsDomain defines parameters for ListAssetTags.
+type ListAssetTagsParamsDomain string
+
 // CreateDeliveryJSONRequestBody defines body for CreateDelivery for application/json ContentType.
 type CreateDeliveryJSONRequestBody = CreateDeliveryRequest
 
@@ -3240,6 +4007,15 @@ type ApplyUpdateJSONRequestBody = ApplyUpdateRequest
 
 // RegisterWorkspaceJSONRequestBody defines body for RegisterWorkspace for application/json ContentType.
 type RegisterWorkspaceJSONRequestBody = RegisterWorkspaceRequest
+
+// DuplicateAssetJSONRequestBody defines body for DuplicateAsset for application/json ContentType.
+type DuplicateAssetJSONRequestBody = AssetMutationRequest
+
+// RenameAssetJSONRequestBody defines body for RenameAsset for application/json ContentType.
+type RenameAssetJSONRequestBody = AssetMutationRequest
+
+// SetAssetTagsJSONRequestBody defines body for SetAssetTags for application/json ContentType.
+type SetAssetTagsJSONRequestBody = SetAssetTagsRequest
 
 // SaveAudioPackJSONRequestBody defines body for SaveAudioPack for application/json ContentType.
 type SaveAudioPackJSONRequestBody = AudioRecipePack
@@ -3252,6 +4028,15 @@ type ExportAudioPackJSONRequestBody = ExportAudioPackRequest
 
 // ActivateWorkspaceCheckoutJSONRequestBody defines body for ActivateWorkspaceCheckout for application/json ContentType.
 type ActivateWorkspaceCheckoutJSONRequestBody = ActivateCheckoutRequest
+
+// RunWorkspaceCiJSONRequestBody defines body for RunWorkspaceCi for application/json ContentType.
+type RunWorkspaceCiJSONRequestBody = RunWorkspaceCiRequest
+
+// RunWorkspaceGcJSONRequestBody defines body for RunWorkspaceGc for application/json ContentType.
+type RunWorkspaceGcJSONRequestBody = RunWorkspaceGcRequest
+
+// SubmitWorkspaceJobJSONRequestBody defines body for SubmitWorkspaceJob for application/json ContentType.
+type SubmitWorkspaceJobJSONRequestBody = SubmitJobRequest
 
 // AuditTrailerManifestJSONRequestBody defines body for AuditTrailerManifest for application/json ContentType.
 type AuditTrailerManifestJSONRequestBody = AuditTrailerRequest
@@ -3282,6 +4067,15 @@ type BatchSaveAssetFeedbackJSONRequestBody = BatchSaveAssetFeedbackRequest
 
 // SaveAssetFeedbackJSONRequestBody defines body for SaveAssetFeedback for application/json ContentType.
 type SaveAssetFeedbackJSONRequestBody = SaveAssetFeedbackRequest
+
+// AddReviewAnnotationJSONRequestBody defines body for AddReviewAnnotation for application/json ContentType.
+type AddReviewAnnotationJSONRequestBody = AddReviewAnnotationRequest
+
+// ResolveReviewAnnotationJSONRequestBody defines body for ResolveReviewAnnotation for application/json ContentType.
+type ResolveReviewAnnotationJSONRequestBody = ResolveReviewAnnotationRequest
+
+// ReplyReviewAnnotationJSONRequestBody defines body for ReplyReviewAnnotation for application/json ContentType.
+type ReplyReviewAnnotationJSONRequestBody = ReplyReviewAnnotationRequest
 
 // ImportSpriteJSONRequestBody defines body for ImportSprite for application/json ContentType.
 type ImportSpriteJSONRequestBody = ImportSpriteRequest
@@ -3321,6 +4115,15 @@ type ServerInterface interface {
 	// GetHealth Health probe for the local Studio daemon
 	// (GET /api/v1/health)
 	GetHealth(c *gin.Context)
+	// ListJobs List persistent async jobs optionally filtered by workspace and status
+	// (GET /api/v1/jobs)
+	ListJobs(c *gin.Context, params ListJobsParams)
+	// CancelJob Cancel a queued or running async job
+	// (DELETE /api/v1/jobs/{id})
+	CancelJob(c *gin.Context, id string)
+	// GetJob Fetch status, progress, logs, and result of an async job
+	// (GET /api/v1/jobs/{id})
+	GetJob(c *gin.Context, id string)
 	// ListPlugins List discovered external gforge-<name> plugins
 	// (GET /api/v1/plugins)
 	ListPlugins(c *gin.Context, params ListPluginsParams)
@@ -3345,9 +4148,21 @@ type ServerInterface interface {
 	// GetWorkspace Get details for a registered workspace
 	// (GET /api/v1/workspaces/{slug})
 	GetWorkspace(c *gin.Context, slug WorkspaceSlug)
+	// DuplicateAsset Duplicate a managed asset under a new ID across any of the 6 studio lab domains
+	// (POST /api/v1/workspaces/{slug}/assets/{domain}/{id}/duplicate)
+	DuplicateAsset(c *gin.Context, slug WorkspaceSlug, domain DuplicateAssetParamsDomain, id AssetID)
+	// RenameAsset Rename a managed asset across any of the 6 studio lab domains
+	// (POST /api/v1/workspaces/{slug}/assets/{domain}/{id}/rename)
+	RenameAsset(c *gin.Context, slug WorkspaceSlug, domain RenameAssetParamsDomain, id AssetID)
+	// SetAssetTags Assign tags and optional collection membership to an asset
+	// (PUT /api/v1/workspaces/{slug}/assets/{domain}/{id}/tags)
+	SetAssetTags(c *gin.Context, slug WorkspaceSlug, domain SetAssetTagsParamsDomain, id AssetID)
 	// ListAudioPacks List audio recipe packs in a workspace
 	// (GET /api/v1/workspaces/{slug}/audio)
 	ListAudioPacks(c *gin.Context, slug WorkspaceSlug)
+	// DeleteAudioPack Delete a managed audio recipe pack from disk
+	// (DELETE /api/v1/workspaces/{slug}/audio/{id})
+	DeleteAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// GetAudioPack Load an audio recipe pack with synthesized WAV previews, waveforms, live acoustic QA audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/audio/{id})
 	GetAudioPack(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -3366,12 +4181,27 @@ type ServerInterface interface {
 	// ActivateWorkspaceCheckout Switch the active checkout or git worktree for a logical project
 	// (POST /api/v1/workspaces/{slug}/checkouts/activate)
 	ActivateWorkspaceCheckout(c *gin.Context, slug WorkspaceSlug)
+	// RunWorkspaceCi Run unified workspace asset CI across managed, observed, cross-domain, and provenance checks
+	// (POST /api/v1/workspaces/{slug}/ci)
+	RunWorkspaceCi(c *gin.Context, slug WorkspaceSlug)
 	// GetWorkspaceContext Return compact AI-native project snapshot, counts, active stores, and checkout info
 	// (GET /api/v1/workspaces/{slug}/context)
 	GetWorkspaceContext(c *gin.Context, slug WorkspaceSlug, params GetWorkspaceContextParams)
+	// RunWorkspaceGc Inspect or prune unreferenced CAS preview blobs and report orphan files
+	// (POST /api/v1/workspaces/{slug}/gc)
+	RunWorkspaceGc(c *gin.Context, slug WorkspaceSlug)
+	// GetWorkspaceGraph Build cross-domain asset dependency graph with broken refs, stale exports, and orphan files
+	// (GET /api/v1/workspaces/{slug}/graph)
+	GetWorkspaceGraph(c *gin.Context, slug WorkspaceSlug)
+	// SubmitWorkspaceJob Enqueue a persistent async background job for a workspace
+	// (POST /api/v1/workspaces/{slug}/jobs)
+	SubmitWorkspaceJob(c *gin.Context, slug WorkspaceSlug)
 	// ListMediaQa List VFX craft preview manifests and trailer deliverable manifests in a workspace
 	// (GET /api/v1/workspaces/{slug}/media-qa)
 	ListMediaQa(c *gin.Context, slug WorkspaceSlug)
+	// DeleteTrailerManifest Delete a managed trailer deliverable manifest from disk
+	// (DELETE /api/v1/workspaces/{slug}/media-qa/trailers/{id})
+	DeleteTrailerManifest(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// GetTrailerManifest Load a trailer deliverable manifest with latest recorded audit report and feedback
 	// (GET /api/v1/workspaces/{slug}/media-qa/trailers/{id})
 	GetTrailerManifest(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -3381,6 +4211,9 @@ type ServerInterface interface {
 	// CreateSampleVfx Generate and save a starter VFX craft preview manifest with procedural specimen PNGs
 	// (POST /api/v1/workspaces/{slug}/media-qa/vfx/sample)
 	CreateSampleVfx(c *gin.Context, slug WorkspaceSlug)
+	// DeleteVfxManifest Delete a managed VFX preview manifest and companion specimen folder from disk
+	// (DELETE /api/v1/workspaces/{slug}/media-qa/vfx/{id})
+	DeleteVfxManifest(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// GetVfxManifest Load a VFX craft preview manifest with specimen PNG data URLs, live VFX001-VFX005 audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/media-qa/vfx/{id})
 	GetVfxManifest(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -3396,6 +4229,9 @@ type ServerInterface interface {
 	// ExtractPalette Extract OKLCH color clusters and suggested biome anchors from reference screenshots
 	// (POST /api/v1/workspaces/{slug}/palettes/extract)
 	ExtractPalette(c *gin.Context, slug WorkspaceSlug)
+	// DeletePalette Delete a managed palette spec and optional feedback sidecar from disk
+	// (DELETE /api/v1/workspaces/{slug}/palettes/{id})
+	DeletePalette(c *gin.Context, slug WorkspaceSlug, id PaletteID)
 	// GetPalette Load a biome theme spec with synthesized Hue-Shifted Ramps, live PAL001-PAL004 audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/palettes/{id})
 	GetPalette(c *gin.Context, slug WorkspaceSlug, id PaletteID)
@@ -3417,6 +4253,9 @@ type ServerInterface interface {
 	// ListPortraits List layered live portrait rigs in a workspace
 	// (GET /api/v1/workspaces/{slug}/portraits)
 	ListPortraits(c *gin.Context, slug WorkspaceSlug)
+	// DeletePortrait Delete a managed portrait rig specification from disk
+	// (DELETE /api/v1/workspaces/{slug}/portraits/{id})
+	DeletePortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// GetPortrait Load a portrait rig specification with live Gates A/B/C/F/U/S6/G audit and feedback
 	// (GET /api/v1/workspaces/{slug}/portraits/{id})
 	GetPortrait(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -3438,12 +4277,24 @@ type ServerInterface interface {
 	// SaveAssetFeedback Save structured human review feedback for any asset domain
 	// (PUT /api/v1/workspaces/{slug}/reviews/{domain}/{id})
 	SaveAssetFeedback(c *gin.Context, slug WorkspaceSlug, domain SaveAssetFeedbackParamsDomain, id AssetID)
+	// AddReviewAnnotation Add a typed spatial, timecode, frame, or biome annotation to an asset review
+	// (POST /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations)
+	AddReviewAnnotation(c *gin.Context, slug WorkspaceSlug, domain AddReviewAnnotationParamsDomain, id AssetID)
+	// ResolveReviewAnnotation Mark a review annotation resolved or unresolved
+	// (PATCH /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId})
+	ResolveReviewAnnotation(c *gin.Context, slug WorkspaceSlug, domain ResolveReviewAnnotationParamsDomain, id AssetID, annotationID string)
+	// ReplyReviewAnnotation Append a threaded reply to a review annotation
+	// (POST /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}/replies)
+	ReplyReviewAnnotation(c *gin.Context, slug WorkspaceSlug, domain ReplyReviewAnnotationParamsDomain, id AssetID, annotationID string)
 	// ListSprites List sprite sheets and standalone sprite PNGs in a workspace
 	// (GET /api/v1/workspaces/{slug}/sprites)
 	ListSprites(c *gin.Context, slug WorkspaceSlug)
 	// ImportSprite Import, generate sample, chroma-key, slice, or double-background-matte a sprite into a workspace
 	// (POST /api/v1/workspaces/{slug}/sprites/import)
 	ImportSprite(c *gin.Context, slug WorkspaceSlug)
+	// DeleteSprite Delete a managed sprite PNG and companion metadata from disk
+	// (DELETE /api/v1/workspaces/{slug}/sprites/{id})
+	DeleteSprite(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// GetSprite Load a sprite sheet PNG, metadata, S1-S5 layer audit, walk-gait audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/sprites/{id})
 	GetSprite(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -3462,9 +4313,15 @@ type ServerInterface interface {
 	// CreateStagedBatch Stage candidate media files into the configured pluggable preview blob store
 	// (POST /api/v1/workspaces/{slug}/staged)
 	CreateStagedBatch(c *gin.Context, slug WorkspaceSlug)
+	// ListAssetTags List asset tags and collections across a workspace
+	// (GET /api/v1/workspaces/{slug}/tags)
+	ListAssetTags(c *gin.Context, slug WorkspaceSlug, params ListAssetTagsParams)
 	// ListUIChromes List UI chrome 9-slice specifications in a workspace
 	// (GET /api/v1/workspaces/{slug}/ui-chrome)
 	ListUIChromes(c *gin.Context, slug WorkspaceSlug)
+	// DeleteUIChrome Delete a managed UI chrome 9-slice specification from disk
+	// (DELETE /api/v1/workspaces/{slug}/ui-chrome/{id})
+	DeleteUIChrome(c *gin.Context, slug WorkspaceSlug, id AssetID)
 	// GetUIChrome Load a UI chrome spec with resolved ramp, baked PNG previews, live UIB001-UIB005 audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/ui-chrome/{id})
 	GetUIChrome(c *gin.Context, slug WorkspaceSlug, id AssetID)
@@ -3587,6 +4444,99 @@ func (siw *ServerInterfaceWrapper) GetHealth(c *gin.Context) {
 	}
 
 	siw.Handler.GetHealth(c)
+}
+
+// ListJobs operation middleware
+func (siw *ServerInterfaceWrapper) ListJobs(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListJobsParams
+
+	// ------------- Optional query parameter "workspace" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace", c.Request.URL.Query(), &params.Workspace, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter workspace: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListJobs(c, params)
+}
+
+// CancelJob operation middleware
+func (siw *ServerInterfaceWrapper) CancelJob(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CancelJob(c, id)
+}
+
+// GetJob operation middleware
+func (siw *ServerInterfaceWrapper) GetJob(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetJob(c, id)
 }
 
 // ListPlugins operation middleware
@@ -3753,6 +4703,135 @@ func (siw *ServerInterfaceWrapper) GetWorkspace(c *gin.Context) {
 	siw.Handler.GetWorkspace(c, slug)
 }
 
+// DuplicateAsset operation middleware
+func (siw *ServerInterfaceWrapper) DuplicateAsset(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain DuplicateAssetParamsDomain
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", c.Param("domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter domain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DuplicateAsset(c, slug, domain, id)
+}
+
+// RenameAsset operation middleware
+func (siw *ServerInterfaceWrapper) RenameAsset(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain RenameAssetParamsDomain
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", c.Param("domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter domain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RenameAsset(c, slug, domain, id)
+}
+
+// SetAssetTags operation middleware
+func (siw *ServerInterfaceWrapper) SetAssetTags(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain SetAssetTagsParamsDomain
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", c.Param("domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter domain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetAssetTags(c, slug, domain, id)
+}
+
 // ListAudioPacks operation middleware
 func (siw *ServerInterfaceWrapper) ListAudioPacks(c *gin.Context) {
 
@@ -3776,6 +4855,40 @@ func (siw *ServerInterfaceWrapper) ListAudioPacks(c *gin.Context) {
 	}
 
 	siw.Handler.ListAudioPacks(c, slug)
+}
+
+// DeleteAudioPack operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAudioPack(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteAudioPack(c, slug, id)
 }
 
 // GetAudioPack operation middleware
@@ -3964,6 +5077,31 @@ func (siw *ServerInterfaceWrapper) ActivateWorkspaceCheckout(c *gin.Context) {
 	siw.Handler.ActivateWorkspaceCheckout(c, slug)
 }
 
+// RunWorkspaceCi operation middleware
+func (siw *ServerInterfaceWrapper) RunWorkspaceCi(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RunWorkspaceCi(c, slug)
+}
+
 // GetWorkspaceContext operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkspaceContext(c *gin.Context) {
 
@@ -4008,6 +5146,81 @@ func (siw *ServerInterfaceWrapper) GetWorkspaceContext(c *gin.Context) {
 	siw.Handler.GetWorkspaceContext(c, slug, params)
 }
 
+// RunWorkspaceGc operation middleware
+func (siw *ServerInterfaceWrapper) RunWorkspaceGc(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RunWorkspaceGc(c, slug)
+}
+
+// GetWorkspaceGraph operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkspaceGraph(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetWorkspaceGraph(c, slug)
+}
+
+// SubmitWorkspaceJob operation middleware
+func (siw *ServerInterfaceWrapper) SubmitWorkspaceJob(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SubmitWorkspaceJob(c, slug)
+}
+
 // ListMediaQa operation middleware
 func (siw *ServerInterfaceWrapper) ListMediaQa(c *gin.Context) {
 
@@ -4031,6 +5244,40 @@ func (siw *ServerInterfaceWrapper) ListMediaQa(c *gin.Context) {
 	}
 
 	siw.Handler.ListMediaQa(c, slug)
+}
+
+// DeleteTrailerManifest operation middleware
+func (siw *ServerInterfaceWrapper) DeleteTrailerManifest(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteTrailerManifest(c, slug, id)
 }
 
 // GetTrailerManifest operation middleware
@@ -4124,6 +5371,40 @@ func (siw *ServerInterfaceWrapper) CreateSampleVfx(c *gin.Context) {
 	}
 
 	siw.Handler.CreateSampleVfx(c, slug)
+}
+
+// DeleteVfxManifest operation middleware
+func (siw *ServerInterfaceWrapper) DeleteVfxManifest(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteVfxManifest(c, slug, id)
 }
 
 // GetVfxManifest operation middleware
@@ -4350,6 +5631,40 @@ func (siw *ServerInterfaceWrapper) ExtractPalette(c *gin.Context) {
 	}
 
 	siw.Handler.ExtractPalette(c, slug)
+}
+
+// DeletePalette operation middleware
+func (siw *ServerInterfaceWrapper) DeletePalette(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id PaletteID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeletePalette(c, slug, id)
 }
 
 // GetPalette operation middleware
@@ -4579,6 +5894,40 @@ func (siw *ServerInterfaceWrapper) ListPortraits(c *gin.Context) {
 	}
 
 	siw.Handler.ListPortraits(c, slug)
+}
+
+// DeletePortrait operation middleware
+func (siw *ServerInterfaceWrapper) DeletePortrait(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeletePortrait(c, slug, id)
 }
 
 // GetPortrait operation middleware
@@ -4919,6 +6268,153 @@ func (siw *ServerInterfaceWrapper) SaveAssetFeedback(c *gin.Context) {
 	siw.Handler.SaveAssetFeedback(c, slug, domain, id)
 }
 
+// AddReviewAnnotation operation middleware
+func (siw *ServerInterfaceWrapper) AddReviewAnnotation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain AddReviewAnnotationParamsDomain
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", c.Param("domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter domain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AddReviewAnnotation(c, slug, domain, id)
+}
+
+// ResolveReviewAnnotation operation middleware
+func (siw *ServerInterfaceWrapper) ResolveReviewAnnotation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain ResolveReviewAnnotationParamsDomain
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", c.Param("domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter domain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "annotationId" -------------
+	var annotationID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "annotationId", c.Param("annotationId"), &annotationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter annotationId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ResolveReviewAnnotation(c, slug, domain, id, annotationID)
+}
+
+// ReplyReviewAnnotation operation middleware
+func (siw *ServerInterfaceWrapper) ReplyReviewAnnotation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain ReplyReviewAnnotationParamsDomain
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", c.Param("domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter domain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "annotationId" -------------
+	var annotationID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "annotationId", c.Param("annotationId"), &annotationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter annotationId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ReplyReviewAnnotation(c, slug, domain, id, annotationID)
+}
+
 // ListSprites operation middleware
 func (siw *ServerInterfaceWrapper) ListSprites(c *gin.Context) {
 
@@ -4967,6 +6463,40 @@ func (siw *ServerInterfaceWrapper) ImportSprite(c *gin.Context) {
 	}
 
 	siw.Handler.ImportSprite(c, slug)
+}
+
+// DeleteSprite operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSprite(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteSprite(c, slug, id)
 }
 
 // GetSprite operation middleware
@@ -5174,6 +6704,58 @@ func (siw *ServerInterfaceWrapper) CreateStagedBatch(c *gin.Context) {
 	siw.Handler.CreateStagedBatch(c, slug)
 }
 
+// ListAssetTags operation middleware
+func (siw *ServerInterfaceWrapper) ListAssetTags(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssetTagsParams
+
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", c.Request.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter domain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", c.Request.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter tag: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "collection" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "collection", c.Request.URL.Query(), &params.Collection, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter collection: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListAssetTags(c, slug, params)
+}
+
 // ListUIChromes operation middleware
 func (siw *ServerInterfaceWrapper) ListUIChromes(c *gin.Context) {
 
@@ -5197,6 +6779,40 @@ func (siw *ServerInterfaceWrapper) ListUIChromes(c *gin.Context) {
 	}
 
 	siw.Handler.ListUIChromes(c, slug)
+}
+
+// DeleteUIChrome operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUIChrome(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug WorkspaceSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id AssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteUIChrome(c, slug, id)
 }
 
 // GetUIChrome operation middleware
@@ -5374,6 +6990,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/deliveries", wrapper.CreateDelivery)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/palettes", wrapper.ListPalettes)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/palettes/extract", wrapper.ExtractPalette)
+	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id", wrapper.DeletePalette)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id", wrapper.GetPalette)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id", wrapper.SavePalette)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id/audit", wrapper.AuditPalette)
@@ -5381,29 +6998,35 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id/feedback", wrapper.GetPaletteFeedback)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/palettes/:id/feedback", wrapper.SavePaletteFeedback)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/ui-chrome", wrapper.ListUIChromes)
+	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/ui-chrome/:id", wrapper.DeleteUIChrome)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/ui-chrome/:id", wrapper.GetUIChrome)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/ui-chrome/:id", wrapper.SaveUIChrome)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/ui-chrome/:id/audit", wrapper.AuditUIChrome)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/ui-chrome/:id/export", wrapper.ExportUIChrome)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/sprites", wrapper.ListSprites)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/import", wrapper.ImportSprite)
+	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id", wrapper.DeleteSprite)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id", wrapper.GetSprite)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/adjust", wrapper.AdjustSprite)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/mirror-row", wrapper.MirrorSpriteRow)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/sprites/:id/audit", wrapper.AuditSprite)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/audio", wrapper.ListAudioPacks)
+	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id", wrapper.DeleteAudioPack)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id", wrapper.GetAudioPack)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id", wrapper.SaveAudioPack)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id/audit", wrapper.AuditAudioPack)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/audio/:id/export", wrapper.ExportAudioPack)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/portraits", wrapper.ListPortraits)
+	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/portraits/:id", wrapper.DeletePortrait)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/portraits/:id", wrapper.GetPortrait)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/portraits/:id", wrapper.SavePortrait)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/portraits/:id/audit", wrapper.AuditPortrait)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/media-qa", wrapper.ListMediaQa)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/vfx/sample", wrapper.CreateSampleVfx)
+	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/vfx/:id", wrapper.DeleteVfxManifest)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/vfx/:id", wrapper.GetVfxManifest)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/vfx/:id/audit", wrapper.AuditVfxManifest)
+	router.DELETE(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/trailers/:id", wrapper.DeleteTrailerManifest)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/trailers/:id", wrapper.GetTrailerManifest)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/media-qa/trailers/:id/audit", wrapper.AuditTrailerManifest)
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/context", wrapper.GetWorkspaceContext)
@@ -5416,12 +7039,28 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/reviews/summary", wrapper.GetWorkspaceReviewSummary)
 	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/reviews/batch", wrapper.BatchSaveAssetFeedback)
 	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/reviews/:domain/:id", wrapper.SaveAssetFeedback)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/reviews/:domain/:id/annotations", wrapper.AddReviewAnnotation)
+	router.PATCH(options.BaseURL+"/api/v1/workspaces/:slug/reviews/:domain/:id/annotations/:annotationId", wrapper.ResolveReviewAnnotation)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/reviews/:domain/:id/annotations/:annotationId/replies", wrapper.ReplyReviewAnnotation)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/assets/:domain/:id/rename", wrapper.RenameAsset)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/assets/:domain/:id/duplicate", wrapper.DuplicateAsset)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/tags", wrapper.ListAssetTags)
+	router.PUT(options.BaseURL+"/api/v1/workspaces/:slug/assets/:domain/:id/tags", wrapper.SetAssetTags)
+	router.GET(options.BaseURL+"/api/v1/jobs", wrapper.ListJobs)
+	router.DELETE(options.BaseURL+"/api/v1/jobs/:id", wrapper.CancelJob)
+	router.GET(options.BaseURL+"/api/v1/jobs/:id", wrapper.GetJob)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/jobs", wrapper.SubmitWorkspaceJob)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/ci", wrapper.RunWorkspaceCi)
+	router.GET(options.BaseURL+"/api/v1/workspaces/:slug/graph", wrapper.GetWorkspaceGraph)
+	router.POST(options.BaseURL+"/api/v1/workspaces/:slug/gc", wrapper.RunWorkspaceGc)
 	router.GET(options.BaseURL+"/api/v1/daemon/status", wrapper.GetDaemonStatus)
 	router.GET(options.BaseURL+"/api/v1/system/update", wrapper.CheckUpdate)
 	router.POST(options.BaseURL+"/api/v1/system/update/apply", wrapper.ApplyUpdate)
 }
 
 type BadRequestJSONResponse ErrorResponse
+
+type ConflictJSONResponse ErrorResponse
 
 type NotFoundJSONResponse ErrorResponse
 
@@ -5543,6 +7182,100 @@ func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListJobsRequestObject struct {
+	Params ListJobsParams
+}
+
+type ListJobsResponseObject interface {
+	VisitListJobsResponse(w http.ResponseWriter) error
+}
+
+type ListJobs200JSONResponse JobListResponse
+
+func (response ListJobs200JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelJobRequestObject struct {
+	ID string `json:"id"`
+}
+
+type CancelJobResponseObject interface {
+	VisitCancelJobResponse(w http.ResponseWriter) error
+}
+
+type CancelJob200JSONResponse JobItem
+
+func (response CancelJob200JSONResponse) VisitCancelJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelJob404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CancelJob404JSONResponse) VisitCancelJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJobRequestObject struct {
+	ID string `json:"id"`
+}
+
+type GetJobResponseObject interface {
+	VisitGetJobResponse(w http.ResponseWriter) error
+}
+
+type GetJob200JSONResponse JobItem
+
+func (response GetJob200JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJob404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetJob404JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5806,6 +7539,193 @@ func (response GetWorkspace404JSONResponse) VisitGetWorkspaceResponse(w http.Res
 	return err
 }
 
+type DuplicateAssetRequestObject struct {
+	Slug   WorkspaceSlug              `json:"slug"`
+	Domain DuplicateAssetParamsDomain `json:"domain"`
+	ID     AssetID                    `json:"id"`
+	Body   *DuplicateAssetJSONRequestBody
+}
+
+type DuplicateAssetResponseObject interface {
+	VisitDuplicateAssetResponse(w http.ResponseWriter) error
+}
+
+type DuplicateAsset200JSONResponse AssetMutationResponse
+
+func (response DuplicateAsset200JSONResponse) VisitDuplicateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateAsset400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DuplicateAsset400JSONResponse) VisitDuplicateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateAsset404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DuplicateAsset404JSONResponse) VisitDuplicateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateAsset409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DuplicateAsset409JSONResponse) VisitDuplicateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameAssetRequestObject struct {
+	Slug   WorkspaceSlug           `json:"slug"`
+	Domain RenameAssetParamsDomain `json:"domain"`
+	ID     AssetID                 `json:"id"`
+	Body   *RenameAssetJSONRequestBody
+}
+
+type RenameAssetResponseObject interface {
+	VisitRenameAssetResponse(w http.ResponseWriter) error
+}
+
+type RenameAsset200JSONResponse AssetMutationResponse
+
+func (response RenameAsset200JSONResponse) VisitRenameAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameAsset400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RenameAsset400JSONResponse) VisitRenameAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameAsset404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RenameAsset404JSONResponse) VisitRenameAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameAsset409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RenameAsset409JSONResponse) VisitRenameAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAssetTagsRequestObject struct {
+	Slug   WorkspaceSlug            `json:"slug"`
+	Domain SetAssetTagsParamsDomain `json:"domain"`
+	ID     AssetID                  `json:"id"`
+	Body   *SetAssetTagsJSONRequestBody
+}
+
+type SetAssetTagsResponseObject interface {
+	VisitSetAssetTagsResponse(w http.ResponseWriter) error
+}
+
+type SetAssetTags200JSONResponse AssetTagsItem
+
+func (response SetAssetTags200JSONResponse) VisitSetAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAssetTags400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetAssetTags400JSONResponse) VisitSetAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAssetTags404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetAssetTags404JSONResponse) VisitSetAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAudioPacksRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 }
@@ -5831,6 +7751,43 @@ func (response ListAudioPacks200JSONResponse) VisitListAudioPacksResponse(w http
 type ListAudioPacks404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ListAudioPacks404JSONResponse) VisitListAudioPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAudioPackRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type DeleteAudioPackResponseObject interface {
+	VisitDeleteAudioPackResponse(w http.ResponseWriter) error
+}
+
+type DeleteAudioPack200JSONResponse DeleteResponse
+
+func (response DeleteAudioPack200JSONResponse) VisitDeleteAudioPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAudioPack404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteAudioPack404JSONResponse) VisitDeleteAudioPackResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -6122,6 +8079,57 @@ func (response ActivateWorkspaceCheckout404JSONResponse) VisitActivateWorkspaceC
 	return err
 }
 
+type RunWorkspaceCiRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *RunWorkspaceCiJSONRequestBody
+}
+
+type RunWorkspaceCiResponseObject interface {
+	VisitRunWorkspaceCiResponse(w http.ResponseWriter) error
+}
+
+type RunWorkspaceCi200JSONResponse WorkspaceCiReport
+
+func (response RunWorkspaceCi200JSONResponse) VisitRunWorkspaceCiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunWorkspaceCi400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RunWorkspaceCi400JSONResponse) VisitRunWorkspaceCiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunWorkspaceCi404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RunWorkspaceCi404JSONResponse) VisitRunWorkspaceCiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWorkspaceContextRequestObject struct {
 	Slug   WorkspaceSlug `json:"slug"`
 	Params GetWorkspaceContextParams
@@ -6159,6 +8167,158 @@ func (response GetWorkspaceContext404JSONResponse) VisitGetWorkspaceContextRespo
 	return err
 }
 
+type RunWorkspaceGcRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *RunWorkspaceGcJSONRequestBody
+}
+
+type RunWorkspaceGcResponseObject interface {
+	VisitRunWorkspaceGcResponse(w http.ResponseWriter) error
+}
+
+type RunWorkspaceGc200JSONResponse WorkspaceGcResult
+
+func (response RunWorkspaceGc200JSONResponse) VisitRunWorkspaceGcResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunWorkspaceGc400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RunWorkspaceGc400JSONResponse) VisitRunWorkspaceGcResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunWorkspaceGc404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RunWorkspaceGc404JSONResponse) VisitRunWorkspaceGcResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceGraphRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+}
+
+type GetWorkspaceGraphResponseObject interface {
+	VisitGetWorkspaceGraphResponse(w http.ResponseWriter) error
+}
+
+type GetWorkspaceGraph200JSONResponse AssetGraphReport
+
+func (response GetWorkspaceGraph200JSONResponse) VisitGetWorkspaceGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceGraph404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetWorkspaceGraph404JSONResponse) VisitGetWorkspaceGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitWorkspaceJobRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	Body *SubmitWorkspaceJobJSONRequestBody
+}
+
+type SubmitWorkspaceJobResponseObject interface {
+	VisitSubmitWorkspaceJobResponse(w http.ResponseWriter) error
+}
+
+type SubmitWorkspaceJob202JSONResponse JobItem
+
+func (response SubmitWorkspaceJob202JSONResponse) VisitSubmitWorkspaceJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitWorkspaceJob400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SubmitWorkspaceJob400JSONResponse) VisitSubmitWorkspaceJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitWorkspaceJob404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SubmitWorkspaceJob404JSONResponse) VisitSubmitWorkspaceJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitWorkspaceJob409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SubmitWorkspaceJob409JSONResponse) VisitSubmitWorkspaceJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMediaQaRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 }
@@ -6184,6 +8344,43 @@ func (response ListMediaQa200JSONResponse) VisitListMediaQaResponse(w http.Respo
 type ListMediaQa404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ListMediaQa404JSONResponse) VisitListMediaQaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTrailerManifestRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type DeleteTrailerManifestResponseObject interface {
+	VisitDeleteTrailerManifestResponse(w http.ResponseWriter) error
+}
+
+type DeleteTrailerManifest200JSONResponse DeleteResponse
+
+func (response DeleteTrailerManifest200JSONResponse) VisitDeleteTrailerManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTrailerManifest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteTrailerManifest404JSONResponse) VisitDeleteTrailerManifestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -6324,6 +8521,43 @@ func (response CreateSampleVfx400JSONResponse) VisitCreateSampleVfxResponse(w ht
 type CreateSampleVfx404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response CreateSampleVfx404JSONResponse) VisitCreateSampleVfxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVfxManifestRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type DeleteVfxManifestResponseObject interface {
+	VisitDeleteVfxManifestResponse(w http.ResponseWriter) error
+}
+
+type DeleteVfxManifest200JSONResponse DeleteResponse
+
+func (response DeleteVfxManifest200JSONResponse) VisitDeleteVfxManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVfxManifest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteVfxManifest404JSONResponse) VisitDeleteVfxManifestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -6536,6 +8770,43 @@ func (response ExtractPalette400JSONResponse) VisitExtractPaletteResponse(w http
 type ExtractPalette404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ExtractPalette404JSONResponse) VisitExtractPaletteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePaletteRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   PaletteID     `json:"id"`
+}
+
+type DeletePaletteResponseObject interface {
+	VisitDeletePaletteResponse(w http.ResponseWriter) error
+}
+
+type DeletePalette200JSONResponse DeleteResponse
+
+func (response DeletePalette200JSONResponse) VisitDeletePaletteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePalette404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeletePalette404JSONResponse) VisitDeletePaletteResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -6839,6 +9110,43 @@ func (response ListPortraits200JSONResponse) VisitListPortraitsResponse(w http.R
 type ListPortraits404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ListPortraits404JSONResponse) VisitListPortraitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortraitRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type DeletePortraitResponseObject interface {
+	VisitDeletePortraitResponse(w http.ResponseWriter) error
+}
+
+type DeletePortrait200JSONResponse DeleteResponse
+
+func (response DeletePortrait200JSONResponse) VisitDeletePortraitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortrait404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeletePortrait404JSONResponse) VisitDeletePortraitResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -7183,6 +9491,181 @@ func (response SaveAssetFeedback404JSONResponse) VisitSaveAssetFeedbackResponse(
 	return err
 }
 
+type SaveAssetFeedback409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SaveAssetFeedback409JSONResponse) VisitSaveAssetFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddReviewAnnotationRequestObject struct {
+	Slug   WorkspaceSlug                   `json:"slug"`
+	Domain AddReviewAnnotationParamsDomain `json:"domain"`
+	ID     AssetID                         `json:"id"`
+	Body   *AddReviewAnnotationJSONRequestBody
+}
+
+type AddReviewAnnotationResponseObject interface {
+	VisitAddReviewAnnotationResponse(w http.ResponseWriter) error
+}
+
+type AddReviewAnnotation200JSONResponse ReviewAnnotation
+
+func (response AddReviewAnnotation200JSONResponse) VisitAddReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddReviewAnnotation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AddReviewAnnotation400JSONResponse) VisitAddReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddReviewAnnotation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AddReviewAnnotation404JSONResponse) VisitAddReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveReviewAnnotationRequestObject struct {
+	Slug         WorkspaceSlug                       `json:"slug"`
+	Domain       ResolveReviewAnnotationParamsDomain `json:"domain"`
+	ID           AssetID                             `json:"id"`
+	AnnotationID string                              `json:"annotationId"`
+	Body         *ResolveReviewAnnotationJSONRequestBody
+}
+
+type ResolveReviewAnnotationResponseObject interface {
+	VisitResolveReviewAnnotationResponse(w http.ResponseWriter) error
+}
+
+type ResolveReviewAnnotation200JSONResponse ReviewAnnotation
+
+func (response ResolveReviewAnnotation200JSONResponse) VisitResolveReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveReviewAnnotation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ResolveReviewAnnotation400JSONResponse) VisitResolveReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveReviewAnnotation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ResolveReviewAnnotation404JSONResponse) VisitResolveReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyReviewAnnotationRequestObject struct {
+	Slug         WorkspaceSlug                     `json:"slug"`
+	Domain       ReplyReviewAnnotationParamsDomain `json:"domain"`
+	ID           AssetID                           `json:"id"`
+	AnnotationID string                            `json:"annotationId"`
+	Body         *ReplyReviewAnnotationJSONRequestBody
+}
+
+type ReplyReviewAnnotationResponseObject interface {
+	VisitReplyReviewAnnotationResponse(w http.ResponseWriter) error
+}
+
+type ReplyReviewAnnotation200JSONResponse ReviewReply
+
+func (response ReplyReviewAnnotation200JSONResponse) VisitReplyReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyReviewAnnotation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReplyReviewAnnotation400JSONResponse) VisitReplyReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyReviewAnnotation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReplyReviewAnnotation404JSONResponse) VisitReplyReviewAnnotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSpritesRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 }
@@ -7259,6 +9742,43 @@ func (response ImportSprite400JSONResponse) VisitImportSpriteResponse(w http.Res
 type ImportSprite404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ImportSprite404JSONResponse) VisitImportSpriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSpriteRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type DeleteSpriteResponseObject interface {
+	VisitDeleteSpriteResponse(w http.ResponseWriter) error
+}
+
+type DeleteSprite200JSONResponse DeleteResponse
+
+func (response DeleteSprite200JSONResponse) VisitDeleteSpriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSprite404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteSprite404JSONResponse) VisitDeleteSpriteResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -7551,6 +10071,57 @@ func (response CreateStagedBatch404JSONResponse) VisitCreateStagedBatchResponse(
 	return err
 }
 
+type ListAssetTagsRequestObject struct {
+	Slug   WorkspaceSlug `json:"slug"`
+	Params ListAssetTagsParams
+}
+
+type ListAssetTagsResponseObject interface {
+	VisitListAssetTagsResponse(w http.ResponseWriter) error
+}
+
+type ListAssetTags200JSONResponse AssetTagListResponse
+
+func (response ListAssetTags200JSONResponse) VisitListAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetTags400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListAssetTags400JSONResponse) VisitListAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetTags404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListAssetTags404JSONResponse) VisitListAssetTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUIChromesRequestObject struct {
 	Slug WorkspaceSlug `json:"slug"`
 }
@@ -7576,6 +10147,43 @@ func (response ListUIChromes200JSONResponse) VisitListUIChromesResponse(w http.R
 type ListUIChromes404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ListUIChromes404JSONResponse) VisitListUIChromesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUIChromeRequestObject struct {
+	Slug WorkspaceSlug `json:"slug"`
+	ID   AssetID       `json:"id"`
+}
+
+type DeleteUIChromeResponseObject interface {
+	VisitDeleteUIChromeResponse(w http.ResponseWriter) error
+}
+
+type DeleteUIChrome200JSONResponse DeleteResponse
+
+func (response DeleteUIChrome200JSONResponse) VisitDeleteUIChromeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUIChrome404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteUIChrome404JSONResponse) VisitDeleteUIChromeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -7782,6 +10390,15 @@ type StrictServerInterface interface {
 	// GetHealth Health probe for the local Studio daemon
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListJobs List persistent async jobs optionally filtered by workspace and status
+	// (GET /api/v1/jobs)
+	ListJobs(ctx context.Context, request ListJobsRequestObject) (ListJobsResponseObject, error)
+	// CancelJob Cancel a queued or running async job
+	// (DELETE /api/v1/jobs/{id})
+	CancelJob(ctx context.Context, request CancelJobRequestObject) (CancelJobResponseObject, error)
+	// GetJob Fetch status, progress, logs, and result of an async job
+	// (GET /api/v1/jobs/{id})
+	GetJob(ctx context.Context, request GetJobRequestObject) (GetJobResponseObject, error)
 	// ListPlugins List discovered external gforge-<name> plugins
 	// (GET /api/v1/plugins)
 	ListPlugins(ctx context.Context, request ListPluginsRequestObject) (ListPluginsResponseObject, error)
@@ -7806,9 +10423,21 @@ type StrictServerInterface interface {
 	// GetWorkspace Get details for a registered workspace
 	// (GET /api/v1/workspaces/{slug})
 	GetWorkspace(ctx context.Context, request GetWorkspaceRequestObject) (GetWorkspaceResponseObject, error)
+	// DuplicateAsset Duplicate a managed asset under a new ID across any of the 6 studio lab domains
+	// (POST /api/v1/workspaces/{slug}/assets/{domain}/{id}/duplicate)
+	DuplicateAsset(ctx context.Context, request DuplicateAssetRequestObject) (DuplicateAssetResponseObject, error)
+	// RenameAsset Rename a managed asset across any of the 6 studio lab domains
+	// (POST /api/v1/workspaces/{slug}/assets/{domain}/{id}/rename)
+	RenameAsset(ctx context.Context, request RenameAssetRequestObject) (RenameAssetResponseObject, error)
+	// SetAssetTags Assign tags and optional collection membership to an asset
+	// (PUT /api/v1/workspaces/{slug}/assets/{domain}/{id}/tags)
+	SetAssetTags(ctx context.Context, request SetAssetTagsRequestObject) (SetAssetTagsResponseObject, error)
 	// ListAudioPacks List audio recipe packs in a workspace
 	// (GET /api/v1/workspaces/{slug}/audio)
 	ListAudioPacks(ctx context.Context, request ListAudioPacksRequestObject) (ListAudioPacksResponseObject, error)
+	// DeleteAudioPack Delete a managed audio recipe pack from disk
+	// (DELETE /api/v1/workspaces/{slug}/audio/{id})
+	DeleteAudioPack(ctx context.Context, request DeleteAudioPackRequestObject) (DeleteAudioPackResponseObject, error)
 	// GetAudioPack Load an audio recipe pack with synthesized WAV previews, waveforms, live acoustic QA audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/audio/{id})
 	GetAudioPack(ctx context.Context, request GetAudioPackRequestObject) (GetAudioPackResponseObject, error)
@@ -7827,12 +10456,27 @@ type StrictServerInterface interface {
 	// ActivateWorkspaceCheckout Switch the active checkout or git worktree for a logical project
 	// (POST /api/v1/workspaces/{slug}/checkouts/activate)
 	ActivateWorkspaceCheckout(ctx context.Context, request ActivateWorkspaceCheckoutRequestObject) (ActivateWorkspaceCheckoutResponseObject, error)
+	// RunWorkspaceCi Run unified workspace asset CI across managed, observed, cross-domain, and provenance checks
+	// (POST /api/v1/workspaces/{slug}/ci)
+	RunWorkspaceCi(ctx context.Context, request RunWorkspaceCiRequestObject) (RunWorkspaceCiResponseObject, error)
 	// GetWorkspaceContext Return compact AI-native project snapshot, counts, active stores, and checkout info
 	// (GET /api/v1/workspaces/{slug}/context)
 	GetWorkspaceContext(ctx context.Context, request GetWorkspaceContextRequestObject) (GetWorkspaceContextResponseObject, error)
+	// RunWorkspaceGc Inspect or prune unreferenced CAS preview blobs and report orphan files
+	// (POST /api/v1/workspaces/{slug}/gc)
+	RunWorkspaceGc(ctx context.Context, request RunWorkspaceGcRequestObject) (RunWorkspaceGcResponseObject, error)
+	// GetWorkspaceGraph Build cross-domain asset dependency graph with broken refs, stale exports, and orphan files
+	// (GET /api/v1/workspaces/{slug}/graph)
+	GetWorkspaceGraph(ctx context.Context, request GetWorkspaceGraphRequestObject) (GetWorkspaceGraphResponseObject, error)
+	// SubmitWorkspaceJob Enqueue a persistent async background job for a workspace
+	// (POST /api/v1/workspaces/{slug}/jobs)
+	SubmitWorkspaceJob(ctx context.Context, request SubmitWorkspaceJobRequestObject) (SubmitWorkspaceJobResponseObject, error)
 	// ListMediaQa List VFX craft preview manifests and trailer deliverable manifests in a workspace
 	// (GET /api/v1/workspaces/{slug}/media-qa)
 	ListMediaQa(ctx context.Context, request ListMediaQaRequestObject) (ListMediaQaResponseObject, error)
+	// DeleteTrailerManifest Delete a managed trailer deliverable manifest from disk
+	// (DELETE /api/v1/workspaces/{slug}/media-qa/trailers/{id})
+	DeleteTrailerManifest(ctx context.Context, request DeleteTrailerManifestRequestObject) (DeleteTrailerManifestResponseObject, error)
 	// GetTrailerManifest Load a trailer deliverable manifest with latest recorded audit report and feedback
 	// (GET /api/v1/workspaces/{slug}/media-qa/trailers/{id})
 	GetTrailerManifest(ctx context.Context, request GetTrailerManifestRequestObject) (GetTrailerManifestResponseObject, error)
@@ -7842,6 +10486,9 @@ type StrictServerInterface interface {
 	// CreateSampleVfx Generate and save a starter VFX craft preview manifest with procedural specimen PNGs
 	// (POST /api/v1/workspaces/{slug}/media-qa/vfx/sample)
 	CreateSampleVfx(ctx context.Context, request CreateSampleVfxRequestObject) (CreateSampleVfxResponseObject, error)
+	// DeleteVfxManifest Delete a managed VFX preview manifest and companion specimen folder from disk
+	// (DELETE /api/v1/workspaces/{slug}/media-qa/vfx/{id})
+	DeleteVfxManifest(ctx context.Context, request DeleteVfxManifestRequestObject) (DeleteVfxManifestResponseObject, error)
 	// GetVfxManifest Load a VFX craft preview manifest with specimen PNG data URLs, live VFX001-VFX005 audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/media-qa/vfx/{id})
 	GetVfxManifest(ctx context.Context, request GetVfxManifestRequestObject) (GetVfxManifestResponseObject, error)
@@ -7857,6 +10504,9 @@ type StrictServerInterface interface {
 	// ExtractPalette Extract OKLCH color clusters and suggested biome anchors from reference screenshots
 	// (POST /api/v1/workspaces/{slug}/palettes/extract)
 	ExtractPalette(ctx context.Context, request ExtractPaletteRequestObject) (ExtractPaletteResponseObject, error)
+	// DeletePalette Delete a managed palette spec and optional feedback sidecar from disk
+	// (DELETE /api/v1/workspaces/{slug}/palettes/{id})
+	DeletePalette(ctx context.Context, request DeletePaletteRequestObject) (DeletePaletteResponseObject, error)
 	// GetPalette Load a biome theme spec with synthesized Hue-Shifted Ramps, live PAL001-PAL004 audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/palettes/{id})
 	GetPalette(ctx context.Context, request GetPaletteRequestObject) (GetPaletteResponseObject, error)
@@ -7878,6 +10528,9 @@ type StrictServerInterface interface {
 	// ListPortraits List layered live portrait rigs in a workspace
 	// (GET /api/v1/workspaces/{slug}/portraits)
 	ListPortraits(ctx context.Context, request ListPortraitsRequestObject) (ListPortraitsResponseObject, error)
+	// DeletePortrait Delete a managed portrait rig specification from disk
+	// (DELETE /api/v1/workspaces/{slug}/portraits/{id})
+	DeletePortrait(ctx context.Context, request DeletePortraitRequestObject) (DeletePortraitResponseObject, error)
 	// GetPortrait Load a portrait rig specification with live Gates A/B/C/F/U/S6/G audit and feedback
 	// (GET /api/v1/workspaces/{slug}/portraits/{id})
 	GetPortrait(ctx context.Context, request GetPortraitRequestObject) (GetPortraitResponseObject, error)
@@ -7899,12 +10552,24 @@ type StrictServerInterface interface {
 	// SaveAssetFeedback Save structured human review feedback for any asset domain
 	// (PUT /api/v1/workspaces/{slug}/reviews/{domain}/{id})
 	SaveAssetFeedback(ctx context.Context, request SaveAssetFeedbackRequestObject) (SaveAssetFeedbackResponseObject, error)
+	// AddReviewAnnotation Add a typed spatial, timecode, frame, or biome annotation to an asset review
+	// (POST /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations)
+	AddReviewAnnotation(ctx context.Context, request AddReviewAnnotationRequestObject) (AddReviewAnnotationResponseObject, error)
+	// ResolveReviewAnnotation Mark a review annotation resolved or unresolved
+	// (PATCH /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId})
+	ResolveReviewAnnotation(ctx context.Context, request ResolveReviewAnnotationRequestObject) (ResolveReviewAnnotationResponseObject, error)
+	// ReplyReviewAnnotation Append a threaded reply to a review annotation
+	// (POST /api/v1/workspaces/{slug}/reviews/{domain}/{id}/annotations/{annotationId}/replies)
+	ReplyReviewAnnotation(ctx context.Context, request ReplyReviewAnnotationRequestObject) (ReplyReviewAnnotationResponseObject, error)
 	// ListSprites List sprite sheets and standalone sprite PNGs in a workspace
 	// (GET /api/v1/workspaces/{slug}/sprites)
 	ListSprites(ctx context.Context, request ListSpritesRequestObject) (ListSpritesResponseObject, error)
 	// ImportSprite Import, generate sample, chroma-key, slice, or double-background-matte a sprite into a workspace
 	// (POST /api/v1/workspaces/{slug}/sprites/import)
 	ImportSprite(ctx context.Context, request ImportSpriteRequestObject) (ImportSpriteResponseObject, error)
+	// DeleteSprite Delete a managed sprite PNG and companion metadata from disk
+	// (DELETE /api/v1/workspaces/{slug}/sprites/{id})
+	DeleteSprite(ctx context.Context, request DeleteSpriteRequestObject) (DeleteSpriteResponseObject, error)
 	// GetSprite Load a sprite sheet PNG, metadata, S1-S5 layer audit, walk-gait audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/sprites/{id})
 	GetSprite(ctx context.Context, request GetSpriteRequestObject) (GetSpriteResponseObject, error)
@@ -7923,9 +10588,15 @@ type StrictServerInterface interface {
 	// CreateStagedBatch Stage candidate media files into the configured pluggable preview blob store
 	// (POST /api/v1/workspaces/{slug}/staged)
 	CreateStagedBatch(ctx context.Context, request CreateStagedBatchRequestObject) (CreateStagedBatchResponseObject, error)
+	// ListAssetTags List asset tags and collections across a workspace
+	// (GET /api/v1/workspaces/{slug}/tags)
+	ListAssetTags(ctx context.Context, request ListAssetTagsRequestObject) (ListAssetTagsResponseObject, error)
 	// ListUIChromes List UI chrome 9-slice specifications in a workspace
 	// (GET /api/v1/workspaces/{slug}/ui-chrome)
 	ListUIChromes(ctx context.Context, request ListUIChromesRequestObject) (ListUIChromesResponseObject, error)
+	// DeleteUIChrome Delete a managed UI chrome 9-slice specification from disk
+	// (DELETE /api/v1/workspaces/{slug}/ui-chrome/{id})
+	DeleteUIChrome(ctx context.Context, request DeleteUIChromeRequestObject) (DeleteUIChromeResponseObject, error)
 	// GetUIChrome Load a UI chrome spec with resolved ramp, baked PNG previews, live UIB001-UIB005 audit, and feedback
 	// (GET /api/v1/workspaces/{slug}/ui-chrome/{id})
 	GetUIChrome(ctx context.Context, request GetUIChromeRequestObject) (GetUIChromeResponseObject, error)
@@ -8135,6 +10806,84 @@ func (sh *strictHandler) GetHealth(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListJobs operation middleware
+func (sh *strictHandler) ListJobs(ctx *gin.Context, params ListJobsParams) {
+	var request ListJobsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ListJobs(ctx, request.(ListJobsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListJobs")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListJobsResponseObject); ok {
+		if err := validResponse.VisitListJobsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelJob operation middleware
+func (sh *strictHandler) CancelJob(ctx *gin.Context, id string) {
+	var request CancelJobRequestObject
+
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.CancelJob(ctx, request.(CancelJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelJob")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CancelJobResponseObject); ok {
+		if err := validResponse.VisitCancelJobResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetJob operation middleware
+func (sh *strictHandler) GetJob(ctx *gin.Context, id string) {
+	var request GetJobRequestObject
+
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetJob(ctx, request.(GetJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetJob")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetJobResponseObject); ok {
+		if err := validResponse.VisitGetJobResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -8381,6 +11130,144 @@ func (sh *strictHandler) GetWorkspace(ctx *gin.Context, slug WorkspaceSlug) {
 	}
 }
 
+// DuplicateAsset operation middleware
+func (sh *strictHandler) DuplicateAsset(ctx *gin.Context, slug WorkspaceSlug, domain DuplicateAssetParamsDomain, id AssetID) {
+	var request DuplicateAssetRequestObject
+
+	request.Slug = slug
+	request.Domain = domain
+	request.ID = id
+
+	var body DuplicateAssetJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DuplicateAsset(ctx, request.(DuplicateAssetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DuplicateAsset")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DuplicateAssetResponseObject); ok {
+		if err := validResponse.VisitDuplicateAssetResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenameAsset operation middleware
+func (sh *strictHandler) RenameAsset(ctx *gin.Context, slug WorkspaceSlug, domain RenameAssetParamsDomain, id AssetID) {
+	var request RenameAssetRequestObject
+
+	request.Slug = slug
+	request.Domain = domain
+	request.ID = id
+
+	var body RenameAssetJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.RenameAsset(ctx, request.(RenameAssetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenameAsset")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RenameAssetResponseObject); ok {
+		if err := validResponse.VisitRenameAssetResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAssetTags operation middleware
+func (sh *strictHandler) SetAssetTags(ctx *gin.Context, slug WorkspaceSlug, domain SetAssetTagsParamsDomain, id AssetID) {
+	var request SetAssetTagsRequestObject
+
+	request.Slug = slug
+	request.Domain = domain
+	request.ID = id
+
+	var body SetAssetTagsJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.SetAssetTags(ctx, request.(SetAssetTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAssetTags")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SetAssetTagsResponseObject); ok {
+		if err := validResponse.VisitSetAssetTagsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAudioPacks operation middleware
 func (sh *strictHandler) ListAudioPacks(ctx *gin.Context, slug WorkspaceSlug) {
 	var request ListAudioPacksRequestObject
@@ -8400,6 +11287,33 @@ func (sh *strictHandler) ListAudioPacks(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ListAudioPacksResponseObject); ok {
 		if err := validResponse.VisitListAudioPacksResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAudioPack operation middleware
+func (sh *strictHandler) DeleteAudioPack(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request DeleteAudioPackRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DeleteAudioPack(ctx, request.(DeleteAudioPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAudioPack")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeleteAudioPackResponseObject); ok {
+		if err := validResponse.VisitDeleteAudioPackResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -8645,6 +11559,53 @@ func (sh *strictHandler) ActivateWorkspaceCheckout(ctx *gin.Context, slug Worksp
 	}
 }
 
+// RunWorkspaceCi operation middleware
+func (sh *strictHandler) RunWorkspaceCi(ctx *gin.Context, slug WorkspaceSlug) {
+	var request RunWorkspaceCiRequestObject
+
+	request.Slug = slug
+
+	var body RunWorkspaceCiJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.RunWorkspaceCi(ctx, request.(RunWorkspaceCiRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunWorkspaceCi")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RunWorkspaceCiResponseObject); ok {
+		if err := validResponse.VisitRunWorkspaceCiResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetWorkspaceContext operation middleware
 func (sh *strictHandler) GetWorkspaceContext(ctx *gin.Context, slug WorkspaceSlug, params GetWorkspaceContextParams) {
 	var request GetWorkspaceContextRequestObject
@@ -8672,6 +11633,123 @@ func (sh *strictHandler) GetWorkspaceContext(ctx *gin.Context, slug WorkspaceSlu
 	}
 }
 
+// RunWorkspaceGc operation middleware
+func (sh *strictHandler) RunWorkspaceGc(ctx *gin.Context, slug WorkspaceSlug) {
+	var request RunWorkspaceGcRequestObject
+
+	request.Slug = slug
+
+	var body RunWorkspaceGcJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.RunWorkspaceGc(ctx, request.(RunWorkspaceGcRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunWorkspaceGc")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RunWorkspaceGcResponseObject); ok {
+		if err := validResponse.VisitRunWorkspaceGcResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkspaceGraph operation middleware
+func (sh *strictHandler) GetWorkspaceGraph(ctx *gin.Context, slug WorkspaceSlug) {
+	var request GetWorkspaceGraphRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetWorkspaceGraph(ctx, request.(GetWorkspaceGraphRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkspaceGraph")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetWorkspaceGraphResponseObject); ok {
+		if err := validResponse.VisitGetWorkspaceGraphResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitWorkspaceJob operation middleware
+func (sh *strictHandler) SubmitWorkspaceJob(ctx *gin.Context, slug WorkspaceSlug) {
+	var request SubmitWorkspaceJobRequestObject
+
+	request.Slug = slug
+
+	var body SubmitWorkspaceJobJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.SubmitWorkspaceJob(ctx, request.(SubmitWorkspaceJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitWorkspaceJob")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SubmitWorkspaceJobResponseObject); ok {
+		if err := validResponse.VisitSubmitWorkspaceJobResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMediaQa operation middleware
 func (sh *strictHandler) ListMediaQa(ctx *gin.Context, slug WorkspaceSlug) {
 	var request ListMediaQaRequestObject
@@ -8691,6 +11769,33 @@ func (sh *strictHandler) ListMediaQa(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ListMediaQaResponseObject); ok {
 		if err := validResponse.VisitListMediaQaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteTrailerManifest operation middleware
+func (sh *strictHandler) DeleteTrailerManifest(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request DeleteTrailerManifestRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DeleteTrailerManifest(ctx, request.(DeleteTrailerManifestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteTrailerManifest")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeleteTrailerManifestResponseObject); ok {
+		if err := validResponse.VisitDeleteTrailerManifestResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -8813,6 +11918,33 @@ func (sh *strictHandler) CreateSampleVfx(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(CreateSampleVfxResponseObject); ok {
 		if err := validResponse.VisitCreateSampleVfxResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteVfxManifest operation middleware
+func (sh *strictHandler) DeleteVfxManifest(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request DeleteVfxManifestRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DeleteVfxManifest(ctx, request.(DeleteVfxManifestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteVfxManifest")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeleteVfxManifestResponseObject); ok {
+		if err := validResponse.VisitDeleteVfxManifestResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -8964,6 +12096,33 @@ func (sh *strictHandler) ExtractPalette(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ExtractPaletteResponseObject); ok {
 		if err := validResponse.VisitExtractPaletteResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePalette operation middleware
+func (sh *strictHandler) DeletePalette(ctx *gin.Context, slug WorkspaceSlug, id PaletteID) {
+	var request DeletePaletteRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DeletePalette(ctx, request.(DeletePaletteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePalette")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeletePaletteResponseObject); ok {
+		if err := validResponse.VisitDeletePaletteResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -9206,6 +12365,33 @@ func (sh *strictHandler) ListPortraits(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ListPortraitsResponseObject); ok {
 		if err := validResponse.VisitListPortraitsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePortrait operation middleware
+func (sh *strictHandler) DeletePortrait(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request DeletePortraitRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DeletePortrait(ctx, request.(DeletePortraitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePortrait")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeletePortraitResponseObject); ok {
+		if err := validResponse.VisitDeletePortraitResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -9477,6 +12663,146 @@ func (sh *strictHandler) SaveAssetFeedback(ctx *gin.Context, slug WorkspaceSlug,
 	}
 }
 
+// AddReviewAnnotation operation middleware
+func (sh *strictHandler) AddReviewAnnotation(ctx *gin.Context, slug WorkspaceSlug, domain AddReviewAnnotationParamsDomain, id AssetID) {
+	var request AddReviewAnnotationRequestObject
+
+	request.Slug = slug
+	request.Domain = domain
+	request.ID = id
+
+	var body AddReviewAnnotationJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.AddReviewAnnotation(ctx, request.(AddReviewAnnotationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddReviewAnnotation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(AddReviewAnnotationResponseObject); ok {
+		if err := validResponse.VisitAddReviewAnnotationResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResolveReviewAnnotation operation middleware
+func (sh *strictHandler) ResolveReviewAnnotation(ctx *gin.Context, slug WorkspaceSlug, domain ResolveReviewAnnotationParamsDomain, id AssetID, annotationID string) {
+	var request ResolveReviewAnnotationRequestObject
+
+	request.Slug = slug
+	request.Domain = domain
+	request.ID = id
+	request.AnnotationID = annotationID
+
+	var body ResolveReviewAnnotationJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ResolveReviewAnnotation(ctx, request.(ResolveReviewAnnotationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResolveReviewAnnotation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ResolveReviewAnnotationResponseObject); ok {
+		if err := validResponse.VisitResolveReviewAnnotationResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplyReviewAnnotation operation middleware
+func (sh *strictHandler) ReplyReviewAnnotation(ctx *gin.Context, slug WorkspaceSlug, domain ReplyReviewAnnotationParamsDomain, id AssetID, annotationID string) {
+	var request ReplyReviewAnnotationRequestObject
+
+	request.Slug = slug
+	request.Domain = domain
+	request.ID = id
+	request.AnnotationID = annotationID
+
+	var body ReplyReviewAnnotationJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ReplyReviewAnnotation(ctx, request.(ReplyReviewAnnotationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplyReviewAnnotation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ReplyReviewAnnotationResponseObject); ok {
+		if err := validResponse.VisitReplyReviewAnnotationResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListSprites operation middleware
 func (sh *strictHandler) ListSprites(ctx *gin.Context, slug WorkspaceSlug) {
 	var request ListSpritesRequestObject
@@ -9540,6 +12866,33 @@ func (sh *strictHandler) ImportSprite(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ImportSpriteResponseObject); ok {
 		if err := validResponse.VisitImportSpriteResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSprite operation middleware
+func (sh *strictHandler) DeleteSprite(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request DeleteSpriteRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DeleteSprite(ctx, request.(DeleteSpriteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSprite")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeleteSpriteResponseObject); ok {
+		if err := validResponse.VisitDeleteSpriteResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -9783,6 +13136,33 @@ func (sh *strictHandler) CreateStagedBatch(ctx *gin.Context, slug WorkspaceSlug)
 	}
 }
 
+// ListAssetTags operation middleware
+func (sh *strictHandler) ListAssetTags(ctx *gin.Context, slug WorkspaceSlug, params ListAssetTagsParams) {
+	var request ListAssetTagsRequestObject
+
+	request.Slug = slug
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ListAssetTags(ctx, request.(ListAssetTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAssetTags")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListAssetTagsResponseObject); ok {
+		if err := validResponse.VisitListAssetTagsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListUIChromes operation middleware
 func (sh *strictHandler) ListUIChromes(ctx *gin.Context, slug WorkspaceSlug) {
 	var request ListUIChromesRequestObject
@@ -9802,6 +13182,33 @@ func (sh *strictHandler) ListUIChromes(ctx *gin.Context, slug WorkspaceSlug) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ListUIChromesResponseObject); ok {
 		if err := validResponse.VisitListUIChromesResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteUIChrome operation middleware
+func (sh *strictHandler) DeleteUIChrome(ctx *gin.Context, slug WorkspaceSlug, id AssetID) {
+	var request DeleteUIChromeRequestObject
+
+	request.Slug = slug
+	request.ID = id
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.DeleteUIChrome(ctx, request.(DeleteUIChromeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteUIChrome")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeleteUIChromeResponseObject); ok {
+		if err := validResponse.VisitDeleteUIChromeResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

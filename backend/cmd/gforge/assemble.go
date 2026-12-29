@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -37,6 +38,7 @@ func assembleCLIApp(ctx context.Context, build app.BuildInfo, paths daemon.Paths
 		TrustWorkspacePlugins: trustWorkspacePlugins,
 	})
 	cleanup := func() {
+		application.Close()
 		_ = st.Close()
 	}
 	return application, cleanup, nil
@@ -46,6 +48,10 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 	host := opts.Host
 	if host == "" {
 		host = daemon.DefaultHost
+	}
+	secPolicy, err := resolveDaemonSecurityPolicy(host, opts)
+	if err != nil {
+		return err
 	}
 	paths := opts.Paths
 	// Resolve canonical executable path at startup before any self-update replaces the binary on disk
@@ -84,7 +90,8 @@ func serveDaemon(ctx context.Context, build app.BuildInfo, opts cli.DaemonRunOpt
 		return err
 	}
 
-	srv, restartCh, shutdownCh := buildDaemonHTTPServer(ctx, build, paths, baseURL, st, broker, watcher)
+	srv, application, restartCh, shutdownCh := buildDaemonHTTPServer(ctx, build, paths, baseURL, st, broker, watcher, secPolicy)
+	defer application.Close()
 
 	if err := daemon.SaveState(paths.StateFile, daemon.State{
 		PID: os.Getpid(), Host: host, Port: actualPort, URL: baseURL,
@@ -132,7 +139,8 @@ func buildDaemonHTTPServer(
 	st *sqlite.Store,
 	broker *realtime.Broker,
 	watcher *realtime.HybridWatcher,
-) (*http.Server, <-chan struct{}, <-chan struct{}) {
+	secPolicy router.SecurityPolicy,
+) (*http.Server, *app.App, <-chan struct{}, <-chan struct{}) {
 	restartCh := make(chan struct{}, 1)
 	shutdownCh := make(chan struct{}, 1)
 	application := app.New(app.Config{
@@ -156,9 +164,10 @@ func buildDaemonHTTPServer(
 	application.AttachAllWorkspacesToWatcher(ctx)
 
 	engine := router.New(router.Options{
-		App:    application,
-		Broker: broker,
-		MCP:    mcpserver.New(application),
+		App:      application,
+		Broker:   broker,
+		MCP:      mcpserver.New(application),
+		Security: &secPolicy,
 		RequestShutdown: func() {
 			select {
 			case shutdownCh <- struct{}{}:
@@ -166,7 +175,42 @@ func buildDaemonHTTPServer(
 			}
 		},
 	})
-	return &http.Server{Handler: engine, ReadHeaderTimeout: 10 * time.Second}, restartCh, shutdownCh
+	return &http.Server{Handler: engine, ReadHeaderTimeout: 10 * time.Second}, application, restartCh, shutdownCh
+}
+
+func resolveDaemonSecurityPolicy(host string, opts cli.DaemonRunOptions) (router.SecurityPolicy, error) {
+	modeStr := strings.ToLower(strings.TrimSpace(opts.SecurityMode))
+	if modeStr == "" {
+		modeStr = string(router.SecurityModeLoopback)
+	}
+	switch router.SecurityPolicyMode(modeStr) {
+	case router.SecurityModeLoopback:
+		if !isLoopbackBindHost(host) {
+			return router.SecurityPolicy{}, fmt.Errorf("non-loopback bind host %q requires --security-mode bearer with --bearer-token", host)
+		}
+		return router.DefaultSecurityPolicy(), nil
+	case router.SecurityModeBearer:
+		token := strings.TrimSpace(opts.BearerToken)
+		if token == "" {
+			return router.SecurityPolicy{}, errors.New("--security-mode bearer requires a non-empty --bearer-token (or GFORGE_BEARER_TOKEN)")
+		}
+		return router.SecurityPolicy{
+			Mode:           router.SecurityModeBearer,
+			BearerToken:    token,
+			AllowedOrigins: append([]string(nil), opts.AllowedOrigins...),
+		}, nil
+	default:
+		return router.SecurityPolicy{}, fmt.Errorf("unsupported --security-mode %q (expected: loopback|bearer)", opts.SecurityMode)
+	}
+}
+
+func isLoopbackBindHost(host string) bool {
+	h := strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	if h == "" || h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
 
 func shutdownDaemonServer(

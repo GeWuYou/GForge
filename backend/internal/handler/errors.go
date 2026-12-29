@@ -119,6 +119,14 @@ func notFound(err error) generated.NotFoundJSONResponse {
 	return generated.NotFoundJSONResponse(notFoundResponseFromErr(err))
 }
 
+func conflictResp(err error) generated.ConflictJSONResponse {
+	resp := errorResponseFromErr(err)
+	if resp.Code == "internal_error" {
+		resp.Code = "conflict"
+	}
+	return generated.ConflictJSONResponse(resp)
+}
+
 func isBadRequest(err error) bool {
 	return errors.Is(err, domain.ErrInvalidInput) ||
 		errors.Is(err, domain.ErrSchemaValidation) ||
