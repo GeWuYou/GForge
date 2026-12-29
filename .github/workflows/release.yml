@@ -53,7 +53,7 @@ jobs:
       bump_reason: ${{ steps.calc.outputs.bump_reason }}
       ci_verified: ${{ steps.ci_check.outputs.ci_verified }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
