@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { Tooltip } from '@gewuyou/gkit-ui'
 import type { AnchorRole, BiomeSpec, OklchAnchor } from '@/api/client'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSelect } from '@/components/AppSelect'
-import { AppSlider } from '@/components/AppSlider'
+import { AppSelect } from '@gewuyou/gkit-ui'
+import { AppSlider } from '@gewuyou/gkit-ui'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { ANCHOR_ROLES, synthesizeBiomeRamps } from './preview/colorMath'
@@ -50,6 +50,7 @@ export function AnchorControls({ biome, onAnchorChange }: AnchorControlsProps) {
               <button
                 key={role}
                 type="button"
+                data-action-layout="block"
                 onClick={() => setActiveRole(role)}
                 className={cn(
                   'flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--app-radius-control)] border px-2.5 py-1.5 text-left transition-colors',

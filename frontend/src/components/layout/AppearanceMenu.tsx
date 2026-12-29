@@ -1,4 +1,4 @@
-import { AppAppearanceMenu, Switch } from '@gewuyou/gkit-ui'
+import { AppAppearanceMenu } from '@gewuyou/gkit-ui'
 import { useAppStore } from '@/app/store'
 import { useI18n } from '@/locales'
 
@@ -20,36 +20,23 @@ export function AppearanceMenu({ triggerClassName, align = 'end' }: AppearanceMe
     <AppAppearanceMenu
       theme={theme}
       onThemeChange={setTheme}
+      allowSystemTheme
       accent={accent}
       onAccentChange={setAccent}
       title={t.appearance.title}
       modeLabel={t.appearance.mode}
       lightLabel={t.appearance.light}
       darkLabel={t.appearance.dark}
+      systemLabel={t.p1.themeSystem}
       accentLabel={t.appearance.accent}
       presetLabels={t.appearance.presets}
+      pageTabs={{
+        enabled: pageTabsEnabled,
+        onChange: setPageTabsEnabled,
+        label: t.appearance.pageTabs,
+      }}
       triggerClassName={triggerClassName}
       align={align}
-      extraSections={
-        <div className="space-y-2 border-t border-[var(--app-border)] pt-3">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="gforge-page-tabs-switch" className="min-w-0 flex-1 cursor-pointer">
-              <span className="block text-xs font-medium text-[var(--app-fg)]">
-                {t.appearance.pageTabs}
-              </span>
-              <span className="block text-[11px] text-[var(--app-fg-muted)]">
-                {t.appearance.pageTabsHint}
-              </span>
-            </label>
-            <Switch
-              id="gforge-page-tabs-switch"
-              checked={pageTabsEnabled}
-              onCheckedChange={setPageTabsEnabled}
-              aria-label={t.appearance.pageTabs}
-            />
-          </div>
-        </div>
-      }
     />
   )
 }

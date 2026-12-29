@@ -1,16 +1,21 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppCommandPalette, type CommandPaletteItem } from '@gewuyou/gkit-ui'
 import {
   Activity,
   ArrowUpCircle,
+  BookOpen,
   Clapperboard,
   Film,
   FolderGit2,
   Inbox,
+  Keyboard,
   Languages,
   Layers,
+  LayoutDashboard,
+  ListChecks,
+  Maximize2,
   Moon,
   Palette,
   RefreshCw,
@@ -18,7 +23,16 @@ import {
   Sun,
   Volume2,
 } from 'lucide-react'
-import type { ObservedCatalogResponse, ReviewListResponse, WorkspaceSummary } from '@/api/client'
+import {
+  listAudioPacks,
+  listMediaQa,
+  listPalettes,
+  listPortraits,
+  listSprites,
+  listUiChromes,
+  listWorkspaceReviews,
+  type WorkspaceSummary,
+} from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { useTabStore } from '@/app/tabStore'
 import { buildLabHrefForRow } from '@/components/table/tableUtils'
@@ -27,6 +41,7 @@ import { useI18n } from '@/locales'
 export interface CommandPaletteProps {
   workspaces: readonly WorkspaceSummary[]
   activeSlug?: string
+  overviewHref: string
   paletteHref: string
   uiChromeHref: string
   spriteHref: string
@@ -39,6 +54,7 @@ export interface CommandPaletteProps {
 export function CommandPalette({
   workspaces,
   activeSlug = '',
+  overviewHref,
   paletteHref,
   uiChromeHref,
   spriteHref,
@@ -53,18 +69,73 @@ export function CommandPalette({
 
   const open = useAppStore((s) => s.commandOpen)
   const setOpen = useAppStore((s) => s.setCommandOpen)
-  const theme = useAppStore((s) => s.theme)
+  const resolvedTheme = useAppStore((s) => s.resolvedTheme)
   const toggleTheme = useAppStore((s) => s.toggleTheme)
   const toggleLocale = useAppStore((s) => s.toggleLocale)
+  const toggleZenMode = useAppStore((s) => s.toggleZenMode)
   const setUpdateModalOpen = useAppStore((s) => s.setUpdateModalOpen)
+  const setJobsDrawerOpen = useAppStore((s) => s.setJobsDrawerOpen)
+  const setShortcutDialogOpen = useAppStore((s) => s.setShortcutDialogOpen)
+  const setContextDrawer = useAppStore((s) => s.setContextDrawer)
   const setActiveWorkspaceSlug = useAppStore((s) => s.setActiveWorkspaceSlug)
   const showToast = useAppStore((s) => s.showToast)
   const openTab = useTabStore((s) => s.openTab)
+
+  // Live backend queries when Command Palette is open for cross-lab asset jump.
+  const palettesQuery = useQuery({
+    queryKey: ['palettes', activeSlug],
+    queryFn: ({ signal }) => listPalettes(activeSlug, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
+  const chromesQuery = useQuery({
+    queryKey: ['ui-chromes', activeSlug],
+    queryFn: ({ signal }) => listUiChromes(activeSlug, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
+  const spritesQuery = useQuery({
+    queryKey: ['sprites', activeSlug],
+    queryFn: ({ signal }) => listSprites(activeSlug, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
+  const audioQuery = useQuery({
+    queryKey: ['audio-packs', activeSlug],
+    queryFn: ({ signal }) => listAudioPacks(activeSlug, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
+  const portraitsQuery = useQuery({
+    queryKey: ['portraits', activeSlug],
+    queryFn: ({ signal }) => listPortraits(activeSlug, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
+  const mediaQaQuery = useQuery({
+    queryKey: ['media-qa', activeSlug],
+    queryFn: ({ signal }) => listMediaQa(activeSlug, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
+  const reviewsQuery = useQuery({
+    queryKey: ['cmd-reviews', activeSlug],
+    queryFn: ({ signal }) => listWorkspaceReviews(activeSlug, { pageSize: 40 }, signal),
+    enabled: open && Boolean(activeSlug),
+    staleTime: 30_000,
+  })
 
   const items = useMemo<CommandPaletteItem[]>(() => {
     if (!open) return []
 
     const navItems: CommandPaletteItem[] = [
+      {
+        id: 'nav-overview',
+        group: t.command.groupNav,
+        label: t.p1.overviewNav,
+        icon: LayoutDashboard,
+        onSelect: () => navigate(overviewHref),
+      },
       {
         id: 'nav-palette',
         group: t.command.groupNav,
@@ -130,11 +201,39 @@ export function CommandPalette({
       icon: FolderGit2,
       onSelect: () => {
         setActiveWorkspaceSlug(ws.slug)
-        navigate(`/w/${encodeURIComponent(ws.slug)}/palette`)
+        navigate(`/w/${encodeURIComponent(ws.slug)}/overview`)
       },
     }))
 
     const actionItems: CommandPaletteItem[] = [
+      {
+        id: 'act-jobs',
+        group: t.command.groupActions,
+        label: t.p1.jobsTitle,
+        icon: ListChecks,
+        onSelect: () => setJobsDrawerOpen(true),
+      },
+      {
+        id: 'act-zen',
+        group: t.command.groupActions,
+        label: t.p1.zenMode,
+        icon: Maximize2,
+        onSelect: () => toggleZenMode(),
+      },
+      {
+        id: 'act-shortcuts',
+        group: t.command.groupActions,
+        label: t.p1.shortcutsTitle,
+        icon: Keyboard,
+        onSelect: () => setShortcutDialogOpen(true),
+      },
+      {
+        id: 'act-style-bible',
+        group: t.command.groupActions,
+        label: t.p1.contextStyleBible,
+        icon: BookOpen,
+        onSelect: () => setContextDrawer('styleBible'),
+      },
       {
         id: 'act-refresh',
         group: t.command.groupActions,
@@ -158,7 +257,7 @@ export function CommandPalette({
         id: 'act-theme',
         group: t.command.groupActions,
         label: t.command.toggleTheme,
-        icon: theme === 'dark' ? Sun : Moon,
+        icon: resolvedTheme === 'dark' ? Sun : Moon,
         onSelect: () => toggleTheme(),
       },
       {
@@ -173,56 +272,100 @@ export function CommandPalette({
     const seenAssets = new Set<string>()
     const assetItems: CommandPaletteItem[] = []
     if (activeSlug) {
-      let reviewCount = 0
-      const reviewQueries = queryClient.getQueriesData<ReviewListResponse>({
-        queryKey: ['reviews', activeSlug],
-      })
-      for (const [, data] of reviewQueries) {
-        for (const r of data?.reviews ?? []) {
-          if (reviewCount >= 40) break
-          const key = `${r.domain}:${r.targetId}`
-          if (seenAssets.has(key)) continue
-          seenAssets.add(key)
-          reviewCount += 1
-          const href = r.studioPath || buildLabHrefForRow(activeSlug, r.domain, r.targetId)
-          assetItems.push({
-            id: `asset-${key}`,
-            group: t.contextMeta.searchAssetsGroup,
-            label: `${r.name} (${r.relPath || r.targetId})`,
-            icon: Film,
-            onSelect: () => {
-              openTab({ path: href, title: r.name, workspaceSlug: activeSlug, domain: r.domain })
-              navigate(href)
-            },
-          })
-        }
-        if (reviewCount >= 40) break
+      const encoded = encodeURIComponent(activeSlug)
+      const pushAsset = (
+        key: string,
+        label: string,
+        href: string,
+        icon: CommandPaletteItem['icon'],
+        domain: 'palette' | 'uichrome' | 'sprite' | 'audio' | 'portrait' | 'mediaqa',
+      ) => {
+        if (seenAssets.has(key)) return
+        seenAssets.add(key)
+        assetItems.push({
+          id: `asset-${key}`,
+          group: t.contextMeta.searchAssetsGroup,
+          label,
+          icon,
+          onSelect: () => {
+            openTab({ path: href, title: label, workspaceSlug: activeSlug, domain })
+            navigate(href)
+          },
+        })
       }
 
-      let observedCount = 0
-      const observedQueries = queryClient.getQueriesData<ObservedCatalogResponse>({
-        queryKey: ['observed', activeSlug],
-      })
-      for (const [, data] of observedQueries) {
-        for (const a of data?.assets ?? []) {
-          if (observedCount >= 40) break
-          const key = `${a.domain}:${a.canonicalId}`
-          if (seenAssets.has(key)) continue
-          seenAssets.add(key)
-          observedCount += 1
-          const href = buildLabHrefForRow(activeSlug, a.domain, a.canonicalId)
-          assetItems.push({
-            id: `obs-${key}`,
-            group: t.contextMeta.searchAssetsGroup,
-            label: `${a.name} (${a.relPath})`,
-            icon: Layers,
-            onSelect: () => {
-              openTab({ path: href, title: a.name, workspaceSlug: activeSlug, domain: a.domain })
-              navigate(href)
-            },
-          })
-        }
-        if (observedCount >= 40) break
+      for (const p of palettesQuery.data?.palettes ?? []) {
+        pushAsset(
+          `palette:${p.id}`,
+          `${p.name} (${p.id})`,
+          `/w/${encoded}/palette/${encodeURIComponent(p.id)}`,
+          Palette,
+          'palette',
+        )
+      }
+      for (const c of chromesQuery.data?.uiChromes ?? []) {
+        pushAsset(
+          `uichrome:${c.id}`,
+          `${c.name} (${c.id})`,
+          `/w/${encoded}/ui-chrome/${encodeURIComponent(c.id)}`,
+          Layers,
+          'uichrome',
+        )
+      }
+      for (const sp of spritesQuery.data?.sprites ?? []) {
+        pushAsset(
+          `sprite:${sp.id}`,
+          sp.id,
+          `/w/${encoded}/sprites/${encodeURIComponent(sp.id)}`,
+          Film,
+          'sprite',
+        )
+      }
+      for (const a of audioQuery.data?.audioPacks ?? []) {
+        pushAsset(
+          `audio:${a.id}`,
+          `${a.name} (${a.id})`,
+          `/w/${encoded}/audio/${encodeURIComponent(a.id)}`,
+          Volume2,
+          'audio',
+        )
+      }
+      for (const pt of portraitsQuery.data?.portraits ?? []) {
+        pushAsset(
+          `portrait:${pt.id}`,
+          `${pt.name} (${pt.id})`,
+          `/w/${encoded}/portraits/${encodeURIComponent(pt.id)}`,
+          ScanFace,
+          'portrait',
+        )
+      }
+      for (const v of mediaQaQuery.data?.vfxManifests ?? []) {
+        pushAsset(
+          `mediaqa:${v.id}`,
+          `${v.name} (vfx/${v.id})`,
+          `/w/${encoded}/media-qa/vfx/${encodeURIComponent(v.id)}`,
+          Clapperboard,
+          'mediaqa',
+        )
+      }
+      for (const tr of mediaQaQuery.data?.trailerManifests ?? []) {
+        pushAsset(
+          `mediaqa:${tr.id}`,
+          `${tr.name} (trailer/${tr.id})`,
+          `/w/${encoded}/media-qa/trailer/${encodeURIComponent(tr.id)}`,
+          Clapperboard,
+          'mediaqa',
+        )
+      }
+      for (const r of reviewsQuery.data?.reviews ?? []) {
+        const href = r.studioPath || buildLabHrefForRow(activeSlug, r.domain, r.targetId)
+        pushAsset(
+          `${r.domain}:${r.targetId}`,
+          `${r.name} (${r.relPath || r.targetId})`,
+          href,
+          Inbox,
+          r.domain,
+        )
       }
     }
 
@@ -232,6 +375,7 @@ export function CommandPalette({
     t,
     workspaces,
     activeSlug,
+    overviewHref,
     paletteHref,
     uiChromeHref,
     spriteHref,
@@ -239,12 +383,23 @@ export function CommandPalette({
     portraitHref,
     mediaQaHref,
     reviewsHref,
-    theme,
+    resolvedTheme,
+    palettesQuery.data,
+    chromesQuery.data,
+    spritesQuery.data,
+    audioQuery.data,
+    portraitsQuery.data,
+    mediaQaQuery.data,
+    reviewsQuery.data,
     navigate,
     queryClient,
     openTab,
     setActiveWorkspaceSlug,
     setUpdateModalOpen,
+    setJobsDrawerOpen,
+    setShortcutDialogOpen,
+    setContextDrawer,
+    toggleZenMode,
     toggleTheme,
     toggleLocale,
     showToast,

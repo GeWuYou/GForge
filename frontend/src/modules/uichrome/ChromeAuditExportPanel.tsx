@@ -1,21 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  MessageSquare,
-  RefreshCw,
-  ShieldCheck,
-  XCircle,
-} from 'lucide-react'
+import { AppCheckbox } from '@gewuyou/gkit-ui'
+import { CheckCircle2, Download, ExternalLink, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import {
   auditUiChrome,
   exportUiChrome,
-  saveAssetFeedback,
   type AssetFeedback,
   type ExportUiChromeResponse,
-  type FeedbackStatus,
   type UiChromeAuditReport,
   type UiChromeExportTarget,
 } from '@/api/client'
@@ -23,12 +14,10 @@ import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSelect } from '@/components/AppSelect'
+import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
 const EXPORT_TARGETS: readonly UiChromeExportTarget[] = ['png', 'godot']
-const FEEDBACK_STATUSES: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
 
 export interface ChromeAuditExportPanelProps {
   workspaceSlug: string
@@ -53,18 +42,10 @@ export function ChromeAuditExportPanel({
   const [selectedTargets, setSelectedTargets] = useState<UiChromeExportTarget[]>(['png', 'godot'])
   const [createDelivery, setCreateDelivery] = useState(true)
   const [exportResult, setExportResult] = useState<ExportUiChromeResponse | null>(null)
-  const [fbStatus, setFbStatus] = useState<FeedbackStatus>(feedback.status)
-  const [fbNotes, setFbNotes] = useState(feedback.notes ?? '')
-  const [fbSavedTick, setFbSavedTick] = useState(false)
 
   useEffect(() => {
     setLiveAudit(audit)
   }, [audit])
-
-  useEffect(() => {
-    setFbStatus(feedback.status)
-    setFbNotes(feedback.notes ?? '')
-  }, [feedback.targetId, feedback.status, feedback.notes])
 
   const reAuditMutation = useMutation({
     mutationFn: () => auditUiChrome(workspaceSlug, chromeId),
@@ -89,23 +70,6 @@ export function ChromeAuditExportPanel({
     onError: (err: Error) => showToast('error', err.message),
   })
 
-  const feedbackMutation = useMutation({
-    mutationFn: () =>
-      saveAssetFeedback(workspaceSlug, 'uichrome', chromeId, {
-        status: fbStatus,
-        notes: fbNotes.trim() || undefined,
-      }),
-    onSuccess: () => {
-      setFbSavedTick(true)
-      setTimeout(() => setFbSavedTick(false), 2000)
-      showToast('success', t.palette.feedbackSaved)
-      void queryClient.invalidateQueries({ queryKey: ['ui-chrome', workspaceSlug, chromeId] })
-      void queryClient.invalidateQueries({ queryKey: ['ui-chromes', workspaceSlug] })
-      void queryClient.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
-    },
-    onError: (err: Error) => showToast('error', err.message),
-  })
-
   const toggleTarget = (target: UiChromeExportTarget) => {
     setSelectedTargets((prev) =>
       prev.includes(target) ? prev.filter((item) => item !== target) : [...prev, target],
@@ -118,7 +82,6 @@ export function ChromeAuditExportPanel({
 
   return (
     <div className="space-y-4">
-      {/* UIB001–UIB005 Quantitative Gates */}
       <AppCard>
         <AppCardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
@@ -233,7 +196,6 @@ export function ChromeAuditExportPanel({
         </AppCardContent>
       </AppCard>
 
-      {/* Export 9-Slice Assets */}
       <AppCard>
         <AppCardHeader>
           <div className="flex items-center gap-2">
@@ -269,6 +231,7 @@ export function ChromeAuditExportPanel({
 
           <AppButton
             variant="primary"
+            data-action-layout="block"
             className="w-full"
             disabled={selectedTargets.length === 0 || exportMutation.isPending}
             onClick={() => exportMutation.mutate()}
@@ -316,49 +279,18 @@ export function ChromeAuditExportPanel({
         </AppCardContent>
       </AppCard>
 
-      {/* Review Feedback */}
-      <AppCard>
-        <AppCardHeader>
-          <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-[var(--app-primary)]" />
-            <AppCardTitle>{t.uiChrome.feedbackTitle}</AppCardTitle>
-          </div>
-          {fbSavedTick ? (
-            <AppBadge tone="success">
-              <CheckCircle2 className="h-3 w-3" />
-              {t.palette.feedbackSaved}
-            </AppBadge>
-          ) : null}
-        </AppCardHeader>
-        <AppCardContent className="space-y-3">
-          <AppSelect
-            layout="field"
-            value={fbStatus}
-            onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
-            ariaLabel={t.palette.feedbackStatus}
-            options={FEEDBACK_STATUSES.map((status) => ({
-              value: status,
-              label: t.palette.feedbackStatuses[status],
-            }))}
-          />
-          <textarea
-            rows={3}
-            aria-label={t.palette.feedbackNotes}
-            value={fbNotes}
-            onChange={(e) => setFbNotes(e.target.value)}
-            placeholder={t.uiChrome.feedbackNotesPlaceholder}
-            className="w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] p-2.5 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)]"
-          />
-          <AppButton
-            variant="soft"
-            className="w-full"
-            disabled={feedbackMutation.isPending}
-            onClick={() => feedbackMutation.mutate()}
-          >
-            {feedbackMutation.isPending ? t.palette.feedbackSaving : t.palette.feedbackSave}
-          </AppButton>
-        </AppCardContent>
-      </AppCard>
+      <AssetReviewPanel
+        workspaceSlug={workspaceSlug}
+        domain="uichrome"
+        targetId={chromeId}
+        title={t.uiChrome.feedbackTitle}
+        notesPlaceholder={t.uiChrome.feedbackNotesPlaceholder}
+        feedback={feedback}
+        invalidateKeys={[
+          ['ui-chrome', workspaceSlug, chromeId],
+          ['ui-chromes', workspaceSlug],
+        ]}
+      />
     </div>
   )
 }

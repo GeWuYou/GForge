@@ -16,11 +16,10 @@ import {
   ExternalLink,
   FolderGit2,
   Palette,
-  Plug,
   Plus,
+  RefreshCw,
   Server,
   Trash2,
-  Wrench,
 } from 'lucide-react'
 import {
   deleteWorkspace,
@@ -38,6 +37,7 @@ import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { useI18n } from '@/locales'
+import { DoctorToolsSection } from './DoctorToolsSection'
 import { RegisterWorkspaceModal } from './RegisterWorkspaceModal'
 
 function routePathFromUrl(studioUrl: string): string {
@@ -60,6 +60,7 @@ export function DoctorPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [registerOpen, setRegisterOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<WorkspaceSummary | null>(null)
+  const [reprobing, setReprobing] = useState(false)
   const { copiedKey, copy } = useCopyWithFeedback()
 
   useEffect(() => {
@@ -115,6 +116,21 @@ export function DoctorPage() {
     if (ok) showToast('success', t.app.copied)
   }
 
+  const handleReprobeAll = async () => {
+    setReprobing(true)
+    try {
+      await Promise.all([
+        daemonQuery.refetch(),
+        doctorQuery.refetch(),
+        workspacesQuery.refetch(),
+        deliveriesQuery.refetch(),
+      ])
+      showToast('success', t.p1.doctorReprobedToast)
+    } finally {
+      setReprobing(false)
+    }
+  }
+
   const daemon = daemonQuery.data
   const workspaces = workspacesQuery.data?.workspaces ?? []
   const deliveries = deliveriesQuery.data?.deliveries ?? []
@@ -127,10 +143,20 @@ export function DoctorPage() {
         measure="wide"
         header={<PageHeader title={t.doctor.title} description={t.doctor.subtitle} />}
         actions={
-          <AppButton variant="primary" onClick={() => setRegisterOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t.doctor.registerWorkspace}
-          </AppButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <AppButton
+              variant="secondary"
+              disabled={reprobing}
+              onClick={() => void handleReprobeAll()}
+            >
+              <RefreshCw className={`h-4 w-4 ${reprobing ? 'animate-spin' : ''}`} />
+              {reprobing ? t.p1.doctorReprobing : t.p1.doctorReprobeAll}
+            </AppButton>
+            <AppButton variant="primary" onClick={() => setRegisterOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t.doctor.registerWorkspace}
+            </AppButton>
+          </div>
         }
       >
         {workspacesQuery.isError || doctorQuery.isError ? (
@@ -334,100 +360,7 @@ export function DoctorPage() {
           </AppCard>
         </div>
 
-        {/* External Tool Probes */}
-        <AppCard>
-          <AppCardHeader>
-            <div className="flex items-center gap-2">
-              <Wrench className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle as="h2">{t.doctor.toolsTitle}</AppCardTitle>
-            </div>
-            <AppBadge tone="neutral">{tools.length}</AppBadge>
-          </AppCardHeader>
-          <AppCardContent>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {tools.map((tool) => (
-                <div
-                  key={tool.name}
-                  className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-[var(--app-fg)]">
-                      {tool.name}
-                    </span>
-                    <AppBadge tone={tool.status === 'available' ? 'success' : 'warning'}>
-                      {tool.status === 'available'
-                        ? t.doctor.toolsAvailable
-                        : t.doctor.toolsMissing}
-                    </AppBadge>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <AppBadge tone="neutral">{tool.license}</AppBadge>
-                    {tool.version ? (
-                      <span className="truncate font-mono text-xs text-[var(--app-fg-muted)]">
-                        {tool.version}
-                      </span>
-                    ) : null}
-                  </div>
-                  {tool.path ? (
-                    <Tooltip content={tool.path} side="bottom">
-                      <div className="mt-1.5 truncate font-mono text-[11px] text-[var(--app-fg-faint)]">
-                        {tool.path}
-                      </div>
-                    </Tooltip>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          </AppCardContent>
-        </AppCard>
-
-        {/* External Plugins */}
-        <AppCard>
-          <AppCardHeader>
-            <div className="flex items-center gap-2">
-              <Plug className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle as="h2">{t.doctor.pluginsTitle}</AppCardTitle>
-            </div>
-            <AppBadge tone="neutral">{plugins.length}</AppBadge>
-          </AppCardHeader>
-          <AppCardContent>
-            {plugins.length === 0 ? (
-              <EmptyState minimal title={t.doctor.pluginsEmpty} />
-            ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {plugins.map((plugin) => (
-                  <div
-                    key={plugin.name}
-                    className="rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-sm font-semibold text-[var(--app-fg)]">
-                        {plugin.name}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <AppBadge tone="primary">{plugin.version}</AppBadge>
-                        <AppBadge tone="neutral">{plugin.license}</AppBadge>
-                      </div>
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--app-fg-muted)]">{plugin.description}</p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {plugin.commands.map((cmd) => (
-                        <AppBadge key={cmd.name} tone="info" className="font-mono">
-                          {cmd.name}
-                        </AppBadge>
-                      ))}
-                      {plugin.mcpTools?.map((tool) => (
-                        <AppBadge key={tool.name} tone="neutral" className="font-mono">
-                          mcp:{tool.name}
-                        </AppBadge>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </AppCardContent>
-        </AppCard>
+        <DoctorToolsSection tools={tools} plugins={plugins} />
       </AppResponsivePage>
 
       <RegisterWorkspaceModal

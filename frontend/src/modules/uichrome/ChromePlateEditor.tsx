@@ -1,4 +1,11 @@
-import { Tooltip } from '@gewuyou/gkit-ui'
+import {
+  AppCheckbox,
+  AppSelect,
+  AppSlider,
+  Input,
+  NumberScrubberInput,
+  Tooltip,
+} from '@gewuyou/gkit-ui'
 import { Link2, Sliders } from 'lucide-react'
 import type {
   PaletteSummary,
@@ -10,9 +17,6 @@ import type {
   UiChromeSpec,
 } from '@/api/client'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSelect } from '@/components/AppSelect'
-import { AppSlider } from '@/components/AppSlider'
 import { useI18n } from '@/locales'
 
 const PLATE_KINDS: readonly UiChromePlateKind[] = [
@@ -27,6 +31,13 @@ const PLATE_KINDS: readonly UiChromePlateKind[] = [
 const ALL_STATES: readonly UiChromePlateState[] = ['normal', 'hover', 'pressed', 'disabled']
 const CUSTOM_SENTINEL = '__custom__'
 
+const MARGIN_LABELS: Record<keyof UiChromeMargins, string> = {
+  left: 'L',
+  top: 'T',
+  right: 'R',
+  bottom: 'B',
+}
+
 export interface ChromePlateEditorProps {
   spec: UiChromeSpec
   plate: UiChromePlateSpec
@@ -36,12 +47,6 @@ export interface ChromePlateEditorProps {
   onUpdatePaletteRef: (ref: UiChromePaletteRef | undefined) => void
   onUpdateBackdropHex: (hex: string) => void
   onUpdatePlate: (patch: Partial<UiChromePlateSpec>) => void
-}
-
-function clampInt(raw: string, fallback: number, min: number, max: number): number {
-  const n = Number.parseInt(raw, 10)
-  if (!Number.isFinite(n)) return fallback
-  return Math.max(min, Math.min(max, n))
 }
 
 export function ChromePlateEditor({
@@ -58,7 +63,10 @@ export function ChromePlateEditor({
 
   const rampSwatches = resolvedRamp.length > 0 ? resolvedRamp : spec.rampHex
   const currentPaletteId = spec.paletteRef?.paletteId ?? CUSTOM_SENTINEL
-  const currentBiomeId = spec.paletteRef?.biomeId ?? linkedBiomes[0]?.id ?? ''
+  const validBiomeId =
+    spec.paletteRef?.biomeId && linkedBiomes.some((b) => b.id === spec.paletteRef?.biomeId)
+      ? spec.paletteRef.biomeId
+      : (linkedBiomes[0]?.id ?? '')
 
   const handlePaletteSelect = (val: string) => {
     if (val === CUSTOM_SENTINEL) {
@@ -67,19 +75,17 @@ export function ChromePlateEditor({
     }
     onUpdatePaletteRef({
       paletteId: val,
-      biomeId:
-        val === spec.paletteRef?.paletteId && spec.paletteRef.biomeId
-          ? spec.paletteRef.biomeId
-          : (linkedBiomes[0]?.id ?? 'default'),
+      // Clear stale biomeId when switching to a different palette; parent reconciles once loaded.
+      biomeId: val === spec.paletteRef?.paletteId ? (spec.paletteRef.biomeId ?? '') : '',
     })
   }
 
   const updateMarginField = (
     field: 'margins' | 'contentMargins',
     side: keyof UiChromeMargins,
-    raw: string,
+    val: number,
   ) => {
-    const nextVal = clampInt(raw, plate[field][side], 0, 256)
+    const nextVal = Math.max(0, Math.min(256, Math.round(val)))
     onUpdatePlate({
       [field]: {
         ...plate[field],
@@ -96,7 +102,6 @@ export function ChromePlateEditor({
 
   return (
     <div className="space-y-4">
-      {/* Palette / Biome Linkage */}
       <AppCard>
         <AppCardHeader>
           <div className="flex items-center gap-2">
@@ -119,7 +124,7 @@ export function ChromePlateEditor({
           {spec.paletteRef && linkedBiomes.length > 0 ? (
             <AppSelect
               layout="field"
-              value={currentBiomeId}
+              value={validBiomeId}
               onValueChange={(biomeId) =>
                 onUpdatePaletteRef({ paletteId: spec.paletteRef!.paletteId, biomeId })
               }
@@ -162,19 +167,18 @@ export function ChromePlateEditor({
                 className="h-7 w-7 shrink-0 rounded border border-[var(--app-border)]"
                 style={{ backgroundColor: spec.backdropHex }}
               />
-              <input
+              <Input
                 id="chrome-backdrop-hex"
                 type="text"
                 value={spec.backdropHex}
                 onChange={(e) => onUpdateBackdropHex(e.target.value)}
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2.5 font-mono text-xs text-[var(--app-fg)]"
+                className="h-8 font-mono text-xs"
               />
             </div>
           </div>
         </AppCardContent>
       </AppCard>
 
-      {/* Active Plate Properties */}
       <AppCard>
         <AppCardHeader>
           <div className="flex items-center gap-2">
@@ -190,12 +194,12 @@ export function ChromePlateEditor({
             >
               {t.uiChrome.plateName}
             </label>
-            <input
+            <Input
               id="chrome-plate-name"
               type="text"
               value={plate.name}
               onChange={(e) => onUpdatePlate({ name: e.target.value })}
-              className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2.5 text-xs text-[var(--app-fg)]"
+              className="h-8 text-xs"
             />
           </div>
 
@@ -213,89 +217,74 @@ export function ChromePlateEditor({
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <label
-                htmlFor="chrome-plate-w"
-                className="text-[11px] font-medium text-[var(--app-fg-muted)]"
-              >
-                {t.uiChrome.width}
-              </label>
-              <input
-                id="chrome-plate-w"
-                type="number"
-                min={16}
-                max={512}
-                value={plate.width}
-                onChange={(e) =>
-                  onUpdatePlate({ width: clampInt(e.target.value, plate.width, 16, 512) })
-                }
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
-              />
-            </div>
-            <div className="space-y-1">
-              <label
-                htmlFor="chrome-plate-h"
-                className="text-[11px] font-medium text-[var(--app-fg-muted)]"
-              >
-                {t.uiChrome.height}
-              </label>
-              <input
-                id="chrome-plate-h"
-                type="number"
-                min={16}
-                max={512}
-                value={plate.height}
-                onChange={(e) =>
-                  onUpdatePlate({ height: clampInt(e.target.value, plate.height, 16, 512) })
-                }
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
-              />
-            </div>
+            <NumberScrubberInput
+              label="W"
+              unit="px"
+              min={16}
+              max={512}
+              step={2}
+              value={plate.width}
+              ariaLabel={t.uiChrome.width}
+              onChange={(v) => onUpdatePlate({ width: Math.max(16, Math.min(512, Math.round(v))) })}
+            />
+            <NumberScrubberInput
+              label="H"
+              unit="px"
+              min={16}
+              max={512}
+              step={2}
+              value={plate.height}
+              ariaLabel={t.uiChrome.height}
+              onChange={(v) =>
+                onUpdatePlate({ height: Math.max(16, Math.min(512, Math.round(v))) })
+              }
+            />
           </div>
 
-          {/* 9-Slice Margins */}
+          {/* 9-Slice Margins (L/T/R/B NumberScrubberInput) */}
           <div className="space-y-1">
             <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">
               {t.uiChrome.marginsTitle}
             </span>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {(['left', 'top', 'right', 'bottom'] as const).map((side) => (
-                <input
+                <NumberScrubberInput
                   key={`m-${side}`}
-                  type="number"
+                  label={MARGIN_LABELS[side]}
+                  unit="px"
                   min={0}
                   max={256}
-                  aria-label={`margin-${side}`}
+                  step={1}
+                  ariaLabel={`margin-${side}`}
                   value={plate.margins[side]}
-                  onChange={(e) => updateMarginField('margins', side, e.target.value)}
-                  className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 text-center font-mono text-xs text-[var(--app-fg)]"
+                  onChange={(v) => updateMarginField('margins', side, v)}
                 />
               ))}
             </div>
           </div>
 
-          {/* Content Margins */}
+          {/* Content Margins (L/T/R/B NumberScrubberInput) */}
           <div className="space-y-1">
             <span className="text-[11px] font-medium text-[var(--app-fg-muted)]">
               {t.uiChrome.contentMarginsTitle}
             </span>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {(['left', 'top', 'right', 'bottom'] as const).map((side) => (
-                <input
+                <NumberScrubberInput
                   key={`cm-${side}`}
-                  type="number"
+                  label={MARGIN_LABELS[side]}
+                  unit="px"
                   min={0}
                   max={256}
-                  aria-label={`content-margin-${side}`}
+                  step={1}
+                  ariaLabel={`content-margin-${side}`}
                   value={plate.contentMargins[side]}
-                  onChange={(e) => updateMarginField('contentMargins', side, e.target.value)}
-                  className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 text-center font-mono text-xs text-[var(--app-fg)]"
+                  onChange={(v) => updateMarginField('contentMargins', side, v)}
                 />
               ))}
             </div>
           </div>
 
-          {/* Chamfer, Bevel, Grain */}
           <div className="space-y-2.5 pt-1">
             <div className="space-y-1">
               <div className="flex justify-between text-xs">
@@ -343,7 +332,6 @@ export function ChromePlateEditor({
             </div>
           </div>
 
-          {/* States */}
           <div className="space-y-1.5 border-t border-[var(--app-border)] pt-2.5">
             <span className="text-xs font-medium text-[var(--app-fg-muted)]">
               {t.uiChrome.statesTitle}

@@ -1,17 +1,25 @@
-import { useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { AppHorizontalScroll, AppScrollArea } from '@gewuyou/gkit-ui'
+import {
+  AppBackdropSwitcher,
+  DEFAULT_MEDIA_BACKDROPS,
+  getMediaBackdropStyle,
+  type MediaBackdropId,
+  type MediaBackdropPreset,
+} from '@gewuyou/gkit-ui/media'
 import { Eye, Grid3X3, Layers } from 'lucide-react'
-import type { BakedPlatePreview, UiChromePlateSpec, UiChromePlateState } from '@/api/client'
+import type {
+  BakedPlatePreview,
+  UiChromeMargins,
+  UiChromePlateSpec,
+  UiChromePlateState,
+} from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppHorizontalScroll, AppScrollArea } from '@/components/AppScrollArea'
-import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 import { CHROME_BACKDROP_HEX } from './chromeDefaults'
 
-export type ChromeBackdropId = 'dark' | 'game' | 'mid' | 'white' | 'checker'
-
-const BACKDROP_IDS: readonly ChromeBackdropId[] = ['dark', 'game', 'mid', 'white', 'checker']
 const ALL_STATES: readonly UiChromePlateState[] = ['normal', 'hover', 'pressed', 'disabled']
 
 export interface ChromePreviewCanvasProps {
@@ -20,23 +28,7 @@ export interface ChromePreviewCanvasProps {
   bakedPlates: readonly BakedPlatePreview[]
   activeState: UiChromePlateState
   onActiveStateChange: (state: UiChromePlateState) => void
-}
-
-function getBackdropStyle(backdrop: ChromeBackdropId, gameHex: string): CSSProperties {
-  if (backdrop === 'checker') {
-    const a = CHROME_BACKDROP_HEX.checkerA
-    const b = CHROME_BACKDROP_HEX.checkerB
-    return {
-      backgroundImage: `linear-gradient(45deg, ${a} 25%, transparent 25%), linear-gradient(-45deg, ${a} 25%, transparent 25%), linear-gradient(45deg, transparent 75%, ${a} 75%), linear-gradient(-45deg, transparent 75%, ${a} 75%)`,
-      backgroundSize: '16px 16px',
-      backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
-      backgroundColor: b,
-    }
-  }
-  if (backdrop === 'game') {
-    return { backgroundColor: gameHex || CHROME_BACKDROP_HEX.dark }
-  }
-  return { backgroundColor: CHROME_BACKDROP_HEX[backdrop] }
+  onUpdateMargins?: (next: UiChromeMargins) => void
 }
 
 function toImgSrc(src?: string): string {
@@ -81,12 +73,31 @@ export function ChromePreviewCanvas({
   bakedPlates,
   activeState,
   onActiveStateChange,
+  onUpdateMargins,
 }: ChromePreviewCanvasProps) {
   const { t } = useI18n()
-  const [backdrop, setBackdrop] = useState<ChromeBackdropId>('dark')
+  const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
   const [showGuides, setShowGuides] = useState(true)
   const [interactiveHover, setInteractiveHover] = useState(false)
   const [interactivePressed, setInteractivePressed] = useState(false)
+  const dragSideRef = useRef<{
+    side: keyof UiChromeMargins
+    scale: number
+    startClient: number
+    startVal: number
+  } | null>(null)
+
+  const backdropPresets = useMemo<MediaBackdropPreset[]>(
+    () => [
+      ...DEFAULT_MEDIA_BACKDROPS,
+      {
+        id: 'game',
+        label: t.uiChrome.backdrops.game,
+        style: { backgroundColor: backdropHex || CHROME_BACKDROP_HEX.dark },
+      },
+    ],
+    [backdropHex, t.uiChrome.backdrops.game],
+  )
 
   const states = plate.states.length > 0 ? plate.states : (['normal'] as UiChromePlateState[])
   const currentState = states.includes(activeState) ? activeState : states[0]
@@ -106,15 +117,54 @@ export function ChromePreviewCanvas({
       : currentState
   const buttonBake = findBake(buttonState) ?? activeBake
 
-  const backdropStyle = getBackdropStyle(backdrop, backdropHex)
-  const textColor = backdrop === 'white' ? '#111827' : '#F3F6FC'
-  const mutedTextColor = backdrop === 'white' ? '#4B5563' : '#CBD5E1'
+  const backdropStyle = getMediaBackdropStyle(backdrop, backdropPresets)
+  const textColor = backdrop === 'light' ? '#111827' : '#F3F6FC'
+  const mutedTextColor = backdrop === 'light' ? '#4B5563' : '#CBD5E1'
+
+  const startMarginDrag = (
+    e: React.PointerEvent<HTMLDivElement>,
+    side: keyof UiChromeMargins,
+    scale: number,
+  ) => {
+    if (!onUpdateMargins) return
+    e.preventDefault()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    dragSideRef.current = {
+      side,
+      scale,
+      startClient: side === 'left' || side === 'right' ? e.clientX : e.clientY,
+      startVal: plate.margins[side],
+    }
+  }
+
+  const moveMarginDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragSideRef.current
+    if (!drag || !onUpdateMargins) return
+    const current = drag.side === 'left' || drag.side === 'right' ? e.clientX : e.clientY
+    const rawDelta = (current - drag.startClient) / drag.scale
+    const signedDelta = drag.side === 'right' || drag.side === 'bottom' ? -rawDelta : rawDelta
+    const maxBound =
+      drag.side === 'left' || drag.side === 'right'
+        ? Math.max(0, Math.floor(plate.width / 2) - 1)
+        : Math.max(0, Math.floor(plate.height / 2) - 1)
+    const nextVal = Math.max(0, Math.min(maxBound, Math.round(drag.startVal + signedDelta)))
+    if (nextVal !== plate.margins[drag.side]) {
+      onUpdateMargins({ ...plate.margins, [drag.side]: nextVal })
+    }
+  }
+
+  const endMarginDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    dragSideRef.current = null
+    e.currentTarget.releasePointerCapture?.(e.pointerId)
+  }
 
   const renderTile = (scale: 1 | 2, label: string) => {
     const w = plate.width * scale
     const h = plate.height * scale
     const m = plate.margins
     const c = plate.contentMargins
+    const interactive = scale === 2 && Boolean(onUpdateMargins)
 
     return (
       <div className="space-y-1.5">
@@ -126,7 +176,7 @@ export function ChromePreviewCanvas({
         </div>
         <AppScrollArea
           orientation="both"
-          className="h-[180px] rounded-[var(--app-radius-control)] border border-[var(--app-border)]"
+          className="h-[196px] rounded-[var(--app-radius-control)] border border-[var(--app-border)]"
           viewportClassName="flex items-center justify-center p-4"
           style={backdropStyle}
         >
@@ -141,25 +191,57 @@ export function ChromePreviewCanvas({
                 style={{ imageRendering: 'pixelated' }}
               />
               {showGuides ? (
-                <div className="pointer-events-none absolute inset-0">
+                <div className="absolute inset-0">
                   <div
-                    className="absolute top-0 bottom-0 border-l border-dashed"
+                    role={interactive ? 'slider' : undefined}
+                    aria-label={interactive ? 'Drag left 9-slice margin' : undefined}
+                    aria-valuenow={interactive ? m.left : undefined}
+                    onPointerDown={
+                      interactive ? (e) => startMarginDrag(e, 'left', scale) : undefined
+                    }
+                    onPointerMove={interactive ? moveMarginDrag : undefined}
+                    onPointerUp={interactive ? endMarginDrag : undefined}
+                    className={`absolute top-0 bottom-0 border-l-2 border-dashed ${interactive ? 'w-2 -translate-x-1 cursor-ew-resize' : 'pointer-events-none'}`}
                     style={{ left: m.left * scale, borderColor: '#38BDF8' }}
                   />
                   <div
-                    className="absolute top-0 bottom-0 border-l border-dashed"
+                    role={interactive ? 'slider' : undefined}
+                    aria-label={interactive ? 'Drag right 9-slice margin' : undefined}
+                    aria-valuenow={interactive ? m.right : undefined}
+                    onPointerDown={
+                      interactive ? (e) => startMarginDrag(e, 'right', scale) : undefined
+                    }
+                    onPointerMove={interactive ? moveMarginDrag : undefined}
+                    onPointerUp={interactive ? endMarginDrag : undefined}
+                    className={`absolute top-0 bottom-0 border-r-2 border-dashed ${interactive ? 'w-2 translate-x-1 cursor-ew-resize' : 'pointer-events-none'}`}
                     style={{ right: m.right * scale, borderColor: '#38BDF8' }}
                   />
                   <div
-                    className="absolute right-0 left-0 border-t border-dashed"
+                    role={interactive ? 'slider' : undefined}
+                    aria-label={interactive ? 'Drag top 9-slice margin' : undefined}
+                    aria-valuenow={interactive ? m.top : undefined}
+                    onPointerDown={
+                      interactive ? (e) => startMarginDrag(e, 'top', scale) : undefined
+                    }
+                    onPointerMove={interactive ? moveMarginDrag : undefined}
+                    onPointerUp={interactive ? endMarginDrag : undefined}
+                    className={`absolute right-0 left-0 border-t-2 border-dashed ${interactive ? 'h-2 -translate-y-1 cursor-ns-resize' : 'pointer-events-none'}`}
                     style={{ top: m.top * scale, borderColor: '#38BDF8' }}
                   />
                   <div
-                    className="absolute right-0 left-0 border-t border-dashed"
+                    role={interactive ? 'slider' : undefined}
+                    aria-label={interactive ? 'Drag bottom 9-slice margin' : undefined}
+                    aria-valuenow={interactive ? m.bottom : undefined}
+                    onPointerDown={
+                      interactive ? (e) => startMarginDrag(e, 'bottom', scale) : undefined
+                    }
+                    onPointerMove={interactive ? moveMarginDrag : undefined}
+                    onPointerUp={interactive ? endMarginDrag : undefined}
+                    className={`absolute right-0 left-0 border-b-2 border-dashed ${interactive ? 'h-2 translate-y-1 cursor-ns-resize' : 'pointer-events-none'}`}
                     style={{ bottom: m.bottom * scale, borderColor: '#38BDF8' }}
                   />
                   <div
-                    className="absolute border border-dotted"
+                    className="pointer-events-none absolute border border-dotted"
                     style={{
                       left: c.left * scale,
                       top: c.top * scale,
@@ -211,28 +293,24 @@ export function ChromePreviewCanvas({
           </div>
         </AppCardHeader>
         <AppCardContent className="space-y-4">
-          {/* 5-Backdrop Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--app-fg-muted)]">
-              <Eye className="h-3.5 w-3.5" />
-              {t.uiChrome.backdropLabel}:
-            </span>
-            {BACKDROP_IDS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={backdrop === id}
-                onClick={() => setBackdrop(id)}
-                className={cn(
-                  'cursor-pointer rounded-md border px-2 py-1 text-xs font-medium transition-colors',
-                  backdrop === id
-                    ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                    : 'border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]',
-                )}
-              >
-                {t.uiChrome.backdrops[id]}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--app-fg-muted)]">
+                <Eye className="h-3.5 w-3.5" />
+                {t.uiChrome.backdropLabel}:
+              </span>
+              <AppBackdropSwitcher
+                value={backdrop}
+                onChange={setBackdrop}
+                presets={backdropPresets}
+                size="xs"
+              />
+            </div>
+            {showGuides && onUpdateMargins ? (
+              <span className="text-[11px] text-[var(--app-fg-muted)]">
+                {t.p1.uiChromeGizmoHint}
+              </span>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -242,7 +320,6 @@ export function ChromePreviewCanvas({
         </AppCardContent>
       </AppCard>
 
-      {/* Live Stretched 9-Slice Stress Preview */}
       <AppCard>
         <AppCardHeader>
           <AppCardTitle>{t.uiChrome.stressTitle}</AppCardTitle>

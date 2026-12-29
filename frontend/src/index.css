@@ -1,7 +1,10 @@
 @import 'tailwindcss';
 @import '@gewuyou/gkit-ui/tokens.css';
 @import '@gewuyou/gkit-ui/styles.css';
+@import '@gewuyou/gkit-ui/media/styles.css';
 @import './styles/tokens.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *, .dark, .dark *));
 
 @source '../node_modules/@gewuyou/gkit-ui/dist';
 

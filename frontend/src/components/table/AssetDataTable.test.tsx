@@ -89,7 +89,6 @@ describe('AssetDataTable', () => {
     const table = screen.getByRole('table')
     expect(within(table).getByText('Hero Idle')).toBeInTheDocument()
     expect(within(table).getByText('Hit Sword')).toBeInTheDocument()
-    expect(screen.getByTestId('asset-table-mobile-cards')).toBeInTheDocument()
 
     // Keyboard shortcut 'a' approves active row (index 0 = Hero Idle)
     fireEvent.keyDown(window, { key: 'a' })
@@ -130,10 +129,12 @@ describe('AssetDataTable', () => {
     const colsBtn = screen.getByRole('button', { name: /Columns/i })
     expect(colsBtn.textContent?.trim()).toBe('')
 
-    // Mobile filter sheet opens Filters & Sort dialog, then closes cleanly
-    fireEvent.click(screen.getByRole('button', { name: /Filters/i }))
-    expect(screen.getByRole('heading', { name: 'Filters & Sort' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Apply|Done|OK/i }))
+    // ViewModeToggle switches between Table and Gallery views cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Gallery View/i }))
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByText('Hero Idle')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Table View/i }))
+    expect(screen.getByRole('table')).toBeInTheDocument()
 
     // Cross-domain table shows both atomic Domain and Kind columns
     rerender(

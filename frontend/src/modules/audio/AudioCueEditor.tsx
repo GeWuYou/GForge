@@ -1,17 +1,16 @@
-import { Layers, Plus, Sliders, Trash2 } from 'lucide-react'
+import { AppCheckbox, AppSelect, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
+import { Layers, Plus, Sliders } from 'lucide-react'
 import type {
   AudioCueCategory,
   AudioCueSpec,
   AudioLayerSpec,
   AudioLayerType,
-  AudioNoiseColor,
-  AudioWaveform,
+  AudioModalPartial,
 } from '@/api/client'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSelect } from '@/components/AppSelect'
 import { useI18n } from '@/locales'
+import { AudioLayerCard } from './AudioLayerCard'
 import { buildNewAudioLayer } from './preview/audioDefaults'
 
 const CATEGORIES: readonly AudioCueCategory[] = [
@@ -22,18 +21,10 @@ const CATEGORIES: readonly AudioCueCategory[] = [
   'loop',
   'ambient',
 ]
-const LAYER_TYPES: readonly AudioLayerType[] = ['osc', 'fm', 'modal', 'noise', 'pluck', 'sample']
-const WAVEFORMS: readonly AudioWaveform[] = ['sine', 'square', 'saw', 'triangle']
-const NOISE_COLORS: readonly AudioNoiseColor[] = ['white', 'pink', 'crackle']
 
 export interface AudioCueEditorProps {
   cue: AudioCueSpec
   onUpdateCue: (patch: Partial<AudioCueSpec>) => void
-}
-
-function numOrUndef(raw: string): number | undefined {
-  const n = Number(raw)
-  return raw.trim() === '' || Number.isNaN(n) ? undefined : n
 }
 
 export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
@@ -52,18 +43,35 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
       gain: prev?.gain ?? base.gain,
       delayMs: prev?.delayMs ?? base.delayMs,
       durationMs: prev?.durationMs ?? base.durationMs,
+      env: prev?.env ?? base.env,
+      filter: prev?.filter ?? base.filter,
     }
-    const nextLayers = cue.layers.map((layer, i) => (i === index ? merged : layer))
-    onUpdateCue({ layers: nextLayers })
+    onUpdateCue({ layers: cue.layers.map((layer, i) => (i === index ? merged : layer)) })
   }
 
-  const addLayer = () => {
-    onUpdateCue({ layers: [...cue.layers, buildNewAudioLayer('osc')] })
+  const updateModalPartial = (
+    layerIdx: number,
+    partialIdx: number,
+    patch: Partial<AudioModalPartial>,
+  ) => {
+    const layer = cue.layers[layerIdx]
+    const partials = [...(layer?.partials ?? [])]
+    if (!partials[partialIdx]) return
+    partials[partialIdx] = { ...partials[partialIdx]!, ...patch }
+    updateLayer(layerIdx, { partials })
   }
 
-  const removeLayer = (index: number) => {
-    if (cue.layers.length <= 1) return
-    onUpdateCue({ layers: cue.layers.filter((_, i) => i !== index) })
+  const addModalPartial = (layerIdx: number) => {
+    const layer = cue.layers[layerIdx]
+    const partials = [...(layer?.partials ?? [])]
+    partials.push({ freq: 520 + partials.length * 190, gain: 0.45, decayMs: 55, dropHz: 30 })
+    updateLayer(layerIdx, { partials })
+  }
+
+  const removeModalPartial = (layerIdx: number, partialIdx: number) => {
+    const layer = cue.layers[layerIdx]
+    const partials = (layer?.partials ?? []).filter((_, i) => i !== partialIdx)
+    updateLayer(layerIdx, { partials })
   }
 
   return (
@@ -77,16 +85,16 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
         </AppCardHeader>
         <AppCardContent className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.audio.cueId}</span>
-              <input
+              <Input
                 type="text"
                 aria-label={t.audio.cueId}
                 value={cue.id}
                 onChange={(e) => onUpdateCue({ id: e.target.value })}
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
+                className="h-8 font-mono text-xs"
               />
-            </label>
+            </div>
             <div className="space-y-1">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.audio.category}</span>
               <AppSelect
@@ -100,63 +108,48 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
-              <span className="text-[11px] text-[var(--app-fg-muted)]">{t.audio.durationMs}</span>
-              <input
-                type="number"
-                min={20}
-                max={15000}
-                step={10}
-                aria-label={t.audio.durationMs}
-                value={cue.durationMs}
-                onChange={(e) =>
-                  onUpdateCue({ durationMs: Math.max(20, Number(e.target.value) || 20) })
-                }
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] text-[var(--app-fg-muted)]">
-                {t.audio.variantsCount}
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={8}
-                step={1}
-                aria-label={t.audio.variantsCount}
-                value={cue.variants ?? 1}
-                onChange={(e) =>
-                  onUpdateCue({
-                    variants: Math.min(8, Math.max(1, Number(e.target.value) || 1)),
-                  })
-                }
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
-              />
-            </label>
+            <NumberScrubberInput
+              label="Dur"
+              unit="ms"
+              min={20}
+              max={15000}
+              step={10}
+              value={cue.durationMs}
+              ariaLabel={t.audio.durationMs}
+              onChange={(v) => onUpdateCue({ durationMs: Math.max(20, Math.round(v)) })}
+            />
+            <NumberScrubberInput
+              label="Var"
+              min={1}
+              max={8}
+              step={1}
+              value={cue.variants ?? 1}
+              ariaLabel={t.audio.variantsCount}
+              onChange={(v) => onUpdateCue({ variants: Math.min(8, Math.max(1, Math.round(v))) })}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.audio.bus}</span>
-              <input
+              <Input
                 type="text"
                 aria-label={t.audio.bus}
                 value={cue.bus ?? 'SFX'}
                 onChange={(e) => onUpdateCue({ bus: e.target.value })}
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
+                className="h-8 font-mono text-xs"
               />
-            </label>
-            <label className="space-y-1">
+            </div>
+            <div className="space-y-1">
               <span className="text-[11px] text-[var(--app-fg-muted)]">{t.audio.voiceGroup}</span>
-              <input
+              <Input
                 type="text"
                 aria-label={t.audio.voiceGroup}
                 value={cue.voiceGroup ?? 'Combat'}
                 onChange={(e) => onUpdateCue({ voiceGroup: e.target.value })}
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
+                className="h-8 font-mono text-xs"
               />
-            </label>
+            </div>
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-[var(--app-fg)]">
@@ -178,194 +171,30 @@ export function AudioCueEditor({ cue, onUpdateCue }: AudioCueEditorProps) {
               {t.audio.layersTitle} ({cue.layers.length})
             </AppCardTitle>
           </div>
-          <AppButton size="sm" variant="secondary" onClick={addLayer}>
+          <AppButton
+            size="sm"
+            variant="secondary"
+            onClick={() => onUpdateCue({ layers: [...cue.layers, buildNewAudioLayer('osc')] })}
+          >
             <Plus className="h-3.5 w-3.5" />
             {t.audio.addLayer}
           </AppButton>
         </AppCardHeader>
         <AppCardContent className="space-y-3 text-xs">
           {cue.layers.map((layer, idx) => (
-            <div
+            <AudioLayerCard
               key={`${cue.id}-layer-${idx}`}
-              className="space-y-2.5 rounded-[var(--app-radius-control)] border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <AppSelect
-                    layout="field"
-                    value={layer.type}
-                    onValueChange={(val) => changeLayerType(idx, val as AudioLayerType)}
-                    ariaLabel={`${t.audio.layerType} ${idx + 1}`}
-                    options={LAYER_TYPES.map((lt) => ({
-                      value: lt,
-                      label: t.audio.layerTypes[lt],
-                    }))}
-                  />
-                </div>
-                {cue.layers.length > 1 ? (
-                  <button
-                    type="button"
-                    aria-label={`${t.audio.deleteLayer} ${idx + 1}`}
-                    onClick={() => removeLayer(idx)}
-                    className="cursor-pointer rounded p-1 text-[var(--app-fg-muted)] hover:text-[var(--app-danger)]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <label className="space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">{t.audio.gain}</span>
-                  <input
-                    type="number"
-                    step={0.05}
-                    min={0}
-                    max={2}
-                    value={layer.gain ?? 0.5}
-                    onChange={(e) => updateLayer(idx, { gain: numOrUndef(e.target.value) })}
-                    className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                  />
-                </label>
-                <label className="space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">{t.audio.delayMs}</span>
-                  <input
-                    type="number"
-                    step={5}
-                    min={0}
-                    value={layer.delayMs ?? 0}
-                    onChange={(e) => updateLayer(idx, { delayMs: numOrUndef(e.target.value) })}
-                    className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                  />
-                </label>
-                <label className="space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">
-                    {t.audio.layerDurationMs}
-                  </span>
-                  <input
-                    type="number"
-                    step={10}
-                    min={0}
-                    value={layer.durationMs ?? ''}
-                    placeholder={String(cue.durationMs)}
-                    onChange={(e) => updateLayer(idx, { durationMs: numOrUndef(e.target.value) })}
-                    className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                  />
-                </label>
-              </div>
-
-              {layer.type === 'osc' ? (
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-0.5">
-                    <span className="text-[10px] text-[var(--app-fg-faint)]">
-                      {t.audio.waveform}
-                    </span>
-                    <AppSelect
-                      layout="field"
-                      value={layer.waveform ?? 'sine'}
-                      onValueChange={(v) => updateLayer(idx, { waveform: v as AudioWaveform })}
-                      ariaLabel={`${t.audio.waveform} ${idx + 1}`}
-                      options={WAVEFORMS.map((w) => ({ value: w, label: t.audio.waveforms[w] }))}
-                    />
-                  </div>
-                  <label className="space-y-0.5">
-                    <span className="text-[10px] text-[var(--app-fg-faint)]">
-                      {t.audio.freqStart}
-                    </span>
-                    <input
-                      type="number"
-                      step={10}
-                      value={layer.freqStart ?? layer.freq ?? 440}
-                      onChange={(e) => updateLayer(idx, { freqStart: numOrUndef(e.target.value) })}
-                      className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                    />
-                  </label>
-                  <label className="space-y-0.5">
-                    <span className="text-[10px] text-[var(--app-fg-faint)]">
-                      {t.audio.freqEnd}
-                    </span>
-                    <input
-                      type="number"
-                      step={10}
-                      value={layer.freqEnd ?? layer.freq ?? 120}
-                      onChange={(e) => updateLayer(idx, { freqEnd: numOrUndef(e.target.value) })}
-                      className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                    />
-                  </label>
-                </div>
-              ) : null}
-
-              {layer.type === 'noise' ? (
-                <div className="space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">
-                    {t.audio.noiseColor}
-                  </span>
-                  <AppSelect
-                    layout="field"
-                    value={layer.color ?? 'pink'}
-                    onValueChange={(v) => updateLayer(idx, { color: v as AudioNoiseColor })}
-                    ariaLabel={`${t.audio.noiseColor} ${idx + 1}`}
-                    options={NOISE_COLORS.map((c) => ({
-                      value: c,
-                      label: t.audio.noiseColors[c],
-                    }))}
-                  />
-                </div>
-              ) : null}
-
-              {layer.type === 'fm' ? (
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="space-y-0.5">
-                    <span className="text-[10px] text-[var(--app-fg-faint)]">
-                      {t.audio.carrierHz}
-                    </span>
-                    <input
-                      type="number"
-                      step={10}
-                      value={layer.carrierHz ?? 440}
-                      onChange={(e) => updateLayer(idx, { carrierHz: numOrUndef(e.target.value) })}
-                      className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                    />
-                  </label>
-                  <label className="space-y-0.5">
-                    <span className="text-[10px] text-[var(--app-fg-faint)]">{t.audio.modHz}</span>
-                    <input
-                      type="number"
-                      step={10}
-                      value={layer.modHz ?? 220}
-                      onChange={(e) => updateLayer(idx, { modHz: numOrUndef(e.target.value) })}
-                      className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                    />
-                  </label>
-                  <label className="space-y-0.5">
-                    <span className="text-[10px] text-[var(--app-fg-faint)]">
-                      {t.audio.modIndex}
-                    </span>
-                    <input
-                      type="number"
-                      step={0.2}
-                      value={layer.modIndex ?? 2.5}
-                      onChange={(e) => updateLayer(idx, { modIndex: numOrUndef(e.target.value) })}
-                      className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                    />
-                  </label>
-                </div>
-              ) : null}
-
-              {layer.type === 'sample' ? (
-                <label className="block space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">
-                    {t.audio.sampleSource}
-                  </span>
-                  <input
-                    type="text"
-                    value={layer.source ?? ''}
-                    onChange={(e) => updateLayer(idx, { source: e.target.value })}
-                    className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-[11px] text-[var(--app-fg)]"
-                  />
-                </label>
-              ) : null}
-            </div>
+              layer={layer}
+              index={idx}
+              cueDurationMs={cue.durationMs}
+              canDelete={cue.layers.length > 1}
+              onChangeType={(nextType) => changeLayerType(idx, nextType)}
+              onUpdate={(patch) => updateLayer(idx, patch)}
+              onDelete={() => onUpdateCue({ layers: cue.layers.filter((_, i) => i !== idx) })}
+              onUpdatePartial={(pIdx, patch) => updateModalPartial(idx, pIdx, patch)}
+              onAddPartial={() => addModalPartial(idx)}
+              onRemovePartial={(pIdx) => removeModalPartial(idx, pIdx)}
+            />
           ))}
         </AppCardContent>
       </AppCard>

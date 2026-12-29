@@ -27,6 +27,8 @@ export const WORKSPACE_SCOPED_QUERY_PREFIXES = [
   'reviews',
   'review-summary',
   'workspace-context',
+  'workspace-graph',
+  'asset-tags',
   'checkouts',
 ] as const
 
@@ -38,11 +40,46 @@ const WORKSPACE_TOPIC_KEYS: readonly (readonly string[])[] = [
 
 const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = {
   workspace: WORKSPACE_TOPIC_KEYS,
-  palette: [['palettes'], ['palette'], ['palette-feedback'], ['reviews'], ['review-summary']],
-  uichrome: [['ui-chromes'], ['ui-chrome'], ['observed'], ['reviews'], ['review-summary']],
-  sprite: [['sprites'], ['sprite'], ['observed'], ['reviews'], ['review-summary']],
-  audio: [['audio-packs'], ['audio-pack'], ['observed'], ['reviews'], ['review-summary']],
-  portrait: [['portraits'], ['portrait'], ['observed'], ['reviews'], ['review-summary']],
+  palette: [
+    ['palettes'],
+    ['palette'],
+    ['palette-feedback'],
+    ['reviews'],
+    ['review-summary'],
+    ['workspace-graph'],
+  ],
+  uichrome: [
+    ['ui-chromes'],
+    ['ui-chrome'],
+    ['observed'],
+    ['reviews'],
+    ['review-summary'],
+    ['workspace-graph'],
+  ],
+  sprite: [
+    ['sprites'],
+    ['sprite'],
+    ['observed'],
+    ['reviews'],
+    ['review-summary'],
+    ['workspace-graph'],
+  ],
+  audio: [
+    ['audio-packs'],
+    ['audio-pack'],
+    ['observed'],
+    ['reviews'],
+    ['review-summary'],
+    ['workspace-graph'],
+  ],
+  portrait: [
+    ['portraits'],
+    ['portrait'],
+    ['observed'],
+    ['reviews'],
+    ['review-summary'],
+    ['workspace-graph'],
+  ],
   mediaqa: [
     ['media-qa'],
     ['vfx-manifest'],
@@ -51,11 +88,13 @@ const TOPIC_QUERY_KEYS: Record<RealtimeTopic, readonly (readonly string[])[]> = 
     ['staged'],
     ['reviews'],
     ['review-summary'],
+    ['workspace-graph'],
   ],
   delivery: [['deliveries'], ['reviews'], ['review-summary'], ['staged']],
   doctor: [['doctor'], ['daemon']],
   plugins: [['plugins'], ['doctor']],
   update: [['update']],
+  job: [['jobs'], ['workspace-context'], ['reviews'], ['review-summary']],
 }
 
 const WORKSPACE_SCOPED_PREFIXES = new Set<string>(WORKSPACE_SCOPED_QUERY_PREFIXES)
@@ -81,6 +120,7 @@ export function useRealtimeStream(enabled = true): RealtimeConnectionStatus {
       void queryClient.invalidateQueries({ queryKey: ['health'] })
       void queryClient.invalidateQueries({ queryKey: ['daemon'] })
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
     }
     reconnectListeners.add(bump)
     return () => {

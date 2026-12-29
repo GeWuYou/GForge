@@ -1,4 +1,4 @@
-import { buildQuery, requestJson } from './client'
+import { buildQuery, requestJson } from './http'
 import type { AssetDomain, ListPresetFilter, ListSortField, ListSortOrder } from './assets'
 import type { components } from './generated/schema'
 

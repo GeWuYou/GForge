@@ -18,9 +18,7 @@ const staticChecks = [
   'stylelint',
   'theme-tokens:check',
   'i18n:check',
-  'boundaries:check',
-  'file-size:check',
-  'gkit-governance:check',
+  'gkit:check',
 ] as const
 
 const buildAndTestChecks = ['test', 'build:vite'] as const

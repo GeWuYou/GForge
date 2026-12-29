@@ -1,10 +1,9 @@
 import { useRef, useState, type DragEvent } from 'react'
-import { Tooltip } from '@gewuyou/gkit-ui'
+import { AppSelect, Input, Tooltip } from '@gewuyou/gkit-ui'
 import { Copy, ImagePlus, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
-import { AppSelect } from '@/components/AppSelect'
 import { cn } from '@/components/cn'
 import { useI18n } from '@/locales'
 
@@ -99,6 +98,7 @@ export function PaletteSidebarContent({
           <AppButton
             variant="soft"
             size="sm"
+            data-action-layout="block"
             className="w-full"
             disabled={creatingSample || !canCreateSample}
             onClick={onCreateSample}
@@ -161,6 +161,7 @@ export function PaletteSidebarContent({
                 >
                   <button
                     type="button"
+                    data-action-layout="block"
                     onClick={() => onSelectBiome(biome.id)}
                     className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 text-left"
                   >
@@ -191,13 +192,13 @@ export function PaletteSidebarContent({
               >
                 {t.palette.biomeNameLabel}
               </label>
-              <input
+              <Input
                 id="active-biome-name-input"
                 type="text"
                 value={activeBiome.name}
                 aria-label={t.palette.renameBiome}
                 onChange={(e) => onRenameBiome(activeBiome.id, e.target.value)}
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2.5 text-xs text-[var(--app-fg)]"
+                className="h-8 text-xs"
               />
             </div>
           ) : null}
@@ -267,6 +268,7 @@ export function PaletteSidebarContent({
             <AppButton
               size="sm"
               variant="primary"
+              data-action-layout="block"
               className="w-full"
               disabled={!activeBiome}
               onClick={onApplySuggestedBiome}

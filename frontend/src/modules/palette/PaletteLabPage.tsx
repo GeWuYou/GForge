@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { EmptyState } from '@gewuyou/gkit-ui'
+import { AppConflictBanner, EmptyState } from '@gewuyou/gkit-ui'
 import { Palette, Plus } from 'lucide-react'
 import {
   extractPalette,
@@ -14,9 +14,10 @@ import {
 import { useAppStore } from '@/app/store'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent } from '@/components/AppCard'
-import { ConflictBanner } from '@/components/ConflictBanner'
+import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
 import { ReviewVerdictBar } from '@/components/ReviewVerdictBar'
+import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { useI18n } from '@/locales'
 import { AnchorControls } from './AnchorControls'
@@ -29,6 +30,7 @@ import {
 } from './PaletteLabPanels'
 import { PaletteSidebarContent } from './PaletteSidebarContent'
 import { DioramaPreview } from './preview/DioramaPreview'
+import { OklchGamutInspector } from './preview/OklchGamutInspector'
 import { buildDefaultSamplePalette } from './preview/colorMath'
 import { auditThemeLive } from './preview/liveAudit'
 import { usePaletteDraft } from './usePaletteDraft'
@@ -54,6 +56,7 @@ export function PaletteLabPage() {
   const { slug = '', paletteId: routePaletteId } = useParams<{ slug: string; paletteId?: string }>()
 
   const [extracted, setExtracted] = useState<ExtractPaletteResponse | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState('anchors')
   const [compactTab, setCompactTab] = useState('anchors')
   const [wideTab, setWideTab] = useState('edit')
@@ -171,7 +174,14 @@ export function PaletteLabPage() {
   const toolbar = draft.draftSpec ? (
     <div className="space-y-2">
       {draft.hasExternalConflict ? (
-        <ConflictBanner onKeepLocal={draft.keepLocalDraft} onReloadDisk={draft.reloadDiskSpec} />
+        <AppConflictBanner
+          onKeepLocal={draft.keepLocalDraft}
+          onReloadSource={draft.reloadDiskSpec}
+          title={t.conflict.bannerTitle}
+          description={t.conflict.bannerBody}
+          keepLocalLabel={t.conflict.keepLocal}
+          reloadLabel={t.conflict.reloadDisk}
+        />
       ) : null}
       <PaletteActionToolbar
         saving={saveMutation.isPending}
@@ -183,6 +193,8 @@ export function PaletteLabPage() {
         onUndo={draft.undo}
         onRedo={draft.redo}
         onReset={draft.reset}
+        onOpenHistory={() => setHistoryOpen(true)}
+        historyCount={draft.historyEntries.length}
       />
       {detailQuery.data ? (
         <ReviewVerdictBar
@@ -217,6 +229,7 @@ export function PaletteLabPage() {
     draft.activeBiome && draft.draftSpec ? (
       <>
         <DioramaPreview biome={draft.activeBiome} baselineBiome={draft.baselineBiome} />
+        <OklchGamutInspector biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
         <ExtractedClustersCard clusters={extractedClusters} />
       </>
     ) : null
@@ -234,34 +247,27 @@ export function PaletteLabPage() {
     ) : null
 
   return (
-    <StudioLabShell
-      title={t.palette.title}
-      icon={Palette}
-      headerActions={
-        <AppButton
-          variant="soft"
-          size="sm"
-          disabled={createSampleMutation.isPending || !slug}
-          onClick={() => createSampleMutation.mutate()}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          {createSampleMutation.isPending ? t.palette.creatingSample : t.palette.newSamplePalette}
-        </AppButton>
-      }
-      errorBanner={errorBanner}
-      isLoading={palettesQuery.isLoading || (Boolean(selectedPaletteId) && detailQuery.isLoading)}
-      isEmpty={!hasContent}
-      emptyState={
-        <EmptyState
-          size="lg"
-          tone="primary"
-          reserve
-          icon={Palette}
-          title={t.palette.noPalettes}
-          description={t.palette.noPalettesDesc}
-          action={
+    <>
+      <StudioLabShell
+        title={t.palette.title}
+        icon={Palette}
+        storageKey="gforge.split.palette"
+        headerActions={
+          <div className="flex items-center gap-1.5">
+            {draft.draftSpec ? (
+              <AssetCrudActions
+                workspaceSlug={slug}
+                domain="palette"
+                assetId={draft.draftSpec.id}
+                assetName={draft.draftSpec.name}
+                invalidateKeys={[['palettes', slug]]}
+                onRenamed={handleSelectPalette}
+                onDuplicated={handleSelectPalette}
+                onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/palette`)}
+              />
+            ) : null}
             <AppButton
-              variant="primary"
+              variant="soft"
               size="sm"
               disabled={createSampleMutation.isPending || !slug}
               onClick={() => createSampleMutation.mutate()}
@@ -271,129 +277,54 @@ export function PaletteLabPage() {
                 ? t.palette.creatingSample
                 : t.palette.newSamplePalette}
             </AppButton>
-          }
-        />
-      }
-      compactHeaderStrip={selectorStrip}
-      sidebar={<PaletteSidebarContent {...sidebarProps} />}
-      stage={stage}
-      toolbar={toolbar}
-      mobileTabValue={mobileTab}
-      onMobileTabChange={setMobileTab}
-      mobileTabs={
-        draft.activeBiome && draft.draftSpec
-          ? [
-              {
-                value: 'anchors',
-                label: t.palette.tabAnchors,
-                content: (
-                  <AnchorControls biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
-                ),
-              },
-              {
-                value: 'atmosphere',
-                label: t.palette.tabAtmosphere,
-                content: (
-                  <BiomeAtmosphereEditor
-                    styleProfile={draft.draftSpec.styleProfile}
-                    biome={draft.activeBiome}
-                    onStyleProfileChange={draft.updateStyleProfile}
-                    onAtmosphereChange={draft.updateAtmosphere}
-                    onLutChange={draft.updateLut}
-                  />
-                ),
-              },
-              {
-                value: 'biomes',
-                label: t.palette.tabBiomesExtract,
-                content: (
-                  <AppCard>
-                    <AppCardContent className="p-4">
-                      <PaletteSidebarContent {...sidebarProps} hidePaletteHeader />
-                    </AppCardContent>
-                  </AppCard>
-                ),
-              },
-              {
-                value: 'export',
-                label: t.palette.tabExport,
-                content:
-                  effectiveAudit && detailQuery.data ? (
-                    <ExportFeedbackPanel
-                      workspaceSlug={slug}
-                      paletteId={draft.draftSpec.id}
-                      audit={effectiveAudit}
-                      feedback={detailQuery.data.feedback}
-                      activeBiomeId={draft.activeBiome.id}
-                      isLivePreview={draft.isDirty}
-                      section="gates-export"
-                    />
-                  ) : null,
-              },
-              {
-                value: 'feedback',
-                label: t.palette.tabFeedback,
-                content:
-                  effectiveAudit && detailQuery.data ? (
-                    <ExportFeedbackPanel
-                      workspaceSlug={slug}
-                      paletteId={draft.draftSpec.id}
-                      audit={effectiveAudit}
-                      feedback={detailQuery.data.feedback}
-                      activeBiomeId={draft.activeBiome.id}
-                      isLivePreview={draft.isDirty}
-                      section="feedback"
-                    />
-                  ) : null,
-              },
-            ]
-          : undefined
-      }
-      compactTabValue={compactTab}
-      onCompactTabChange={setCompactTab}
-      compactTabs={
-        draft.activeBiome && draft.draftSpec
-          ? [
-              {
-                value: 'anchors',
-                label: t.palette.tabAnchors,
-                content: (
-                  <AnchorControls biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
-                ),
-              },
-              {
-                value: 'atmosphere',
-                label: t.palette.tabAtmosphere,
-                content: (
-                  <BiomeAtmosphereEditor
-                    styleProfile={draft.draftSpec.styleProfile}
-                    biome={draft.activeBiome}
-                    onStyleProfileChange={draft.updateStyleProfile}
-                    onAtmosphereChange={draft.updateAtmosphere}
-                    onLutChange={draft.updateLut}
-                  />
-                ),
-              },
-              {
-                value: 'biomes',
-                label: t.palette.tabBiomes,
-                content: <PaletteSidebarContent {...sidebarProps} hidePaletteHeader />,
-              },
-              { value: 'export', label: t.palette.tabExport, content: exportPanelAll },
-            ]
-          : undefined
-      }
-      wideTabValue={wideTab}
-      onWideTabChange={setWideTab}
-      wideTabs={
-        draft.activeBiome && draft.draftSpec
-          ? [
-              {
-                value: 'edit',
-                label: t.palette.tabAnchorsAtmosphere,
-                content: (
-                  <>
+          </div>
+        }
+        errorBanner={errorBanner}
+        isLoading={palettesQuery.isLoading || (Boolean(selectedPaletteId) && detailQuery.isLoading)}
+        isEmpty={!hasContent}
+        emptyState={
+          <EmptyState
+            size="lg"
+            tone="primary"
+            reserve
+            icon={Palette}
+            title={t.palette.noPalettes}
+            description={t.palette.noPalettesDesc}
+            action={
+              <AppButton
+                variant="primary"
+                size="sm"
+                disabled={createSampleMutation.isPending || !slug}
+                onClick={() => createSampleMutation.mutate()}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {createSampleMutation.isPending
+                  ? t.palette.creatingSample
+                  : t.palette.newSamplePalette}
+              </AppButton>
+            }
+          />
+        }
+        compactHeaderStrip={selectorStrip}
+        sidebar={<PaletteSidebarContent {...sidebarProps} />}
+        stage={stage}
+        toolbar={toolbar}
+        mobileTabValue={mobileTab}
+        onMobileTabChange={setMobileTab}
+        mobileTabs={
+          draft.activeBiome && draft.draftSpec
+            ? [
+                {
+                  value: 'anchors',
+                  label: t.palette.tabAnchors,
+                  content: (
                     <AnchorControls biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
+                  ),
+                },
+                {
+                  value: 'atmosphere',
+                  label: t.palette.tabAtmosphere,
+                  content: (
                     <BiomeAtmosphereEditor
                       styleProfile={draft.draftSpec.styleProfile}
                       biome={draft.activeBiome}
@@ -401,13 +332,124 @@ export function PaletteLabPage() {
                       onAtmosphereChange={draft.updateAtmosphere}
                       onLutChange={draft.updateLut}
                     />
-                  </>
-                ),
-              },
-              { value: 'export', label: t.palette.tabExport, content: exportPanelAll },
-            ]
-          : undefined
-      }
-    />
+                  ),
+                },
+                {
+                  value: 'biomes',
+                  label: t.palette.tabBiomesExtract,
+                  content: (
+                    <AppCard>
+                      <AppCardContent className="p-4">
+                        <PaletteSidebarContent {...sidebarProps} hidePaletteHeader />
+                      </AppCardContent>
+                    </AppCard>
+                  ),
+                },
+                {
+                  value: 'export',
+                  label: t.palette.tabExport,
+                  content:
+                    effectiveAudit && detailQuery.data ? (
+                      <ExportFeedbackPanel
+                        workspaceSlug={slug}
+                        paletteId={draft.draftSpec.id}
+                        audit={effectiveAudit}
+                        feedback={detailQuery.data.feedback}
+                        activeBiomeId={draft.activeBiome.id}
+                        isLivePreview={draft.isDirty}
+                        section="gates-export"
+                      />
+                    ) : null,
+                },
+                {
+                  value: 'feedback',
+                  label: t.palette.tabFeedback,
+                  content:
+                    effectiveAudit && detailQuery.data ? (
+                      <ExportFeedbackPanel
+                        workspaceSlug={slug}
+                        paletteId={draft.draftSpec.id}
+                        audit={effectiveAudit}
+                        feedback={detailQuery.data.feedback}
+                        activeBiomeId={draft.activeBiome.id}
+                        isLivePreview={draft.isDirty}
+                        section="feedback"
+                      />
+                    ) : null,
+                },
+              ]
+            : undefined
+        }
+        compactTabValue={compactTab}
+        onCompactTabChange={setCompactTab}
+        compactTabs={
+          draft.activeBiome && draft.draftSpec
+            ? [
+                {
+                  value: 'anchors',
+                  label: t.palette.tabAnchors,
+                  content: (
+                    <AnchorControls biome={draft.activeBiome} onAnchorChange={draft.updateAnchor} />
+                  ),
+                },
+                {
+                  value: 'atmosphere',
+                  label: t.palette.tabAtmosphere,
+                  content: (
+                    <BiomeAtmosphereEditor
+                      styleProfile={draft.draftSpec.styleProfile}
+                      biome={draft.activeBiome}
+                      onStyleProfileChange={draft.updateStyleProfile}
+                      onAtmosphereChange={draft.updateAtmosphere}
+                      onLutChange={draft.updateLut}
+                    />
+                  ),
+                },
+                {
+                  value: 'biomes',
+                  label: t.palette.tabBiomes,
+                  content: <PaletteSidebarContent {...sidebarProps} hidePaletteHeader />,
+                },
+                { value: 'export', label: t.palette.tabExport, content: exportPanelAll },
+              ]
+            : undefined
+        }
+        wideTabValue={wideTab}
+        onWideTabChange={setWideTab}
+        wideTabs={
+          draft.activeBiome && draft.draftSpec
+            ? [
+                {
+                  value: 'edit',
+                  label: t.palette.tabAnchorsAtmosphere,
+                  content: (
+                    <>
+                      <AnchorControls
+                        biome={draft.activeBiome}
+                        onAnchorChange={draft.updateAnchor}
+                      />
+                      <BiomeAtmosphereEditor
+                        styleProfile={draft.draftSpec.styleProfile}
+                        biome={draft.activeBiome}
+                        onStyleProfileChange={draft.updateStyleProfile}
+                        onAtmosphereChange={draft.updateAtmosphere}
+                        onLutChange={draft.updateLut}
+                      />
+                    </>
+                  ),
+                },
+                { value: 'export', label: t.palette.tabExport, content: exportPanelAll },
+              ]
+            : undefined
+        }
+      />
+
+      <DraftHistoryDrawer
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        entries={draft.historyEntries}
+        onRestore={draft.restoreHistoryEntry}
+      />
+    </>
   )
 }

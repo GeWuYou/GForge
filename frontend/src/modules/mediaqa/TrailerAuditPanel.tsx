@@ -1,4 +1,16 @@
-import { CheckCircle2, Clapperboard, Film, PlayCircle, ShieldCheck, XCircle } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { AppSelect, AppSlider } from '@gewuyou/gkit-ui'
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  Film,
+  PlayCircle,
+  ShieldCheck,
+  Volume2,
+  XCircle,
+} from 'lucide-react'
 import type { TrailerAuditReport, TrailerManifest } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
@@ -6,6 +18,7 @@ import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/componen
 import { useI18n } from '@/locales'
 
 export interface TrailerAuditPanelProps {
+  workspaceSlug?: string
   manifest: TrailerManifest
   audit?: TrailerAuditReport
   auditing: boolean
@@ -13,18 +26,186 @@ export interface TrailerAuditPanelProps {
 }
 
 export function TrailerAuditPanel({
+  workspaceSlug,
   manifest,
   audit,
   auditing,
   onRunAudit,
 }: TrailerAuditPanelProps) {
   const { t } = useI18n()
-  const deliverableEntries = Object.entries(manifest.deliverables ?? {})
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const deliverableEntries = useMemo(
+    () => Object.entries(manifest.deliverables ?? {}),
+    [manifest.deliverables],
+  )
+  const [selectedKey, setSelectedKey] = useState<string>(deliverableEntries[0]?.[0] ?? '')
+  const [currentTimeSec, setCurrentTimeSec] = useState(0)
+  const [durationSec, setDurationSec] = useState(manifest.targetDurationSec ?? 60)
+
+  const activeKey =
+    selectedKey && manifest.deliverables?.[selectedKey]
+      ? selectedKey
+      : (deliverableEntries[0]?.[0] ?? '')
+  const activeSpec = activeKey ? manifest.deliverables?.[activeKey] : undefined
+  const activeProbed = activeKey ? audit?.deliverables?.[activeKey] : undefined
+  const fps = activeProbed?.video?.fps || activeSpec?.fps || 30
+  const effectiveDuration = Math.max(
+    0.1,
+    activeProbed?.durationSec || durationSec || activeSpec?.durationSec || 60,
+  )
+
+  const videoSrc =
+    activeSpec && workspaceSlug
+      ? `/api/v1/workspaces/${encodeURIComponent(workspaceSlug)}/blobs/head/${encodeURIComponent(activeSpec.path)}`
+      : undefined
+
+  const stepFrames = (deltaFrames: number) => {
+    const el = videoRef.current
+    const stepSec = deltaFrames / Math.max(1, fps)
+    const next = Math.max(
+      0,
+      Math.min(effectiveDuration, (el?.currentTime ?? currentTimeSec) + stepSec),
+    )
+    if (el) {
+      el.pause()
+      el.currentTime = next
+    }
+    setCurrentTimeSec(next)
+  }
+
+  const seekTo = (sec: number) => {
+    const clamped = Math.max(0, Math.min(effectiveDuration, sec))
+    if (videoRef.current) videoRef.current.currentTime = clamped
+    setCurrentTimeSec(clamped)
+  }
+
   const trl005Findings = (audit?.findings ?? []).filter((f) => f.gate === 'TRL005')
   const trl005Failed = trl005Findings.some((f) => f.status !== 'pass' && f.status !== 'ok')
 
+  const meanDb = activeProbed?.audio?.meanVolumeDb
+  const maxDb = activeProbed?.audio?.maxVolumeDb
+  const meanPct =
+    typeof meanDb === 'number' ? Math.max(0, Math.min(100, ((meanDb + 48) / 48) * 100)) : 0
+  const maxPct =
+    typeof maxDb === 'number' ? Math.max(0, Math.min(100, ((maxDb + 48) / 48) * 100)) : 0
+
   return (
     <div className="space-y-4">
+      {/* Inline HTML5 Trailer Player + Frame Stepping + Filmstrip Scrubber + Loudness Meter */}
+      {activeSpec ? (
+        <AppCard>
+          <AppCardHeader className="flex-wrap">
+            <div className="flex items-center gap-2">
+              <Film className="h-4 w-4 text-[var(--app-primary)]" />
+              <AppCardTitle>{t.p1.mediaVideoPlayer}</AppCardTitle>
+            </div>
+            {deliverableEntries.length > 1 ? (
+              <AppSelect
+                layout="compact"
+                value={activeKey}
+                onValueChange={setSelectedKey}
+                ariaLabel={t.mediaQa.deliverablesTitle}
+                className="h-7 text-xs"
+                options={deliverableEntries.map(([k]) => ({ value: k, label: k }))}
+              />
+            ) : null}
+          </AppCardHeader>
+          <AppCardContent className="space-y-3 text-xs">
+            <div className="overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-backdrop-dark)]">
+              <video
+                ref={videoRef}
+                controls
+                src={videoSrc}
+                onTimeUpdate={(e) => setCurrentTimeSec(e.currentTarget.currentTime)}
+                onLoadedMetadata={(e) => {
+                  if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
+                    setDurationSec(e.currentTarget.duration)
+                  }
+                }}
+                className="mx-auto max-h-[340px] w-full"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <AppButton size="sm" variant="secondary" onClick={() => stepFrames(-1)}>
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  {t.p1.mediaStepBack}
+                </AppButton>
+                <AppButton size="sm" variant="secondary" onClick={() => stepFrames(1)}>
+                  {t.p1.mediaStepForward}
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </AppButton>
+              </div>
+              <span className="font-mono text-[11px] text-[var(--app-fg-muted)]">
+                {currentTimeSec.toFixed(2)}s / {effectiveDuration.toFixed(2)}s ·{' '}
+                {Math.round(currentTimeSec * fps)}f @ {fps.toFixed(0)}fps
+              </span>
+            </div>
+
+            {/* Filmstrip Timeline Scrubber */}
+            <div className="space-y-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
+              <div className="grid grid-cols-8 gap-1">
+                {Array.from({ length: 8 }, (_, idx) => {
+                  const tSec = (idx / 7) * effectiveDuration
+                  const activeCell = Math.abs(currentTimeSec - tSec) < effectiveDuration / 14
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => seekTo(tSec)}
+                      className={`cursor-pointer rounded border px-1 py-1.5 text-center font-mono text-[10px] transition-colors ${
+                        activeCell
+                          ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
+                          : 'border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]'
+                      }`}
+                    >
+                      {tSec.toFixed(1)}s
+                    </button>
+                  )
+                })}
+              </div>
+              <AppSlider
+                min={0}
+                max={effectiveDuration}
+                step={Number((1 / Math.max(1, fps)).toFixed(3))}
+                value={currentTimeSec}
+                onValueChange={seekTo}
+                ariaLabel={t.p1.mediaVideoPlayer}
+              />
+            </div>
+
+            {/* Loudness Meter */}
+            {typeof meanDb === 'number' || typeof maxDb === 'number' ? (
+              <div className="space-y-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
+                <div className="flex items-center justify-between font-mono text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--app-fg-muted)]">
+                    <Volume2 className="h-3.5 w-3.5 text-[var(--app-primary)]" />
+                    {t.p1.mediaLoudnessMeter}
+                  </span>
+                  <span className="text-[var(--app-fg)]">
+                    {meanDb !== undefined ? `${meanDb.toFixed(1)} dB` : '—'} /{' '}
+                    {maxDb !== undefined ? `${maxDb.toFixed(1)} dB` : '—'}
+                  </span>
+                </div>
+                <div className="relative h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--app-primary)]"
+                    style={{ width: `${meanPct.toFixed(0)}%` }}
+                  />
+                  {maxPct > 0 ? (
+                    <div
+                      className="absolute top-0 bottom-0 w-0.5 bg-[var(--app-warning)]"
+                      style={{ left: `${maxPct.toFixed(0)}%` }}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </AppCardContent>
+        </AppCard>
+      ) : null}
+
       <AppCard>
         <AppCardHeader className="flex-wrap">
           <div className="flex items-center gap-2">
@@ -65,7 +246,6 @@ export function TrailerAuditPanel({
                     </AppBadge>
                   </div>
 
-                  {/* Expected specs */}
                   <div className="space-y-1">
                     <div className="text-[10px] font-medium text-[var(--app-fg-faint)]">
                       {t.mediaQa.expectedSpecs}
@@ -82,7 +262,6 @@ export function TrailerAuditPanel({
                     </div>
                   </div>
 
-                  {/* Probed metrics */}
                   {probed ? (
                     <div className="space-y-1 border-t border-[var(--app-border)] pt-2">
                       <div className="text-[10px] font-medium text-[var(--app-fg-faint)]">
@@ -136,7 +315,6 @@ export function TrailerAuditPanel({
         </AppCardContent>
       </AppCard>
 
-      {/* TRL001-TRL005 Findings & Raw Capture TRL005 */}
       <AppCard>
         <AppCardHeader>
           <div className="flex items-center gap-2">

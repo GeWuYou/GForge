@@ -2,12 +2,14 @@ import { create } from 'zustand'
 import type { RealtimeConnectionStatus } from '@/api/eventStream'
 import { useLocaleStore, type Locale } from '@/locales'
 
-export type ThemeMode = 'light' | 'dark'
+export type ThemeMode = 'system' | 'light' | 'dark'
+export type ResolvedTheme = 'light' | 'dark'
 export type AccentPreset = 'cobalt' | 'sakura' | 'astral' | 'emerald'
+export type ContextDrawerKind = 'styleBible' | 'provenance' | 'warnings' | null
 
 export interface ToastMessage {
   id: number
-  kind: 'success' | 'error' | 'info'
+  kind: 'success' | 'error' | 'warning' | 'info'
   text: string
 }
 
@@ -17,16 +19,24 @@ const SIDEBAR_STORAGE_KEY = 'gforge.sidebarCollapsed'
 const WORKSPACE_STORAGE_KEY = 'gforge.activeWorkspaceSlug'
 const PAGE_TABS_STORAGE_KEY = 'gforge.pageTabsEnabled'
 
+export function resolveThemeMode(mode: ThemeMode): ResolvedTheme {
+  if (mode === 'dark' || mode === 'light') return mode
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
+  return 'light'
+}
+
 function readInitialTheme(): ThemeMode {
   if (typeof window !== 'undefined') {
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
-      if (saved === 'dark' || saved === 'light') return saved
+      if (saved === 'dark' || saved === 'light' || saved === 'system') return saved
     } catch {
       // Ignore storage access errors.
     }
   }
-  return 'light'
+  return 'system'
 }
 
 function readInitialAccent(): AccentPreset {
@@ -76,7 +86,7 @@ function readInitialPageTabsEnabled(): boolean {
   return true
 }
 
-function syncFavicon(theme: ThemeMode, accent: AccentPreset): void {
+function syncFavicon(theme: ResolvedTheme, accent: AccentPreset): void {
   if (typeof document === 'undefined') return
   const href = `/favicons/${theme}-${accent}.svg`
   let link = document.getElementById('app-favicon') as HTMLLinkElement | null
@@ -92,35 +102,52 @@ function syncFavicon(theme: ThemeMode, accent: AccentPreset): void {
   }
 }
 
-function applyAppearanceToDocument(theme: ThemeMode, accent: AccentPreset): void {
+export function applyAppearanceToDocument(mode: ThemeMode, accent: AccentPreset): ResolvedTheme {
+  const resolved = resolveThemeMode(mode)
   if (typeof document !== 'undefined') {
-    document.documentElement.dataset.theme = theme
+    document.documentElement.dataset.theme = resolved
     document.documentElement.dataset.accent = accent
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    syncFavicon(theme, accent)
+    document.documentElement.dataset.surface = 'calibrated'
+    document.documentElement.classList.toggle('dark', resolved === 'dark')
+    syncFavicon(resolved, accent)
   }
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+      window.localStorage.setItem(THEME_STORAGE_KEY, mode)
       window.localStorage.setItem(ACCENT_STORAGE_KEY, accent)
     } catch {
       // Ignore storage access errors.
     }
   }
+  return resolved
+}
+
+type ToastListener = (entry: ToastMessage) => void
+const toastListeners = new Set<ToastListener>()
+
+export function subscribeAppToasts(listener: ToastListener): () => void {
+  toastListeners.add(listener)
+  return () => {
+    toastListeners.delete(listener)
+  }
 }
 
 let toastSeq = 1
-let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 interface AppState {
   theme: ThemeMode
+  resolvedTheme: ResolvedTheme
   accent: AccentPreset
   locale: Locale
   sidebarCollapsed: boolean
   pageTabsEnabled: boolean
+  zenMode: boolean
   activeWorkspaceSlug: string | null
   updateModalOpen: boolean
   commandOpen: boolean
+  shortcutDialogOpen: boolean
+  jobsDrawerOpen: boolean
+  contextDrawer: ContextDrawerKind
   realtimeStatus: RealtimeConnectionStatus
   toast: ToastMessage | null
   setTheme: (theme: ThemeMode) => void
@@ -132,37 +159,50 @@ interface AppState {
   toggleSidebar: () => void
   setPageTabsEnabled: (enabled: boolean) => void
   togglePageTabs: () => void
+  setZenMode: (zen: boolean) => void
+  toggleZenMode: () => void
   setActiveWorkspaceSlug: (slug: string | null) => void
   setUpdateModalOpen: (open: boolean) => void
   setCommandOpen: (open: boolean) => void
+  setShortcutDialogOpen: (open: boolean) => void
+  setJobsDrawerOpen: (open: boolean) => void
+  setContextDrawer: (drawer: ContextDrawerKind) => void
   setRealtimeStatus: (status: RealtimeConnectionStatus) => void
   showToast: (kind: ToastMessage['kind'], text: string) => void
   clearToast: () => void
 }
 
+const initialTheme = readInitialTheme()
+const initialAccent = readInitialAccent()
+
 export const useAppStore = create<AppState>((set, get) => ({
-  theme: readInitialTheme(),
-  accent: readInitialAccent(),
+  theme: initialTheme,
+  resolvedTheme: resolveThemeMode(initialTheme),
+  accent: initialAccent,
   locale: useLocaleStore.getState().locale,
   sidebarCollapsed: readInitialSidebar(),
   pageTabsEnabled: readInitialPageTabsEnabled(),
+  zenMode: false,
   activeWorkspaceSlug: readInitialWorkspaceSlug(),
   updateModalOpen: false,
   commandOpen: false,
+  shortcutDialogOpen: false,
+  jobsDrawerOpen: false,
+  contextDrawer: null,
   realtimeStatus: 'connecting',
   toast: null,
   setTheme: (theme) => {
-    applyAppearanceToDocument(theme, get().accent)
-    set({ theme })
+    const resolvedTheme = applyAppearanceToDocument(theme, get().accent)
+    set({ theme, resolvedTheme })
   },
   toggleTheme: () => {
-    const next: ThemeMode = get().theme === 'dark' ? 'light' : 'dark'
-    applyAppearanceToDocument(next, get().accent)
-    set({ theme: next })
+    const next: ThemeMode = get().resolvedTheme === 'dark' ? 'light' : 'dark'
+    const resolvedTheme = applyAppearanceToDocument(next, get().accent)
+    set({ theme: next, resolvedTheme })
   },
   setAccent: (accent) => {
-    applyAppearanceToDocument(get().theme, accent)
-    set({ accent })
+    const resolvedTheme = applyAppearanceToDocument(get().theme, accent)
+    set({ accent, resolvedTheme })
   },
   setLocale: (locale) => {
     useLocaleStore.getState().setLocale(locale)
@@ -198,6 +238,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   togglePageTabs: () => {
     get().setPageTabsEnabled(!get().pageTabsEnabled)
   },
+  setZenMode: (zenMode) => set({ zenMode }),
+  toggleZenMode: () => set((s) => ({ zenMode: !s.zenMode })),
   setActiveWorkspaceSlug: (slug) => {
     if (typeof window !== 'undefined') {
       try {
@@ -214,26 +256,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   setUpdateModalOpen: (updateModalOpen) => set({ updateModalOpen }),
   setCommandOpen: (commandOpen) => set({ commandOpen }),
+  setShortcutDialogOpen: (shortcutDialogOpen) => set({ shortcutDialogOpen }),
+  setJobsDrawerOpen: (jobsDrawerOpen) => set({ jobsDrawerOpen }),
+  setContextDrawer: (contextDrawer) => set({ contextDrawer }),
   setRealtimeStatus: (realtimeStatus) => set({ realtimeStatus }),
   showToast: (kind, text) => {
-    if (toastTimer) {
-      clearTimeout(toastTimer)
-      toastTimer = null
-    }
-    const id = toastSeq++
-    set({ toast: { id, kind, text } })
-    if (typeof window !== 'undefined') {
-      toastTimer = setTimeout(() => {
-        set((state) => (state.toast?.id === id ? { toast: null } : state))
-        toastTimer = null
-      }, 3600)
+    const entry: ToastMessage = { id: toastSeq++, kind, text }
+    set({ toast: entry })
+    for (const listener of toastListeners) {
+      listener(entry)
     }
   },
-  clearToast: () => {
-    if (toastTimer) {
-      clearTimeout(toastTimer)
-      toastTimer = null
-    }
-    set({ toast: null })
-  },
+  clearToast: () => set({ toast: null }),
 }))

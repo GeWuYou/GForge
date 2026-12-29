@@ -1,10 +1,10 @@
 import { Tooltip } from '@gewuyou/gkit-ui'
-import { Plus, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react'
+import { History, Plus, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react'
 import type { BiomeSpec, BiomeThemeSpec, ColorCluster, PaletteSummary } from '@/api/client'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSelect } from '@/components/AppSelect'
+import { AppSelect } from '@gewuyou/gkit-ui'
 import { useI18n } from '@/locales'
 
 export interface PaletteActionToolbarProps {
@@ -17,6 +17,8 @@ export interface PaletteActionToolbarProps {
   onUndo: () => void
   onRedo: () => void
   onReset: () => void
+  onOpenHistory?: () => void
+  historyCount?: number
 }
 
 export function PaletteActionToolbar({
@@ -29,6 +31,8 @@ export function PaletteActionToolbar({
   onUndo,
   onRedo,
   onReset,
+  onOpenHistory,
+  historyCount = 0,
 }: PaletteActionToolbarProps) {
   const { t } = useI18n()
   return (
@@ -37,6 +41,7 @@ export function PaletteActionToolbar({
         <AppButton
           variant="primary"
           size="sm"
+          data-action-layout="block"
           className="min-w-0 flex-1"
           disabled={saving}
           onClick={onSave}
@@ -66,6 +71,19 @@ export function PaletteActionToolbar({
             <Redo2 className="h-3.5 w-3.5" />
           </AppButton>
         </Tooltip>
+        {onOpenHistory ? (
+          <Tooltip content={`${t.p1.historyTitle} (${historyCount})`}>
+            <AppButton
+              size="icon"
+              variant="ghost"
+              disabled={historyCount === 0}
+              aria-label={t.p1.historyTitle}
+              onClick={onOpenHistory}
+            >
+              <History className="h-3.5 w-3.5" />
+            </AppButton>
+          </Tooltip>
+        ) : null}
         <Tooltip content={t.palette.resetDraft}>
           <AppButton
             size="icon"

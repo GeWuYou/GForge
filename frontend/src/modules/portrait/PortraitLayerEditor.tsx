@@ -1,9 +1,7 @@
-import { AppTagInput } from '@gewuyou/gkit-ui'
+import { AppCheckbox, AppSelect, AppTagInput, Input, NumberScrubberInput } from '@gewuyou/gkit-ui'
 import { Sliders } from 'lucide-react'
 import type { PortraitLayerSpec, PortraitSwayMode } from '@/api/client'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSelect } from '@/components/AppSelect'
 import { useI18n } from '@/locales'
 
 const KINDS = ['background', 'part', 'blink'] as const
@@ -23,11 +21,6 @@ export interface PortraitLayerEditorProps {
   layer: PortraitLayerSpec
   siblingLayerIds?: readonly string[]
   onUpdateLayer: (patch: Partial<PortraitLayerSpec>) => void
-}
-
-function parseNum(raw: string, fallback = 0): number {
-  const v = Number(raw)
-  return Number.isFinite(v) ? v : fallback
 }
 
 export function PortraitLayerEditor({
@@ -99,16 +92,16 @@ export function PortraitLayerEditor({
           </div>
         </AppCardHeader>
         <AppCardContent className="space-y-3 text-xs">
-          <label className="block space-y-1">
+          <div className="space-y-1">
             <span className="text-[11px] text-[var(--app-fg-muted)]">{t.portrait.layerId}</span>
-            <input
+            <Input
               type="text"
               aria-label={t.portrait.layerId}
               value={layer.id}
               onChange={(e) => onUpdateLayer({ id: e.target.value })}
-              className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
+              className="h-8 font-mono text-xs"
             />
-          </label>
+          </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
@@ -145,49 +138,35 @@ export function PortraitLayerEditor({
               ariaLabel={t.portrait.swayMode}
               options={SWAY_MODES.map((m) => ({ value: m, label: t.portrait.swayModes[m] }))}
             />
-            <div className="grid grid-cols-3 gap-2">
-              <label className="space-y-0.5">
-                <span className="text-[10px] text-[var(--app-fg-faint)]">
-                  {t.portrait.amplitude}
-                </span>
-                <input
-                  type="number"
-                  step={0.002}
-                  aria-label={t.portrait.amplitude}
-                  value={sway.amplitude}
-                  onChange={(e) => updateSway({ amplitude: parseNum(e.target.value, 0) })}
-                  className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                />
-              </label>
-              <label className="space-y-0.5">
-                <span className="text-[10px] text-[var(--app-fg-faint)]">
-                  {t.portrait.waveFreq}
-                </span>
-                <input
-                  type="number"
-                  step={0.1}
-                  aria-label={t.portrait.waveFreq}
-                  value={sway.waveFreq}
-                  onChange={(e) => updateSway({ waveFreq: parseNum(e.target.value, 1) })}
-                  className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                />
-              </label>
-              <label className="space-y-0.5">
-                <span className="text-[10px] text-[var(--app-fg-faint)]">
-                  {t.portrait.periodMult}
-                </span>
-                <input
-                  type="number"
-                  step={1}
-                  min={1}
-                  aria-label={t.portrait.periodMult}
-                  value={sway.periodMult ?? 1}
-                  onChange={(e) =>
-                    updateSway({ periodMult: Math.max(1, Math.round(parseNum(e.target.value, 1))) })
-                  }
-                  className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                />
-              </label>
+            <div className="grid grid-cols-3 gap-1.5">
+              <NumberScrubberInput
+                label="Amp"
+                step={0.002}
+                min={0}
+                max={0.2}
+                precision={3}
+                ariaLabel={t.portrait.amplitude}
+                value={sway.amplitude}
+                onChange={(v) => updateSway({ amplitude: v })}
+              />
+              <NumberScrubberInput
+                label="Freq"
+                step={0.1}
+                min={0.1}
+                max={12}
+                ariaLabel={t.portrait.waveFreq}
+                value={sway.waveFreq}
+                onChange={(v) => updateSway({ waveFreq: v })}
+              />
+              <NumberScrubberInput
+                label="Per"
+                step={1}
+                min={1}
+                max={8}
+                ariaLabel={t.portrait.periodMult}
+                value={sway.periodMult ?? 1}
+                onChange={(v) => updateSway({ periodMult: Math.max(1, Math.round(v)) })}
+              />
             </div>
           </div>
 
@@ -196,34 +175,27 @@ export function PortraitLayerEditor({
             <div className="text-[11px] font-semibold text-[var(--app-fg)]">
               {t.portrait.motionTitle}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-0.5">
-                <span className="text-[10px] text-[var(--app-fg-faint)]">
-                  {t.portrait.pendulumDeg}
-                </span>
-                <input
-                  type="number"
-                  step={0.2}
-                  aria-label={t.portrait.pendulumDeg}
-                  value={motion.pendulumDeg}
-                  onChange={(e) => updateMotion({ pendulumDeg: parseNum(e.target.value, 0) })}
-                  className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                />
-              </label>
-              <label className="space-y-0.5">
-                <span className="text-[10px] text-[var(--app-fg-faint)]">
-                  {t.portrait.floatAmp}
-                </span>
-                <input
-                  type="number"
-                  step={0.002}
-                  disabled={!motion.floatEnabled}
-                  aria-label={t.portrait.floatAmp}
-                  value={motion.floatAmp}
-                  onChange={(e) => updateMotion({ floatAmp: parseNum(e.target.value, 0) })}
-                  className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)] disabled:opacity-50"
-                />
-              </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              <NumberScrubberInput
+                label="Deg"
+                step={0.2}
+                min={-30}
+                max={30}
+                ariaLabel={t.portrait.pendulumDeg}
+                value={motion.pendulumDeg}
+                onChange={(v) => updateMotion({ pendulumDeg: v })}
+              />
+              <NumberScrubberInput
+                label="Flt"
+                step={0.002}
+                min={0}
+                max={0.1}
+                precision={3}
+                disabled={!motion.floatEnabled}
+                ariaLabel={t.portrait.floatAmp}
+                value={motion.floatAmp}
+                onChange={(v) => updateMotion({ floatAmp: v })}
+              />
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--app-fg)]">
               <AppCheckbox
@@ -246,55 +218,39 @@ export function PortraitLayerEditor({
               <span>{t.portrait.chestTitle}</span>
             </label>
             {layer.chestBounce ? (
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">
-                    {t.portrait.chestRx}
-                  </span>
-                  <input
-                    type="number"
-                    step={0.004}
-                    value={layer.chestBounce.rx}
-                    onChange={(e) => updateChest({ rx: parseNum(e.target.value, 0.036) })}
-                    className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                  />
-                </label>
-                <label className="space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">
-                    {t.portrait.chestRy}
-                  </span>
-                  <input
-                    type="number"
-                    step={0.004}
-                    value={layer.chestBounce.ry}
-                    onChange={(e) => updateChest({ ry: parseNum(e.target.value, 0.034) })}
-                    className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                  />
-                </label>
-                <label className="space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">
-                    {t.portrait.breathLift}
-                  </span>
-                  <input
-                    type="number"
-                    step={0.001}
-                    value={layer.chestBounce.breathLift}
-                    onChange={(e) => updateChest({ breathLift: parseNum(e.target.value, 0.004) })}
-                    className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                  />
-                </label>
-                <label className="space-y-0.5">
-                  <span className="text-[10px] text-[var(--app-fg-faint)]">
-                    {t.portrait.breathSwell}
-                  </span>
-                  <input
-                    type="number"
-                    step={0.001}
-                    value={layer.chestBounce.breathSwell}
-                    onChange={(e) => updateChest({ breathSwell: parseNum(e.target.value, 0) })}
-                    className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-1.5 font-mono text-[11px] text-[var(--app-fg)]"
-                  />
-                </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <NumberScrubberInput
+                  label="Rx"
+                  step={0.004}
+                  precision={3}
+                  ariaLabel={t.portrait.chestRx}
+                  value={layer.chestBounce.rx}
+                  onChange={(v) => updateChest({ rx: v })}
+                />
+                <NumberScrubberInput
+                  label="Ry"
+                  step={0.004}
+                  precision={3}
+                  ariaLabel={t.portrait.chestRy}
+                  value={layer.chestBounce.ry}
+                  onChange={(v) => updateChest({ ry: v })}
+                />
+                <NumberScrubberInput
+                  label="Lift"
+                  step={0.001}
+                  precision={3}
+                  ariaLabel={t.portrait.breathLift}
+                  value={layer.chestBounce.breathLift}
+                  onChange={(v) => updateChest({ breathLift: v })}
+                />
+                <NumberScrubberInput
+                  label="Swl"
+                  step={0.001}
+                  precision={3}
+                  ariaLabel={t.portrait.breathSwell}
+                  value={layer.chestBounce.breathSwell}
+                  onChange={(v) => updateChest({ breathSwell: v })}
+                />
               </div>
             ) : null}
           </div>
@@ -304,22 +260,16 @@ export function PortraitLayerEditor({
             <div className="text-[11px] font-semibold text-[var(--app-fg)]">
               {t.portrait.underlapTitle}
             </div>
-            <label className="block space-y-0.5">
-              <span className="text-[10px] text-[var(--app-fg-faint)]">
-                {t.portrait.underlapPx}
-              </span>
-              <input
-                type="number"
-                step={2}
-                min={0}
-                aria-label={t.portrait.underlapPx}
-                value={layer.underlapPx ?? 0}
-                onChange={(e) =>
-                  onUpdateLayer({ underlapPx: Math.max(0, parseNum(e.target.value, 0)) })
-                }
-                className="h-7 w-full rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-[11px] text-[var(--app-fg)]"
-              />
-            </label>
+            <NumberScrubberInput
+              label="Pad"
+              unit="px"
+              step={2}
+              min={0}
+              max={128}
+              ariaLabel={t.portrait.underlapPx}
+              value={layer.underlapPx ?? 0}
+              onChange={(v) => onUpdateLayer({ underlapPx: Math.max(0, Math.round(v)) })}
+            />
             <div className="space-y-1">
               <span className="block text-[10px] text-[var(--app-fg-faint)]">
                 {t.portrait.occludedBy}

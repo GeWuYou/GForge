@@ -1,6 +1,7 @@
 import { dailiesEn } from './dailies.en'
 import { domainEn } from './domains.en'
 import { mediaEn } from './media.en'
+import { p1En } from './p1.en'
 
 export const en = {
   app: {
@@ -313,6 +314,7 @@ export const en = {
   ...domainEn,
   ...mediaEn,
   ...dailiesEn,
+  ...p1En,
 } as const
 
 type DeepStringify<T> = {

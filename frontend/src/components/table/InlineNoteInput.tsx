@@ -1,18 +1,14 @@
-import { memo, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Input } from '@gewuyou/gkit-ui'
 
 export interface InlineNoteInputProps {
   value: string
   placeholder: string
   ariaLabel: string
-  onCommit: (nextValue: string) => void
+  onCommit: (next: string) => void
 }
 
-export const InlineNoteInput = memo(function InlineNoteInput({
-  value,
-  placeholder,
-  ariaLabel,
-  onCommit,
-}: InlineNoteInputProps) {
+export function InlineNoteInput({ value, placeholder, ariaLabel, onCommit }: InlineNoteInputProps) {
   const [draft, setDraft] = useState(value)
 
   useEffect(() => {
@@ -20,26 +16,29 @@ export const InlineNoteInput = memo(function InlineNoteInput({
   }, [value])
 
   const commit = () => {
-    if (draft !== value) {
-      onCommit(draft)
+    const trimmed = draft.trim()
+    if (trimmed !== value.trim()) {
+      onCommit(trimmed)
     }
   }
 
   return (
-    <input
+    <Input
       type="text"
       value={draft}
+      aria-label={ariaLabel}
+      placeholder={placeholder}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           e.preventDefault()
           commit()
+          ;(e.currentTarget as HTMLInputElement).blur()
         }
       }}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-      className="h-7 w-full min-w-[140px] rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface-muted)] px-2 text-xs text-[var(--app-fg)] placeholder:text-[var(--app-fg-faint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-ring)]"
+      onClick={(e) => e.stopPropagation()}
+      className="h-7 w-full min-w-[110px] text-xs"
     />
   )
-})
+}

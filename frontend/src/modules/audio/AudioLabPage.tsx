@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppResponsivePage, EmptyState } from '@gewuyou/gkit-ui'
-import { Plus, RotateCcw, Save, Sparkles, Table2, Trash2, Volume2 } from 'lucide-react'
+import { AppResponsivePage, AppSelect, EmptyState } from '@gewuyou/gkit-ui'
+import { Plus, Sparkles, Table2, Trash2, Volume2 } from 'lucide-react'
 import {
   getAudioPack,
   listAudioPacks,
@@ -12,11 +12,11 @@ import {
   type WorkspaceContextResponse,
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
-import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
-import { AppSelect } from '@/components/AppSelect'
-import { ConflictBanner } from '@/components/ConflictBanner'
+import { AssetCrudActions } from '@/components/AssetCrudActions'
 import { QueryErrorBanner } from '@/components/ErrorBoundary'
+import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
+import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabHeader } from '@/components/layout/StudioLabHeader'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
 import { AssetDataTable } from '@/components/table/AssetDataTable'
@@ -39,6 +39,7 @@ export function AudioLabPage() {
 
   const [viewMode, setViewMode] = useState<'auto' | 'observed' | 'managed'>('auto')
   const [activeCueIndex, setActiveCueIndex] = useState(0)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState('editor')
   const [compactTab, setCompactTab] = useState('editor')
   const [wideTab, setWideTab] = useState('editor')
@@ -73,14 +74,27 @@ export function AudioLabPage() {
     enabled: Boolean(slug && selectedPackId),
   })
 
-  const { draftSpec, isDirty, hasConflict, mutateSpec, syncSaved, keepLocal, reloadDisk } =
-    useSpecDraft<AudioRecipePack>({
-      workspaceSlug: slug,
-      specId: detailQuery.data?.spec.id ?? selectedPackId,
-      sourceSpec: detailQuery.data?.spec,
-      onSync: (cloned) => setActiveCueIndex((prev) => (prev < cloned.cues.length ? prev : 0)),
-      onClear: () => setActiveCueIndex(0),
-    })
+  const {
+    draftSpec,
+    isDirty,
+    hasConflict,
+    canUndo,
+    canRedo,
+    historyEntries,
+    undo,
+    redo,
+    restoreHistoryEntry,
+    mutateSpec,
+    syncSaved,
+    keepLocal,
+    reloadDisk,
+  } = useSpecDraft<AudioRecipePack>({
+    workspaceSlug: slug,
+    specId: detailQuery.data?.spec.id ?? selectedPackId,
+    sourceSpec: detailQuery.data?.spec,
+    onSync: (cloned) => setActiveCueIndex((prev) => (prev < cloned.cues.length ? prev : 0)),
+    onClear: () => setActiveCueIndex(0),
+  })
 
   const activeCue = useMemo(
     () => draftSpec?.cues[activeCueIndex] ?? draftSpec?.cues[0] ?? null,
@@ -202,34 +216,26 @@ export function AudioLabPage() {
     ) : null
 
   const toolbar = draftSpec ? (
-    <div className="space-y-2">
-      {hasConflict ? <ConflictBanner onKeepLocal={keepLocal} onReloadDisk={reloadDisk} /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--app-radius-surface)] border border-[var(--app-border)] bg-[var(--app-surface)] p-2.5">
-        <AppBadge tone={isDirty ? 'warning' : 'success'}>
-          {isDirty ? t.audio.unsavedChanges : t.audio.savedToDisk}
-        </AppBadge>
-        <div className="flex items-center gap-1.5">
-          <AppButton
-            size="sm"
-            variant="ghost"
-            disabled={!isDirty || !detailQuery.data}
-            onClick={reloadDisk}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {t.audio.resetDraft}
-          </AppButton>
-          <AppButton
-            size="sm"
-            variant="primary"
-            disabled={saveMutation.isPending}
-            onClick={() => saveMutation.mutate(draftSpec)}
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saveMutation.isPending ? t.audio.saving : t.audio.saveToDisk}
-          </AppButton>
-        </div>
-      </div>
-    </div>
+    <LabDraftToolbar
+      isDirty={isDirty}
+      hasConflict={hasConflict}
+      canUndo={canUndo}
+      canRedo={canRedo}
+      canReset={isDirty && Boolean(detailQuery.data)}
+      saving={saveMutation.isPending}
+      historyCount={historyEntries.length}
+      unsavedLabel={t.audio.unsavedChanges}
+      savedLabel={t.audio.savedToDisk}
+      resetLabel={t.audio.resetDraft}
+      saveLabel={t.audio.saveToDisk}
+      savingLabel={t.audio.saving}
+      onKeepLocal={keepLocal}
+      onReloadDisk={reloadDisk}
+      onUndo={undo}
+      onRedo={redo}
+      onOpenHistory={() => setHistoryOpen(true)}
+      onSave={() => saveMutation.mutate(draftSpec)}
+    />
   ) : null
 
   const packSidebar = (
@@ -279,6 +285,7 @@ export function AudioLabPage() {
                 >
                   <button
                     type="button"
+                    data-action-layout="block"
                     onClick={() => setActiveCueIndex(idx)}
                     className="min-w-0 flex-1 cursor-pointer text-left"
                   >
@@ -349,75 +356,98 @@ export function AudioLabPage() {
     ) : null
 
   return (
-    <StudioLabShell
-      title={t.audio.title}
-      icon={Volume2}
-      headerControls={modeSwitcher}
-      headerActions={
-        <AppButton
-          size="sm"
-          variant="soft"
-          disabled={!slug || createSampleMutation.isPending}
-          onClick={() => createSampleMutation.mutate()}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {createSampleMutation.isPending ? t.audio.creatingSample : t.audio.newSample}
-        </AppButton>
-      }
-      errorBanner={errorBanner}
-      isLoading={packsQuery.isLoading || (Boolean(selectedPackId) && detailQuery.isLoading)}
-      isEmpty={!draftSpec || !activeCue}
-      emptyState={
-        <EmptyState
-          size="lg"
-          tone="primary"
-          reserve
-          icon={Volume2}
-          title={t.audio.noPacks}
-          description={t.audio.noPacksDesc}
-          action={
+    <>
+      <StudioLabShell
+        title={t.audio.title}
+        icon={Volume2}
+        storageKey="gforge.split.audio"
+        headerControls={modeSwitcher}
+        headerActions={
+          <div className="flex items-center gap-1.5">
+            {draftSpec ? (
+              <AssetCrudActions
+                workspaceSlug={slug}
+                domain="audio"
+                assetId={draftSpec.id}
+                assetName={draftSpec.name}
+                invalidateKeys={[['audio-packs', slug]]}
+                onRenamed={handleSelectPack}
+                onDuplicated={handleSelectPack}
+                onDeleted={() => navigate(`/w/${encodeURIComponent(slug)}/audio`)}
+              />
+            ) : null}
             <AppButton
               size="sm"
-              variant="primary"
+              variant="soft"
               disabled={!slug || createSampleMutation.isPending}
               onClick={() => createSampleMutation.mutate()}
             >
               <Sparkles className="h-3.5 w-3.5" />
               {createSampleMutation.isPending ? t.audio.creatingSample : t.audio.newSample}
             </AppButton>
-          }
-          secondaryAction={
-            observed.observedCount > 0 ? (
-              <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
-                <Table2 className="h-3.5 w-3.5" />
-                {`${t.observed.switchToObserved} (${observed.observedCount})`}
+          </div>
+        }
+        errorBanner={errorBanner}
+        isLoading={packsQuery.isLoading || (Boolean(selectedPackId) && detailQuery.isLoading)}
+        isEmpty={!draftSpec || !activeCue}
+        emptyState={
+          <EmptyState
+            size="lg"
+            tone="primary"
+            reserve
+            icon={Volume2}
+            title={t.audio.noPacks}
+            description={t.audio.noPacksDesc}
+            action={
+              <AppButton
+                size="sm"
+                variant="primary"
+                disabled={!slug || createSampleMutation.isPending}
+                onClick={() => createSampleMutation.mutate()}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {createSampleMutation.isPending ? t.audio.creatingSample : t.audio.newSample}
               </AppButton>
-            ) : undefined
-          }
-        />
-      }
-      sidebar={packSidebar}
-      stage={auditionStage}
-      toolbar={toolbar}
-      mobileTabValue={mobileTab}
-      onMobileTabChange={setMobileTab}
-      mobileTabs={[
-        { value: 'editor', label: t.audio.tabEditor, content: editorSection },
-        { value: 'audit', label: t.audio.tabAuditExport, content: auditExportSection },
-      ]}
-      compactTabValue={compactTab}
-      onCompactTabChange={setCompactTab}
-      compactTabs={[
-        { value: 'cues', label: t.audio.tabCues, content: packSidebar },
-        { value: 'editor', label: t.audio.tabEditor, content: editorSection },
-        { value: 'audit', label: t.audio.tabAuditExport, content: auditExportSection },
-      ]}
-      wideTabValue={wideTab}
-      onWideTabChange={setWideTab}
-      wideTabs={[
-        { value: 'editor', label: t.audio.tabEditor, content: editorSection },
-        { value: 'audit', label: t.audio.tabAuditExport, content: auditExportSection },
-      ]}
-    />
+            }
+            secondaryAction={
+              observed.observedCount > 0 ? (
+                <AppButton size="sm" variant="secondary" onClick={() => setViewMode('observed')}>
+                  <Table2 className="h-3.5 w-3.5" />
+                  {`${t.observed.switchToObserved} (${observed.observedCount})`}
+                </AppButton>
+              ) : undefined
+            }
+          />
+        }
+        sidebar={packSidebar}
+        stage={auditionStage}
+        toolbar={toolbar}
+        mobileTabValue={mobileTab}
+        onMobileTabChange={setMobileTab}
+        mobileTabs={[
+          { value: 'editor', label: t.audio.tabEditor, content: editorSection },
+          { value: 'audit', label: t.audio.tabAuditExport, content: auditExportSection },
+        ]}
+        compactTabValue={compactTab}
+        onCompactTabChange={setCompactTab}
+        compactTabs={[
+          { value: 'cues', label: t.audio.tabCues, content: packSidebar },
+          { value: 'editor', label: t.audio.tabEditor, content: editorSection },
+          { value: 'audit', label: t.audio.tabAuditExport, content: auditExportSection },
+        ]}
+        wideTabValue={wideTab}
+        onWideTabChange={setWideTab}
+        wideTabs={[
+          { value: 'editor', label: t.audio.tabEditor, content: editorSection },
+          { value: 'audit', label: t.audio.tabAuditExport, content: auditExportSection },
+        ]}
+      />
+      <DraftHistoryDrawer
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        entries={historyEntries}
+        onRestore={restoreHistoryEntry}
+      />
+    </>
   )
 }

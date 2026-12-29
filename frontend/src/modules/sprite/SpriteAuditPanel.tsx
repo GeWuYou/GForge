@@ -1,21 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Textarea, Tooltip } from '@gewuyou/gkit-ui'
+import { AppCheckbox, AppSelect, Input, Tooltip } from '@gewuyou/gkit-ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  Activity,
-  CheckCircle2,
-  FlipHorizontal2,
-  Link2,
-  MessageSquare,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react'
+import { Activity, FlipHorizontal2, Link2, RefreshCw, ShieldCheck } from 'lucide-react'
 import {
   auditSprite,
   createDelivery,
   mirrorSpriteRow,
-  saveAssetFeedback,
-  type FeedbackStatus,
   type SpriteDetailResponse,
   type SpriteFlipMode,
   type SpriteLayerAuditReport,
@@ -25,11 +15,9 @@ import { useAppStore } from '@/app/store'
 import { AppBadge } from '@/components/AppBadge'
 import { AppButton } from '@/components/AppButton'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppCheckbox } from '@/components/AppCheckbox'
-import { AppSelect } from '@/components/AppSelect'
+import { AssetReviewPanel } from '@/components/review/AssetReviewPanel'
 import { useI18n } from '@/locales'
 
-const FEEDBACK_STATUSES: readonly FeedbackStatus[] = ['pending', 'approved', 'revise', 'dropped']
 const FLIP_MODES: readonly SpriteFlipMode[] = ['horizontal', 'vertical']
 
 export interface SpriteAuditPanelProps {
@@ -54,36 +42,34 @@ export function SpriteAuditPanel({
   const [layerAudit, setLayerAudit] = useState<SpriteLayerAuditReport>(detail.layerAudit)
   const [walkAudit, setWalkAudit] = useState<SpriteWalkGaitReport | undefined>(detail.walkAudit)
   const [strictS5, setStrictS5] = useState<boolean>(detail.layerAudit.s5Strict)
+  const [walkRow, setWalkRow] = useState<number>(detail.walkAudit?.rowIndex ?? activeRow)
 
   const [sourceRow, setSourceRow] = useState<number>(activeRow)
   const [flipMode, setFlipMode] = useState<SpriteFlipMode>('horizontal')
   const [targetName, setTargetName] = useState('')
 
-  const [fbStatus, setFbStatus] = useState<FeedbackStatus>(detail.feedback.status)
-  const [fbNotes, setFbNotes] = useState(detail.feedback.notes ?? '')
-  const [fbSavedTick, setFbSavedTick] = useState(false)
-
   useEffect(() => {
     setLayerAudit(detail.layerAudit)
     setWalkAudit(detail.walkAudit)
     setStrictS5(detail.layerAudit.s5Strict)
-  }, [detail.id, detail.layerAudit, detail.walkAudit])
+    setWalkRow(detail.walkAudit?.rowIndex ?? activeRow)
+  }, [detail.id, detail.layerAudit, detail.walkAudit, activeRow])
 
   useEffect(() => {
     setSourceRow(activeRow)
   }, [activeRow])
 
-  useEffect(() => {
-    setFbStatus(detail.feedback.status)
-    setFbNotes(detail.feedback.notes ?? '')
-  }, [detail.id, detail.feedback.status, detail.feedback.notes])
+  const rowOptions = Array.from({ length: Math.max(1, detail.meta.rows) }, (_, r) => ({
+    value: String(r),
+    label: `Row ${r}`,
+  }))
 
   const reAuditMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (overrideWalkRow?: number) =>
       auditSprite(workspaceSlug, detail.id, {
         checkDarkHalo: strictS5,
-        includeWalk: Boolean(walkAudit),
-        walkRow: walkAudit?.rowIndex ?? activeRow,
+        includeWalk: true,
+        walkRow: overrideWalkRow ?? walkRow,
       }),
     onSuccess: (res) => {
       setLayerAudit(res.layerAudit)
@@ -125,23 +111,6 @@ export function SpriteAuditPanel({
     onError: (err: Error) => showToast('error', err.message),
   })
 
-  const feedbackMutation = useMutation({
-    mutationFn: () =>
-      saveAssetFeedback(workspaceSlug, 'sprite', detail.id, {
-        status: fbStatus,
-        notes: fbNotes.trim() || undefined,
-      }),
-    onSuccess: () => {
-      setFbSavedTick(true)
-      setTimeout(() => setFbSavedTick(false), 2000)
-      showToast('success', t.palette.feedbackSaved)
-      void queryClient.invalidateQueries({ queryKey: ['sprite', workspaceSlug, detail.id] })
-      void queryClient.invalidateQueries({ queryKey: ['sprites', workspaceSlug] })
-      void queryClient.invalidateQueries({ queryKey: ['reviews', workspaceSlug] })
-    },
-    onError: (err: Error) => showToast('error', err.message),
-  })
-
   const maxSpan = walkAudit ? Math.max(1, ...walkAudit.legSpansPx) : 1
   const showAudit = section === 'all' || section === 'audit'
   const showFeedback = section === 'all' || section === 'feedback'
@@ -150,7 +119,6 @@ export function SpriteAuditPanel({
     <div className="space-y-4">
       {showAudit ? (
         <>
-          {/* S1-S5 Layer Integrity Audit */}
           <AppCard>
             <AppCardHeader className="flex-wrap">
               <div className="flex items-center gap-2">
@@ -214,7 +182,7 @@ export function SpriteAuditPanel({
                   size="sm"
                   variant="secondary"
                   disabled={reAuditMutation.isPending}
-                  onClick={() => reAuditMutation.mutate()}
+                  onClick={() => reAuditMutation.mutate(undefined)}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   {reAuditMutation.isPending ? t.sprite.auditing : t.sprite.reAudit}
@@ -223,18 +191,34 @@ export function SpriteAuditPanel({
             </AppCardContent>
           </AppCard>
 
-          {/* Walk Gait Audit */}
-          {walkAudit ? (
-            <AppCard>
-              <AppCardHeader>
-                <div className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-[var(--app-primary)]" />
-                  <AppCardTitle>{t.sprite.walkAuditTitle}</AppCardTitle>
-                </div>
-                <AppBadge tone={walkAudit.passed ? 'success' : 'danger'}>
-                  {walkAudit.passed ? t.sprite.auditPassed : t.sprite.auditFailed}
-                </AppBadge>
-              </AppCardHeader>
+          {/* Walk Gait Audit with Row Picker */}
+          <AppCard>
+            <AppCardHeader className="flex-wrap">
+              <div className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-[var(--app-primary)]" />
+                <AppCardTitle>{t.sprite.walkAuditTitle}</AppCardTitle>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <AppSelect
+                  layout="compact"
+                  value={String(walkRow)}
+                  onValueChange={(v) => {
+                    const next = Number(v)
+                    setWalkRow(next)
+                    reAuditMutation.mutate(next)
+                  }}
+                  ariaLabel={t.p1.spriteWalkRowPicker}
+                  className="h-7 text-xs"
+                  options={rowOptions}
+                />
+                {walkAudit ? (
+                  <AppBadge tone={walkAudit.passed ? 'success' : 'danger'}>
+                    {walkAudit.passed ? t.sprite.auditPassed : t.sprite.auditFailed}
+                  </AppBadge>
+                ) : null}
+              </div>
+            </AppCardHeader>
+            {walkAudit ? (
               <AppCardContent className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                   <div className="flex justify-between rounded bg-[var(--app-surface-muted)] px-2 py-1">
@@ -265,7 +249,6 @@ export function SpriteAuditPanel({
                   </div>
                 </div>
 
-                {/* Per-Frame Leg Span Sparkline Bar */}
                 {walkAudit.legSpansPx.length > 0 ? (
                   <div className="space-y-1">
                     <div className="text-[11px] font-medium text-[var(--app-fg-muted)]">
@@ -291,10 +274,9 @@ export function SpriteAuditPanel({
                   </div>
                 ) : null}
               </AppCardContent>
-            </AppCard>
-          ) : null}
+            ) : null}
+          </AppCard>
 
-          {/* Row Mirror + Delivery */}
           <AppCard>
             <AppCardHeader>
               <div className="flex items-center gap-2">
@@ -309,10 +291,7 @@ export function SpriteAuditPanel({
                   value={String(sourceRow)}
                   onValueChange={(v) => setSourceRow(Number(v))}
                   ariaLabel={t.sprite.mirrorSourceRow}
-                  options={Array.from({ length: Math.max(1, detail.meta.rows) }, (_, r) => ({
-                    value: String(r),
-                    label: `Row ${r}`,
-                  }))}
+                  options={rowOptions}
                 />
                 <AppSelect
                   layout="field"
@@ -322,17 +301,18 @@ export function SpriteAuditPanel({
                   options={FLIP_MODES.map((m) => ({ value: m, label: t.sprite.flipModes[m] }))}
                 />
               </div>
-              <input
+              <Input
                 type="text"
                 aria-label={t.sprite.mirrorTargetName}
                 value={targetName}
                 onChange={(e) => setTargetName(e.target.value)}
                 placeholder={t.sprite.mirrorTargetPlaceholder}
-                className="h-8 w-full rounded-[var(--app-radius-control)] border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2.5 font-mono text-xs text-[var(--app-fg)]"
+                className="h-8 font-mono text-xs"
               />
               <div className="flex gap-2">
                 <AppButton
                   variant="secondary"
+                  data-action-layout="block"
                   className="flex-1"
                   disabled={mirrorMutation.isPending}
                   onClick={() => mirrorMutation.mutate()}
@@ -354,50 +334,19 @@ export function SpriteAuditPanel({
         </>
       ) : null}
 
-      {/* Review Feedback */}
       {showFeedback ? (
-        <AppCard>
-          <AppCardHeader>
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-[var(--app-primary)]" />
-              <AppCardTitle>{t.sprite.feedbackTitle}</AppCardTitle>
-            </div>
-            {fbSavedTick ? (
-              <AppBadge tone="success">
-                <CheckCircle2 className="h-3 w-3" />
-                {t.palette.feedbackSaved}
-              </AppBadge>
-            ) : null}
-          </AppCardHeader>
-          <AppCardContent className="space-y-3">
-            <AppSelect
-              layout="field"
-              value={fbStatus}
-              onValueChange={(val) => setFbStatus(val as FeedbackStatus)}
-              ariaLabel={t.palette.feedbackStatus}
-              options={FEEDBACK_STATUSES.map((status) => ({
-                value: status,
-                label: t.palette.feedbackStatuses[status],
-              }))}
-            />
-            <Textarea
-              rows={3}
-              aria-label={t.palette.feedbackNotes}
-              value={fbNotes}
-              onChange={(e) => setFbNotes(e.target.value)}
-              placeholder={t.sprite.feedbackNotesPlaceholder}
-              className="text-xs"
-            />
-            <AppButton
-              variant="soft"
-              className="w-full"
-              disabled={feedbackMutation.isPending}
-              onClick={() => feedbackMutation.mutate()}
-            >
-              {feedbackMutation.isPending ? t.palette.feedbackSaving : t.palette.feedbackSave}
-            </AppButton>
-          </AppCardContent>
-        </AppCard>
+        <AssetReviewPanel
+          workspaceSlug={workspaceSlug}
+          domain="sprite"
+          targetId={detail.id}
+          title={t.sprite.feedbackTitle}
+          notesPlaceholder={t.sprite.feedbackNotesPlaceholder}
+          feedback={detail.feedback}
+          invalidateKeys={[
+            ['sprite', workspaceSlug, detail.id],
+            ['sprites', workspaceSlug],
+          ]}
+        />
       ) : null}
     </div>
   )

@@ -1,3 +1,9 @@
+import {
+  connectEventStream as connectGKitEventStream,
+  type RealtimeConnectionStatus as GKitRealtimeStatus,
+  type RealtimeEvent,
+} from '@gewuyou/gkit-ui/realtime'
+
 export type RealtimeTopic =
   | 'workspace'
   | 'palette'
@@ -10,6 +16,7 @@ export type RealtimeTopic =
   | 'doctor'
   | 'plugins'
   | 'update'
+  | 'job'
 
 export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unavailable'
 
@@ -43,13 +50,17 @@ const VALID_TOPICS = new Set<RealtimeTopic>([
   'doctor',
   'plugins',
   'update',
+  'job',
 ])
 
-const DEFAULT_INITIAL_RETRY_MS = 2_000
-const DEFAULT_MAX_RETRY_MS = 45_000
-const DEFAULT_WATCHDOG_MS = 45_000
+function mapStatus(status: GKitRealtimeStatus): RealtimeConnectionStatus {
+  if (status === 'connected') return 'connected'
+  if (status === 'reconnecting') return 'reconnecting'
+  if (status === 'unavailable' || status === 'unauthorized') return 'unavailable'
+  return 'connecting'
+}
 
-function parseTopics(payload: Record<string, unknown>): RealtimeTopic[] {
+function parseTopicsFromPayload(payload: Record<string, unknown>): RealtimeTopic[] {
   const out: RealtimeTopic[] = []
   const rawTopics = payload.topics
   if (Array.isArray(rawTopics)) {
@@ -67,7 +78,7 @@ function parseTopics(payload: Record<string, unknown>): RealtimeTopic[] {
   return out
 }
 
-function parseScopes(payload: Record<string, unknown>): RealtimeScope[] {
+function parseScopesFromPayload(payload: Record<string, unknown>): RealtimeScope[] {
   const raw = payload.scopes
   if (!Array.isArray(raw)) return []
   const out: RealtimeScope[] = []
@@ -85,197 +96,41 @@ function parseScopes(payload: Record<string, unknown>): RealtimeScope[] {
   return out
 }
 
-function dispatchSSEFrame(
-  eventName: string,
-  dataLines: string[],
-  onFrame: (event: string, data: Record<string, unknown>) => void,
-): void {
-  if (!eventName && dataLines.length === 0) return
-  const raw = dataLines.join('\n').trim()
-  if (!raw) {
-    onFrame(eventName || 'message', {})
-    return
+function extractRecord(event: RealtimeEvent): Record<string, unknown> {
+  if (event.parsed && typeof event.parsed === 'object' && !Array.isArray(event.parsed)) {
+    return event.parsed as Record<string, unknown>
   }
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      onFrame(eventName || 'message', parsed as Record<string, unknown>)
-    }
-  } catch {
-    // Ignore malformed SSE JSON frames without dropping the stream.
-  }
+  return {}
 }
 
 export function connectEventStream(options: ConnectEventStreamOptions): () => void {
-  const url = options.url ?? '/api/v1/stream'
-  const initialRetryMs = options.initialRetryMs ?? DEFAULT_INITIAL_RETRY_MS
-  const maxRetryMs = options.maxRetryMs ?? DEFAULT_MAX_RETRY_MS
-  const watchdogMs = options.watchdogMs ?? DEFAULT_WATCHDOG_MS
-
-  let disposed = false
-  let stoppedUnavailable = false
-  let controller: AbortController | null = null
-  let retryTimer: ReturnType<typeof setTimeout> | null = null
-  let watchdogTimer: ReturnType<typeof setTimeout> | null = null
-  let retryDelayMs = initialRetryMs
-  let hasConnectedOnce = false
-
-  const clearTimers = () => {
-    if (retryTimer !== null) {
-      clearTimeout(retryTimer)
-      retryTimer = null
-    }
-    if (watchdogTimer !== null) {
-      clearTimeout(watchdogTimer)
-      watchdogTimer = null
-    }
-  }
-
-  const abortActive = () => {
-    clearTimers()
-    if (controller) {
-      controller.abort()
-      controller = null
-    }
-  }
-
-  const resetWatchdog = (activeController: AbortController) => {
-    if (watchdogTimer !== null) clearTimeout(watchdogTimer)
-    watchdogTimer = setTimeout(() => {
-      if (disposed || controller !== activeController) return
-      activeController.abort()
-    }, watchdogMs)
-  }
-
-  const scheduleReconnect = () => {
-    if (disposed || stoppedUnavailable) return
-    if (typeof document !== 'undefined' && document.hidden) return
-    clearTimers()
-    options.onStatus('reconnecting')
-    const jitter = Math.round(retryDelayMs * (0.85 + Math.random() * 0.3))
-    const waitMs = Math.min(maxRetryMs, Math.max(250, jitter))
-    retryDelayMs = Math.min(maxRetryMs, retryDelayMs * 2)
-    retryTimer = setTimeout(() => {
-      retryTimer = null
-      void openStream()
-    }, waitMs)
-  }
-
-  const openStream = async () => {
-    if (disposed || stoppedUnavailable) return
-    if (typeof document !== 'undefined' && document.hidden) return
-
-    abortActive()
-    const activeController = new AbortController()
-    controller = activeController
-    options.onStatus(hasConnectedOnce ? 'reconnecting' : 'connecting')
-
-    try {
-      const resp = await fetch(url, {
-        method: 'GET',
-        headers: { Accept: 'text/event-stream' },
-        cache: 'no-store',
-        signal: activeController.signal,
-      })
-
-      if (disposed || controller !== activeController) return
-
-      if (resp.status === 404 || resp.status === 405) {
-        stoppedUnavailable = true
-        options.onStatus('unavailable')
+  const client = connectGKitEventStream({
+    url: options.url ?? '/api/v1/stream',
+    baseReconnectDelayMs: options.initialRetryMs ?? 2_000,
+    maxReconnectDelayMs: options.maxRetryMs ?? 45_000,
+    watchdogMs: options.watchdogMs ?? 45_000,
+    debounceMs: 0,
+    onStatusChange: (status) => {
+      options.onStatus(mapStatus(status))
+    },
+    onEvent: (event) => {
+      const payload = extractRecord(event)
+      if (event.event === 'connected') {
+        options.onStatus('connected')
+        options.onConnected?.(parseTopicsFromPayload(payload))
         return
       }
-
-      if (!resp.ok || !resp.body) {
-        scheduleReconnect()
-        return
-      }
-
-      const reader = resp.body.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ''
-      let currentEvent = ''
-      let dataLines: string[] = []
-
-      resetWatchdog(activeController)
-
-      const handleFrame = (eventName: string, payload: Record<string, unknown>) => {
-        resetWatchdog(activeController)
-        if (eventName === 'connected') {
-          hasConnectedOnce = true
-          retryDelayMs = initialRetryMs
-          options.onStatus('connected')
-          options.onConnected?.(parseTopics(payload))
-          return
-        }
-        if (eventName === 'invalidate' || eventName === 'message') {
-          const topics = parseTopics(payload)
-          const scopes = parseScopes(payload)
-          if (topics.length > 0 || scopes.length > 0) {
-            options.onInvalidate(topics, scopes)
-          }
+      if (event.event === 'invalidate' || event.event === 'message') {
+        const topics = parseTopicsFromPayload(payload)
+        const scopes = parseScopesFromPayload(payload)
+        if (topics.length > 0 || scopes.length > 0) {
+          options.onInvalidate(topics, scopes)
         }
       }
-
-      while (!disposed && controller === activeController) {
-        const { value, done } = await reader.read()
-        if (done) break
-        resetWatchdog(activeController)
-        buffer += decoder.decode(value, { stream: true })
-
-        let newlineIdx = buffer.indexOf('\n')
-        while (newlineIdx !== -1) {
-          const rawLine = buffer.slice(0, newlineIdx)
-          buffer = buffer.slice(newlineIdx + 1)
-          const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine
-
-          if (line === '') {
-            dispatchSSEFrame(currentEvent, dataLines, handleFrame)
-            currentEvent = ''
-            dataLines = []
-          } else if (line.startsWith(':')) {
-            // Keep-alive SSE comment
-          } else if (line.startsWith('event:')) {
-            currentEvent = line.slice(6).trim()
-          } else if (line.startsWith('data:')) {
-            const val = line.slice(5)
-            dataLines.push(val.startsWith(' ') ? val.slice(1) : val)
-          }
-
-          newlineIdx = buffer.indexOf('\n')
-        }
-      }
-
-      if (!disposed && controller === activeController) {
-        scheduleReconnect()
-      }
-    } catch {
-      if (disposed || controller !== activeController) return
-      scheduleReconnect()
-    }
-  }
-
-  const onVisibilityChange = () => {
-    if (disposed || stoppedUnavailable) return
-    if (document.hidden) {
-      abortActive()
-    } else {
-      retryDelayMs = initialRetryMs
-      void openStream()
-    }
-  }
-
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', onVisibilityChange)
-  }
-
-  void openStream()
+    },
+  })
 
   return () => {
-    disposed = true
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
-    abortActive()
+    client.destroy()
   }
 }

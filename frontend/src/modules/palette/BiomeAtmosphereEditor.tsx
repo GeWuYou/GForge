@@ -1,8 +1,7 @@
 import { Sliders, SunMedium } from 'lucide-react'
 import type { BiomeAtmosphere, BiomeLutConfig, BiomeSpec, BiomeThemeSpec } from '@/api/client'
 import { AppCard, AppCardContent, AppCardHeader, AppCardTitle } from '@/components/AppCard'
-import { AppSelect } from '@/components/AppSelect'
-import { AppSlider } from '@/components/AppSlider'
+import { AppSelect, AppSlider, Input } from '@gewuyou/gkit-ui'
 import { useI18n } from '@/locales'
 import { STYLE_PROFILES } from './preview/colorMath'
 
@@ -111,12 +110,12 @@ export function BiomeAtmosphereEditor({
                     onChange={(e) => updateAtmosphere(key, e.target.value)}
                     className="h-7 w-8 shrink-0 cursor-pointer rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] p-0.5"
                   />
-                  <input
+                  <Input
                     id={`atmo-${key}`}
                     type="text"
                     value={value}
                     onChange={(e) => updateAtmosphere(key, e.target.value)}
-                    className="h-7 min-w-0 flex-1 rounded border border-[var(--app-border-control)] bg-[var(--app-surface)] px-2 font-mono text-xs text-[var(--app-fg)]"
+                    className="h-7 min-w-0 flex-1 font-mono text-xs"
                   />
                 </div>
               </div>

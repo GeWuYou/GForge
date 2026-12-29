@@ -1,4 +1,4 @@
-import { buildQuery, requestJson, type FeedbackStatus } from './client'
+import { buildQuery, requestJson, type FeedbackStatus } from './http'
 import type { components } from './generated/schema'
 
 export type AssetFeedback = components['schemas']['AssetFeedback']

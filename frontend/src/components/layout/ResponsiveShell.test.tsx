@@ -1,5 +1,5 @@
-import * as Tooltip from '@radix-ui/react-tooltip'
-import { WorkbenchUiProvider } from '@gewuyou/gkit-ui'
+import { AppSelect, WorkbenchUiProvider } from '@gewuyou/gkit-ui'
+import { Film } from 'lucide-react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -7,17 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as apiClient from '@/api/client'
 import { AppShell } from '@/app/AppShell'
 import { useAppStore } from '@/app/store'
-import { AppSelect } from '@/components/AppSelect'
 import { useLocaleStore } from '@/locales'
-import { AppShellHeader } from './AppShellHeader'
-import { AppShellMobileBottomNav } from './AppShellMobileBottomNav'
-import { AppShellMoreSheet } from './AppShellMoreSheet'
-import { AppShellSidebar } from './AppShellSidebar'
 import { CommandPalette } from './CommandPalette'
+import { StudioLabShell } from './StudioLabShell'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 
 vi.mock('@/api/useRealtimeStream', () => ({
   useRealtimeStream: vi.fn(),
+  WORKSPACE_SCOPED_QUERY_PREFIXES: ['workspace-context'],
 }))
 
 const sampleWorkspaces: apiClient.WorkspaceSummary[] = [
@@ -68,6 +65,7 @@ describe('ResponsiveShell components', () => {
     useLocaleStore.getState().setLocale('en')
     useAppStore.getState().setCommandOpen(false)
     useAppStore.getState().setSidebarCollapsed(false)
+    useAppStore.getState().setZenMode(false)
   })
 
   afterEach(() => {
@@ -100,7 +98,7 @@ describe('ResponsiveShell components', () => {
     const onManageAll = vi.fn()
 
     const { rerender } = render(
-      <Tooltip.Provider>
+      <WorkbenchUiProvider locale="en">
         <WorkspaceSwitcher
           workspaces={sampleWorkspaces}
           activeSlug="alpha-game"
@@ -108,7 +106,7 @@ describe('ResponsiveShell components', () => {
           onRegister={onRegister}
           onManageAll={onManageAll}
         />
-      </Tooltip.Provider>,
+      </WorkbenchUiProvider>,
     )
 
     const trigger = screen.getByTestId('workspace-switcher')
@@ -124,7 +122,7 @@ describe('ResponsiveShell components', () => {
     expect(onRegister).toHaveBeenCalledTimes(1)
 
     rerender(
-      <Tooltip.Provider>
+      <WorkbenchUiProvider locale="en">
         <WorkspaceSwitcher
           workspaces={sampleWorkspaces}
           activeSlug="beta-game"
@@ -133,7 +131,7 @@ describe('ResponsiveShell components', () => {
           onRegister={onRegister}
           onManageAll={onManageAll}
         />
-      </Tooltip.Provider>,
+      </WorkbenchUiProvider>,
     )
     const collapsedTrigger = screen.getByTestId('workspace-switcher')
     expect(collapsedTrigger).toHaveTextContent('BP')
@@ -142,120 +140,35 @@ describe('ResponsiveShell components', () => {
     expect(onManageAll).toHaveBeenCalledTimes(1)
   })
 
-  it('AppShellHeader removes mobile hamburger menu and renders compact mobile workspace pill + desktop breadcrumb', () => {
-    const onOpenMoreSheet = vi.fn()
+  it('StudioLabShell renders stage + inspector and toggles Zen mode cleanly', () => {
+    mockViewport(1600)
     render(
-      <Tooltip.Provider>
-        <MemoryRouter>
-          <AppShellHeader
-            currentPageLabel="Palette Lab"
-            isLabRoute
-            activeWorkspace={sampleWorkspaces[0]}
-            sidebarCollapsed={false}
-            onToggleSidebar={vi.fn()}
-            onOpenMoreSheet={onOpenMoreSheet}
-            onOpenCommandPalette={vi.fn()}
-          />
-        </MemoryRouter>
-      </Tooltip.Provider>,
-    )
-
-    expect(screen.queryByTestId('workspace-switcher')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Open navigation menu' })).toBeNull()
-    const mobilePill = screen.getByTestId('mobile-header-workspace-pill')
-    expect(mobilePill).toHaveTextContent('Alpha Studio Project With Long Title')
-    fireEvent.click(mobilePill)
-    expect(onOpenMoreSheet).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('Palette Lab')).toBeInTheDocument()
-  })
-
-  it('AppShellMobileBottomNav renders 5 slots (Reviews, Palette, Sprites, Audio, More) and highlights More on overflow routes', () => {
-    const onOpenMore = vi.fn()
-    const { rerender } = render(
-      <MemoryRouter>
-        <AppShellMobileBottomNav
-          pathname="/w/alpha-game/palette"
-          paletteHref="/w/alpha-game/palette"
-          spriteHref="/w/alpha-game/sprites"
-          audioHref="/w/alpha-game/audio"
-          reviewsHref="/w/alpha-game/reviews"
-          hasUpdate
-          pendingReviewCount={3}
-          onOpenMore={onOpenMore}
+      <WorkbenchUiProvider locale="en">
+        <StudioLabShell
+          title="Sprite Sandbox"
+          icon={Film}
+          isEmpty={false}
+          emptyState={<div />}
+          sidebar={<div data-testid="lab-inspector">Inspector</div>}
+          stage={<div data-testid="lab-stage">Stage</div>}
         />
-      </MemoryRouter>,
+      </WorkbenchUiProvider>,
     )
 
-    expect(screen.getByText('Reviews')).toBeInTheDocument()
-    expect(screen.getByText('Palette')).toBeInTheDocument()
-    expect(screen.getByText('Sprites')).toBeInTheDocument()
-    expect(screen.getByText('Audio')).toBeInTheDocument()
-    expect(screen.getByLabelText('3 pending review items')).toHaveTextContent('3')
-    const moreBtn = screen.getByRole('button', { name: 'More' })
-    expect(moreBtn).toHaveAttribute('data-active', 'false')
-    fireEvent.click(moreBtn)
-    expect(onOpenMore).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('lab-stage')).toBeInTheDocument()
+    expect(screen.getByTestId('lab-inspector')).toBeInTheDocument()
 
-    rerender(
-      <MemoryRouter>
-        <AppShellMobileBottomNav
-          pathname="/doctor"
-          paletteHref="/w/alpha-game/palette"
-          spriteHref="/w/alpha-game/sprites"
-          audioHref="/w/alpha-game/audio"
-          reviewsHref="/w/alpha-game/reviews"
-          hasUpdate={false}
-          pendingReviewCount={0}
-          onOpenMore={onOpenMore}
-        />
-      </MemoryRouter>,
-    )
-    expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('data-active', 'true')
+    const zenButton = screen.getByRole('button', { name: /Zen Mode/i })
+    fireEvent.click(zenButton)
+    expect(useAppStore.getState().zenMode).toBe(true)
   })
 
-  it('AppShellMoreSheet renders bottom sheet with workspace switcher, 2-col overflow tiles, and preferences', () => {
-    const onOpenChange = vi.fn()
-    render(
-      <Tooltip.Provider>
-        <WorkbenchUiProvider locale="en">
-          <MemoryRouter>
-            <AppShellMoreSheet
-              open
-              onOpenChange={onOpenChange}
-              pathname="/w/alpha-game/ui-chrome"
-              uiChromeHref="/w/alpha-game/ui-chrome"
-              portraitHref="/w/alpha-game/portraits"
-              mediaQaHref="/w/alpha-game/media-qa"
-              workspaces={sampleWorkspaces}
-              activeSlug="alpha-game"
-              onWorkspaceSelect={vi.fn()}
-              onRegisterWorkspace={vi.fn()}
-              onManageWorkspaces={vi.fn()}
-              displayVersion="v0.4.0"
-              hasUpdate={false}
-              onOpenUpdateModal={vi.fn()}
-            />
-          </MemoryRouter>
-        </WorkbenchUiProvider>
-      </Tooltip.Provider>,
-    )
-
-    const sheet = screen.getByTestId('mobile-more-sheet')
-    expect(sheet).toBeInTheDocument()
-    expect(screen.getByTestId('mobile-workspace-switcher')).toBeInTheDocument()
-    expect(screen.getByText('UI Chrome Lab')).toBeInTheDocument()
-    expect(screen.getByText('Portrait Rig Lab')).toBeInTheDocument()
-    expect(screen.getByText('Media & VFX QA')).toBeInTheDocument()
-    expect(screen.getByText('Doctor & Workspaces')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Light' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument()
-  })
-
-  it('AppShell route transition from /w/alpha-game/reviews to /doctor at 1280px does not auto-expand collapsed sidebar', async () => {
+  it('AppShell route transition keeps collapsed sidebar and renders Overview + 6 Studio Labs', async () => {
     mockViewport(1280)
     useAppStore.getState().setSidebarCollapsed(true)
 
     vi.spyOn(apiClient, 'listWorkspaces').mockResolvedValue({ workspaces: sampleWorkspaces })
+    vi.spyOn(apiClient, 'listJobs').mockResolvedValue({ jobs: [] })
     vi.spyOn(apiClient, 'getHealth').mockResolvedValue({
       status: 'ok',
       version: '0.8.0',
@@ -317,55 +230,16 @@ describe('ResponsiveShell components', () => {
     )
 
     expect(screen.getByText('Reviews Content')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
+    expect(useAppStore.getState().sidebarCollapsed).toBe(true)
 
-    // Navigate to /doctor -> sidebar MUST remain collapsed!
-    fireEvent.click(screen.getByRole('link', { name: 'Doctor & Workspaces' }))
+    const doctorLink = document.querySelector('a[href="/doctor"]')
+    expect(doctorLink).not.toBeNull()
+    fireEvent.click(doctorLink!)
     expect(await screen.findByText('Doctor Content')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Collapse sidebar' })).toBeNull()
+    expect(useAppStore.getState().sidebarCollapsed).toBe(true)
   })
 
-  it('AppShellSidebar renders 6 Studio Labs & Operations groups with Review Inbox pending badge', () => {
-    render(
-      <Tooltip.Provider>
-        <MemoryRouter>
-          <AppShellSidebar
-            collapsed={false}
-            pathname="/w/alpha-game/reviews"
-            paletteHref="/w/alpha-game/palette"
-            uiChromeHref="/w/alpha-game/ui-chrome"
-            spriteHref="/w/alpha-game/sprites"
-            audioHref="/w/alpha-game/audio"
-            portraitHref="/w/alpha-game/portraits"
-            mediaQaHref="/w/alpha-game/media-qa"
-            reviewsHref="/w/alpha-game/reviews"
-            pendingReviewCount={5}
-            workspaces={sampleWorkspaces}
-            activeSlug="alpha-game"
-            onWorkspaceSelect={vi.fn()}
-            onRegisterWorkspace={vi.fn()}
-            onManageWorkspaces={vi.fn()}
-            displayVersion="v0.4.0"
-            hasUpdate={false}
-            onOpenUpdateModal={vi.fn()}
-          />
-        </MemoryRouter>
-      </Tooltip.Provider>,
-    )
-
-    expect(screen.getByText('Studio Labs')).toBeInTheDocument()
-    expect(screen.getByText('Operations')).toBeInTheDocument()
-    expect(screen.getByText('UI Chrome Lab')).toBeInTheDocument()
-    expect(screen.getByText('Sprite Sandbox')).toBeInTheDocument()
-    expect(screen.getByText('Audio Lab')).toBeInTheDocument()
-    expect(screen.getByText('Portrait Rig Lab')).toBeInTheDocument()
-    expect(screen.getByText('Media & VFX QA')).toBeInTheDocument()
-    expect(screen.getByText('Review Inbox')).toBeInTheDocument()
-    expect(screen.getByLabelText('5 pending review items')).toHaveTextContent('5')
-  })
-
-  it('CommandPalette supports ArrowDown, ArrowUp, Enter, and all 6 lab jump entries', () => {
+  it('CommandPalette supports ArrowDown, ArrowUp, Enter, and all 6 lab + overview entries', () => {
     const queryClient = new QueryClient()
     useAppStore.getState().setCommandOpen(true)
 
@@ -374,6 +248,7 @@ describe('ResponsiveShell components', () => {
         <MemoryRouter initialEntries={['/doctor']}>
           <CommandPalette
             workspaces={sampleWorkspaces}
+            overviewHref="/w/alpha-game/overview"
             paletteHref="/w/alpha-game/palette"
             uiChromeHref="/w/alpha-game/ui-chrome"
             spriteHref="/w/alpha-game/sprites"
@@ -386,6 +261,7 @@ describe('ResponsiveShell components', () => {
       </QueryClientProvider>,
     )
 
+    expect(screen.getByText('Workspace Overview')).toBeInTheDocument()
     expect(screen.getByText('UI Chrome Lab')).toBeInTheDocument()
     expect(screen.getByText('Sprite Sandbox')).toBeInTheDocument()
     expect(screen.getByText('Audio Lab')).toBeInTheDocument()

@@ -264,11 +264,51 @@ jobs:
       - name: Smoke test Linux binary
         if: matrix.smoke
         run: ./backend/bin/gforge version
+      - name: Upload Linux binary for E2E smoke
+        if: matrix.smoke
+        uses: actions/upload-artifact@v4
+        with:
+          name: gforge-linux-amd64
+          path: backend/bin/gforge
+          retention-days: 1
+          if-no-files-found: error
+
+  e2e-smoke:
+    name: E2E Smoke (Playwright + Axe + Pixel-Crispness)
+    needs: [governance, build]
+    if: needs.governance.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      - name: Download built Linux gforge binary
+        uses: actions/download-artifact@v4
+        with:
+          name: gforge-linux-amd64
+          path: backend/bin
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: bunx playwright install --with-deps chromium
+      - name: Run Playwright E2E smoke suite
+        run: |
+          chmod +x backend/bin/gforge scripts/run-e2e-smoke.sh
+          bash scripts/run-e2e-smoke.sh
 
   required-checks:
     name: CI Result
     if: always()
-    needs: [governance, backend, backend-windows, frontend, build]
+    needs: [governance, backend, backend-windows, frontend, build, e2e-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -282,7 +322,7 @@ jobs:
           needs = json.loads(os.environ["CI_NEEDS"])
           governance_ok = needs.get("governance", {}).get("result") == "success"
           allow_docs_skip = governance_ok and os.environ.get("DOCS_ONLY") == "true"
-          skippable = {"backend", "backend-windows", "frontend", "build"}
+          skippable = {"backend", "backend-windows", "frontend", "build", "e2e-smoke"}
           failed = []
           for name, info in sorted(needs.items()):
               result = info.get("result")
