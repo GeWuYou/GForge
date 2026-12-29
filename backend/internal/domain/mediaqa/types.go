@@ -6,6 +6,8 @@
 // (TRL001-TRL005). All external media tool invocations live in internal/adapters.
 package mediaqa
 
+import "github.com/GeWuYou/GForge/internal/domain"
+
 // VFX specimen category constants matching schemas/vfx-preview.v1.schema.json.
 const (
 	CategoryUnit      = "unit"
@@ -16,12 +18,13 @@ const (
 
 // VFX quantitative craft audit gate identifiers.
 const (
-	GateVFX001    = "VFX001"
-	GateVFX002    = "VFX002"
-	GateVFX003    = "VFX003"
-	GateVFX004    = "VFX004"
-	GateVFX005    = "VFX005"
-	GateVFXGolden = "VFX_GOLDEN"
+	GateVFX001        = "VFX001"
+	GateVFX002        = "VFX002"
+	GateVFX003        = "VFX003"
+	GateVFX004        = "VFX004"
+	GateVFX005        = "VFX005"
+	GateVFXGolden     = "VFX_GOLDEN"
+	GateVFXPerceptual = "VFX_PERCEPTUAL"
 )
 
 // Trailer quantitative QA gate identifiers matching audit_trailer.py.
@@ -51,20 +54,24 @@ var DefaultVfxBackgroundRGB = [3]uint8{18, 22, 30}
 
 // VfxPreviewManifest describes a v1 VFX specimen preview manifest on disk.
 type VfxPreviewManifest struct {
-	SchemaVersion int               `json:"schemaVersion"`
-	ID            string            `json:"id"`
-	Name          string            `json:"name"`
-	BackgroundRGB [3]uint8          `json:"backgroundRgb"`
-	Specimens     []VfxSpecimenSpec `json:"specimens"`
+	SchemaVersion int                    `json:"schemaVersion"`
+	ID            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	BackgroundRGB [3]uint8               `json:"backgroundRgb"`
+	Provenance    *domain.ProvenanceMeta `json:"provenance,omitempty"`
+	Specimens     []VfxSpecimenSpec      `json:"specimens"`
 }
 
 // VfxSpecimenSpec declares one rendered specimen PNG inside a VfxPreviewManifest.
 type VfxSpecimenSpec struct {
-	Key          string `json:"key"`
-	Name         string `json:"name"`
-	Category     string `json:"category"`
-	Path         string `json:"path"`
-	GoldenSHA256 string `json:"goldenSha256,omitempty"`
+	Key          string   `json:"key"`
+	Name         string   `json:"name"`
+	Category     string   `json:"category"`
+	Path         string   `json:"path"`
+	GoldenSHA256 string   `json:"goldenSha256,omitempty"`
+	GoldenPath   string   `json:"goldenPath,omitempty"`
+	MinSSIM      *float64 `json:"minSsim,omitempty"`
+	MaxDeltaE    *float64 `json:"maxDeltaE,omitempty"`
 }
 
 // VfxSpecimenMetrics captures pixel-level silhouette and luminance craft metrics.
@@ -99,17 +106,18 @@ type VfxGateFinding struct {
 
 // VfxSpecimenReport summarizes VFX001-VFX005 and golden-hash checks for one specimen.
 type VfxSpecimenReport struct {
-	Key         string             `json:"key"`
-	Name        string             `json:"name"`
-	Category    string             `json:"category"`
-	Path        string             `json:"path"`
-	Passed      bool               `json:"passed"`
-	SHA256      string             `json:"sha256,omitempty"`
-	GoldenMatch *bool              `json:"goldenMatch,omitempty"`
-	Metrics     VfxSpecimenMetrics `json:"metrics"`
-	Findings    []VfxGateFinding   `json:"findings"`
-	Failures    []VfxGateFinding   `json:"failures"`
-	Advisories  []VfxGateFinding   `json:"advisories,omitempty"`
+	Key            string                `json:"key"`
+	Name           string                `json:"name"`
+	Category       string                `json:"category"`
+	Path           string                `json:"path"`
+	Passed         bool                  `json:"passed"`
+	SHA256         string                `json:"sha256,omitempty"`
+	GoldenMatch    *bool                 `json:"goldenMatch,omitempty"`
+	PerceptualDiff *PerceptualDiffReport `json:"perceptualDiff,omitempty"`
+	Metrics        VfxSpecimenMetrics    `json:"metrics"`
+	Findings       []VfxGateFinding      `json:"findings"`
+	Failures       []VfxGateFinding      `json:"failures"`
+	Advisories     []VfxGateFinding      `json:"advisories,omitempty"`
 }
 
 // VfxAuditReport aggregates VFX craft audit results across an entire manifest.
@@ -130,6 +138,7 @@ type TrailerManifest struct {
 	Name              string                            `json:"name"`
 	TargetDurationSec *float64                          `json:"targetDurationSec,omitempty"`
 	RawDir            string                            `json:"rawDir,omitempty"`
+	Provenance        *domain.ProvenanceMeta            `json:"provenance,omitempty"`
 	Deliverables      map[string]TrailerDeliverableSpec `json:"deliverables"`
 }
 

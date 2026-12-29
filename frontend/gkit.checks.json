@@ -46,8 +46,12 @@
       }
     ],
     "detectCycles": true,
+    "cycleEdges": "static",
     "generatedDirs": ["src/api/generated"],
     "allowedGeneratedImporters": ["src/api/"]
+  },
+  "i18n": {
+    "checkPlaceholderParity": true
   },
   "fileSize": {
     "defaultMaxLines": 500,

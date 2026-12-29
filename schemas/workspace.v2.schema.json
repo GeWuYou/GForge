@@ -14,11 +14,70 @@
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "engine": { "type": "string", "enum": ["godot4", "gframework", "generic"] },
+        "engine": { "type": "string", "enum": ["godot4", "gframework", "generic", "unity", "unreal"] },
         "godot_res_root": { "type": "string", "minLength": 1 },
         "style_bible": { "type": "string", "minLength": 1 },
         "provenance": { "type": "string", "minLength": 1 },
         "theme": { "type": "string", "minLength": 1 }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cacheDir": { "type": "string", "minLength": 1 },
+        "remoteCas": { "type": "boolean" },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "domain", "action"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "domain": { "type": "string", "minLength": 1 },
+              "action": { "type": "string", "minLength": 1 },
+              "targetId": { "type": "string" },
+              "dependsOn": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "inputs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "outputs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "targets": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "params": { "type": "object", "additionalProperties": { "type": "string" } },
+              "toolVersion": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "license_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowedSpdx": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "deniedSpdx": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "requireLicense": { "type": "boolean" },
+        "requireAiDisclosure": { "type": "boolean" }
+      }
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxTextureWidth": { "type": "integer", "minimum": 1 },
+        "maxTextureHeight": { "type": "integer", "minimum": 1 },
+        "maxTotalVramMB": { "type": "number", "minimum": 0 },
+        "vramFormat": { "type": "string", "enum": ["rgba8", "bc7", "astc4x4", "etc2"] },
+        "maxAudioBankMB": { "type": "number", "minimum": 0 },
+        "requirePowerOfTwo": { "type": "boolean" }
+      }
+    },
+    "bridge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hotReloadUrl": { "type": "string", "minLength": 1 },
+        "notifyOnExport": { "type": "boolean" },
+        "notifyOnBuild": { "type": "boolean" }
       }
     },
     "review": {

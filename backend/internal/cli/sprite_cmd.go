@@ -38,6 +38,8 @@ func (rt *Runtime) runSprite(ctx context.Context, args []string) error {
 		return rt.runSpriteAudit(ctx, rest)
 	case "export":
 		return rt.runSpriteExport(ctx, rest)
+	case "pack":
+		return rt.runSpritePack(ctx, rest)
 	case "delete":
 		return rt.runLabDelete(ctx, "sprite", rest)
 	case "rename":

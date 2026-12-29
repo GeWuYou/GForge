@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   AppSelect,
-  AppSlider,
   Badge,
   Button,
   Card,
@@ -20,13 +19,15 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react'
-import type { TrailerAuditReport, TrailerManifest } from '@/api/client'
+import type { ReviewAnnotation, TrailerAuditReport, TrailerManifest } from '@/api/client'
 import { useI18n } from '@/locales'
+import { TrailerTimelineScrubber } from './TrailerTimelineScrubber'
 
 export interface TrailerAuditPanelProps {
   workspaceSlug?: string
   manifest: TrailerManifest
   audit?: TrailerAuditReport
+  annotations?: readonly ReviewAnnotation[]
   auditing: boolean
   onRunAudit: () => void
 }
@@ -46,6 +47,7 @@ export function TrailerAuditPanel({
   workspaceSlug,
   manifest,
   audit,
+  annotations = [],
   auditing,
   onRunAudit,
 }: TrailerAuditPanelProps) {
@@ -109,7 +111,6 @@ export function TrailerAuditPanel({
 
   return (
     <div className="space-y-4">
-      {/* Inline HTML5 Trailer Player + Frame Stepping + Filmstrip Scrubber + Loudness Meter */}
       {activeSpec ? (
         <Card>
           <CardHeader className="flex-wrap">
@@ -161,39 +162,14 @@ export function TrailerAuditPanel({
               </span>
             </div>
 
-            {/* Filmstrip Timeline Scrubber */}
-            <div className="space-y-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
-              <div className="grid grid-cols-8 gap-1">
-                {Array.from({ length: 8 }, (_, idx) => {
-                  const tSec = (idx / 7) * effectiveDuration
-                  const activeCell = Math.abs(currentTimeSec - tSec) < effectiveDuration / 14
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => seekTo(tSec)}
-                      className={`cursor-pointer rounded border px-1 py-1.5 text-center font-mono text-[10px] transition-colors ${
-                        activeCell
-                          ? 'border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
-                          : 'border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]'
-                      }`}
-                    >
-                      {tSec.toFixed(1)}s
-                    </button>
-                  )
-                })}
-              </div>
-              <AppSlider
-                min={0}
-                max={effectiveDuration}
-                step={Number((1 / Math.max(1, fps)).toFixed(3))}
-                value={currentTimeSec}
-                onValueChange={seekTo}
-                ariaLabel={t.p1.mediaVideoPlayer}
-              />
-            </div>
+            <TrailerTimelineScrubber
+              currentTimeSec={currentTimeSec}
+              effectiveDuration={effectiveDuration}
+              fps={fps}
+              annotations={annotations}
+              onSeek={seekTo}
+            />
 
-            {/* Loudness Meter */}
             {typeof meanDb === 'number' || typeof maxDb === 'number' ? (
               <div className="space-y-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
                 <div className="flex items-center justify-between font-mono text-[11px]">
@@ -263,7 +239,6 @@ export function TrailerAuditPanel({
                       <span>{spec.path}</span>
                     </Badge>
                   </div>
-
                   <div className="space-y-1">
                     <div className="text-[10px] font-medium text-[var(--app-fg-faint)]">
                       {t.mediaQa.expectedSpecs}
@@ -279,7 +254,6 @@ export function TrailerAuditPanel({
                       {spec.maxMb ? <span>≤ {spec.maxMb} MB</span> : null}
                     </div>
                   </div>
-
                   {probed ? (
                     <div className="space-y-1 border-t border-[var(--app-border)] pt-2">
                       <div className="text-[10px] font-medium text-[var(--app-fg-faint)]">

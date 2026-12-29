@@ -62,6 +62,8 @@ func InstallHintForTool(toolName, goos string) string {
 			return "brew install ffmpeg"
 		case "resvg":
 			return "brew install resvg"
+		case "msdf-atlas-gen":
+			return "Install msdf-atlas-gen from github.com/Chlumsky/msdf-atlas-gen/releases"
 		case "python3":
 			return "brew install python"
 		case "dotnet":
@@ -79,6 +81,8 @@ func InstallHintForTool(toolName, goos string) string {
 			return "winget install Gyan.FFmpeg"
 		case "resvg":
 			return "cargo install resvg  # or download binary from github.com/linebender/resvg/releases"
+		case "msdf-atlas-gen":
+			return "Install msdf-atlas-gen from github.com/Chlumsky/msdf-atlas-gen/releases"
 		case "python3":
 			return "winget install Python.Python.3.12"
 		case "dotnet":
@@ -96,6 +100,8 @@ func InstallHintForTool(toolName, goos string) string {
 			return "sudo apt-get install -y ffmpeg"
 		case "resvg":
 			return "cargo install resvg  # or download release binary to ~/.local/bin/resvg"
+		case "msdf-atlas-gen":
+			return "Install msdf-atlas-gen from github.com/Chlumsky/msdf-atlas-gen/releases"
 		case "python3":
 			return "sudo apt-get install -y python3"
 		case "dotnet":

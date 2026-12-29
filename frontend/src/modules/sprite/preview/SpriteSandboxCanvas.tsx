@@ -23,8 +23,13 @@ import {
 } from 'lucide-react'
 import type { SpriteDetailResponse } from '@/api/client'
 import { useI18n } from '@/locales'
-import { renderSpriteCanvasFrame, type SpriteSandboxMode } from './spriteCanvasDraw'
+import {
+  collectFrameBoxRegions,
+  renderSpriteCanvasFrame,
+  type SpriteSandboxMode,
+} from './spriteCanvasDraw'
 import { SpriteFilmstrip } from './SpriteFilmstrip'
+import { useSpriteSandboxPlayback } from './useSpriteSandboxPlayback'
 
 const SANDBOX_MODES: readonly SpriteSandboxMode[] = ['inspect', 'scroll', 'wasd_side', 'wasd_top']
 const ZOOM_LEVELS = [1, 2, 3, 4, 6, 8, 12, 16] as const
@@ -47,8 +52,7 @@ export interface SpriteSandboxCanvasProps {
 
 function getRowFrameCount(detail: SpriteDetailResponse, row: number): number {
   const rf = detail.meta.rowFrames
-  if (rf && rf[row] && rf[row] > 0) return rf[row]
-  return Math.max(1, detail.meta.cols)
+  return rf && rf[row] && rf[row] > 0 ? rf[row] : Math.max(1, detail.meta.cols)
 }
 
 export function SpriteSandboxCanvas({
@@ -66,16 +70,8 @@ export function SpriteSandboxCanvas({
 }: SpriteSandboxCanvasProps) {
   const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const imageRef = useRef<HTMLImageElement | null>(null)
-  const [imageReady, setImageReady] = useState(0)
+  const dragNudgeRef = useRef({ active: false, lastX: 0, lastY: 0, accumX: 0, accumY: 0 })
 
-  const [playing, setPlaying] = useState(() =>
-    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
-      ? true
-      : !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
-  const [activeFrame, setActiveFrame] = useState(0)
-  const [fps, setFps] = useState<number>(() => Math.max(1, Math.min(24, detail.meta.fps ?? 9)))
   const [zoom, setZoom] = useState<(typeof ZOOM_LEVELS)[number]>(2)
   const [onionSkin, setOnionSkin] = useState(false)
   const [showCrosshair, setShowCrosshair] = useState(true)
@@ -83,17 +79,42 @@ export function SpriteSandboxCanvas({
   const [backdrop, setBackdrop] = useState<MediaBackdropId>('dark')
   const [sandboxMode, setSandboxMode] = useState<SpriteSandboxMode>('inspect')
 
-  const scrollOffsetRef = useRef(0)
-  const playerRef = useRef({ x: 0, y: 0, facing: 1, moving: false })
-  const keysRef = useRef<Set<string>>(new Set())
-  const dragNudgeRef = useRef({ active: false, lastX: 0, lastY: 0, accumX: 0, accumY: 0 })
-
   const rawPngSrc = detail.previewUrl || detail.pngDataUrl || ''
   const pngSrc = /^(?:data:|\/|https?:\/\/)/.test(rawPngSrc)
     ? rawPngSrc
     : `data:image/png;base64,${rawPngSrc}`
-
   const rowFrameCount = getRowFrameCount(detail, activeRow)
+
+  const {
+    imageRef,
+    imageReady,
+    playing,
+    setPlaying,
+    activeFrame,
+    setActiveFrame,
+    fps,
+    setFps,
+    scrollOffsetRef,
+    playerRef,
+    keysRef,
+  } = useSpriteSandboxPlayback({
+    detail,
+    pngSrc,
+    activeRow,
+    rowFrameCount,
+    excluded,
+    sandboxMode,
+  })
+
+  const frameBoxCounts = useMemo(() => {
+    const boxes = collectFrameBoxRegions(detail.meta, activeRow, activeFrame)
+    return {
+      total: boxes.length,
+      hitboxes: boxes.filter((b) => b.kind === 'hitbox').length,
+      hurtboxes: boxes.filter((b) => b.kind === 'hurtbox').length,
+      colliders: boxes.filter((b) => b.kind === 'collider').length,
+    }
+  }, [detail.meta, activeRow, activeFrame])
 
   const rowOptions = useMemo(() => {
     const byRow = new Map<number, string[]>()
@@ -109,88 +130,6 @@ export function SpriteSandboxCanvas({
     })
   }, [detail.meta.animations, detail.meta.rows])
 
-  useEffect(() => {
-    setFps(Math.max(1, Math.min(24, detail.meta.fps ?? 9)))
-    setActiveFrame(0)
-    playerRef.current = { x: 0, y: 0, facing: 1, moving: false }
-  }, [detail.id, detail.meta.fps])
-
-  useEffect(() => {
-    setActiveFrame((prev) => (prev < rowFrameCount ? prev : 0))
-  }, [activeRow, rowFrameCount])
-
-  useEffect(() => {
-    const img = new Image()
-    img.onload = () => {
-      imageRef.current = img
-      setImageReady((v) => v + 1)
-    }
-    img.src = pngSrc
-  }, [pngSrc])
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.ctrlKey ||
-        e.metaKey ||
-        e.altKey ||
-        Boolean(document.querySelector('[role="dialog"]'))
-      ) {
-        return
-      }
-      const target = e.target as HTMLElement | null
-      const tag = target?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
-        return
-      }
-      const key = e.key.toLowerCase()
-      if (sandboxMode === 'wasd_side' || sandboxMode === 'wasd_top') {
-        if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
-          e.preventDefault()
-          keysRef.current.add(key)
-        }
-        return
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        setPlaying(false)
-        setActiveFrame((prev) => (prev - 1 + rowFrameCount) % rowFrameCount)
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        setPlaying(false)
-        setActiveFrame((prev) => (prev + 1) % rowFrameCount)
-      }
-    }
-    const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase())
-    const onBlur = () => keysRef.current.clear()
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    window.addEventListener('blur', onBlur)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
-      window.removeEventListener('blur', onBlur)
-    }
-  }, [sandboxMode, rowFrameCount])
-
-  useEffect(() => {
-    if (!playing || rowFrameCount <= 1) return
-    const ms = Math.max(30, Math.round(1000 / Math.max(1, fps)))
-    const timer = setInterval(() => {
-      if ((sandboxMode === 'wasd_side' || sandboxMode === 'wasd_top') && !playerRef.current.moving)
-        return
-      setActiveFrame((prev) => {
-        for (let step = 1; step <= rowFrameCount; step++) {
-          const candidate = (prev + step) % rowFrameCount
-          if (!excluded.includes(`${activeRow}:${candidate}`)) return candidate
-        }
-        return (prev + 1) % rowFrameCount
-      })
-    }, ms)
-    return () => clearInterval(timer)
-  }, [playing, fps, rowFrameCount, excluded, activeRow, sandboxMode])
-
-  // DPR-aware crisp integer backing store rendering
   useEffect(() => {
     let rafId = 0
     let lastTs = performance.now()
@@ -258,9 +197,7 @@ export function SpriteSandboxCanvas({
       })
       ctx.restore()
 
-      if (sandboxMode !== 'inspect') {
-        rafId = requestAnimationFrame(draw)
-      }
+      if (sandboxMode !== 'inspect') rafId = requestAnimationFrame(draw)
     }
 
     rafId = requestAnimationFrame(draw)
@@ -280,15 +217,16 @@ export function SpriteSandboxCanvas({
     offsets,
     rowFrameCount,
     imageReady,
+    imageRef,
+    keysRef,
+    playerRef,
+    scrollOffsetRef,
   ])
 
   const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const idx = ZOOM_LEVELS.indexOf(zoom)
-    if (e.deltaY < 0 && idx < ZOOM_LEVELS.length - 1) {
-      setZoom(ZOOM_LEVELS[idx + 1]!)
-    } else if (e.deltaY > 0 && idx > 0) {
-      setZoom(ZOOM_LEVELS[idx - 1]!)
-    }
+    if (e.deltaY < 0 && idx < ZOOM_LEVELS.length - 1) setZoom(ZOOM_LEVELS[idx + 1]!)
+    else if (e.deltaY > 0 && idx > 0) setZoom(ZOOM_LEVELS[idx - 1]!)
   }
 
   const endDragNudge = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -412,6 +350,7 @@ export function SpriteSandboxCanvas({
             <Button
               size="sm"
               variant={showHitbox ? 'soft' : 'secondary'}
+              aria-pressed={showHitbox}
               onClick={() => setShowHitbox((prev) => !prev)}
             >
               <BoxSelect className="h-3.5 w-3.5" />
@@ -421,9 +360,30 @@ export function SpriteSandboxCanvas({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <AppBackdropSwitcher value={backdrop} onChange={setBackdrop} size="xs" />
-            <span className="text-[11px] text-[var(--app-fg-muted)]">
-              {onionSkin ? t.p1.spriteOnionHint : t.p1.spriteDragNudgeHint}
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {showHitbox && frameBoxCounts.total > 0 ? (
+                <>
+                  {frameBoxCounts.hitboxes > 0 ? (
+                    <Badge variant="danger" className="font-mono text-[10px]">
+                      {t.wave3.spriteBoxHitbox}: {frameBoxCounts.hitboxes}
+                    </Badge>
+                  ) : null}
+                  {frameBoxCounts.hurtboxes > 0 ? (
+                    <Badge variant="success" className="font-mono text-[10px]">
+                      {t.wave3.spriteBoxHurtbox}: {frameBoxCounts.hurtboxes}
+                    </Badge>
+                  ) : null}
+                  {frameBoxCounts.colliders > 0 ? (
+                    <Badge variant="info" className="font-mono text-[10px]">
+                      {t.wave3.spriteBoxCollider}: {frameBoxCounts.colliders}
+                    </Badge>
+                  ) : null}
+                </>
+              ) : null}
+              <span className="text-[11px] text-[var(--app-fg-muted)]">
+                {onionSkin ? t.p1.spriteOnionHint : t.p1.spriteDragNudgeHint}
+              </span>
+            </div>
           </div>
 
           <div className="overflow-hidden rounded-[var(--app-radius-control)] border border-[var(--app-border)]">
@@ -433,6 +393,7 @@ export function SpriteSandboxCanvas({
               height={CANVAS_CSS_H}
               data-testid="sprite-sandbox-canvas"
               data-integer-zoom={zoom}
+              data-hitbox-overlay={showHitbox ? 'on' : 'off'}
               aria-label={`Sprite sandbox canvas ${detail.id}`}
               onWheel={handleCanvasWheel}
               onPointerDown={(e) => {

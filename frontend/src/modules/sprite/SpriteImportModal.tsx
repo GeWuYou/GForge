@@ -1,8 +1,10 @@
-import { useState, type ChangeEvent } from 'react'
+import { useState } from 'react'
 import { formatApiError } from '@/api/formatError'
 import { useMutation } from '@tanstack/react-query'
 import {
   AppCheckbox,
+  AppDropzone,
+  AppFormValidationFeedback,
   AppSelect,
   Button,
   Dialog,
@@ -14,7 +16,6 @@ import {
   Input,
   NumberScrubberInput,
 } from '@gewuyou/gkit-ui'
-import { Upload } from 'lucide-react'
 import {
   importSprite,
   type ImportSpriteRequest,
@@ -112,19 +113,18 @@ export function SpriteImportModal({
     onError: (err: Error) => showToast('error', formatApiError(err, t.app.unknownError)),
   })
 
-  const handleFile =
-    (setter: (f: File | null) => void) => (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0] ?? null
-      setter(file)
-      if (file && !spriteId) {
-        setSpriteId(
-          file.name
-            .replace(/\.[^.]+$/, '')
-            .toLowerCase()
-            .replace(/[^a-z0-9_-]+/g, '-'),
-        )
-      }
+  const handleDroppedFile = (setter: (f: File | null) => void) => (files: File[]) => {
+    const file = files[0] ?? null
+    setter(file)
+    if (file && !spriteId) {
+      setSpriteId(
+        file.name
+          .replace(/\.[^.]+$/, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, '-'),
+      )
     }
+  }
 
   const canSubmit =
     !importMutation.isPending &&
@@ -166,45 +166,32 @@ export function SpriteImportModal({
 
           {mode === 'double_bg_matte' ? (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className="flex cursor-pointer flex-col gap-1.5 rounded-lg border border-dashed border-[var(--app-border-control)] bg-[var(--app-surface-muted)] p-3">
-                <span className="font-medium text-[var(--app-fg)]">{t.sprite.importBlackFile}</span>
-                <span className="truncate font-mono text-[11px] text-[var(--app-fg-muted)]">
-                  {blackFile ? blackFile.name : t.sprite.importChooseFile}
-                </span>
-                <input
-                  type="file"
-                  accept="image/png"
-                  className="sr-only"
-                  onChange={handleFile(setBlackFile)}
-                />
-              </label>
-              <label className="flex cursor-pointer flex-col gap-1.5 rounded-lg border border-dashed border-[var(--app-border-control)] bg-[var(--app-surface-muted)] p-3">
-                <span className="font-medium text-[var(--app-fg)]">{t.sprite.importWhiteFile}</span>
-                <span className="truncate font-mono text-[11px] text-[var(--app-fg-muted)]">
-                  {whiteFile ? whiteFile.name : t.sprite.importChooseFile}
-                </span>
-                <input
-                  type="file"
-                  accept="image/png"
-                  className="sr-only"
-                  onChange={handleFile(setWhiteFile)}
-                />
-              </label>
+              <AppDropzone
+                accept="image/png,.png"
+                maxFiles={1}
+                multiple={false}
+                label={t.wave3.spriteDropBlackLabel}
+                description={blackFile ? blackFile.name : t.sprite.importChooseFile}
+                onFiles={handleDroppedFile(setBlackFile)}
+              />
+              <AppDropzone
+                accept="image/png,.png"
+                maxFiles={1}
+                multiple={false}
+                label={t.wave3.spriteDropWhiteLabel}
+                description={whiteFile ? whiteFile.name : t.sprite.importChooseFile}
+                onFiles={handleDroppedFile(setWhiteFile)}
+              />
             </div>
           ) : (
-            <label className="flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border border-dashed border-[var(--app-border-control)] bg-[var(--app-surface-muted)] p-4 text-center">
-              <Upload className="h-4 w-4 text-[var(--app-primary)]" />
-              <span className="font-medium text-[var(--app-fg)]">{t.sprite.importFile}</span>
-              <span className="truncate font-mono text-[11px] text-[var(--app-fg-muted)]">
-                {singleFile ? singleFile.name : t.sprite.importChooseFile}
-              </span>
-              <input
-                type="file"
-                accept="image/png"
-                className="sr-only"
-                onChange={handleFile(setSingleFile)}
-              />
-            </label>
+            <AppDropzone
+              accept="image/png,.png"
+              maxFiles={1}
+              multiple={false}
+              label={singleFile ? singleFile.name : t.wave3.spriteDropLabel}
+              description={singleFile ? t.sprite.importFile : t.wave3.spriteDropDesc}
+              onFiles={handleDroppedFile(setSingleFile)}
+            />
           )}
 
           {mode === 'spritesheet' ? (
@@ -277,6 +264,12 @@ export function SpriteImportModal({
             />
             <span>{t.sprite.importCreateDelivery}</span>
           </label>
+
+          <AppFormValidationFeedback
+            error={
+              importMutation.error ? formatApiError(importMutation.error, t.app.unknownError) : null
+            }
+          />
         </div>
 
         <DialogFooter>

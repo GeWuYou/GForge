@@ -5,6 +5,8 @@
 // 16-bit PCM WAV encoding/decoding, waveform peak extraction, and acoustic QA audit engine.
 package audio
 
+import "github.com/GeWuYou/GForge/internal/domain"
+
 // Cue category constants matching schemas/audio-recipes.v1.schema.json.
 const (
 	CategoryExplosion = "explosion"
@@ -87,15 +89,16 @@ var CategoryRMSDB = map[string]CategoryRMSBand{
 //
 //nolint:revive // Preserve canonical AudioRecipePack name matching JSON schema and API contract.
 type AudioRecipePack struct {
-	SchemaVersion int       `json:"schemaVersion"`
-	ID            string    `json:"id"`
-	Name          string    `json:"name"`
-	SampleRate    int       `json:"sampleRate,omitempty"`
-	PeakCeilingDB *float64  `json:"peakCeilingDb,omitempty"`
-	HighpassHz    *float64  `json:"highpassHz,omitempty"`
-	LowpassHz     *float64  `json:"lowpassHz,omitempty"`
-	ResPrefix     string    `json:"resPrefix,omitempty"`
-	Cues          []CueSpec `json:"cues"`
+	SchemaVersion int                    `json:"schemaVersion"`
+	ID            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	SampleRate    int                    `json:"sampleRate,omitempty"`
+	PeakCeilingDB *float64               `json:"peakCeilingDb,omitempty"`
+	HighpassHz    *float64               `json:"highpassHz,omitempty"`
+	LowpassHz     *float64               `json:"lowpassHz,omitempty"`
+	ResPrefix     string                 `json:"resPrefix,omitempty"`
+	Provenance    *domain.ProvenanceMeta `json:"provenance,omitempty"`
+	Cues          []CueSpec              `json:"cues"`
 }
 
 // CueSpec defines one audio cue, its playback metadata, variants, and synthesis layers.
@@ -216,22 +219,24 @@ type ManifestCue struct {
 
 // AuditMetrics captures acoustic QA measurements and gate failures for one rendered WAV clip.
 type AuditMetrics struct {
-	File          string   `json:"file"`
-	CueID         string   `json:"cueId"`
-	Category      string   `json:"category"`
-	SampleRate    int      `json:"sampleRate"`
-	Channels      int      `json:"channels"`
-	DurationMs    float64  `json:"durationMs"`
-	DCOffset      float64  `json:"dcOffset"`
-	PeakDB        float64  `json:"peakDb"`
-	RMSDB         float64  `json:"rmsDb"`
-	StartEdge     float64  `json:"startEdge"`
-	EndEdge       float64  `json:"endEdge"`
-	LoopSeamDelta *float64 `json:"loopSeamDelta,omitempty"`
-	PeakTimeMs    float64  `json:"peakTimeMs"`
-	BeatDeltaMs   *float64 `json:"beatDeltaMs,omitempty"`
-	Passed        bool     `json:"passed"`
-	Issues        []string `json:"issues"`
+	File           string   `json:"file"`
+	CueID          string   `json:"cueId"`
+	Category       string   `json:"category"`
+	SampleRate     int      `json:"sampleRate"`
+	Channels       int      `json:"channels"`
+	DurationMs     float64  `json:"durationMs"`
+	DCOffset       float64  `json:"dcOffset"`
+	PeakDB         float64  `json:"peakDb"`
+	RMSDB          float64  `json:"rmsDb"`
+	IntegratedLUFS float64  `json:"integratedLufs"`
+	TruePeakDBTP   float64  `json:"truePeakDbtp"`
+	StartEdge      float64  `json:"startEdge"`
+	EndEdge        float64  `json:"endEdge"`
+	LoopSeamDelta  *float64 `json:"loopSeamDelta,omitempty"`
+	PeakTimeMs     float64  `json:"peakTimeMs"`
+	BeatDeltaMs    *float64 `json:"beatDeltaMs,omitempty"`
+	Passed         bool     `json:"passed"`
+	Issues         []string `json:"issues"`
 }
 
 // PackAuditReport summarizes acoustic QA evaluation across all rendered variants of an AudioRecipePack.

@@ -5,6 +5,8 @@
 // Brettel/Viénot CVD simulation, PAL001-PAL004 audits, image extraction, and deterministic exports.
 package palette
 
+import "github.com/GeWuYou/GForge/internal/domain"
+
 // Style profile constants matching schemas/biome-theme.v1.schema.json.
 const (
 	StyleHighKeyStylized   = "high-key-stylized"
@@ -133,12 +135,13 @@ type PaletteBudget struct {
 
 // BiomeThemeSpec is the canonical disk-persisted v1 biome color theme specification.
 type BiomeThemeSpec struct {
-	SchemaVersion int           `json:"schemaVersion"`
-	ID            string        `json:"id"`
-	Name          string        `json:"name"`
-	StyleProfile  string        `json:"styleProfile"`
-	Budget        PaletteBudget `json:"budget"`
-	Biomes        []BiomeSpec   `json:"biomes"`
+	SchemaVersion int                    `json:"schemaVersion"`
+	ID            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	StyleProfile  string                 `json:"styleProfile"`
+	Budget        PaletteBudget          `json:"budget"`
+	Biomes        []BiomeSpec            `json:"biomes"`
+	Provenance    *domain.ProvenanceMeta `json:"provenance,omitempty"`
 }
 
 // RampStop represents a single synthesized shade stop with CVD previews.

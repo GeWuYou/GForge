@@ -7,7 +7,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/GeWuYou/GForge/internal/domain/tileset"
 	"github.com/GeWuYou/GForge/internal/domain/typography"
 	"github.com/GeWuYou/GForge/internal/store"
 	"github.com/GeWuYou/GForge/internal/workspace"
@@ -100,7 +99,7 @@ func (a *App) ciCheckTilesets(wsPath string, relOf func(string) string) (int, []
 		out = append(out, CIFinding{RuleID: "CI_SCHEMA_INVALID", Severity: "error", Domain: DomainTileset, Message: w})
 	}
 	for _, f := range files {
-		rep := tileset.AuditTileset(f.Spec)
+		rep := auditTilesetInWorkspace(wsPath, f.Spec)
 		for _, g := range rep.Findings {
 			if !g.Passed {
 				out = append(out, CIFinding{

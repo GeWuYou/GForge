@@ -14,7 +14,7 @@ import {
   EmptyState,
   NumberScrubberInput,
 } from '@gewuyou/gkit-ui'
-import { Grid3x3, Plus } from 'lucide-react'
+import { Code2, Grid3x3, Plus } from 'lucide-react'
 import {
   createSampleTileset,
   getTileset,
@@ -24,6 +24,7 @@ import {
 } from '@/api/client'
 import { useAppStore } from '@/app/store'
 import { AssetCrudActions } from '@/components/AssetCrudActions'
+import { RawJsonSpecModal } from '@/components/RawJsonSpecModal'
 import { LabDraftToolbar } from '@/components/layout/LabDraftToolbar'
 import { DraftHistoryDrawer } from '@/components/layout/StudioDrawers'
 import { StudioLabShell } from '@/components/layout/StudioLabShell'
@@ -41,6 +42,7 @@ export function TilesetLabPage() {
   const { slug = '', tilesetId = '' } = useParams<{ slug: string; tilesetId?: string }>()
 
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [rawJsonOpen, setRawJsonOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState('preview')
   const [compactTab, setCompactTab] = useState('seam')
 
@@ -315,6 +317,12 @@ export function TilesetLabPage() {
         }
         headerActions={
           <div className="flex items-center gap-1.5">
+            {draft ? (
+              <Button size="sm" variant="secondary" onClick={() => setRawJsonOpen(true)}>
+                <Code2 className="h-3.5 w-3.5" />
+                {t.wave3.rawJsonButton}
+              </Button>
+            ) : null}
             {activeId ? (
               <AssetCrudActions
                 workspaceSlug={slug}
@@ -385,6 +393,18 @@ export function TilesetLabPage() {
         entries={historyEntries}
         onRestore={restoreHistoryEntry}
       />
+      {draft ? (
+        <RawJsonSpecModal
+          open={rawJsonOpen}
+          onOpenChange={setRawJsonOpen}
+          title={`${t.wave3.rawJsonTitle} · ${draft.id}`}
+          spec={draft}
+          onApply={(nextSpec) => {
+            mutateSpec(() => nextSpec, { label: t.wave3.rawJsonButton, immediate: true })
+            showToast('success', t.wave3.rawJsonAppliedToast)
+          }}
+        />
+      ) : null}
     </>
   )
 }

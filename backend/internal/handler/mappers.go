@@ -293,6 +293,46 @@ func unmapAnchor(a generated.OklchAnchor) palette.OklchAnchor {
 	}
 }
 
+func mapProvenanceMeta(p *domain.ProvenanceMeta) *generated.AssetProvenanceMeta {
+	if p == nil {
+		return nil
+	}
+	out := &generated.AssetProvenanceMeta{
+		LicenseSpdx: ptrString(p.LicenseSPDX),
+		Author:      ptrString(p.Author),
+		Model:       ptrString(p.Model),
+		Notes:       ptrString(p.Notes),
+	}
+	if p.Origin != "" {
+		o := generated.AssetProvenanceMetaOrigin(p.Origin)
+		out.Origin = &o
+	}
+	if len(p.SourceURLs) > 0 {
+		cp := append([]string(nil), p.SourceURLs...)
+		out.SourceUrls = &cp
+	}
+	return out
+}
+
+func unmapProvenanceMeta(p *generated.AssetProvenanceMeta) *domain.ProvenanceMeta {
+	if p == nil {
+		return nil
+	}
+	out := &domain.ProvenanceMeta{
+		LicenseSPDX: derefString(p.LicenseSpdx),
+		Author:      derefString(p.Author),
+		Model:       derefString(p.Model),
+		Notes:       derefString(p.Notes),
+	}
+	if p.Origin != nil {
+		out.Origin = string(*p.Origin)
+	}
+	if p.SourceUrls != nil && len(*p.SourceUrls) > 0 {
+		out.SourceURLs = append([]string(nil), (*p.SourceUrls)...)
+	}
+	return out
+}
+
 func mapBiomeThemeSpec(s palette.BiomeThemeSpec) generated.BiomeThemeSpec {
 	biomes := make([]generated.BiomeSpec, 0, len(s.Biomes))
 	for _, b := range s.Biomes {
@@ -344,7 +384,8 @@ func mapBiomeThemeSpec(s palette.BiomeThemeSpec) generated.BiomeThemeSpec {
 			MinUITextApcaLc:        float32(s.Budget.MinUITextApcaLc),
 			MinCvdSeparationDeltaE: float32(s.Budget.MinCvdSeparationDeltaE),
 		},
-		Biomes: biomes,
+		Biomes:     biomes,
+		Provenance: mapProvenanceMeta(s.Provenance),
 	}
 }
 
@@ -398,6 +439,7 @@ func unmapBiomeThemeSpec(s generated.BiomeThemeSpec) palette.BiomeThemeSpec {
 			MinUITextApcaLc:        float64(s.Budget.MinUITextApcaLc),
 			MinCvdSeparationDeltaE: float64(s.Budget.MinCvdSeparationDeltaE),
 		},
-		Biomes: biomes,
+		Biomes:     biomes,
+		Provenance: unmapProvenanceMeta(s.Provenance),
 	}
 }

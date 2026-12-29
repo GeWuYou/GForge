@@ -231,6 +231,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WorkspaceSlug'
         - $ref: '#/components/parameters/PaletteId'
+        - $ref: '#/components/parameters/IfMatchHeader'
       requestBody:
         required: true
         content:
@@ -248,6 +249,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
     delete:
       operationId: deletePalette
       summary: Delete a managed palette spec and optional feedback sidecar from disk
@@ -384,6 +387,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WorkspaceSlug'
         - $ref: '#/components/parameters/AssetId'
+        - $ref: '#/components/parameters/IfMatchHeader'
       requestBody:
         required: true
         content:
@@ -401,6 +405,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
     delete:
       operationId: deleteUiChrome
       summary: Delete a managed UI chrome 9-slice specification from disk
@@ -644,6 +650,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WorkspaceSlug'
         - $ref: '#/components/parameters/AssetId'
+        - $ref: '#/components/parameters/IfMatchHeader'
       requestBody:
         required: true
         content:
@@ -661,6 +668,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
     delete:
       operationId: deleteAudioPack
       summary: Delete a managed audio recipe pack from disk
@@ -765,6 +774,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WorkspaceSlug'
         - $ref: '#/components/parameters/AssetId'
+        - $ref: '#/components/parameters/IfMatchHeader'
       requestBody:
         required: true
         content:
@@ -782,6 +792,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
     delete:
       operationId: deletePortrait
       summary: Delete a managed portrait rig specification from disk
@@ -2036,6 +2048,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WorkspaceSlug'
         - $ref: '#/components/parameters/AssetId'
+        - $ref: '#/components/parameters/IfMatchHeader'
       requestBody:
         required: true
         content:
@@ -2053,6 +2066,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
     delete:
       operationId: deleteTileset
       summary: Delete a tileset spec
@@ -2173,6 +2188,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WorkspaceSlug'
         - $ref: '#/components/parameters/AssetId'
+        - $ref: '#/components/parameters/IfMatchHeader'
       requestBody:
         required: true
         content:
@@ -2190,6 +2206,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
     delete:
       operationId: deleteTypography
       summary: Delete a typography spec
@@ -2248,8 +2266,126 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/workspaces/{slug}/build/plan:
+    get:
+      operationId: getWorkspaceBuildPlan
+      summary: Resolve deterministic topological build pipeline DAG and cache status for a workspace
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: target
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resolved workspace build plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildPlanResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/build:
+    post:
+      operationId: runWorkspaceBuild
+      summary: Execute deterministic content-addressed workspace asset build pipeline
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunBuildRequest'
+      responses:
+        '200':
+          description: Build pipeline execution report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildRunResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/sprites/pack:
+    post:
+      operationId: packSpriteAtlas
+      summary: Pack sprite frames into an extruded MaxRects-BSSF texture atlas with engine manifests
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackSpriteAtlasRequest'
+      responses:
+        '200':
+          description: Packed sprite atlas result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackSpriteAtlasResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/sbom:
+    get:
+      operationId: getWorkspaceSbom
+      summary: Export workspace asset SBOM (CycloneDX 1.5, SPDX 2.3, or GForge JSON) and AI-provenance summary
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [cyclonedx, spdx, json]
+      responses:
+        '200':
+          description: Workspace asset SBOM and license/provenance summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSbomResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/workspaces/{slug}/budgets:
+    get:
+      operationId: getWorkspaceBudgets
+      summary: Evaluate workspace runtime VRAM and audio-bank resource budgets (BUD001-BUD004)
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceSlug'
+      responses:
+        '200':
+          description: Workspace runtime resource budget report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceBudgetsResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   parameters:
+    IfMatchHeader:
+      name: If-Match
+      in: header
+      required: false
+      description: Optional optimistic concurrency ETag from a prior GET response.
+      schema:
+        type: string
     WorkspaceSlug:
       name: slug
       in: path
@@ -2301,6 +2437,12 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     Conflict:
       description: Policy or resource conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PreconditionFailed:
+      description: Optimistic concurrency ETag precondition failed (stale concurrent write)
       content:
         application/json:
           schema:
@@ -2562,6 +2704,7 @@ components:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/BiomeSpec' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     RampStop:
       type: object
@@ -3113,6 +3256,7 @@ components:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/UiChromePlateSpec' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     UiChromeGateFinding:
       type: object
@@ -3299,6 +3443,16 @@ components:
         excludedFrames:
           type: array
           items: { type: string }
+        hitboxes:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
+        hurtboxes:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
+        colliders:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     SpriteStraightCut:
       type: object
@@ -3456,6 +3610,15 @@ components:
           type: array
           items: { type: string }
         bleedPx: { type: integer, minimum: 0 }
+        hitboxes:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
+        hurtboxes:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
+        colliders:
+          type: array
+          items: { $ref: '#/components/schemas/SpriteBoxRegion' }
 
     MirrorSpriteRowRequest:
       type: object
@@ -3600,6 +3763,7 @@ components:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/AudioCueSpec' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     AudioManifestCue:
       type: object
@@ -3643,6 +3807,8 @@ components:
         dcOffset: { type: number, format: double }
         peakDb: { type: number, format: double }
         rmsDb: { type: number, format: double }
+        integratedLufs: { type: number, format: double }
+        truePeakDbtp: { type: number, format: double }
         startEdge: { type: number, format: double }
         endEdge: { type: number, format: double }
         loopSeamDelta: { type: number, format: double }
@@ -3714,6 +3880,7 @@ components:
           items: { $ref: '#/components/schemas/RenderedVariantPreview' }
         manifest: { $ref: '#/components/schemas/AudioManifest' }
         audit: { $ref: '#/components/schemas/AudioPackAuditReport' }
+        loudness: { $ref: '#/components/schemas/AudioLoudnessReport' }
         feedback: { $ref: '#/components/schemas/AssetFeedback' }
         filePath: { type: string }
         studioUrl: { type: string }
@@ -3732,7 +3899,13 @@ components:
         sourcesDir: { type: string }
         target:
           type: string
-          enum: [godot, unity, unreal]
+          enum: [godot, unity, unreal, ogg]
+        format:
+          type: string
+          enum: [wav, ogg, both]
+        oggCodec:
+          type: string
+          enum: [vorbis, opus]
         targetLufs: { type: number, format: double }
         createDelivery: { type: boolean }
 
@@ -3920,6 +4093,7 @@ components:
         layers:
           type: array
           items: { $ref: '#/components/schemas/PortraitLayerSpec' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     PortraitCanvasSize:
       type: object
@@ -4021,6 +4195,9 @@ components:
           enum: [unit, structure, vfx, icon]
         path: { type: string }
         goldenSha256: { type: string }
+        goldenPath: { type: string }
+        minSsim: { type: number, format: double }
+        maxDeltaE: { type: number, format: double }
 
     VfxPreviewManifest:
       type: object
@@ -4038,6 +4215,7 @@ components:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/VfxSpecimenSpec' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     VfxSpecimenPreview:
       type: object
@@ -4097,6 +4275,7 @@ components:
         passed: { type: boolean }
         sha256: { type: string }
         goldenMatch: { type: boolean }
+        perceptualDiff: { $ref: '#/components/schemas/PerceptualDiffReport' }
         metrics: { $ref: '#/components/schemas/VfxSpecimenMetrics' }
         findings:
           type: array
@@ -4182,6 +4361,7 @@ components:
         deliverables:
           type: object
           additionalProperties: { $ref: '#/components/schemas/TrailerDeliverableSpec' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     VideoStreamInfo:
       type: object
@@ -5029,6 +5209,7 @@ components:
         tiles:
           type: array
           items: { $ref: '#/components/schemas/TileSlot' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     P2GateFinding:
       type: object
@@ -5146,6 +5327,7 @@ components:
         id: { type: string }
         name: { type: string }
         fontFamily: { type: string }
+        fontPath: { type: string }
         baseSizePx: { type: integer }
         lineHeight: { type: number, format: double }
         letterSpacingPx: { type: number, format: double }
@@ -5160,6 +5342,7 @@ components:
         locales:
           type: array
           items: { $ref: '#/components/schemas/TypographyLocaleStrings' }
+        provenance: { $ref: '#/components/schemas/AssetProvenanceMeta' }
 
     TypographyCharsetCoverage:
       type: object
@@ -5294,3 +5477,300 @@ components:
         artifacts:
           type: array
           items: { $ref: '#/components/schemas/GenericExportArtifact' }
+
+    AssetProvenanceMeta:
+      type: object
+      properties:
+        licenseSpdx: { type: string }
+        origin:
+          type: string
+          enum: [human, ai_assisted, ai_generated, third_party, procedural]
+        author: { type: string }
+        model: { type: string }
+        sourceUrls:
+          type: array
+          items: { type: string }
+        notes: { type: string }
+
+    SpriteBoxRegion:
+      type: object
+      required: [name, kind, x, y, w, h]
+      properties:
+        name: { type: string }
+        kind:
+          type: string
+          enum: [hitbox, hurtbox, collider]
+        x: { type: integer }
+        y: { type: integer }
+        w: { type: integer, minimum: 1 }
+        h: { type: integer, minimum: 1 }
+        frame: { type: string }
+
+    PerceptualDiffReport:
+      type: object
+      required: [width, height, dimensionMatch, ssim, meanDeltaE, maxDeltaE, diffPixelRatio, exactMatch, passed]
+      properties:
+        width: { type: integer }
+        height: { type: integer }
+        dimensionMatch: { type: boolean }
+        ssim: { type: number, format: double }
+        meanDeltaE: { type: number, format: double }
+        maxDeltaE: { type: number, format: double }
+        diffPixelRatio: { type: number, format: double }
+        exactMatch: { type: boolean }
+        passed: { type: boolean }
+        reason: { type: string }
+
+    BuildStepSpec:
+      type: object
+      required: [id, domain, action]
+      properties:
+        id: { type: string }
+        domain: { type: string }
+        action: { type: string }
+        targetId: { type: string }
+        dependsOn:
+          type: array
+          items: { type: string }
+        inputs:
+          type: array
+          items: { type: string }
+        outputs:
+          type: array
+          items: { type: string }
+        targets:
+          type: array
+          items: { type: string }
+        params:
+          type: object
+          additionalProperties: { type: string }
+        toolVersion: { type: string }
+
+    BuildPlanStep:
+      type: object
+      required: [step, order, cacheKey, inputCount, cached]
+      properties:
+        step: { $ref: '#/components/schemas/BuildStepSpec' }
+        order: { type: integer }
+        cacheKey: { type: string }
+        inputCount: { type: integer }
+        cached: { type: boolean }
+
+    BuildPlanResponse:
+      type: object
+      required: [workspaceSlug, topologicalOrder, steps]
+      properties:
+        workspaceSlug: { type: string }
+        target: { type: string }
+        topologicalOrder:
+          type: array
+          items: { type: string }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/BuildPlanStep' }
+
+    RunBuildRequest:
+      type: object
+      properties:
+        target: { type: string }
+        dryRun: { type: boolean }
+        noCache: { type: boolean }
+
+    BuildStepResult:
+      type: object
+      required: [stepId, domain, action, status, cacheKey, cached, durationMs]
+      properties:
+        stepId: { type: string }
+        domain: { type: string }
+        action: { type: string }
+        status: { type: string }
+        cacheKey: { type: string }
+        cached: { type: boolean }
+        durationMs: { type: integer, format: int64 }
+        error: { type: string }
+        artifacts:
+          type: array
+          items: { type: string }
+
+    BuildRunResponse:
+      type: object
+      required: [workspaceSlug, dryRun, noCache, passed, stepsTotal, cacheHits, executed, skipped, durationMs, steps, artifacts]
+      properties:
+        workspaceSlug: { type: string }
+        dryRun: { type: boolean }
+        noCache: { type: boolean }
+        passed: { type: boolean }
+        stepsTotal: { type: integer }
+        cacheHits: { type: integer }
+        executed: { type: integer }
+        skipped: { type: integer }
+        durationMs: { type: integer, format: int64 }
+        bridgeNotified: { type: boolean }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/BuildStepResult' }
+        artifacts:
+          type: array
+          items: { type: string }
+
+    PackSpriteAtlasRequest:
+      type: object
+      required: [atlasId]
+      properties:
+        atlasId: { type: string }
+        spriteIds:
+          type: array
+          items: { type: string }
+        inputPaths:
+          type: array
+          items: { type: string }
+        maxWidth: { type: integer, minimum: 16 }
+        maxHeight: { type: integer, minimum: 16 }
+        paddingPx: { type: integer, minimum: 0 }
+        extrudePx: { type: integer, minimum: 0 }
+        trimAlpha: { type: boolean }
+        powerOfTwo: { type: boolean }
+        targets:
+          type: array
+          items:
+            type: string
+            enum: [json, godot, unity, all]
+        outDir: { type: string }
+        godotResPrefix: { type: string }
+        createDelivery: { type: boolean }
+
+    PackedSpriteFrame:
+      type: object
+      required: [name, x, y, w, h, trimmed, sourceX, sourceY, sourceW, sourceH]
+      properties:
+        name: { type: string }
+        x: { type: integer }
+        y: { type: integer }
+        w: { type: integer }
+        h: { type: integer }
+        trimmed: { type: boolean }
+        sourceX: { type: integer }
+        sourceY: { type: integer }
+        sourceW: { type: integer }
+        sourceH: { type: integer }
+
+    PackSpriteAtlasResponse:
+      type: object
+      required: [atlasId, width, height, paddingPx, extrudePx, powerOfTwo, efficiency, sha256, frames, artifacts]
+      properties:
+        atlasId: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        paddingPx: { type: integer }
+        extrudePx: { type: integer }
+        powerOfTwo: { type: boolean }
+        efficiency: { type: number, format: double }
+        sha256: { type: string }
+        previewUrl: { type: string }
+        provenancePath: { type: string }
+        delivery: { $ref: '#/components/schemas/DeliveryItem' }
+        frames:
+          type: array
+          items: { $ref: '#/components/schemas/PackedSpriteFrame' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/GenericExportArtifact' }
+
+    SbomAssetEntry:
+      type: object
+      required: [domain, id, name, path]
+      properties:
+        domain: { type: string }
+        id: { type: string }
+        name: { type: string }
+        path: { type: string }
+        sha256: { type: string }
+        licenseSpdx: { type: string }
+        origin: { type: string }
+        author: { type: string }
+        model: { type: string }
+        sourceUrls:
+          type: array
+          items: { type: string }
+        notes: { type: string }
+
+    WorkspaceSbomResponse:
+      type: object
+      required: [workspaceSlug, format, generatedAt, assetCount, licensedCount, unlicensedCount, aiDisclosedCount, missingAiDisclosureCount, licenseBreakdown, originBreakdown, entries, document]
+      properties:
+        workspaceSlug: { type: string }
+        format:
+          type: string
+          enum: [cyclonedx, spdx, json]
+        generatedAt: { type: string, format: date-time }
+        assetCount: { type: integer }
+        licensedCount: { type: integer }
+        unlicensedCount: { type: integer }
+        aiDisclosedCount: { type: integer }
+        missingAiDisclosureCount: { type: integer }
+        licenseBreakdown:
+          type: object
+          additionalProperties: { type: integer }
+        originBreakdown:
+          type: object
+          additionalProperties: { type: integer }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/SbomAssetEntry' }
+        document:
+          type: object
+          additionalProperties: true
+
+    BudgetAssetEstimate:
+      type: object
+      required: [domain, id, path, kind, isPot, estimatedBytes, estimatedMb]
+      properties:
+        domain: { type: string }
+        id: { type: string }
+        path: { type: string }
+        kind: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        isPot: { type: boolean }
+        estimatedBytes: { type: integer, format: int64 }
+        estimatedMb: { type: number, format: double }
+
+    BudgetGateFinding:
+      type: object
+      required: [gate, severity, domain, message, metric, threshold, passed]
+      properties:
+        gate: { type: string }
+        severity: { type: string }
+        domain: { type: string }
+        targetId: { type: string }
+        path: { type: string }
+        message: { type: string }
+        metric: { type: number, format: double }
+        threshold: { type: number, format: double }
+        passed: { type: boolean }
+
+    WorkspaceBudgetsResponse:
+      type: object
+      required: [workspaceSlug, vramFormat, passed, totalVramBytes, totalVramMb, maxTotalVramMb, vramUtilizationPct, totalAudioBytes, totalAudioMb, maxAudioBankMb, audioUtilizationPct, textureCount, audioCount, passCount, failCount, assets, findings]
+      properties:
+        workspaceSlug: { type: string }
+        vramFormat: { type: string }
+        passed: { type: boolean }
+        totalVramBytes: { type: integer, format: int64 }
+        totalVramMb: { type: number, format: double }
+        maxTotalVramMb: { type: number, format: double }
+        vramUtilizationPct: { type: number, format: double }
+        totalAudioBytes: { type: integer, format: int64 }
+        totalAudioMb: { type: number, format: double }
+        maxAudioBankMb: { type: number, format: double }
+        audioUtilizationPct: { type: number, format: double }
+        textureCount: { type: integer }
+        audioCount: { type: integer }
+        passCount: { type: integer }
+        failCount: { type: integer }
+        assets:
+          type: array
+          items: { $ref: '#/components/schemas/BudgetAssetEstimate' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/BudgetGateFinding' }

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   AppCheckbox,
   AppCodeBlock,
+  AppDropzone,
   AppFormValidationFeedback,
   AppScrollArea,
   AppSegmentedControl,
@@ -61,6 +62,7 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
   const [domain, setDomain] = useState<'all' | AssetDomain>('all')
   const [includeBlobs, setIncludeBlobs] = useState(true)
   const [packFile, setPackFile] = useState('')
+  const [droppedFileInfo, setDroppedFileInfo] = useState<{ name: string; kb: string } | null>(null)
   const [strategy, setStrategy] = useState<MergeStrategy>('strictest')
   const [exportResult, setExportResult] = useState<ExportReviewPackResponse | null>(null)
   const [mergeResult, setMergeResult] = useState<MergeReviewPackResponse | null>(null)
@@ -222,6 +224,29 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
             </div>
           ) : (
             <div className="space-y-3 text-xs">
+              <AppDropzone
+                accept=".zip,.gforge-pack.zip,application/zip,application/x-zip-compressed"
+                maxFiles={1}
+                multiple={false}
+                label={t.wave3.packDropLabel}
+                description={
+                  droppedFileInfo
+                    ? t.wave3.packDropSelected
+                        .replace('{name}', droppedFileInfo.name)
+                        .replace('{kb}', droppedFileInfo.kb)
+                    : t.wave3.packDropDesc
+                }
+                onFiles={(files) => {
+                  const picked = files[0]
+                  if (!picked) return
+                  const fileWithPath = picked as File & { path?: string }
+                  setPackFile(fileWithPath.path || picked.name)
+                  setDroppedFileInfo({
+                    name: picked.name,
+                    kb: Math.max(0.1, picked.size / 1024).toFixed(1),
+                  })
+                }}
+              />
               <div className="space-y-1">
                 <label
                   htmlFor="pack-file-path"
@@ -233,7 +258,10 @@ export function ReviewPackModal({ workspaceSlug, open, onOpenChange }: ReviewPac
                   id="pack-file-path"
                   required
                   value={packFile}
-                  onChange={(e) => setPackFile(e.target.value)}
+                  onChange={(e) => {
+                    setPackFile(e.target.value)
+                    setDroppedFileInfo(null)
+                  }}
                   placeholder={t.p2.packFilePathPlaceholder}
                   className="font-mono text-xs"
                 />

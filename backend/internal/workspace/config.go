@@ -78,12 +78,16 @@ type SourceConfig struct {
 
 // Config is the canonical gforge.toml workspace configuration (schemaVersion 1 or 2).
 type Config struct {
-	SchemaVersion int                 `toml:"schemaVersion" json:"schemaVersion"`
-	Project       ProjectConfig       `toml:"project" json:"project"`
-	Review        *ReviewStoreConfig  `toml:"review,omitempty" json:"review,omitempty"`
-	Preview       *PreviewStoreConfig `toml:"preview,omitempty" json:"preview,omitempty"`
-	Paths         PathsConfig         `toml:"paths,omitempty" json:"paths,omitempty"`
-	Sources       []SourceConfig      `toml:"sources,omitempty" json:"sources,omitempty"`
+	SchemaVersion int                  `toml:"schemaVersion" json:"schemaVersion"`
+	Project       ProjectConfig        `toml:"project" json:"project"`
+	Review        *ReviewStoreConfig   `toml:"review,omitempty" json:"review,omitempty"`
+	Preview       *PreviewStoreConfig  `toml:"preview,omitempty" json:"preview,omitempty"`
+	Build         *BuildConfig         `toml:"build,omitempty" json:"build,omitempty"`
+	LicensePolicy *LicensePolicyConfig `toml:"license_policy,omitempty" json:"license_policy,omitempty"`
+	Budgets       *BudgetsConfig       `toml:"budgets,omitempty" json:"budgets,omitempty"`
+	Bridge        *BridgeConfig        `toml:"bridge,omitempty" json:"bridge,omitempty"`
+	Paths         PathsConfig          `toml:"paths,omitempty" json:"paths,omitempty"`
+	Sources       []SourceConfig       `toml:"sources,omitempty" json:"sources,omitempty"`
 }
 
 // DefaultConfig creates a schema-valid v1 workspace Config with clean relative directories.

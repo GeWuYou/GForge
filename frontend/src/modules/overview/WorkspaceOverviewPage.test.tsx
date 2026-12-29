@@ -13,6 +13,10 @@ vi.mock('@/api/client', () => ({
   listWorkspaceReviews: vi.fn(),
   runWorkspaceCi: vi.fn(),
   runWorkspaceGc: vi.fn(),
+  getWorkspaceBudgets: vi.fn(),
+  getWorkspaceBuildPlan: vi.fn(),
+  runWorkspaceBuild: vi.fn(),
+  getWorkspaceSbom: vi.fn(),
 }))
 
 function renderOverview() {
@@ -113,6 +117,72 @@ describe('WorkspaceOverviewPage', () => {
       deletedBlobs: [],
       orphanFiles: [],
     })
+    vi.mocked(apiClient.getWorkspaceBudgets).mockResolvedValue({
+      workspaceSlug: 'demo-game',
+      vramFormat: 'BC7',
+      passed: true,
+      totalVramBytes: 67_108_864,
+      totalVramMb: 64,
+      maxTotalVramMb: 256,
+      vramUtilizationPct: 25,
+      totalAudioBytes: 8_388_608,
+      totalAudioMb: 8,
+      maxAudioBankMb: 64,
+      audioUtilizationPct: 12.5,
+      textureCount: 14,
+      audioCount: 6,
+      passCount: 4,
+      failCount: 0,
+      assets: [],
+      findings: [],
+    })
+    vi.mocked(apiClient.getWorkspaceBuildPlan).mockResolvedValue({
+      workspaceSlug: 'demo-game',
+      topologicalOrder: ['palette-export', 'atlas-pack'],
+      steps: [
+        {
+          step: { id: 'palette-export', domain: 'palette', action: 'export' },
+          order: 0,
+          cacheKey: 'sha256:aaa',
+          inputCount: 2,
+          cached: true,
+        },
+        {
+          step: { id: 'atlas-pack', domain: 'sprite', action: 'pack' },
+          order: 1,
+          cacheKey: 'sha256:bbb',
+          inputCount: 4,
+          cached: false,
+        },
+      ],
+    })
+    vi.mocked(apiClient.runWorkspaceBuild).mockResolvedValue({
+      workspaceSlug: 'demo-game',
+      dryRun: false,
+      noCache: false,
+      passed: true,
+      stepsTotal: 2,
+      cacheHits: 1,
+      executed: 1,
+      skipped: 0,
+      durationMs: 135,
+      steps: [],
+      artifacts: ['exports/atlas.png'],
+    })
+    vi.mocked(apiClient.getWorkspaceSbom).mockImplementation(async (_slug, format = 'json') => ({
+      workspaceSlug: 'demo-game',
+      format,
+      generatedAt: '2026-04-01T00:00:00Z',
+      assetCount: 10,
+      licensedCount: 8,
+      unlicensedCount: 2,
+      aiDisclosedCount: 7,
+      missingAiDisclosureCount: 1,
+      licenseBreakdown: { 'CC-BY-4.0': 5, 'CC0-1.0': 3 },
+      originBreakdown: { human: 6, ai_assisted: 4 },
+      entries: [],
+      document: { bomFormat: format, components: [] },
+    }))
   })
 
   afterEach(() => {
@@ -120,11 +190,42 @@ describe('WorkspaceOverviewPage', () => {
     vi.clearAllMocks()
   })
 
-  it('renders summary KPIs, quick lab cards, runs CI, runs GC preview, and toggles contact sheet', async () => {
+  it('renders summary KPIs, quick lab cards, Wave 3 cards (budgets/DAG/SBOM), runs CI/GC/Build, and exports SBOM', async () => {
+    const createObjUrl = vi.fn(() => 'blob:sbom-url')
+    const revokeObjUrl = vi.fn()
+    Object.defineProperty(URL, 'createObjectURL', { writable: true, value: createObjUrl })
+    Object.defineProperty(URL, 'revokeObjectURL', { writable: true, value: revokeObjUrl })
+
     renderOverview()
 
     expect(await screen.findByText(/Demo Game · Workspace Overview/i)).toBeInTheDocument()
     expect(screen.getByText('Hero Walk')).toBeInTheDocument()
+
+    // Wave 3 cards render VRAM/Audio AppMeters, Build Pipeline DAG, and SBOM Summary
+    expect(await screen.findByText('BC7')).toBeInTheDocument()
+    expect(screen.getAllByRole('meter').length).toBe(2)
+    expect(screen.getByText('Within Budget')).toBeInTheDocument()
+    expect(screen.getByText(/1\. palette-export/i)).toBeInTheDocument()
+    expect(screen.getByText(/50% cached/i)).toBeInTheDocument()
+    expect(screen.getByText('CC-BY-4.0: 5')).toBeInTheDocument()
+
+    // Trigger Build Pipeline run
+    fireEvent.click(screen.getByRole('button', { name: /Run Build/i }))
+    await waitFor(() => {
+      expect(apiClient.runWorkspaceBuild).toHaveBeenCalledWith('demo-game', {})
+    })
+    expect(await screen.findByText('Build Passed')).toBeInTheDocument()
+    expect(screen.getByText(/2 steps · 1 cached · 1 ran · 135 ms/i)).toBeInTheDocument()
+
+    // Trigger CycloneDX & SPDX SBOM exports
+    fireEvent.click(screen.getByRole('button', { name: /Export CycloneDX/i }))
+    await waitFor(() => {
+      expect(apiClient.getWorkspaceSbom).toHaveBeenCalledWith('demo-game', 'cyclonedx')
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Export SPDX/i }))
+    await waitFor(() => {
+      expect(apiClient.getWorkspaceSbom).toHaveBeenCalledWith('demo-game', 'spdx')
+    })
 
     const runCiButtons = screen.getAllByRole('button', { name: /Run CI/i })
     fireEvent.click(runCiButtons[0]!)

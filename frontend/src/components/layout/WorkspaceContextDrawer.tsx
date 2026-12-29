@@ -1,62 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
-import { AppCodeBlock, AppDrawer, Badge, EmptyState } from '@gewuyou/gkit-ui'
+import { AppCodeBlock, AppDrawer, AppMarkdown, Badge, EmptyState } from '@gewuyou/gkit-ui'
 import { AlertTriangle, BookOpen, FileCheck2 } from 'lucide-react'
 import type { WorkspaceContextResponse } from '@/api/client'
 import { useAppStore, type ContextDrawerKind } from '@/app/store'
 import { useI18n } from '@/locales'
 
-function renderMarkdownBlocks(markdown: string) {
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n')
-  return (
-    <div className="space-y-1.5 text-xs leading-relaxed text-[var(--app-fg)]">
-      {lines.map((line, idx) => {
-        const trimmed = line.trim()
-        if (!trimmed) return <div key={idx} className="h-1" />
-        if (trimmed.startsWith('### ')) {
-          return (
-            <h4 key={idx} className="pt-2 text-xs font-semibold text-[var(--app-fg)]">
-              {trimmed.slice(4)}
-            </h4>
-          )
-        }
-        if (trimmed.startsWith('## ')) {
-          return (
-            <h3 key={idx} className="pt-2 text-sm font-semibold text-[var(--app-fg)]">
-              {trimmed.slice(3)}
-            </h3>
-          )
-        }
-        if (trimmed.startsWith('# ')) {
-          return (
-            <h2 key={idx} className="pt-1 text-base font-bold text-[var(--app-fg)]">
-              {trimmed.slice(2)}
-            </h2>
-          )
-        }
-        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-          return (
-            <div key={idx} className="flex gap-2 pl-2">
-              <span className="text-[var(--app-primary)]">•</span>
-              <span className="min-w-0 break-words">{trimmed.slice(2)}</span>
-            </div>
-          )
-        }
-        return (
-          <p key={idx} className="break-words text-[var(--app-fg-muted)]">
-            {line}
-          </p>
-        )
-      })}
-    </div>
-  )
-}
-
-function formatProvenanceDocument(raw: string): string {
+function parseJsonProvenance(raw: string): string | null {
   try {
     const parsed: unknown = JSON.parse(raw)
-    return JSON.stringify(parsed, null, 2)
+    if (parsed !== null && typeof parsed === 'object') {
+      return JSON.stringify(parsed, null, 2)
+    }
+    return null
   } catch {
-    return raw
+    return null
   }
 }
 
@@ -96,6 +53,8 @@ export function WorkspaceContextDrawer({ kind, onClose, context }: WorkspaceCont
   })
 
   const resolvedContent = inlineContent ?? docQuery.data ?? ''
+  const provenanceJson =
+    kind === 'provenance' && resolvedContent ? parseJsonProvenance(resolvedContent) : null
   const title =
     kind === 'styleBible'
       ? t.p1.contextStyleBible
@@ -141,7 +100,7 @@ export function WorkspaceContextDrawer({ kind, onClose, context }: WorkspaceCont
             ) : resolvedContent ? (
               <div className="space-y-3">
                 <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3.5">
-                  {renderMarkdownBlocks(resolvedContent)}
+                  <AppMarkdown content={resolvedContent} />
                 </div>
                 <AppCodeBlock
                   code={resolvedContent}
@@ -175,12 +134,23 @@ export function WorkspaceContextDrawer({ kind, onClose, context }: WorkspaceCont
             {docQuery.isLoading ? (
               <p className="text-[var(--app-fg-muted)]">{t.p1.contextLoading}</p>
             ) : resolvedContent ? (
-              <AppCodeBlock
-                code={formatProvenanceDocument(resolvedContent)}
-                scrollable
-                copyLabel={t.app.copy}
-                onCopied={() => showToast('success', t.app.copied)}
-              />
+              provenanceJson ? (
+                <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3.5">
+                  <AppMarkdown content={`\`\`\`json\n${provenanceJson}\n\`\`\``} />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-3.5">
+                    <AppMarkdown content={resolvedContent} />
+                  </div>
+                  <AppCodeBlock
+                    code={resolvedContent}
+                    scrollable
+                    copyLabel={t.app.copy}
+                    onCopied={() => showToast('success', t.app.copied)}
+                  />
+                </div>
+              )
             ) : (
               <AppCodeBlock
                 code={provenanceLabel}

@@ -1,4 +1,4 @@
-import type { SpriteDetailResponse } from '@/api/client'
+import type { SpriteBoxRegion, SpriteDetailResponse, SpriteSheetMeta } from '@/api/client'
 import type { MediaBackdropId } from '@gewuyou/gkit-ui/media'
 
 export type SpriteBackdropId = MediaBackdropId
@@ -9,6 +9,55 @@ const BACKDROP_COLORS: Record<string, string> = {
   mid: '#808080',
   light: '#e5e5e5',
   white: '#ffffff',
+}
+
+const BOX_KIND_STYLES: Record<
+  SpriteBoxRegion['kind'],
+  { stroke: string; fill: string; textBg: string }
+> = {
+  hitbox: {
+    stroke: '#f43f5e',
+    fill: 'rgba(244, 63, 94, 0.2)',
+    textBg: 'rgba(244, 63, 94, 0.88)',
+  },
+  hurtbox: {
+    stroke: '#10b981',
+    fill: 'rgba(16, 185, 129, 0.18)',
+    textBg: 'rgba(16, 185, 129, 0.88)',
+  },
+  collider: {
+    stroke: '#38bdf8',
+    fill: 'rgba(56, 189, 248, 0.18)',
+    textBg: 'rgba(56, 189, 248, 0.88)',
+  },
+}
+
+/**
+ * Collects hitboxes, hurtboxes, and colliders matching the active `row:col` frame
+ * (plus frame-agnostic regions whose `frame` is omitted or empty).
+ */
+export function collectFrameBoxRegions(
+  meta: SpriteSheetMeta,
+  activeRow: number,
+  activeCol: number,
+): SpriteBoxRegion[] {
+  const frameKey = `${activeRow}:${activeCol}`
+  const merged: SpriteBoxRegion[] = []
+  const appendList = (
+    list: readonly SpriteBoxRegion[] | undefined,
+    fallbackKind: SpriteBoxRegion['kind'],
+  ) => {
+    if (!list) return
+    for (const region of list) {
+      const targetFrame = region.frame?.trim() ?? ''
+      if (targetFrame !== '' && targetFrame !== frameKey) continue
+      merged.push({ ...region, kind: region.kind || fallbackKind })
+    }
+  }
+  appendList(meta.colliders, 'collider')
+  appendList(meta.hurtboxes, 'hurtbox')
+  appendList(meta.hitboxes, 'hitbox')
+  return merged
 }
 
 export interface SpriteRenderState {
@@ -208,21 +257,53 @@ export function renderSpriteCanvasFrame(
   const ax = Math.round(baseX + drawW * anchorXRatio)
   const ay = Math.round(baseY + drawH * (1 - bottomPadRatio))
 
-  // Pivot & Hitbox Overlay
+  // Pivot, Hitbox / Hurtbox / Collider Overlay
   if (state.showHitbox) {
-    const hbH = Math.round(drawH * standingRatio)
-    const hbW = Math.round(drawW * 0.54)
-    const hbX = Math.round(ax - hbW / 2)
-    const hbY = Math.round(ay - hbH)
+    const [activeDx, activeDy] = state.offsets[`${activeRow}:${activeFrame}`] ?? [0, 0]
+    const frameRegions = collectFrameBoxRegions(detail.meta, activeRow, activeFrame)
+
     ctx.save()
-    ctx.strokeStyle = '#22c55e'
-    ctx.fillStyle = 'rgba(34, 197, 94, 0.12)'
-    ctx.lineWidth = 1.5
-    ctx.fillRect(hbX, hbY, hbW, hbH)
-    ctx.strokeRect(hbX + 0.5, hbY + 0.5, hbW, hbH)
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)'
+    ctx.lineWidth = 1
     ctx.setLineDash([3, 3])
     ctx.strokeRect(baseX + 0.5, baseY + 0.5, drawW, drawH)
+    ctx.setLineDash([])
+
+    if (frameRegions.length > 0) {
+      const originX = baseX + (flip ? -activeDx : activeDx) * zoom
+      const originY = baseY + activeDy * zoom
+      ctx.font = '10px monospace'
+      for (const box of frameRegions) {
+        const style = BOX_KIND_STYLES[box.kind] ?? BOX_KIND_STYLES.hitbox
+        const localX = flip ? cw - (box.x + box.w) : box.x
+        const rx = Math.round(originX + localX * zoom)
+        const ry = Math.round(originY + box.y * zoom)
+        const rw = Math.max(1, Math.round(box.w * zoom))
+        const rh = Math.max(1, Math.round(box.h * zoom))
+        ctx.fillStyle = style.fill
+        ctx.strokeStyle = style.stroke
+        ctx.lineWidth = 1.5
+        ctx.fillRect(rx, ry, rw, rh)
+        ctx.strokeRect(rx + 0.5, ry + 0.5, rw, rh)
+        if (zoom >= 2 && box.name) {
+          const textW = Math.min(rw, box.name.length * 6 + 6)
+          ctx.fillStyle = style.textBg
+          ctx.fillRect(rx, Math.max(0, ry - 13), textW, 13)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillText(box.name, rx + 3, Math.max(10, ry - 3))
+        }
+      }
+    } else {
+      const hbH = Math.round(drawH * standingRatio)
+      const hbW = Math.round(drawW * 0.54)
+      const hbX = Math.round(ax - hbW / 2)
+      const hbY = Math.round(ay - hbH)
+      ctx.strokeStyle = '#10b981'
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.14)'
+      ctx.lineWidth = 1.5
+      ctx.fillRect(hbX, hbY, hbW, hbH)
+      ctx.strokeRect(hbX + 0.5, hbY + 0.5, hbW, hbH)
+    }
     ctx.restore()
   }
 

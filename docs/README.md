@@ -5,6 +5,7 @@
 - [Architecture, Cross-Domain Asset Graph & Ecosystem Boundaries](architecture.md)
 - [Palette Pipeline & Color Science (`PAL001–PAL004`)](palette-pipeline.md)
 - [Release Installation, Managed Daemon & Self-Update](self-update.md)
+- [Companion Engine Importer Kits & Loopback Hot-Reload Bridge](engine-importers.md)
 - [External Plugin Protocol (`gforge-<name>`)](plugin-protocol.md)
 
 ## Standalone Agent Skills (`skills/`)

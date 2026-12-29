@@ -5,7 +5,10 @@
 // Lanczos-3 downsampling, UIB001-UIB005 border/margin auditing, and deterministic Godot exports.
 package uichrome
 
-import "github.com/GeWuYou/GForge/internal/domain/palette"
+import (
+	"github.com/GeWuYou/GForge/internal/domain"
+	"github.com/GeWuYou/GForge/internal/domain/palette"
+)
 
 // Plate kind constants matching schemas/ui-chrome.v1.schema.json.
 const (
@@ -78,14 +81,15 @@ type PlateSpec struct {
 
 // ChromeSpec is the canonical disk-persisted v1 UI chrome 9-slice specification.
 type ChromeSpec struct {
-	SchemaVersion int         `json:"schemaVersion"`
-	ID            string      `json:"id"`
-	Name          string      `json:"name"`
-	PaletteRef    *PaletteRef `json:"paletteRef,omitempty"`
-	RampHex       [7]string   `json:"rampHex"`
-	BackdropHex   string      `json:"backdropHex"`
-	Seed          int64       `json:"seed"`
-	Plates        []PlateSpec `json:"plates"`
+	SchemaVersion int                    `json:"schemaVersion"`
+	ID            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	PaletteRef    *PaletteRef            `json:"paletteRef,omitempty"`
+	RampHex       [7]string              `json:"rampHex"`
+	BackdropHex   string                 `json:"backdropHex"`
+	Seed          int64                  `json:"seed"`
+	Plates        []PlateSpec            `json:"plates"`
+	Provenance    *domain.ProvenanceMeta `json:"provenance,omitempty"`
 }
 
 // BakedPlateImage holds one deterministically baked plate/state PNG and its SHA-256 digest.

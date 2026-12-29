@@ -4,13 +4,19 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/png" // Decode PNG tileset textures.
 	"os"
 	"path/filepath"
 	"strings"
 
+	_ "golang.org/x/image/webp" // Decode WebP tileset textures.
+
+	"github.com/GeWuYou/GForge/internal/domain"
 	"github.com/GeWuYou/GForge/internal/domain/tileset"
 	"github.com/GeWuYou/GForge/internal/realtime"
 	"github.com/GeWuYou/GForge/internal/store"
@@ -71,7 +77,7 @@ func (a *App) ListTilesets(ctx context.Context, slugOrPath string) ([]TilesetSum
 	base := a.StudioBaseURL(ctx)
 	out := make([]TilesetSummary, 0, len(files))
 	for _, f := range files {
-		rep := tileset.AuditTileset(f.Spec)
+		rep := auditTilesetInWorkspace(ws.Path, f.Spec)
 		fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainTileset, f.ID)
 		out = append(out, TilesetSummary{
 			ID:             f.ID,
@@ -156,7 +162,7 @@ func (a *App) AuditTileset(ctx context.Context, slugOrPath, id string) (tileset.
 	if err != nil {
 		return tileset.AuditReport{}, err
 	}
-	rep := tileset.AuditTileset(spec)
+	rep := auditTilesetInWorkspace(ws.Path, spec)
 	a.recordTilesetAudit(ctx, ws.Slug, rep)
 	return rep, nil
 }
@@ -189,11 +195,11 @@ func (a *App) ExportTileset(ctx context.Context, slugOrPath, id string, in Expor
 		ProvenancePath: provPath,
 		Artifacts:      written,
 	}
+	paths := make([]string, 0, len(written))
+	for _, w := range written {
+		paths = append(paths, w.Path)
+	}
 	if in.CreateDelivery {
-		paths := make([]string, 0, len(written))
-		for _, w := range written {
-			paths = append(paths, w.Path)
-		}
 		if deliv, dErr := a.CreateDelivery(ctx, CreateDeliveryInput{
 			WorkspaceSlug: ws.Slug,
 			Domain:        DomainTileset,
@@ -205,12 +211,13 @@ func (a *App) ExportTileset(ctx context.Context, slugOrPath, id string, in Expor
 			res.Delivery = &deliv
 		}
 	}
+	a.notifyBridge(ctx, ws.Path, ws.Slug, "export:tileset", paths)
 	a.PublishTopics(ctx, realtime.TopicTileset, realtime.TopicDelivery)
 	return res, nil
 }
 
 func (a *App) buildTilesetDetail(ctx context.Context, ws store.WorkspaceRecord, spec tileset.TilesetSpec, filePath string) TilesetDetail {
-	audit := tileset.AuditTileset(spec)
+	audit := auditTilesetInWorkspace(ws.Path, spec)
 	fb := a.getStoredAssetFeedback(ctx, ws.Slug, DomainTileset, spec.ID)
 	return TilesetDetail{
 		Spec:              spec,
@@ -220,6 +227,45 @@ func (a *App) buildTilesetDetail(ctx context.Context, ws store.WorkspaceRecord, 
 		StudioURL:         assetStudioURL(a.StudioBaseURL(ctx), ws.Slug, DomainTileset, spec.ID, ""),
 		TexturePreviewURL: resolveTilesetTexturePreviewURL(ws.Slug, ws.Path, spec),
 	}
+}
+
+func auditTilesetInWorkspace(wsRoot string, spec tileset.TilesetSpec) tileset.AuditReport {
+	img := loadTilesetTextureImage(wsRoot, spec)
+	return tileset.AuditTilesetWithImage(spec, img)
+}
+
+func loadTilesetTextureImage(wsRoot string, spec tileset.TilesetSpec) image.Image {
+	rawPath := strings.TrimSpace(spec.TexturePath)
+	if rawPath == "" {
+		return nil
+	}
+	const maxTilesetTexBytes = 32 << 20
+	for _, cand := range tilesetTextureCandidates(wsRoot, spec, rawPath) {
+		safe, err := workspace.ResolveSafePath(cand.jailRoot, cand.rel)
+		if err != nil {
+			continue
+		}
+		if _, err := workspace.ResolveSafePath(wsRoot, safe); err != nil {
+			continue
+		}
+		info, sErr := os.Stat(safe)
+		if sErr != nil || info.IsDir() || info.Size() <= 0 || info.Size() > maxTilesetTexBytes {
+			continue
+		}
+		// #nosec G304 -- safe is strictly jailed inside wsRoot.
+		raw, rErr := os.ReadFile(safe)
+		if rErr != nil {
+			continue
+		}
+		if _, _, cfgErr := domain.ValidateImageConfigBytes(raw); cfgErr != nil {
+			continue
+		}
+		img, _, decErr := image.Decode(bytes.NewReader(raw))
+		if decErr == nil {
+			return img
+		}
+	}
+	return nil
 }
 
 type tilesetTextureCandidate struct {

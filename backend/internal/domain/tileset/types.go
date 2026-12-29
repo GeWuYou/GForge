@@ -5,6 +5,8 @@
 // seam/edge-bleed and power-of-two atlas checks, sample generation, and Godot/Unity exports.
 package tileset
 
+import "github.com/GeWuYou/GForge/internal/domain"
+
 // Supported autotile layout modes.
 const (
 	ModeBlob47 = "blob47"
@@ -40,20 +42,21 @@ type TileSlot struct {
 //
 //nolint:revive // Preserve canonical TilesetSpec name matching OpenAPI schema.
 type TilesetSpec struct {
-	SchemaVersion  int        `json:"schemaVersion"`
-	ID             string     `json:"id"`
-	Name           string     `json:"name"`
-	AutotileMode   string     `json:"autotileMode"` // blob47 | wang16
-	TileWidth      int        `json:"tileWidth"`
-	TileHeight     int        `json:"tileHeight"`
-	AtlasWidth     int        `json:"atlasWidth"`
-	AtlasHeight    int        `json:"atlasHeight"`
-	MarginPx       int        `json:"marginPx,omitempty"`
-	SpacingPx      int        `json:"spacingPx,omitempty"`
-	ExtrudePx      int        `json:"extrudePx,omitempty"`
-	TexturePath    string     `json:"texturePath,omitempty"`
-	GodotResPrefix string     `json:"godotResPrefix,omitempty"`
-	Tiles          []TileSlot `json:"tiles"`
+	SchemaVersion  int                    `json:"schemaVersion"`
+	ID             string                 `json:"id"`
+	Name           string                 `json:"name"`
+	AutotileMode   string                 `json:"autotileMode"` // blob47 | wang16
+	TileWidth      int                    `json:"tileWidth"`
+	TileHeight     int                    `json:"tileHeight"`
+	AtlasWidth     int                    `json:"atlasWidth"`
+	AtlasHeight    int                    `json:"atlasHeight"`
+	MarginPx       int                    `json:"marginPx,omitempty"`
+	SpacingPx      int                    `json:"spacingPx,omitempty"`
+	ExtrudePx      int                    `json:"extrudePx,omitempty"`
+	TexturePath    string                 `json:"texturePath,omitempty"`
+	GodotResPrefix string                 `json:"godotResPrefix,omitempty"`
+	Provenance     *domain.ProvenanceMeta `json:"provenance,omitempty"`
+	Tiles          []TileSlot             `json:"tiles"`
 }
 
 // GateFinding reports one TIL001-TIL004 audit check result.

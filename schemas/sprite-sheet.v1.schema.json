@@ -78,6 +78,47 @@
         "type": "string",
         "pattern": "^[0-9]+:[0-9]+$"
       }
+    },
+    "hitboxes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/boxRegion" }
+    },
+    "hurtboxes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/boxRegion" }
+    },
+    "colliders": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/boxRegion" }
+    },
+    "provenance": { "$ref": "#/$defs/provenance" }
+  },
+  "$defs": {
+    "boxRegion": {
+      "type": "object",
+      "required": ["name", "kind", "x", "y", "w", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kind": { "type": "string", "enum": ["hitbox", "hurtbox", "collider"] },
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "w": { "type": "integer", "minimum": 1 },
+        "h": { "type": "integer", "minimum": 1 },
+        "frame": { "type": "string" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "licenseSpdx": { "type": "string", "maxLength": 128 },
+        "origin": { "type": "string", "enum": ["human", "ai_assisted", "ai_generated", "third_party", "procedural"] },
+        "author": { "type": "string", "maxLength": 160 },
+        "model": { "type": "string", "maxLength": 160 },
+        "sourceUrls": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "notes": { "type": "string", "maxLength": 2000 }
+      }
     }
   }
 }

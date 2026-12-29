@@ -400,6 +400,7 @@ export function MediaQaPage() {
                 workspaceSlug={slug}
                 manifest={trailerDetailQuery.data.manifest}
                 audit={liveTrailerAudit}
+                annotations={trailerDetailQuery.data.feedback?.annotations}
                 auditing={runTrailerAuditMutation.isPending}
                 onRunAudit={() => runTrailerAuditMutation.mutate()}
               />

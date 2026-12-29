@@ -39,13 +39,15 @@ func AuditWAVBytes(
 	sr, ch, samples, err := DecodeWAV(raw)
 	if err != nil {
 		return AuditMetrics{
-			File:     filename,
-			CueID:    cueID,
-			Category: cat,
-			PeakDB:   silenceFloorDB,
-			RMSDB:    silenceFloorDB,
-			Passed:   false,
-			Issues:   []string{fmt.Sprintf("invalid WAV: %v", err)},
+			File:           filename,
+			CueID:          cueID,
+			Category:       cat,
+			PeakDB:         silenceFloorDB,
+			RMSDB:          silenceFloorDB,
+			IntegratedLUFS: bs1770SilenceLUFS,
+			TruePeakDBTP:   bs1770SilenceDBTP,
+			Passed:         false,
+			Issues:         []string{fmt.Sprintf("invalid WAV: %v", err)},
 		}
 	}
 
@@ -89,24 +91,27 @@ func AuditWAVBytes(
 	if beatIssue != "" {
 		issues = append(issues, beatIssue)
 	}
+	integratedLUFS, truePeakDBTP := MeasureLoudnessBS1770(samples, sr)
 
 	return AuditMetrics{
-		File:          filename,
-		CueID:         cueID,
-		Category:      cat,
-		SampleRate:    sr,
-		Channels:      ch,
-		DurationMs:    roundTo(float64(len(samples))*1000.0/float64(max(1, sr)), 3),
-		DCOffset:      roundTo(dc, 6),
-		PeakDB:        roundTo(peakDB, 3),
-		RMSDB:         roundTo(rmsDB, 3),
-		StartEdge:     roundTo(startEdge, 6),
-		EndEdge:       roundTo(endEdge, 6),
-		LoopSeamDelta: loopSeam,
-		PeakTimeMs:    roundTo(peakTimeMs, 3),
-		BeatDeltaMs:   beatDelta,
-		Passed:        len(issues) == 0,
-		Issues:        issues,
+		File:           filename,
+		CueID:          cueID,
+		Category:       cat,
+		SampleRate:     sr,
+		Channels:       ch,
+		DurationMs:     roundTo(float64(len(samples))*1000.0/float64(max(1, sr)), 3),
+		DCOffset:       roundTo(dc, 6),
+		PeakDB:         roundTo(peakDB, 3),
+		RMSDB:          roundTo(rmsDB, 3),
+		IntegratedLUFS: roundTo(integratedLUFS, 2),
+		TruePeakDBTP:   roundTo(truePeakDBTP, 2),
+		StartEdge:      roundTo(startEdge, 6),
+		EndEdge:        roundTo(endEdge, 6),
+		LoopSeamDelta:  loopSeam,
+		PeakTimeMs:     roundTo(peakTimeMs, 3),
+		BeatDeltaMs:    beatDelta,
+		Passed:         len(issues) == 0,
+		Issues:         issues,
 	}
 }
 

@@ -48,6 +48,7 @@ func (s *Server) GetUIChrome(ctx context.Context, req generated.GetUIChromeReque
 		}
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.GetUIChrome200JSONResponse(mapUIChromeDetail(detail)), nil
 }
 
@@ -56,11 +57,24 @@ func (s *Server) SaveUIChrome(ctx context.Context, req generated.SaveUIChromeReq
 	if req.Body == nil {
 		return generated.SaveUIChrome400JSONResponse{BadRequestJSONResponse: badReq(domain.InvalidInputError("ui-chrome spec body is required", nil))}, nil
 	}
+	reqCtx := requestContext(ctx)
+	if err := checkSpecPrecondition(ctx, req.Params.IfMatch, func() (any, error) {
+		cur, loadErr := s.app.GetUIChrome(reqCtx, req.Slug, req.ID)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		return cur.Spec, nil
+	}); err != nil {
+		if errors.Is(err, domain.ErrPreconditionFailed) {
+			return generated.SaveUIChrome412JSONResponse{PreconditionFailedJSONResponse: preconditionFailedResp(err)}, nil
+		}
+		return nil, err
+	}
 	spec, convErr := unmapUIChromeSpec(*req.Body)
 	if convErr != nil {
 		return generated.SaveUIChrome400JSONResponse{BadRequestJSONResponse: badReq(convErr)}, nil
 	}
-	detail, err := s.app.SaveUIChrome(requestContext(ctx), req.Slug, req.ID, spec)
+	detail, err := s.app.SaveUIChrome(reqCtx, req.Slug, req.ID, spec)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return generated.SaveUIChrome404JSONResponse{NotFoundJSONResponse: notFound(err)}, nil
@@ -70,6 +84,7 @@ func (s *Server) SaveUIChrome(ctx context.Context, req generated.SaveUIChromeReq
 		}
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Spec)
 	return generated.SaveUIChrome200JSONResponse(mapUIChromeDetail(detail)), nil
 }
 
@@ -220,6 +235,7 @@ func mapUIChromeSpec(s uichrome.ChromeSpec) generated.UIChromeSpec {
 		BackdropHex:   s.BackdropHex,
 		Seed:          s.Seed,
 		Plates:        plates,
+		Provenance:    mapProvenanceMeta(s.Provenance),
 	}
 }
 
@@ -266,6 +282,7 @@ func unmapUIChromeSpec(s generated.UIChromeSpec) (uichrome.ChromeSpec, error) {
 		BackdropHex:   s.BackdropHex,
 		Seed:          s.Seed,
 		Plates:        plates,
+		Provenance:    unmapProvenanceMeta(s.Provenance),
 	}, nil
 }
 

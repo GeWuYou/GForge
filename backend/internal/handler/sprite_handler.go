@@ -79,6 +79,7 @@ func (s *Server) GetSprite(ctx context.Context, req generated.GetSpriteRequestOb
 		}
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Meta)
 	return generated.GetSprite200JSONResponse(mapSpriteDetail(detail)), nil
 }
 
@@ -96,9 +97,12 @@ func (s *Server) AdjustSprite(ctx context.Context, req generated.AdjustSpriteReq
 		excluded = *req.Body.Excluded
 	}
 	detail, err := s.app.AdjustSprite(requestContext(ctx), req.Slug, req.ID, app.AdjustSpriteInput{
-		Offsets:  offsets,
-		Excluded: excluded,
-		BleedPx:  req.Body.BleedPx,
+		Offsets:   offsets,
+		Excluded:  excluded,
+		BleedPx:   req.Body.BleedPx,
+		Hitboxes:  unmapBoxRegions(req.Body.Hitboxes),
+		Hurtboxes: unmapBoxRegions(req.Body.Hurtboxes),
+		Colliders: unmapBoxRegions(req.Body.Colliders),
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -109,6 +113,7 @@ func (s *Server) AdjustSprite(ctx context.Context, req generated.AdjustSpriteReq
 		}
 		return nil, err
 	}
+	setSpecETagHeader(ctx, detail.Meta)
 	return generated.AdjustSprite200JSONResponse(mapSpriteDetail(detail)), nil
 }
 
@@ -281,6 +286,48 @@ func mapSpriteSheetMeta(m sprite.SheetMeta) generated.SpriteSheetMeta {
 	if len(m.ExcludedFrames) > 0 {
 		cp := append([]string(nil), m.ExcludedFrames...)
 		out.ExcludedFrames = &cp
+	}
+	out.Hitboxes = mapBoxRegions(m.Hitboxes)
+	out.Hurtboxes = mapBoxRegions(m.Hurtboxes)
+	out.Colliders = mapBoxRegions(m.Colliders)
+	out.Provenance = mapProvenanceMeta(m.Provenance)
+	return out
+}
+
+func mapBoxRegions(in []sprite.BoxRegion) *[]generated.SpriteBoxRegion {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]generated.SpriteBoxRegion, 0, len(in))
+	for _, b := range in {
+		out = append(out, generated.SpriteBoxRegion{
+			Name:  b.Name,
+			Kind:  generated.SpriteBoxRegionKind(b.Kind),
+			X:     b.X,
+			Y:     b.Y,
+			W:     b.W,
+			H:     b.H,
+			Frame: ptrString(b.Frame),
+		})
+	}
+	return &out
+}
+
+func unmapBoxRegions(in *[]generated.SpriteBoxRegion) []sprite.BoxRegion {
+	if in == nil {
+		return nil
+	}
+	out := make([]sprite.BoxRegion, 0, len(*in))
+	for _, b := range *in {
+		out = append(out, sprite.BoxRegion{
+			Name:  b.Name,
+			Kind:  string(b.Kind),
+			X:     b.X,
+			Y:     b.Y,
+			W:     b.W,
+			H:     b.H,
+			Frame: derefString(b.Frame),
+		})
 	}
 	return out
 }

@@ -54,6 +54,14 @@ func WriteAPIError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, notFoundResponseFromErr(err))
 		return
 	}
+	if errors.Is(err, domain.ErrPreconditionFailed) {
+		resp := errorResponseFromErr(err)
+		if resp.Code == "internal_error" {
+			resp.Code = "precondition_failed"
+		}
+		c.JSON(http.StatusPreconditionFailed, resp)
+		return
+	}
 	if errors.Is(err, domain.ErrConflict) {
 		resp := errorResponseFromErr(err)
 		if resp.Code == "internal_error" {
@@ -127,6 +135,14 @@ func conflictResp(err error) generated.ConflictJSONResponse {
 	return generated.ConflictJSONResponse(resp)
 }
 
+func preconditionFailedResp(err error) generated.PreconditionFailedJSONResponse {
+	resp := errorResponseFromErr(err)
+	if resp.Code == "internal_error" {
+		resp.Code = "precondition_failed"
+	}
+	return generated.PreconditionFailedJSONResponse(resp)
+}
+
 func isBadRequest(err error) bool {
 	return errors.Is(err, domain.ErrInvalidInput) ||
 		errors.Is(err, domain.ErrSchemaValidation) ||
@@ -188,6 +204,8 @@ func errorResponseFromErr(err error) generated.ErrorResponse {
 		resp.Code = "path_escape"
 	case errors.Is(err, domain.ErrConflict):
 		resp.Code = "conflict"
+	case errors.Is(err, domain.ErrPreconditionFailed):
+		resp.Code = "precondition_failed"
 	}
 	return resp
 }
