@@ -170,7 +170,10 @@ export function SpriteAtlasPackerModal({
                   </Button>
                 </div>
               </div>
-              <AppScrollArea className="max-h-28 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2">
+              <AppScrollArea
+                className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-2"
+                viewportClassName="max-h-28"
+              >
                 <div className="space-y-1">
                   {sprites.map((sp) => (
                     <label

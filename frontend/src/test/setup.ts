@@ -1,4 +1,10 @@
 import '@testing-library/jest-dom/vitest'
+import { registerLocaleMessages } from '@/locales'
+import { en } from '@/locales/en'
+import { zhCN } from '@/locales/zh-CN'
+
+registerLocaleMessages('en', en)
+registerLocaleMessages('zh-CN', zhCN)
 
 if (typeof window !== 'undefined' && !('ResizeObserver' in window)) {
   class MockResizeObserver {

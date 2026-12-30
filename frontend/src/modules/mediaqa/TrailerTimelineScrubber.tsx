@@ -43,6 +43,7 @@ export function TrailerTimelineScrubber({
   const [activePinId, setActivePinId] = useState<string | null>(null)
   const [composingPin, setComposingPin] = useState(false)
   const [pinBody, setPinBody] = useState('')
+  const [pinError, setPinError] = useState<string | null>(null)
 
   const timelinePins = useMemo<TimelinePin[]>(() => {
     const out: TimelinePin[] = []
@@ -82,7 +83,12 @@ export function TrailerTimelineScrubber({
 
   const handleSubmitPin = async (e: FormEvent) => {
     e.preventDefault()
-    if (!onCreatePin || !pinBody.trim()) return
+    if (!onCreatePin) return
+    if (!pinBody.trim()) {
+      setPinError(t.wave3.trailerPinPlaceholder.replace('{time}', currentTimeSec.toFixed(1)))
+      return
+    }
+    setPinError(null)
     const startMs = Math.max(0, Math.round(currentTimeSec * 1000))
     const endMs = Math.min(
       Math.max(startMs, Math.round(effectiveDuration * 1000)),
@@ -90,6 +96,7 @@ export function TrailerTimelineScrubber({
     )
     await onCreatePin([startMs, endMs], pinBody.trim())
     setPinBody('')
+    setPinError(null)
     setComposingPin(false)
   }
 
@@ -210,25 +217,34 @@ export function TrailerTimelineScrubber({
         </div>
 
         {composingPin && onCreatePin ? (
-          <form onSubmit={(e) => void handleSubmitPin(e)} className="flex items-center gap-1.5">
-            <Input
-              value={pinBody}
-              onChange={(e) => setPinBody(e.target.value)}
-              placeholder={t.wave3.trailerPinPlaceholder.replace(
-                '{time}',
-                currentTimeSec.toFixed(1),
-              )}
-              aria-label={t.wave3.trailerPinAtCurrent.replace('{time}', currentTimeSec.toFixed(1))}
-              className="h-7 flex-1 text-xs"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              variant="default"
-              disabled={!pinBody.trim() || creatingPin}
-            >
-              {t.wave3.trailerPinSubmit}
-            </Button>
+          <form onSubmit={(e) => void handleSubmitPin(e)} className="space-y-1">
+            <div className="flex items-center gap-1.5">
+              <Input
+                value={pinBody}
+                onChange={(e) => {
+                  setPinBody(e.target.value)
+                  if (pinError) setPinError(null)
+                }}
+                placeholder={t.wave3.trailerPinPlaceholder.replace(
+                  '{time}',
+                  currentTimeSec.toFixed(1),
+                )}
+                aria-label={t.wave3.trailerPinAtCurrent.replace(
+                  '{time}',
+                  currentTimeSec.toFixed(1),
+                )}
+                aria-invalid={pinError ? true : undefined}
+                className="h-7 flex-1 text-xs"
+              />
+              <Button type="submit" size="sm" variant="default" disabled={creatingPin}>
+                {t.wave3.trailerPinSubmit}
+              </Button>
+            </div>
+            {pinError ? (
+              <p role="alert" className="text-[11px] text-[var(--app-danger)]">
+                {pinError}
+              </p>
+            ) : null}
           </form>
         ) : null}
 
