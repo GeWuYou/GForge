@@ -3,7 +3,7 @@
   "description": "Shared UI primitives, workbench shells, media comparison, realtime, testing, and calibrated design tokens reused across GForge Studio",
   "upstreamPackage": {
     "name": "@gewuyou/gkit-ui",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "discovery": {
       "indexSection": "AGENTS.md (<!-- gkit:ai-index:start -->)",
       "skillsDir": ".agents/skills/gkit-*",
