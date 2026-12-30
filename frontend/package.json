@@ -25,7 +25,7 @@
     "@gewuyou/gkit-ui": "https://github.com/GeWuYou/GKit/releases/download/v0.13.1/gewuyou-gkit-ui-0.13.1.tgz",
     "@tanstack/react-query": "^5.76.0",
     "clsx": "^2.1.1",
-    "lucide-react": "^0.511.0",
+    "lucide-react": "^0.577.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0",
