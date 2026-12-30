@@ -79,6 +79,12 @@
     "includeTests": false,
     "exemptPrefixes": ["src/api/generated/"]
   },
+  "componentAdoption": {},
+  "aiSync": {
+    "enabled": true,
+    "agentsFile": "../AGENTS.md",
+    "skillsDir": "../.agents/skills"
+  },
   "performanceBudget": {
     "requireDist": true
   },

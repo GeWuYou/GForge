@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import { createLocaleRegistry } from '@gewuyou/gkit-ui'
-import { en, type LocaleMessages } from './en'
+import type { LocaleMessages } from './en'
 
 export type Locale = 'en' | 'zh-CN'
 
 export const LOCALE_STORAGE_KEY = 'gforge_locale'
+
+const loadedCatalogs: Partial<Record<Locale, LocaleMessages>> = {}
 
 export const localeRegistry = createLocaleRegistry<Locale, LocaleMessages>({
   supportedLocales: ['en', 'zh-CN'] as const,
@@ -12,28 +14,41 @@ export const localeRegistry = createLocaleRegistry<Locale, LocaleMessages>({
   storageKey: LOCALE_STORAGE_KEY,
   syncDocumentLang: true,
   detectBrowserLocale: true,
-  initialCatalogs: {
-    en,
-  },
   loaders: {
+    en: () => import('./en').then((mod) => mod.en),
     'zh-CN': () => import('./zh-CN').then((mod) => mod.zhCN),
   },
 })
+
+export function registerLocaleMessages(locale: Locale, messages: LocaleMessages): void {
+  loadedCatalogs[locale] = messages
+  const current = useLocaleStore.getState()
+  if (current.locale === locale || !current.messages) {
+    useLocaleStore.setState({ messages })
+  }
+}
 
 export function normalizeLocale(value: string | null | undefined): Locale {
   return localeRegistry.normalizeLocale(value) ?? 'en'
 }
 
 export async function ensureLocaleLoaded(locale: Locale): Promise<LocaleMessages> {
-  const loaded = await localeRegistry.loadLocale(locale)
+  const existing = loadedCatalogs[locale] ?? localeRegistry.getMessages(locale)
+  const loaded = existing ?? (await localeRegistry.loadLocale(locale))
+  loadedCatalogs[locale] = loaded
   useLocaleStore.setState((state) => ({
-    messages: state.locale === locale ? loaded : state.messages,
+    messages: state.locale === locale || !state.messages ? loaded : state.messages,
   }))
   return loaded
 }
 
-export function getLoadedMessages(locale: Locale): LocaleMessages {
-  return localeRegistry.getMessages(locale) ?? en
+export function getLoadedMessages(locale: Locale): LocaleMessages | undefined {
+  return (
+    loadedCatalogs[locale] ??
+    localeRegistry.getMessages(locale) ??
+    loadedCatalogs.en ??
+    localeRegistry.getMessages('en')
+  )
 }
 
 export function detectInitialLocale(): Locale {
@@ -57,15 +72,27 @@ const initialSnap = localeRegistry.getSnapshot()
 
 export const useLocaleStore = create<LocaleState>((set, get) => ({
   locale: initialSnap.locale,
-  messages: initialSnap.messages ?? en,
+  messages:
+    initialSnap.messages ??
+    loadedCatalogs[initialSnap.locale] ??
+    loadedCatalogs.en ??
+    (undefined as unknown as LocaleMessages),
   setLocale: (locale) => {
     const resolved = normalizeLocale(locale)
     syncLocaleDocument(resolved)
-    const cached = localeRegistry.getMessages(resolved)
+    const cached = loadedCatalogs[resolved] ?? localeRegistry.getMessages(resolved)
     set({ locale: resolved, messages: cached ?? get().messages })
-    void localeRegistry.setLocale(resolved).catch(() => {
-      // Keep current loaded catalog if async locale chunk fails.
-    })
+    void localeRegistry
+      .setLocale(resolved)
+      .then(() => {
+        const fetched = localeRegistry.getMessages(resolved)
+        if (fetched) {
+          loadedCatalogs[resolved] = fetched
+        }
+      })
+      .catch(() => {
+        // Keep current loaded catalog if async locale chunk fails.
+      })
   },
   toggleLocale: () => {
     const next: Locale = get().locale === 'zh-CN' ? 'en' : 'zh-CN'
@@ -75,14 +102,18 @@ export const useLocaleStore = create<LocaleState>((set, get) => ({
 
 localeRegistry.subscribe(() => {
   const snap = localeRegistry.getSnapshot()
-  useLocaleStore.setState((prev) =>
-    prev.locale === snap.locale && prev.messages === (snap.messages ?? en)
+  if (snap.messages) {
+    loadedCatalogs[snap.locale] = snap.messages
+  }
+  useLocaleStore.setState((prev) => {
+    const nextMessages = snap.messages ?? loadedCatalogs[snap.locale] ?? prev.messages
+    return prev.locale === snap.locale && prev.messages === nextMessages
       ? prev
       : {
           locale: snap.locale,
-          messages: snap.messages ?? en,
-        },
-  )
+          messages: nextMessages,
+        }
+  })
 })
 
 export function useI18n(): {
@@ -103,4 +134,4 @@ export function useI18n(): {
   }
 }
 
-export { en, type LocaleMessages }
+export type { LocaleMessages }

@@ -122,7 +122,7 @@ export function SpriteAtlasPreviewPane({ result }: SpriteAtlasPreviewPaneProps) 
             </div>
           ) : null}
 
-          <AppScrollArea className="max-h-28">
+          <AppScrollArea viewportClassName="max-h-28">
             <div className="space-y-1 font-mono text-[10px] text-[var(--app-fg-muted)]">
               {result.artifacts.map((art) => (
                 <div
