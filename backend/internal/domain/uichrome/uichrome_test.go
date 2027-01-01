@@ -168,9 +168,9 @@ func TestCompileExportsDeterministicAndComplete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CompileExports second run failed: %v", err)
 	}
-	// 6 PNGs + 6 .png.import + 6 StyleBoxTexture .tres + 1 combined _theme.tres + unity + unreal + css = 22 artifacts.
-	if len(artifactsA) != 22 {
-		t.Fatalf("expected 22 export artifacts, got %d", len(artifactsA))
+	// 6 PNGs + 6 .png.import + 6 StyleBoxTexture .tres + 1 combined _theme.tres + 1 ui_chrome_manifest.json + unity + unreal + css = 23 artifacts.
+	if len(artifactsA) != 23 {
+		t.Fatalf("expected 23 export artifacts, got %d", len(artifactsA))
 	}
 	if len(artifactsA) != len(artifactsB) {
 		t.Fatalf("artifact count mismatch: %d vs %d", len(artifactsA), len(artifactsB))
@@ -225,10 +225,120 @@ func TestCompileExportsDeterministicAndComplete(t *testing.T) {
 		`PanelRecessed/base_type = &"PanelContainer"`,
 		`PanelElevated/base_type = &"PanelContainer"`,
 		`Button/styles/normal = ExtResource(`,
+		`ButtonPrimary/styles/hover_pressed = ExtResource(`,
+		`ButtonPrimary/styles/focus = SubResource("StyleBoxFlat_button_primary_focus")`,
+		`draw_center = false`,
+		`ThemeTokens/colors/surface = Color(`,
+		`ThemeTokens/constants/padding_md = 14`,
+		`ThemeTokens/font_sizes/font_size_body = 16`,
 	} {
 		if !strings.Contains(themeText, want) {
 			t.Fatalf("expected %q in combined theme .tres:\n%s", want, themeText)
 		}
+	}
+
+	manifestArt, ok := byRel["forged-hud/ui_chrome_manifest.json"]
+	if !ok {
+		t.Fatal("missing ui_chrome_manifest.json artifact")
+	}
+	var manifest ChromeManifest
+	if err := json.Unmarshal(manifestArt.Data, &manifest); err != nil {
+		t.Fatalf("unmarshal ui_chrome_manifest.json: %v", err)
+	}
+	if manifest.ID != "forged-hud" || len(manifest.Plates) != 3 || manifest.ThemeTokens.Constants["padding_md"] != 14 {
+		t.Fatalf("unexpected manifest payload: %+v", manifest)
+	}
+}
+
+func TestHoverPressedAndHollowFocusBakeAuditAndExport(t *testing.T) {
+	spec := SampleChromeSpec("full-states", "Full States Chrome", "", "")
+	spec.Plates[2].States = []string{
+		StateNormal,
+		StateHover,
+		StatePressed,
+		StateHoverPressed,
+		StateDisabled,
+		StateFocus,
+	}
+
+	report := AuditChromeSpec(spec, spec.RampHex)
+	if !report.Passed || report.FailCount != 0 {
+		t.Fatalf("expected 6-state button plate to pass UIB001-UIB006, got fail=%d findings=%+v", report.FailCount, report.Findings)
+	}
+	foundUIB006 := false
+	for _, f := range report.Findings {
+		if f.Gate == GateUIB006 && f.Passed {
+			foundUIB006 = true
+			break
+		}
+	}
+	if !foundUIB006 {
+		t.Fatalf("expected passing UIB006 finding for hollow focus state, got %+v", report.Findings)
+	}
+
+	// Filled focus image must fail UIB006.
+	solidFocus := solidNRGBA(64, 48, color.NRGBA{R: 200, G: 210, B: 230, A: 255})
+	failFinding := auditFocusHollowUIB006(solidFocus, "button_primary", StateFocus)
+	if failFinding.Passed {
+		t.Fatalf("expected solid focus image to fail UIB006, got %+v", failFinding)
+	}
+
+	artifacts, err := CompileExports(spec, spec.RampHex, []string{TargetPNG, TargetGodot})
+	if err != nil {
+		t.Fatalf("CompileExports failed: %v", err)
+	}
+	var themeBody string
+	foundHoverPressedTres := false
+	foundFocusTres := false
+	for _, a := range artifacts {
+		if strings.HasSuffix(a.RelPath, "button_primary_hover_pressed.tres") {
+			foundHoverPressedTres = true
+		}
+		if strings.HasSuffix(a.RelPath, "button_primary_focus.tres") {
+			foundFocusTres = true
+		}
+		if strings.HasSuffix(a.RelPath, "_theme.tres") {
+			themeBody = string(a.Data)
+		}
+	}
+	if !foundHoverPressedTres || !foundFocusTres {
+		t.Fatalf("expected explicit hover_pressed and focus .tres exports (hp=%v focus=%v)", foundHoverPressedTres, foundFocusTres)
+	}
+	if !strings.Contains(themeBody, `ButtonPrimary/styles/hover_pressed = ExtResource(`) ||
+		!strings.Contains(themeBody, `ButtonPrimary/styles/focus = ExtResource(`) {
+		t.Fatalf("expected explicit ExtResource mappings for hover_pressed and focus:\n%s", themeBody)
+	}
+
+	// Tab plate with normal + focus + hover_pressed must map focus to tab_focus without overwriting tab_unselected.
+	tabSpec := SampleChromeSpec("tab-states", "Tab States Chrome", "", "")
+	tabSpec.Plates = []PlateSpec{
+		{
+			ID:             "nav_tab",
+			Name:           "Nav Tab",
+			Kind:           KindTab,
+			Width:          64,
+			Height:         48,
+			Margins:        Margins{Left: 12, Top: 10, Right: 12, Bottom: 10},
+			ContentMargins: Margins{Left: 12, Top: 8, Right: 12, Bottom: 8},
+			CornerChamfer:  4,
+			BevelWidth:     3,
+			GrainStrength:  0.02,
+			States:         []string{StateNormal, StateHover, StatePressed, StateHoverPressed, StateDisabled, StateFocus},
+		},
+	}
+	tabArtifacts, err := CompileExports(tabSpec, tabSpec.RampHex, []string{TargetGodot})
+	if err != nil {
+		t.Fatalf("CompileExports tabSpec failed: %v", err)
+	}
+	var tabTheme string
+	for _, a := range tabArtifacts {
+		if strings.HasSuffix(a.RelPath, "_theme.tres") {
+			tabTheme = string(a.Data)
+		}
+	}
+	if strings.Count(tabTheme, "NavTab/styles/tab_unselected = ") != 1 ||
+		!strings.Contains(tabTheme, "NavTab/styles/tab_focus = ExtResource(") {
+		t.Fatalf("expected unique tab_unselected and explicit tab_focus mapping:\n%s", tabTheme)
 	}
 }
 

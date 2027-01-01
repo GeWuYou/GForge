@@ -22,10 +22,12 @@ const (
 
 // Plate interactive state constants matching schemas/ui-chrome.v1.schema.json.
 const (
-	StateNormal   = "normal"
-	StateHover    = "hover"
-	StatePressed  = "pressed"
-	StateDisabled = "disabled"
+	StateNormal       = "normal"
+	StateHover        = "hover"
+	StatePressed      = "pressed"
+	StateHoverPressed = "hover_pressed"
+	StateDisabled     = "disabled"
+	StateFocus        = "focus"
 )
 
 // UIB audit gate code constants.
@@ -35,6 +37,7 @@ const (
 	GateUIB003 = "UIB003"
 	GateUIB004 = "UIB004"
 	GateUIB005 = "UIB005"
+	GateUIB006 = "UIB006"
 )
 
 // Supported export target identifiers.
@@ -100,6 +103,40 @@ type BakedPlateImage struct {
 	Height   int    `json:"height"`
 	PNGBytes []byte `json:"pngBytes,omitempty"`
 	SHA256   string `json:"sha256"`
+}
+
+// ChromeManifestThemeTokens holds semantic Godot ThemeTokens exported alongside 9-slice chrome.
+type ChromeManifestThemeTokens struct {
+	Colors    map[string]string `json:"colors"`
+	Constants map[string]int    `json:"constants"`
+	FontSizes map[string]int    `json:"fontSizes"`
+}
+
+// ChromeManifestPlate records exported Godot variation, slice margins, and state style paths for one plate.
+type ChromeManifestPlate struct {
+	ID             string            `json:"id"`
+	Name           string            `json:"name"`
+	Kind           string            `json:"kind"`
+	Variation      string            `json:"variation"`
+	BaseType       string            `json:"baseType"`
+	Width          int               `json:"width"`
+	Height         int               `json:"height"`
+	Margins        Margins           `json:"margins"`
+	ContentMargins Margins           `json:"contentMargins"`
+	States         []string          `json:"states"`
+	Files          map[string]string `json:"files"`
+}
+
+// ChromeManifest is the deterministic machine-readable manifest emitted under Godot exports.
+type ChromeManifest struct {
+	SchemaVersion int                       `json:"schemaVersion"`
+	ID            string                    `json:"id"`
+	Name          string                    `json:"name"`
+	ThemePath     string                    `json:"themePath"`
+	RampHex       [7]string                 `json:"rampHex"`
+	BackdropHex   string                    `json:"backdropHex"`
+	ThemeTokens   ChromeManifestThemeTokens `json:"themeTokens"`
+	Plates        []ChromeManifestPlate     `json:"plates"`
 }
 
 // ExportArtifact represents one deterministically compiled UI chrome export file in memory.

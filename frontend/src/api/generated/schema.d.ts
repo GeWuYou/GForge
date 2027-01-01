@@ -2294,7 +2294,7 @@ export interface components {
             cornerChamfer: number;
             bevelWidth: number;
             grainStrength: number;
-            states: ("normal" | "hover" | "pressed" | "disabled")[];
+            states: ("normal" | "hover" | "pressed" | "hover_pressed" | "disabled" | "focus")[];
         };
         UiChromeSpec: {
             schemaVersion: number;

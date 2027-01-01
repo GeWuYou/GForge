@@ -26,7 +26,14 @@ import type {
 import { useI18n } from '@/locales'
 import { CHROME_BACKDROP_HEX } from './chromeDefaults'
 
-const ALL_STATES: readonly UiChromePlateState[] = ['normal', 'hover', 'pressed', 'disabled']
+const ALL_STATES: readonly UiChromePlateState[] = [
+  'normal',
+  'hover',
+  'pressed',
+  'hover_pressed',
+  'disabled',
+  'focus',
+]
 
 export interface ChromePreviewCanvasProps {
   plate: UiChromePlateSpec
@@ -117,9 +124,11 @@ export function ChromePreviewCanvas({
 
   const activeBake = findBake(currentState) ?? findBake('normal')
   const buttonState: UiChromePlateState = interactivePressed
-    ? findBake('pressed')
-      ? 'pressed'
-      : currentState
+    ? interactiveHover && findBake('hover_pressed')
+      ? 'hover_pressed'
+      : findBake('pressed')
+        ? 'pressed'
+        : currentState
     : interactiveHover
       ? findBake('hover')
         ? 'hover'

@@ -116,7 +116,7 @@ func isValidPlateKind(kind string) bool {
 
 func isValidPlateState(state string) bool {
 	switch state {
-	case StateNormal, StateHover, StatePressed, StateDisabled:
+	case StateNormal, StateHover, StatePressed, StateHoverPressed, StateDisabled, StateFocus:
 		return true
 	default:
 		return false
@@ -199,12 +199,36 @@ func (c *plateRenderCtx) shadePixel(x, y int) color.NRGBA {
 		}
 	}
 
+	if c.state == StateFocus {
+		return c.shadeFocusRing(edgeDist, alpha)
+	}
+
 	vNorm := float64(y) / float64(max(c.sh-1, 1))
 	rgb := c.computeSurfaceRGB(distX, distTop, distBot, edgeDist, vNorm)
 	if c.grain > 0 && edgeDist >= c.bevelPx {
 		rgb = applySymmetricGrain(rgb, c.seed, symX, y, c.grain)
 	}
 
+	return color.NRGBA{
+		R: clampByte(rgb.R),
+		G: clampByte(rgb.G),
+		B: clampByte(rgb.B),
+		A: clampByte(alpha),
+	}
+}
+
+func (c *plateRenderCtx) shadeFocusRing(edgeDist, outerAlpha float64) color.NRGBA {
+	ringPx := math.Max(float64(2*supersampleScale), c.bevelPx)
+	if edgeDist >= ringPx+0.5 {
+		return color.NRGBA{}
+	}
+	innerAlpha := 1.0
+	if edgeDist > ringPx-0.5 {
+		innerAlpha = ringPx + 0.5 - edgeDist
+	}
+	alpha := clamp01(outerAlpha * innerAlpha)
+	t := clamp01(edgeDist / ringPx)
+	rgb := lerpRGB(c.ramp[6], c.ramp[5], t*0.55)
 	return color.NRGBA{
 		R: clampByte(rgb.R),
 		G: clampByte(rgb.G),
@@ -261,7 +285,7 @@ func (c *plateRenderCtx) shadeElevated(distX, distTop, distBot, edgeDist, vNorm 
 		topBody = lerpRGB(c.ramp[2], c.ramp[3], 0.28)
 		botBody = lerpRGB(c.ramp[1], c.ramp[2], 0.30)
 	}
-	if c.state == StatePressed {
+	if c.state == StatePressed || c.state == StateHoverPressed {
 		return lerpRGB(botBody, topBody, vNorm)
 	}
 	return lerpRGB(topBody, botBody, vNorm)
@@ -271,7 +295,7 @@ func (c *plateRenderCtx) shadeElevatedBevel(distX, distTop, distBot, edgeDist, v
 	t := edgeDist / c.bevelPx
 	topOuter, topInner := c.ramp[6], c.ramp[5]
 	botOuter, botInner := c.ramp[3], c.ramp[2]
-	if c.state == StatePressed {
+	if c.state == StatePressed || c.state == StateHoverPressed {
 		topOuter, topInner = c.ramp[3], c.ramp[2]
 		botOuter, botInner = c.ramp[5], c.ramp[4]
 	}
@@ -304,6 +328,22 @@ func adjustRampForState(base [7]palette.RGB, state string) [7]palette.RGB {
 				scale = 0.86
 			}
 			out[i] = scaleRGB(c, scale)
+		}
+	case StateHoverPressed:
+		for i, c := range base {
+			if i >= 5 {
+				out[i] = lerpRGB(c, palette.RGB{R: 1, G: 1, B: 1}, 0.10)
+			} else {
+				out[i] = scaleRGB(c, 0.95)
+			}
+		}
+	case StateFocus:
+		for i, c := range base {
+			if i >= 5 {
+				out[i] = lerpRGB(c, palette.RGB{R: 1, G: 1, B: 1}, 0.18)
+			} else {
+				out[i] = c
+			}
 		}
 	case StateDisabled:
 		for i, c := range base {

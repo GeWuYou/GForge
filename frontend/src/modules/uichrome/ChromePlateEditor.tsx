@@ -31,7 +31,14 @@ const PLATE_KINDS: readonly UiChromePlateKind[] = [
   'slot',
 ]
 
-const ALL_STATES: readonly UiChromePlateState[] = ['normal', 'hover', 'pressed', 'disabled']
+const ALL_STATES: readonly UiChromePlateState[] = [
+  'normal',
+  'hover',
+  'pressed',
+  'hover_pressed',
+  'disabled',
+  'focus',
+]
 const CUSTOM_SENTINEL = '__custom__'
 
 const MARGIN_LABELS: Record<keyof UiChromeMargins, string> = {
