@@ -295,8 +295,11 @@ func writePlateThemeMappings(
 	for _, state := range plate.States {
 		hasHoverPressed = hasHoverPressed || state == StateHoverPressed
 		hasFocus = hasFocus || state == StateFocus
+		styleKey, ok := godotStyleKey(plate.Kind, state)
+		if !ok {
+			continue
+		}
 		resID := refByKey[plate.ID+"/"+state]
-		styleKey := godotStyleKey(plate.Kind, state)
 		fmt.Fprintf(sb, "%s/styles/%s = ExtResource(\"%s\")\n", variation, styleKey, resID)
 		if isDefaultButton {
 			fmt.Fprintf(sb, "Button/styles/%s = ExtResource(\"%s\")\n", styleKey, resID)
@@ -349,26 +352,30 @@ func godotBaseType(kind string) string {
 	}
 }
 
-func godotStyleKey(kind, state string) string {
+func godotStyleKey(kind, state string) (string, bool) {
 	switch kind {
 	case KindButton:
-		return state
+		return state, true
 	case KindTab:
 		switch state {
+		case StateNormal:
+			return "tab_unselected", true
 		case StateHover:
-			return "tab_hovered"
+			return "tab_hovered", true
 		case StatePressed:
-			return "tab_selected"
+			return "tab_selected", true
 		case StateDisabled:
-			return "tab_disabled"
+			return "tab_disabled", true
+		case StateFocus:
+			return "tab_focus", true
 		default:
-			return "tab_unselected"
+			return "", false
 		}
 	default:
 		if state == StateNormal {
-			return "panel"
+			return "panel", true
 		}
-		return "panel_" + state
+		return "panel_" + state, true
 	}
 }
 

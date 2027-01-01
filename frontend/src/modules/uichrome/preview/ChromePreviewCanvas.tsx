@@ -124,9 +124,11 @@ export function ChromePreviewCanvas({
 
   const activeBake = findBake(currentState) ?? findBake('normal')
   const buttonState: UiChromePlateState = interactivePressed
-    ? findBake('pressed')
-      ? 'pressed'
-      : currentState
+    ? interactiveHover && findBake('hover_pressed')
+      ? 'hover_pressed'
+      : findBake('pressed')
+        ? 'pressed'
+        : currentState
     : interactiveHover
       ? findBake('hover')
         ? 'hover'

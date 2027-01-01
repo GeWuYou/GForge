@@ -308,6 +308,38 @@ func TestHoverPressedAndHollowFocusBakeAuditAndExport(t *testing.T) {
 		!strings.Contains(themeBody, `ButtonPrimary/styles/focus = ExtResource(`) {
 		t.Fatalf("expected explicit ExtResource mappings for hover_pressed and focus:\n%s", themeBody)
 	}
+
+	// Tab plate with normal + focus + hover_pressed must map focus to tab_focus without overwriting tab_unselected.
+	tabSpec := SampleChromeSpec("tab-states", "Tab States Chrome", "", "")
+	tabSpec.Plates = []PlateSpec{
+		{
+			ID:             "nav_tab",
+			Name:           "Nav Tab",
+			Kind:           KindTab,
+			Width:          64,
+			Height:         48,
+			Margins:        Margins{Left: 12, Top: 10, Right: 12, Bottom: 10},
+			ContentMargins: Margins{Left: 12, Top: 8, Right: 12, Bottom: 8},
+			CornerChamfer:  4,
+			BevelWidth:     3,
+			GrainStrength:  0.02,
+			States:         []string{StateNormal, StateHover, StatePressed, StateHoverPressed, StateDisabled, StateFocus},
+		},
+	}
+	tabArtifacts, err := CompileExports(tabSpec, tabSpec.RampHex, []string{TargetGodot})
+	if err != nil {
+		t.Fatalf("CompileExports tabSpec failed: %v", err)
+	}
+	var tabTheme string
+	for _, a := range tabArtifacts {
+		if strings.HasSuffix(a.RelPath, "_theme.tres") {
+			tabTheme = string(a.Data)
+		}
+	}
+	if strings.Count(tabTheme, "NavTab/styles/tab_unselected = ") != 1 ||
+		!strings.Contains(tabTheme, "NavTab/styles/tab_focus = ExtResource(") {
+		t.Fatalf("expected unique tab_unselected and explicit tab_focus mapping:\n%s", tabTheme)
+	}
 }
 
 func TestSchemaFilesIdenticalAndSpecJSONRoundTrip(t *testing.T) {
