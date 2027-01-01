@@ -155,7 +155,17 @@ func auditBakedPlateState(
 		res.Failures[i].State = state
 	}
 
-	return res, summarizePNGFindings(res, opts)
+	findings := summarizePNGFindings(res, opts)
+	if state == StateFocus {
+		focusFinding := auditFocusHollowUIB006(img, plate.ID, state)
+		findings = append(findings, focusFinding)
+		if !focusFinding.Passed {
+			res.Passed = false
+			res.Failures = append(res.Failures, focusFinding)
+		}
+	}
+
+	return res, findings
 }
 
 func summarizePNGFindings(res PNGAuditResult, opts AuditOptions) []GateFinding {

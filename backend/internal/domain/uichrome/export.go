@@ -44,7 +44,11 @@ func CompileExportsWithOptions(spec ChromeSpec, ramp [7]string, targets []string
 			}
 			out = append(out, items...)
 		case TargetGodot:
-			out = append(out, compileGodotArtifacts(spec, opts)...)
+			items, err := compileGodotArtifacts(spec, ramp, opts)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, items...)
 		case TargetUnity:
 			items, err := compileUnityArtifacts(spec, ramp)
 			if err != nil {
@@ -118,12 +122,12 @@ func compilePNGArtifacts(spec ChromeSpec, ramp [7]string, opts ExportOptions) ([
 	return out, nil
 }
 
-func compileGodotArtifacts(spec ChromeSpec, opts ExportOptions) []ExportArtifact {
+func compileGodotArtifacts(spec ChromeSpec, ramp [7]string, opts ExportOptions) ([]ExportArtifact, error) {
 	totalStates := 0
 	for _, plate := range spec.Plates {
 		totalStates += len(plate.States)
 	}
-	out := make([]ExportArtifact, 0, totalStates+1)
+	out := make([]ExportArtifact, 0, totalStates+2)
 	for _, plate := range spec.Plates {
 		for _, state := range plate.States {
 			rel := path.Join(spec.ID, fmt.Sprintf("%s_%s.tres", plate.ID, state))
@@ -131,10 +135,19 @@ func compileGodotArtifacts(spec ChromeSpec, opts ExportOptions) []ExportArtifact
 			out = append(out, newArtifact(TargetGodot, plate.ID, state, rel, data))
 		}
 	}
+
+	tokens := deriveGodotThemeTokens(spec, ramp)
 	themeRel := path.Join(spec.ID, fmt.Sprintf("%s_theme.tres", spec.ID))
-	themeData := renderGodotThemeTRES(spec, opts.GodotResPrefix)
+	themeData := renderGodotThemeTRES(spec, ramp, tokens, opts.GodotResPrefix)
 	out = append(out, newArtifact(TargetGodot, "all", "all", themeRel, themeData))
-	return out
+
+	manifestRel := path.Join(spec.ID, "ui_chrome_manifest.json")
+	manifestData, err := renderGodotManifestJSON(spec, ramp, opts.GodotResPrefix, tokens)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, newArtifact(TargetGodot, "all", "manifest", manifestRel, manifestData))
+	return out, nil
 }
 
 func godotResPath(prefix, rel string) string {
@@ -203,11 +216,16 @@ type themeExtRef struct {
 	resID string
 }
 
-func renderGodotThemeTRES(spec ChromeSpec, resPrefix string) []byte {
+func renderGodotThemeTRES(spec ChromeSpec, ramp [7]string, tokens ChromeManifestThemeTokens, resPrefix string) []byte {
 	var refs []themeExtRef
+	var focusSubPlates []PlateSpec
 	idx := 1
 	for _, plate := range spec.Plates {
+		hasFocus := false
 		for _, state := range plate.States {
+			if state == StateFocus {
+				hasFocus = true
+			}
 			refs = append(refs, themeExtRef{
 				plate: plate,
 				state: state,
@@ -215,10 +233,13 @@ func renderGodotThemeTRES(spec ChromeSpec, resPrefix string) []byte {
 			})
 			idx++
 		}
+		if plate.Kind == KindButton && !hasFocus {
+			focusSubPlates = append(focusSubPlates, plate)
+		}
 	}
 
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "[gd_resource type=\"Theme\" load_steps=%d format=3]\n\n", len(refs)+1)
+	fmt.Fprintf(&sb, "[gd_resource type=\"Theme\" load_steps=%d format=3]\n\n", len(refs)+len(focusSubPlates)+1)
 	for _, ref := range refs {
 		styleRel := path.Join(spec.ID, fmt.Sprintf("%s_%s.tres", ref.plate.ID, ref.state))
 		fmt.Fprintf(
@@ -228,8 +249,16 @@ func renderGodotThemeTRES(spec ChromeSpec, resPrefix string) []byte {
 			ref.resID,
 		)
 	}
+	focusBorderHex := tokens.Colors["border_focused"]
+	if focusBorderHex == "" {
+		focusBorderHex = ramp[6]
+	}
+	for _, plate := range focusSubPlates {
+		writeHollowFocusSubResource(&sb, plate, focusBorderHex)
+	}
 	sb.WriteString("\n[resource]\n")
 	writeThemeMappings(&sb, spec.Plates, refs)
+	writeThemeTokensSection(&sb, tokens)
 	return []byte(sb.String())
 }
 
@@ -242,25 +271,70 @@ func writeThemeMappings(sb *strings.Builder, plates []PlateSpec, refs []themeExt
 	wroteDefaultButton := false
 	wroteDefaultPanel := false
 	for _, plate := range plates {
-		baseType := godotBaseType(plate.Kind)
-		variation := toPascalCase(plate.ID)
-		fmt.Fprintf(sb, "%s/base_type = &\"%s\"\n", variation, baseType)
-
-		for _, state := range plate.States {
-			resID := refByKey[plate.ID+"/"+state]
-			styleKey := godotStyleKey(plate.Kind, state)
-			fmt.Fprintf(sb, "%s/styles/%s = ExtResource(\"%s\")\n", variation, styleKey, resID)
-			if plate.Kind == KindButton && !wroteDefaultButton {
-				fmt.Fprintf(sb, "Button/styles/%s = ExtResource(\"%s\")\n", styleKey, resID)
-			}
-			if plate.Kind == KindPanelElevated && state == StateNormal && !wroteDefaultPanel {
-				fmt.Fprintf(sb, "PanelContainer/styles/panel = ExtResource(\"%s\")\n", resID)
-				wroteDefaultPanel = true
-			}
-		}
+		isDefaultButton := plate.Kind == KindButton && !wroteDefaultButton
+		writePlateThemeMappings(sb, plate, refByKey, isDefaultButton, &wroteDefaultPanel)
 		if plate.Kind == KindButton {
 			wroteDefaultButton = true
 		}
+	}
+}
+
+func writePlateThemeMappings(
+	sb *strings.Builder,
+	plate PlateSpec,
+	refByKey map[string]string,
+	isDefaultButton bool,
+	wroteDefaultPanel *bool,
+) {
+	baseType := godotBaseType(plate.Kind)
+	variation := toPascalCase(plate.ID)
+	fmt.Fprintf(sb, "%s/base_type = &\"%s\"\n", variation, baseType)
+
+	hasHoverPressed := false
+	hasFocus := false
+	for _, state := range plate.States {
+		hasHoverPressed = hasHoverPressed || state == StateHoverPressed
+		hasFocus = hasFocus || state == StateFocus
+		resID := refByKey[plate.ID+"/"+state]
+		styleKey := godotStyleKey(plate.Kind, state)
+		fmt.Fprintf(sb, "%s/styles/%s = ExtResource(\"%s\")\n", variation, styleKey, resID)
+		if isDefaultButton {
+			fmt.Fprintf(sb, "Button/styles/%s = ExtResource(\"%s\")\n", styleKey, resID)
+		}
+		if plate.Kind == KindPanelElevated && state == StateNormal && !*wroteDefaultPanel {
+			fmt.Fprintf(sb, "PanelContainer/styles/panel = ExtResource(\"%s\")\n", resID)
+			*wroteDefaultPanel = true
+		}
+	}
+	if plate.Kind == KindButton {
+		writeButtonDefaultFallbacks(sb, plate, variation, refByKey, isDefaultButton, hasHoverPressed, hasFocus)
+	}
+}
+
+func writeButtonDefaultFallbacks(
+	sb *strings.Builder,
+	plate PlateSpec,
+	variation string,
+	refByKey map[string]string,
+	isDefaultButton bool,
+	hasHoverPressed bool,
+	hasFocus bool,
+) {
+	if !hasHoverPressed {
+		if pressedID, ok := refByKey[plate.ID+"/"+StatePressed]; ok {
+			writeButtonStyleEntry(sb, variation, "hover_pressed", fmt.Sprintf("ExtResource(%q)", pressedID), isDefaultButton)
+		}
+	}
+	if !hasFocus {
+		subID := hollowFocusSubResourceID(plate.ID)
+		writeButtonStyleEntry(sb, variation, "focus", fmt.Sprintf("SubResource(%q)", subID), isDefaultButton)
+	}
+}
+
+func writeButtonStyleEntry(sb *strings.Builder, variation, styleKey, expr string, isDefaultButton bool) {
+	fmt.Fprintf(sb, "%s/styles/%s = %s\n", variation, styleKey, expr)
+	if isDefaultButton {
+		fmt.Fprintf(sb, "Button/styles/%s = %s\n", styleKey, expr)
 	}
 }
 

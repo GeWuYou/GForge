@@ -1900,10 +1900,12 @@ func (e UIChromePlateSpecKind) Valid() bool {
 
 // Defines values for UIChromePlateSpecStates.
 const (
-	UIChromePlateSpecStatesDisabled UIChromePlateSpecStates = "disabled"
-	UIChromePlateSpecStatesHover    UIChromePlateSpecStates = "hover"
-	UIChromePlateSpecStatesNormal   UIChromePlateSpecStates = "normal"
-	UIChromePlateSpecStatesPressed  UIChromePlateSpecStates = "pressed"
+	UIChromePlateSpecStatesDisabled     UIChromePlateSpecStates = "disabled"
+	UIChromePlateSpecStatesFocus        UIChromePlateSpecStates = "focus"
+	UIChromePlateSpecStatesHover        UIChromePlateSpecStates = "hover"
+	UIChromePlateSpecStatesHoverPressed UIChromePlateSpecStates = "hover_pressed"
+	UIChromePlateSpecStatesNormal       UIChromePlateSpecStates = "normal"
+	UIChromePlateSpecStatesPressed      UIChromePlateSpecStates = "pressed"
 )
 
 // Valid indicates whether the value is a known member of the UIChromePlateSpecStates enum.
@@ -1911,7 +1913,11 @@ func (e UIChromePlateSpecStates) Valid() bool {
 	switch e {
 	case UIChromePlateSpecStatesDisabled:
 		return true
+	case UIChromePlateSpecStatesFocus:
+		return true
 	case UIChromePlateSpecStatesHover:
+		return true
+	case UIChromePlateSpecStatesHoverPressed:
 		return true
 	case UIChromePlateSpecStatesNormal:
 		return true

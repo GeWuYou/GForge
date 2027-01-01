@@ -26,7 +26,14 @@ import type {
 import { useI18n } from '@/locales'
 import { CHROME_BACKDROP_HEX } from './chromeDefaults'
 
-const ALL_STATES: readonly UiChromePlateState[] = ['normal', 'hover', 'pressed', 'disabled']
+const ALL_STATES: readonly UiChromePlateState[] = [
+  'normal',
+  'hover',
+  'pressed',
+  'hover_pressed',
+  'disabled',
+  'focus',
+]
 
 export interface ChromePreviewCanvasProps {
   plate: UiChromePlateSpec

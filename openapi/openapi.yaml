@@ -3741,7 +3741,7 @@ components:
           minItems: 1
           items:
             type: string
-            enum: [normal, hover, pressed, disabled]
+            enum: [normal, hover, pressed, hover_pressed, disabled, focus]
 
     UiChromeSpec:
       type: object

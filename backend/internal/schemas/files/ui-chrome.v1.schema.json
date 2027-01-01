@@ -65,7 +65,7 @@
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "enum": ["normal", "hover", "pressed", "disabled"]
+              "enum": ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]
             }
           }
         }
